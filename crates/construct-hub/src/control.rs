@@ -3,7 +3,9 @@
 //!
 //! Any number of clients (TUIs, `construct hub status`, `construct build`
 //! and the coordinator's `peer` tool) attach at once; each line is one request and
-//! gets one response line. The socket is made `0600` right after bind; the
+//! gets one response line. Most are answered at once under the hub's lock; a
+//! request a peer must answer (a wake script push, #421) is answered when the
+//! peer does (`Reply::Later`), without holding the lock or other clients up. The socket is made `0600` right after bind; the
 //! moment between is covered by the home's `0700` (ADR 0021), which keeps
 //! other users from reaching the path at all. (Narrowing the umask instead
 //! would be process-wide and race the hub's other threads.)
@@ -13,13 +15,20 @@ use crate::status::Status;
 use crate::view::SessionView;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use std::future::Future;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
+use std::pin::Pin;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 
-/// Longest request line a client may send.
-pub const MAX_LINE: u64 = 64 * 1024;
+/// The script vocabulary a control client needs (#421), so the binary's
+/// `hub` feature names no peer wire crate.
+pub use construct_peer::script::{SOURCE_MAX as SCRIPT_MAX, Script, check_name as check_script_name};
+
+/// Longest request line a client may send: room for a wake script push
+/// (`construct_peer::script::SOURCE_MAX`) even when JSON escaping doubles it.
+pub const MAX_LINE: u64 = 1024 * 1024;
 
 /// What a client asks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,6 +94,13 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         session: Option<String>,
     },
+    /// Make `source` connected peer `id`'s wake script `name` (#421);
+    /// answered once the peer has loaded it, or with why it did not.
+    ScriptPush { id: String, name: String, source: String },
+    /// Connected peer `id`'s wake scripts and their load status.
+    ScriptList { id: String },
+    /// Delete connected peer `id`'s wake script `name`.
+    ScriptRemove { id: String, name: String },
 }
 
 /// The answer to one request.
@@ -97,14 +113,29 @@ pub struct Response {
     pub invite: Option<InviteReply>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<Box<SessionView>>,
+    /// A peer's wake scripts (#421).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scripts: Option<Vec<Script>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+}
+
+/// How a request is answered: now, or once a peer has.
+pub enum Reply {
+    Now(Response),
+    Later(Pin<Box<dyn Future<Output = Response> + Send>>),
+}
+
+impl From<Response> for Reply {
+    fn from(r: Response) -> Self {
+        Self::Now(r)
+    }
 }
 
 impl Response {
     #[must_use]
     pub fn ok() -> Self {
-        Self { ok: true, status: None, invite: None, session: None, error: None }
+        Self { ok: true, status: None, invite: None, session: None, scripts: None, error: None }
     }
 
     #[must_use]
@@ -115,6 +146,11 @@ impl Response {
     #[must_use]
     pub fn session(v: SessionView) -> Self {
         Self { session: Some(Box::new(v)), ..Self::ok() }
+    }
+
+    #[must_use]
+    pub fn scripts(s: Vec<Script>) -> Self {
+        Self { scripts: Some(s), ..Self::ok() }
     }
 
     #[must_use]
@@ -173,14 +209,15 @@ pub fn bind(path: &Path) -> Result<UnixListener> {
 /// Answer requests on `listener` with `handle` until the task is dropped.
 pub async fn serve<H>(listener: UnixListener, handle: H)
 where
-    H: Fn(Request) -> Response + Clone + Send + Sync + 'static,
+    H: Fn(Request) -> Reply + Clone + Send + Sync + 'static,
 {
     loop {
         let Ok((stream, _)) = listener.accept().await else { continue };
         let handle = handle.clone();
         tokio::spawn(async move {
             let (read, mut write) = stream.into_split();
-            let mut lines = BufReader::new(read.take(MAX_LINE * 1024));
+            // What one connection may send in all, so a client cannot stream forever.
+            let mut lines = BufReader::new(read.take(64 << 20));
             let mut line = String::new();
             loop {
                 line.clear();
@@ -189,9 +226,13 @@ where
                     Ok(n) if n as u64 > MAX_LINE => return,
                     Ok(_) => {}
                 }
-                let resp = match serde_json::from_str::<Request>(line.trim()) {
+                let reply = match serde_json::from_str::<Request>(line.trim()) {
                     Ok(req) => handle(req),
-                    Err(e) => Response::error(format!("bad request: {e}")),
+                    Err(e) => Response::error(format!("bad request: {e}")).into(),
+                };
+                let resp = match reply {
+                    Reply::Now(r) => r,
+                    Reply::Later(f) => f.await,
                 };
                 let Ok(mut out) = serde_json::to_vec(&resp) else { return };
                 out.push(b'\n');

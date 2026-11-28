@@ -8,7 +8,7 @@
 //! and `--cwd` when they are not given, and runs this with no arguments. With
 //! `llm = "hub"` (#371) the agent's model calls go to a loopback gateway
 //! (`construct_peer::gateway`) that relays them to the hub, so the peer
-//! holds no API key.
+//! holds no API key. `scripts.rs` answers the hub's wake script pushes (#421).
 //!
 //! The design choice: once joined, a lost link is a detach, not an exit. The
 //! agent keeps its sessions, running turns and unanswered questions while the
@@ -34,11 +34,13 @@ use construct_peer::gateway::{self, Relay};
 use construct_peer::join::{self, Event, Outbox, Outcome};
 use construct_peer::{Backoff, Hello, PublicKey, WireError, keyfile, service};
 use install::{Target, install, uninstall};
+use scripts::Answers;
 use std::path::PathBuf;
 use std::time::Duration;
 use tokio::sync::mpsc;
 
 mod install;
+mod scripts;
 
 #[derive(clap::Args, Default)]
 pub(super) struct PeerArgs {
@@ -108,6 +110,7 @@ pub(super) async fn run(
     paths: Paths,
     sources: ToolSources,
     wake_sources: WakeSources,
+    scripts: super::Scripts,
     args: PeerArgs,
 ) -> Result<()> {
     let stamped = stamp::current()?.map(|s| &s.peer);
@@ -162,10 +165,12 @@ pub(super) async fn run(
     let (out, acp) = mpsc::unbounded_channel();
     let home = paths.home.clone();
     let agent = tokio::spawn(server::serve_with_wakes(cfg, paths, sources, wake_sources, cwd, input, out));
-    let mut outbox = Outbox { acp, llm };
+    let (answers, script) = Answers::new(scripts);
+    let mut outbox = Outbox { acp, llm, script };
     // An installed peer was joined before, so a hub it cannot reach yet
     // (booting, the network not up) is retried, not an exit.
-    let links = follow(&url, &key, hub, &mut hello, &id, args.require_key, &to_agent, &relay, &hooks, &mut outbox);
+    let links =
+        follow(&url, &key, hub, &mut hello, &id, args.require_key, &to_agent, &relay, &hooks, &answers, &mut outbox);
     let outcome = tokio::select! {
         o = links => Some(o),
         () = stop_signal() => None,
@@ -215,6 +220,7 @@ async fn follow(
     to_agent: &mpsc::UnboundedSender<Input>,
     relay: &Relay,
     hooks: &mpsc::Sender<Delivery>,
+    answers: &Answers,
     outbox: &mut Outbox,
 ) -> Result<Outcome, WireError> {
     let mut backoff = Backoff::new(Duration::from_millis(250), Duration::from_secs(15));
@@ -246,6 +252,7 @@ async fn follow(
                     eprintln!("peer: a webhook from the hub was dropped: too many waiting");
                 }
             }
+            Event::Script { id, op } => answers.answer(id, op),
         })
         .await;
         // Model calls in flight on that link are cut; new ones wait for the next.

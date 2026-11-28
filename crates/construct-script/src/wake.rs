@@ -45,19 +45,19 @@ const NOTE_MAX: usize = 300;
 /// The `WakeFilter` the binary's `script` feature registers.
 #[derive(Clone)]
 pub struct WakeScripts {
-    inner: Arc<Mutex<Inner>>,
+    pub(crate) inner: Arc<Mutex<Inner>>,
 }
 
-struct Inner {
-    library: Library<WakeScript>,
+pub(crate) struct Inner {
+    pub(crate) library: Library<WakeScript>,
     state_file: PathBuf,
     store: Option<Arc<Store>>,
-    limits: Limits,
+    pub(crate) limits: Limits,
     /// Notes per script, waiting for the next event that script passes.
     notes: BTreeMap<String, Vec<WakeNote>>,
 }
 
-struct WakeScript {
+pub(crate) struct WakeScript {
     compiled: Compiled,
     on: Vec<String>,
 }
@@ -98,10 +98,7 @@ impl WakeFilter for WakeScripts {
 impl Inner {
     fn filter(&mut self, event: WakeEvent) -> FilterDecision {
         // Between firings is the boundary: reload before this event, never during.
-        let limits = self.limits;
-        for change in self.library.refresh(|name, src| load(name, src, &limits)) {
-            self.report(change);
-        }
+        self.reload();
         let mut current = event;
         let mut handled = Vec::new();
         let scripts: Vec<(String, Arc<WakeScript>)> = self
@@ -125,6 +122,16 @@ impl Inner {
             current.notes.extend(self.notes.remove(&name).unwrap_or_default());
         }
         FilterDecision::pass(current)
+    }
+
+    /// Re-read the directory, reporting what changed. Called between
+    /// firings, and by a push or removal from the hub (`push.rs`), which
+    /// hold the same lock, so never mid-call.
+    pub(crate) fn reload(&mut self) {
+        let limits = self.limits;
+        for change in self.library.refresh(|name, src| load(name, src, &limits)) {
+            self.report(change);
+        }
     }
 
     fn report(&mut self, change: Change) {
@@ -183,7 +190,7 @@ impl Inner {
 
 /// Compile and dry-run a script: it must parse, export `onEvent`, and name
 /// the triggers it handles in `wake.on`.
-fn load(name: &str, source: &str, limits: &Limits) -> Result<WakeScript, String> {
+pub(crate) fn load(name: &str, source: &str, limits: &Limits) -> Result<WakeScript, String> {
     let compiled = sandbox::compile(&format!("wakes/{name}.js"), source)?;
     let on = sandbox::run(&compiled, limits, |ctx, ns| {
         let f: rquickjs::Value = ns.get("onEvent")?;

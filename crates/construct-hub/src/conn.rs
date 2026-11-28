@@ -11,7 +11,10 @@
 //! to the peer's agent then, and detaches when the link ends, which cancels
 //! nothing on the peer. The same link carries the peer's model calls on the
 //! `llm` channel (#371, `proxy.rs`), served only while the peer is pinned
-//! and aborted when the link ends. The design choice: a decision or an ACP line reaches
+//! and aborted when the link ends. Wake script requests (#421) go out on the
+//! `script` channel with an id this link picks, and the peer's reply finds
+//! its waiting control client by that id; a link that ends drops the ones
+//! still waiting, which then read as unanswered. The design choice: a decision or an ACP line reaches
 //! the link through its own channel, so the control socket never touches a
 //! socket it does not own.
 
@@ -20,8 +23,9 @@ use crate::proxy::Calls;
 use crate::state::{Conn, Hub, ToLink, Waiting, lock, now, stopped};
 use construct_peer::{
     Channel, Control, DEFAULT_HANDSHAKE_TIMEOUT, Envelope, FrameStream, KeepAlive, KeepAliveState, Keypair, PeerLink,
-    accept_ws, handshake_responder, llm, recv_with_keepalive,
+    accept_ws, handshake_responder, llm, recv_with_keepalive, script,
 };
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -137,6 +141,9 @@ async fn follow<S: FrameStream>(
     let mut ka = KeepAliveState::new();
     // Dropped when this returns: every model call still running is aborted.
     let mut calls = Calls::new(lock(hub).upstream.clone());
+    // Wake script requests waiting for the peer, by the id sent with them.
+    let mut scripts: HashMap<u64, tokio::sync::oneshot::Sender<script::Reply>> = HashMap::new();
+    let mut next_script = 0u64;
     // A join nobody decides on is turned away when its countdown ends.
     let mut expiry = lock(hub)
         .online
@@ -149,6 +156,13 @@ async fn follow<S: FrameStream>(
                 Ok(env) if env.channel == Channel::Control => {
                     if matches!(env.decode_control(), Ok(Control::Close { .. })) {
                         return;
+                    }
+                }
+                Ok(env) if env.channel == Channel::Script => {
+                    if let Ok(script::Msg::Reply { id: n, reply }) = script::Msg::decode(&env)
+                        && let Some(tx) = scripts.remove(&n)
+                    {
+                        let _ = tx.send(reply);
                     }
                 }
                 Ok(env) if env.channel == Channel::Acp => {
@@ -202,6 +216,14 @@ async fn follow<S: FrameStream>(
                     if link.send(&env).await.is_err() {
                         return;
                     }
+                }
+                Some(ToLink::Script(op, tx)) => {
+                    next_script += 1;
+                    let Ok(env) = (script::Msg::Request { id: next_script, op }).encode() else { continue };
+                    if link.send(&env).await.is_err() {
+                        return;
+                    }
+                    scripts.insert(next_script, tx);
                 }
                 Some(ToLink::Approved) => {
                     expiry = None;

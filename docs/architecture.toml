@@ -275,7 +275,7 @@ may_use = ["envelope", "error"]
 may_use = ["envelope", "keys", "llm"]
 
 [crates.construct-peer.modules.join]
-may_use = ["envelope", "error", "keepalive", "keys", "llm", "noise", "wake", "ws"]
+may_use = ["envelope", "error", "keepalive", "keys", "llm", "noise", "script", "wake", "ws"]
 
 [crates.construct-peer.modules.keepalive]
 may_use = ["envelope", "error", "frame", "noise"]
@@ -298,6 +298,11 @@ may_use = ["envelope", "error"]
 
 # A webhook the hub relays on the `wake` channel (#420).
 [crates.construct-peer.modules.wake]
+may_use = ["envelope", "error"]
+
+# Wake scripts the operator pushes, lists or removes, on the `script`
+# channel (#421).
+[crates.construct-peer.modules.script]
 may_use = ["envelope", "error"]
 
 [crates.construct-peer.modules.noise]
@@ -355,6 +360,10 @@ may_use = ["state"]
 
 [crates.construct-script.modules.lib]
 may_use = []
+
+# Pushing, listing and removing wake scripts from the hub (#421).
+[crates.construct-script.modules.push]
+may_use = ["reload", "wake"]
 
 [crates.construct-script.modules.reload]
 may_use = []

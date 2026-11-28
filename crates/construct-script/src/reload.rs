@@ -36,8 +36,23 @@ pub struct Library<T> {
     dir: PathBuf,
     live: BTreeMap<String, Live<T>>,
     /// The content of the last version of each file that failed, so it is
-    /// reported once.
-    broken: BTreeMap<String, String>,
+    /// reported once, and why it failed.
+    broken: BTreeMap<String, Broken>,
+}
+
+struct Broken {
+    source: String,
+    error: String,
+}
+
+/// One script's load status, for `construct hub script list` (#421).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Status {
+    pub name: String,
+    /// A version of it is live.
+    pub live: bool,
+    /// Why the newest version on disk failed to load, if it did.
+    pub error: Option<String>,
 }
 
 struct Live<T> {
@@ -73,7 +88,7 @@ impl<T> Library<T> {
                 self.broken.remove(&name);
                 continue;
             }
-            if self.broken.get(&name) == Some(&source) {
+            if self.broken.get(&name).is_some_and(|b| b.source == source) {
                 continue;
             }
             match load(&name, &source) {
@@ -89,11 +104,34 @@ impl<T> Library<T> {
     }
 
     fn fail(&mut self, name: &str, source: String, error: String) -> Option<Change> {
-        if self.broken.get(name) == Some(&source) {
+        if self.broken.get(name).is_some_and(|b| b.source == source) {
             return None;
         }
-        self.broken.insert(name.to_string(), source);
+        self.broken.insert(name.to_string(), Broken { source, error: error.clone() });
         Some(Change::Failed { name: name.to_string(), error, kept: self.live.contains_key(name) })
+    }
+
+    /// The directory this library reads.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// Whether a version of `name` is live.
+    pub fn is_live(&self, name: &str) -> bool {
+        self.live.contains_key(name)
+    }
+
+    /// Every script live or failed at the last `refresh`, in name order.
+    pub fn status(&self) -> Vec<Status> {
+        let names: std::collections::BTreeSet<&String> = self.live.keys().chain(self.broken.keys()).collect();
+        names
+            .into_iter()
+            .map(|n| Status {
+                name: n.clone(),
+                live: self.live.contains_key(n),
+                error: self.broken.get(n).map(|b| b.error.clone()),
+            })
+            .collect()
     }
 
     /// The live scripts, in file name order.
@@ -153,10 +191,13 @@ mod tests {
         assert_eq!(changes, vec![Change::Failed { name: "a".into(), error: "syntax".into(), kept: true }]);
         assert!(lib.refresh(load).is_empty(), "the same broken content is reported once");
         assert_eq!(live(&lib), vec![("a".into(), "v1".into())]);
+        let a = Status { name: "a".into(), live: true, error: Some("syntax".into()) };
+        assert_eq!(lib.status(), vec![a]);
 
         std::fs::write(dir.join("a.js"), "v2").unwrap();
         assert_eq!(lib.refresh(load), vec![Change::Loaded { name: "a".into() }]);
         assert_eq!(live(&lib), vec![("a".into(), "v2".into())]);
+        assert_eq!(lib.status(), vec![Status { name: "a".into(), live: true, error: None }]);
 
         std::fs::remove_file(dir.join("a.js")).unwrap();
         assert_eq!(lib.refresh(load), vec![Change::Removed { name: "a".into() }]);

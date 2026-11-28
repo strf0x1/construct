@@ -31,14 +31,18 @@ pub enum Event {
     Llm(Frame),
     /// A webhook the hub verified, for the local wake bus (only once joined).
     Wake(crate::wake::Relayed),
+    /// A request about this peer's wake scripts (only once joined, #421);
+    /// its answer goes on `Outbox::script` with the same id.
+    Script { id: u64, op: crate::script::Op },
 }
 
-/// What the peer sends the hub once joined: its agent's ACP lines and the
-/// gateway's model calls. Anything queued while no link was joined was for
+/// What the peer sends the hub once joined: its agent's ACP lines, the
+/// gateway's model calls and its answers about wake scripts. Anything queued while no link was joined was for
 /// an earlier link and is dropped when the next one joins.
 pub struct Outbox {
     pub acp: mpsc::UnboundedReceiver<String>,
     pub llm: mpsc::UnboundedReceiver<Frame>,
+    pub script: mpsc::UnboundedReceiver<crate::script::Msg>,
 }
 
 /// How the link ended.
@@ -99,6 +103,12 @@ pub async fn run(
                 }
                 continue;
             }
+            Some(reply) = out.script.recv(), if joined => {
+                if let Err(e) = link.send(&reply.encode()?).await {
+                    return Ok(Outcome::Lost(e.to_string()));
+                }
+                continue;
+            }
         };
         let env = match got {
             Ok(env) => env,
@@ -123,8 +133,15 @@ pub async fn run(
                 }
                 continue;
             }
+            Channel::Script if joined => {
+                // A reply from the hub, or garbage: nothing to answer.
+                if let Ok(crate::script::Msg::Request { id, op }) = crate::script::Msg::decode(&env) {
+                    on(Event::Script { id, op });
+                }
+                continue;
+            }
             // Nothing but control before the hub accepts.
-            Channel::Acp | Channel::Llm | Channel::Wake => continue,
+            Channel::Acp | Channel::Llm | Channel::Wake | Channel::Script => continue,
         }
         match env.decode_control()? {
             Control::Pending => {
@@ -135,6 +152,7 @@ pub async fn run(
                 joined = true;
                 while out.acp.try_recv().is_ok() {}
                 while out.llm.try_recv().is_ok() {}
+                while out.script.try_recv().is_ok() {}
                 on(Event::Joined);
             }
             Control::JoinAck { accepted: false, reason } => {

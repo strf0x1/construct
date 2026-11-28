@@ -1,11 +1,13 @@
 //! `construct hub` behind the `hub` feature (#360, #361, #362): run the hub,
 //! print its public key, show its status, invite, approve, deny or revoke
 //! peers, open a pairing window, drive a peer's session (prompt, cancel,
-//! session, answer), switch a peer's model (#390), or stop it. The logic lives in `construct-hub`;
+//! session, answer), switch a peer's model (#390), push, list or remove a
+//! connected peer's wake scripts (#421), or stop it. The logic lives in `construct-hub`;
 //! this only maps arguments onto it and prints the answers.
 
 mod invite;
 mod model;
+mod script;
 mod session;
 pub(super) mod tool;
 pub(super) mod tui;
@@ -129,6 +131,12 @@ enum HubCmd {
         #[arg(long)]
         session: Option<String>,
     },
+    /// Push, list or remove a connected peer's wake scripts; a push is
+    /// live on the peer's next event, with no restart.
+    Script {
+        #[command(subcommand)]
+        cmd: script::ScriptCmd,
+    },
     /// Let peers the hub does not expect wait for approval for a while.
     Pair {
         /// How long the window stays open (`90s`, `10m`, `1h`).
@@ -215,6 +223,7 @@ pub(super) async fn run(cfg: Config, paths: &Paths, args: HubArgs) -> Result<()>
         HubCmd::Answer { id, option, question, session: lane } => {
             session::answer(&files, id, option, question, lane).await?;
         }
+        HubCmd::Script { cmd } => script::run(&files, cmd).await?,
         HubCmd::Pair { span, close } => {
             let secs = if close { 0 } else { span };
             expect_ok(ask(&files, &Request::Pair { secs }).await?)?;

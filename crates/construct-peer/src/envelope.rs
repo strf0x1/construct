@@ -45,6 +45,9 @@ pub enum Channel {
     Llm = 3,
     /// Webhooks the hub verified, relayed to the peer as wake events (#420).
     Wake = 4,
+    /// Wake scripts the operator pushes, lists or removes from the hub, and
+    /// the peer's answers (#421).
+    Script = 5,
 }
 
 impl Channel {
@@ -55,6 +58,7 @@ impl Channel {
             2 => Ok(Self::Control),
             3 => Ok(Self::Llm),
             4 => Ok(Self::Wake),
+            5 => Ok(Self::Script),
             other => Err(WireError::Protocol(format!("unknown channel tag {other}"))),
         }
     }
