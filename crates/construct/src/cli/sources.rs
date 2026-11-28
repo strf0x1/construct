@@ -13,6 +13,9 @@ use construct_core::wake::WakeSources;
 /// in here alongside `tool_sources`.
 pub(super) fn wake_sources() -> WakeSources {
     let sources = WakeSources::builtin();
+    // `file` and `log` triggers (#419).
+    #[cfg(feature = "wakes")]
+    let sources = sources.with_source(construct_wakes::FileSource).with_source(construct_wakes::LogSource);
     // Operator wake scripts in `$CONSTRUCT_HOME/scripts/wakes/`, after the
     // declarative `match` filter (#417).
     #[cfg(feature = "script")]

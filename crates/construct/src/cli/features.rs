@@ -26,4 +26,8 @@ pub(super) const FEATURES: &[&str] = &[
     "peer",
     #[cfg(feature = "hub")]
     "hub",
+    #[cfg(feature = "script")]
+    "script",
+    #[cfg(feature = "wakes")]
+    "wakes",
 ];

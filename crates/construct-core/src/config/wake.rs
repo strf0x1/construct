@@ -16,14 +16,31 @@ pub struct WakeTriggerConfig {
     /// Unique trigger name (used by `construct wake emit <name>`, dedicated
     /// lane lookup, and `Head.origin`).
     pub name: String,
-    /// Producer kind: `"timer"`, `"command"`, `"cli"`, or an extension kind.
+    /// Producer kind: `"timer"`, `"command"`, `"cli"`, or an extension kind
+    /// (`"file"`, `"log"` from `construct-wakes`, #419).
     pub kind: String,
-    /// Schedule interval for `timer` and `command` triggers (`"500ms"`, `"30s"`, `"5m"`, `"1h"`).
+    /// Schedule interval for `timer` and `command` triggers (`"500ms"`, `"30s"`, `"5m"`, `"1h"`);
+    /// how often `file` and `log` look at their paths (default `"1s"`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub every: Option<String>,
     /// Shell command executed under the sandbox for `kind = "command"`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command: Option<String>,
+    /// What a `file` trigger watches (a file, a directory or a glob) or the
+    /// file a `log` trigger tails; relative to the working directory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// More of the same, for a `file` trigger that watches several.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paths: Vec<String>,
+    /// The regex a `log` line must match to count (`match = "50[0-9]"`).
+    #[serde(default, rename = "match", skip_serializing_if = "Option::is_none")]
+    pub pattern: Option<String>,
+    /// How a `file` or `log` source folds a burst into one event: for
+    /// `file` the quiet time after the last change, for `log` the window
+    /// from the first match. Folded events still pass `coalesce` and `cooldown`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub debounce: Option<String>,
     /// Session routing policy: `"fresh"`, `"dedicated"`, `"dedicated:<lane>"`, or `"shared"`.
     pub session: String,
     /// Minimum quiet period between delivered wake batches for this trigger.
@@ -59,6 +76,10 @@ impl Default for WakeTriggerConfig {
             kind: String::new(),
             every: None,
             command: None,
+            path: None,
+            paths: Vec::new(),
+            pattern: None,
+            debounce: None,
             session: "dedicated".into(),
             cooldown: None,
             coalesce: None,
@@ -91,6 +112,16 @@ impl WakeTriggerConfig {
 
     pub fn ttl_duration(&self, default: Duration) -> Result<Duration, String> {
         Ok(parse_opt_duration(self.ttl.as_deref(), "ttl")?.unwrap_or(default))
+    }
+
+    /// `debounce`, or `default` when unset.
+    pub fn debounce_duration(&self, default: Duration) -> Result<Duration, String> {
+        Ok(parse_opt_duration(self.debounce.as_deref(), "debounce")?.unwrap_or(default))
+    }
+
+    /// `path` then `paths`, the way a `file` or `log` trigger reads them.
+    pub fn watched(&self) -> Vec<&str> {
+        self.path.iter().chain(&self.paths).map(|p| p.trim()).filter(|p| !p.is_empty()).collect()
     }
 }
 
@@ -188,6 +219,25 @@ pub fn validate(runtime: &WakeRuntimeConfig, triggers: &[WakeTriggerConfig]) -> 
                 _ => return Err(format!("wakes[{name}]: timer requires a non-zero `every` duration")),
             }
         }
+        t.debounce_duration(Duration::ZERO).map_err(|e| format!("wakes[{name}].{e}"))?;
+        if matches!(kind, "file" | "log") {
+            if every.is_some_and(|d| d.is_zero()) {
+                return Err(format!("wakes[{name}]: `every` must be non-zero"));
+            }
+            match (kind, t.watched().len()) {
+                (_, 0) => return Err(format!("wakes[{name}]: {kind} trigger requires `path`")),
+                ("log", 2..) => return Err(format!("wakes[{name}]: a log trigger tails one `path`")),
+                _ => {}
+            }
+        }
+        if kind == "log" {
+            if t.pattern.as_deref().map(str::trim).unwrap_or("").is_empty() {
+                return Err(format!("wakes[{name}]: log trigger requires `match`"));
+            }
+            if t.untrusted == Some(false) {
+                return Err(format!("wakes[{name}]: log lines are always untrusted; drop `untrusted = false`"));
+            }
+        }
         if kind == "command" {
             if t.command.as_deref().map(str::trim).unwrap_or("").is_empty() {
                 return Err(format!("wakes[{name}]: command trigger requires `command`"));
@@ -252,6 +302,26 @@ mod tests {
             ..Default::default()
         };
         assert!(validate(&rt, &[bad_cmd]).is_err());
+        let log = |path: Option<&str>, pattern: Option<&str>| WakeTriggerConfig {
+            name: "l".into(),
+            kind: "log".into(),
+            path: path.map(str::to_string),
+            pattern: pattern.map(str::to_string),
+            ..Default::default()
+        };
+        assert!(validate(&rt, &[log(Some("a.log"), Some("ERR"))]).is_ok());
+        assert!(validate(&rt, &[log(None, Some("ERR"))]).unwrap_err().contains("requires `path`"));
+        assert!(validate(&rt, &[log(Some("a.log"), None)]).unwrap_err().contains("requires `match`"));
+        let trusted = WakeTriggerConfig { untrusted: Some(false), ..log(Some("a.log"), Some("x")) };
+        assert!(validate(&rt, &[trusted]).unwrap_err().contains("always untrusted"));
+        let two = WakeTriggerConfig { paths: vec!["b.log".into()], ..log(Some("a.log"), Some("x")) };
+        assert!(validate(&rt, &[two]).unwrap_err().contains("one `path`"));
+        let files: WakeTriggerConfig = toml::from_str(
+            "name = \"f\"\nkind = \"file\"\npaths = [\"src/**/*.rs\", \"Cargo.toml\"]\ndebounce = \"300ms\"\n",
+        )
+        .unwrap();
+        assert_eq!(files.watched(), ["src/**/*.rs", "Cargo.toml"]);
+        assert!(validate(&rt, &[files]).is_ok());
         let bad_session =
             WakeTriggerConfig { name: "cli".into(), kind: "cli".into(), session: "bogus".into(), ..Default::default() };
         assert!(validate(&rt, &[bad_session]).is_err());

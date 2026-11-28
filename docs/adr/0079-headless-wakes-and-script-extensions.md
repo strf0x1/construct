@@ -390,3 +390,43 @@ Model budgets, at the hub per peer and in any process for itself.
   left out of the serialized config when unset, so an ordinary config hash
   is unchanged.
 
+## Slice 4 as built (#419)
+
+`file` and `log` wake triggers, in `crates/construct-wakes/` behind the
+binary's `wakes` feature (in `full`, not `lean` or bare), registered in
+`cli/sources.rs` as two `WakeSource`s.
+
+- **Polling, not OS events.** Each trigger looks every `every` (default
+  1 s). That needs no dependency (`notify` was the alternative), sees a
+  rotation or truncation directly as a changed inode or a shorter file,
+  and behaves the same on network and container filesystems, where OS file
+  events often never arrive. A scan follows no symlink and stops at 10 000
+  files per trigger. Revisit if triggers need to cover trees too large to
+  scan each second.
+- **The session's read boundary.** Watched paths go through the same
+  `sandbox::Policy` as the read tool, checked at start (a refusal fails
+  `construct watch` with how to allow it) and again on every scan. Watching
+  `/var/log/...` takes `[sandbox] allow_read`, which the session then has too.
+- **Folded in the source, bounded.** `debounce` folds a burst into one
+  event: for `file`, until the paths are quiet that long (default 500 ms,
+  sent anyway after ten windows); for `log`, every match in the window from
+  the first one (default 5 s). An event carries counts and at most 50 paths
+  per kind of change, or the first and last five lines, each cut to 400
+  characters. It is a separate key from the bus's `coalesce`, which would
+  otherwise delay a folded event by a second window; `coalesce` and
+  `cooldown` still apply on top, as for every kind.
+- **Log lines are always untrusted.** `untrusted = false` on a `log`
+  trigger is a config error; `file` follows the usual default (untrusted).
+  Folded events reach the model inside the `<wake>` fence, so a logged
+  `</wake>` cannot close it.
+- **Cursor under the home.** A `log` trigger saves the offset after its last
+  complete line and the file's inode in
+  `$CONSTRUCT_HOME/wakes/cursors/<trigger>.json` after every poll that read
+  something. A restart resumes there, so it neither re-alerts nor misses
+  what was written while it was down; a first start, or a gap past 4 MiB,
+  starts at the end instead of replaying. While running, the open
+  descriptor finishes a rotated file before the new one is opened, and a
+  file shorter than the read position is read again from the start.
+- **Scripts see them like any event.** File and log events pass the same
+  `WakeFilter`s, so a wake script (#417) can threshold or correlate them.
+
