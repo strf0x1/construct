@@ -114,6 +114,7 @@ impl Shared {
                 expires: waiting.map(|w| w.until),
                 working: remote.is_some_and(Remote::working),
                 questions: remote.map(Remote::questions).unwrap_or_default(),
+                lanes: remote.map(Remote::lanes).unwrap_or_default(),
             }
         };
         let mut peers: Vec<PeerStatus> = self.registry.peers().iter().map(row).collect();

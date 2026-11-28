@@ -44,6 +44,37 @@ pub struct SessionView {
     pub error: Option<String>,
     pub transcript: String,
     pub questions: Vec<Question>,
+    /// This view is one of the peer's wake lanes, not its interactive
+    /// session (#418).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wake: bool,
+    /// The peer's wake lanes, on the interactive session's view (#418).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lanes: Vec<Lane>,
+}
+
+/// One session a peer started on its own (a wake, #418), as the hub saw it
+/// through the peer's turn reports.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lane {
+    pub session: String,
+    /// `working`, `waiting` or `idle`.
+    pub state: String,
+    pub turn: u64,
+    /// How its last turn ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop: Option<String>,
+    /// Why a human should look: `permission` (a question waits) or `error`
+    /// (its last turn failed and nobody has opened the lane since).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attention: Option<String>,
+    /// Open permission questions.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub questions: usize,
+}
+
+const fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 /// A prompt the peer has answered, as the `peer` tool reports it (#366).
@@ -68,6 +99,10 @@ pub struct Question {
     /// The peer's wording for each option, in the same order (#365).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<String>,
+    /// The session asking, on the peer-wide list (`construct hub status`),
+    /// where a wake lane's questions follow the interactive session's (#418).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
 }
 
 /// The option ids a `session/request_permission` offers.
@@ -86,6 +121,7 @@ pub(crate) fn question(params: &Value) -> Question {
             .as_array()
             .map(|o| o.iter().map(|o| o["name"].as_str().unwrap_or_default().to_string()).collect())
             .unwrap_or_default(),
+        session: None,
     }
 }
 
@@ -191,7 +227,8 @@ impl SessionView {
     pub fn render(&self) -> String {
         let mut out = String::new();
         let link = if self.attached { "attached" } else { "not attached" };
-        let _ = writeln!(out, "{}: {link}, session {}", self.peer, self.session.as_deref().unwrap_or("none yet"));
+        let kind = if self.wake { "wake lane" } else { "session" };
+        let _ = writeln!(out, "{}: {link}, {kind} {}", self.peer, self.session.as_deref().unwrap_or("none yet"));
         if let Some(t) = &self.turn {
             let reason = t["stopReason"].as_str().map(|r| format!(" ({r})")).unwrap_or_default();
             let _ = writeln!(out, "turn {}: {}{reason}", t["turn"], t["state"].as_str().unwrap_or("?"));
@@ -205,18 +242,47 @@ impl SessionView {
         if !self.transcript.is_empty() {
             let _ = writeln!(out, "\n{}\n", self.transcript);
         }
+        let lane = match (self.wake, &self.session) {
+            (true, Some(sid)) => format!(" --session {sid}"),
+            _ => String::new(),
+        };
         for (i, q) in self.questions.iter().enumerate() {
             let _ = writeln!(
                 out,
-                "question {}: {}  `construct hub answer {} <{}>`",
+                "question {}: {}  `construct hub answer {} <{}>{lane}`",
                 i + 1,
                 q.title,
                 self.peer,
                 q.options.join("|")
             );
         }
+        if !self.lanes.is_empty() {
+            let _ = writeln!(out, "wake lanes:");
+            out.push_str(&lanes(&self.peer, &self.lanes, "  "));
+        }
         out
     }
+}
+
+/// One line per lane, attention first in its words, with the command that
+/// opens it; shared by `hub session` and `hub status`.
+#[must_use]
+pub fn lanes(peer: &str, lanes: &[Lane], indent: &str) -> String {
+    let mut out = String::new();
+    for l in lanes {
+        let mark = match l.attention.as_deref() {
+            Some("permission") => "! waiting for permission  ",
+            Some("error") => "! ended in error  ",
+            _ => "",
+        };
+        let stop = l.stop.as_deref().map(|s| format!(" ({s})")).unwrap_or_default();
+        let _ = writeln!(
+            out,
+            "{indent}{}  turn {} {}{stop}  {mark}`construct hub session {peer} --session {}`",
+            l.session, l.turn, l.state, l.session
+        );
+    }
+    out
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@
 use crate::files::Files;
 use crate::proxy::LlmUsage;
 use crate::registry::{Peer, Registry};
-use crate::view::Question;
+use crate::view::{self, Lane, Question};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
@@ -56,9 +56,13 @@ pub struct PeerStatus {
     /// A prompt is in flight or the peer reports its turn running (#365).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub working: bool,
-    /// The peer's open permission questions, for the TUI's panel (#365).
+    /// The peer's open permission questions, for the TUI's panel (#365):
+    /// its interactive session's, then each wake lane's (#418).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub questions: Vec<Question>,
+    /// Sessions the peer started on its own, most recent first (#418).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lanes: Vec<Lane>,
 }
 
 impl PeerStatus {
@@ -75,6 +79,7 @@ impl PeerStatus {
             expires: None,
             working: false,
             questions: vec![],
+            lanes: vec![],
         }
     }
 }
@@ -146,7 +151,19 @@ impl Status {
             let model =
                 p.model().map(|(m, over)| format!("  model {m}{}", if over { " (set at the hub)" } else { "" }));
             let model = model.unwrap_or_default();
-            let _ = writeln!(out, "  {}  {}  {link}  {seen}{key}{code}{model}{llm}", p.peer.id, p.peer.state.label());
+            let lanes = match p.lanes.iter().filter(|l| l.attention.is_some()).count() {
+                _ if p.lanes.is_empty() => String::new(),
+                0 => format!("  {} wake lanes", p.lanes.len()),
+                n => format!("  {} wake lanes, {n} need attention", p.lanes.len()),
+            };
+            let _ = writeln!(
+                out,
+                "  {}  {}  {link}  {seen}{key}{code}{model}{llm}{lanes}",
+                p.peer.id,
+                p.peer.state.label()
+            );
+            let loud: Vec<Lane> = p.lanes.iter().filter(|l| l.attention.is_some()).cloned().collect();
+            out.push_str(&view::lanes(&p.peer.id, &loud, "    "));
         }
         out
     }
@@ -195,6 +212,25 @@ mod tests {
         let text = Status { peers: vec![over, asked], ..s.clone() }.render(220);
         assert!(text.contains("pi  pinned  offline  never seen  model small (set at the hub)"), "{text}");
         assert!(text.contains("pc  pinned  offline  never seen  model big\n"), "{text}");
+        let lane = |sid: &str, attention: Option<&str>| Lane {
+            session: sid.into(),
+            state: "idle".into(),
+            turn: 1,
+            stop: Some("error".into()),
+            attention: attention.map(str::to_string),
+            questions: 0,
+        };
+        let busy = PeerStatus {
+            lanes: vec![lane("w1", Some("error")), lane("w2", None)],
+            ..PeerStatus::offline(Peer::new("box", State::Pinned))
+        };
+        let text = Status { peers: vec![busy], ..s.clone() }.render(220);
+        assert!(text.contains("box  pinned  offline  never seen  2 wake lanes, 1 need attention\n"), "{text}");
+        assert!(
+            text.contains("    w1  turn 1 idle (error)  ! ended in error  `construct hub session box --session w1`"),
+            "{text}"
+        );
+        assert!(!text.contains("w2"), "a quiet lane stays out of status: {text}");
         let none = Status { running: false, pid: None, listen: None, key: None, peers: vec![], ..s };
         assert!(none.render(0).contains("hub: not running") && none.render(0).contains("peers: none"));
     }

@@ -36,15 +36,16 @@ impl Shared {
                 let key = construct_peer::random_token(16).map_err(|e| e.to_string())?;
                 r.prompt(text, key)
             }),
-            Request::Cancel { id } => self.acp(&id, |r| r.cancel()),
+            Request::Cancel { id, session } => self.acp_in(&id, session.clone(), |r| r.cancel(session.as_deref())),
             Request::Model { id, model } => match self.set_model(&id, model) {
                 Ok(()) => Response::status(self.status()),
                 Err(e) => Response::error(e),
             },
-            Request::Answer { id, option, question, title } => {
-                self.acp(&id, |r| r.answer(&option, question, title.as_deref()))
+            Request::Answer { id, option, question, title, session } => {
+                let s = session.clone();
+                self.acp_in(&id, session, |r| r.answer(&option, question, title.as_deref(), s.as_deref()))
             }
-            Request::Session { id } => self.acp(&id, |_| Ok(vec![])),
+            Request::Session { id, session } => self.acp_in(&id, session, |_| Ok(vec![])),
             Request::Pair { secs } => {
                 self.pairing_until = (secs > 0).then(|| now().saturating_add(secs));
                 eprintln!("construct hub: pairing window {}", if secs > 0 { "open" } else { "closed" });
@@ -55,9 +56,24 @@ impl Shared {
 
     /// Step `id`'s session with `f` and answer with its view.
     fn acp(&mut self, id: &str, f: impl FnOnce(&mut Remote) -> Result<Vec<String>, String>) -> Response {
-        match self.drive(id, f) {
-            Ok(()) => self.remotes.get(id).map_or_else(Response::ok, |r| Response::session(r.view(id))),
-            Err(e) => Response::error(e),
+        self.acp_in(id, None, f)
+    }
+
+    /// Step `id` with `f` and answer with the view of `session` (a wake
+    /// lane, #418), or of its interactive session.
+    fn acp_in(
+        &mut self,
+        id: &str,
+        session: Option<String>,
+        f: impl FnOnce(&mut Remote) -> Result<Vec<String>, String>,
+    ) -> Response {
+        if let Err(e) = self.drive(id, f) {
+            return Response::error(e);
+        }
+        match self.remotes.get_mut(id).map(|r| r.inspect(id, session.as_deref())) {
+            Some(Ok(v)) => Response::session(v),
+            Some(Err(e)) => Response::error(e),
+            None => Response::ok(),
         }
     }
 

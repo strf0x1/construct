@@ -62,6 +62,8 @@ mod peer_restart;
 mod peer_tool;
 #[path = "peer_tui.rs"]
 mod peer_tui;
+#[path = "peer_wakes.rs"]
+mod peer_wakes;
 #[path = "permission.rs"]
 mod permission;
 #[path = "providers.rs"]

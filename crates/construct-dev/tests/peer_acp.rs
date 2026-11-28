@@ -38,7 +38,7 @@ pub(crate) fn ok(env: &Env, args: &[&str]) -> String {
 }
 
 /// Invite `old-pc` and start it with the token; returns once it joined.
-fn join(env: &Env) -> Child {
+pub(crate) fn join(env: &Env) -> Child {
     let inv: Value = serde_json::from_str(&ok(env, &["hub", "invite", "old-pc", "--json"])).unwrap();
     let args = ["peer", "--url", inv["url"].as_str().unwrap(), "--hub-key", inv["key"].as_str().unwrap()];
     let log = std::fs::File::create(peer_log(env)).unwrap();
@@ -104,7 +104,7 @@ pub(crate) fn rows(env: &Env, ty: &str) -> Vec<Value> {
     env.journal().into_iter().filter(|r| r.ty == ty).map(|r| r.payload).collect()
 }
 
-fn stop(env: &Env, mut peer: Child, mut hub: Child) {
+pub(crate) fn stop(env: &Env, mut peer: Child, mut hub: Child) {
     let _ = peer.kill();
     let _ = peer.wait();
     let _ = command(env, &["hub", "stop"]).output();
