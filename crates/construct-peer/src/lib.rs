@@ -22,7 +22,8 @@
 //! `gateway` (the peer's loopback endpoint the engine is pointed at). For
 //! staying up (#367): `service` (the systemd unit `--install` writes, and
 //! the exit code that tells it not to restart), `launchd` (the macOS job,
-//! #389) and `account` (the user a system install runs as).
+//! #389) and `account` (the user a system install runs as). For webhooks the
+//! hub verified (#420): `wake` (one relayed event on the `wake` channel).
 
 pub mod account;
 pub mod chunk;
@@ -41,6 +42,7 @@ pub mod launchd;
 pub mod llm;
 pub mod noise;
 pub mod service;
+pub mod wake;
 pub mod ws;
 
 pub use crypto::{NOISE_PATTERN, NOISE_PROLOGUE};

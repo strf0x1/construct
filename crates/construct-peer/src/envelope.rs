@@ -43,6 +43,8 @@ pub enum Channel {
     Control = 2,
     /// Hub-proxied `/chat/completions` requests and SSE chunks (`llm = "hub"`, #371).
     Llm = 3,
+    /// Webhooks the hub verified, relayed to the peer as wake events (#420).
+    Wake = 4,
 }
 
 impl Channel {
@@ -52,6 +54,7 @@ impl Channel {
             1 => Ok(Self::Acp),
             2 => Ok(Self::Control),
             3 => Ok(Self::Llm),
+            4 => Ok(Self::Wake),
             other => Err(WireError::Protocol(format!("unknown channel tag {other}"))),
         }
     }

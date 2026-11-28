@@ -29,7 +29,7 @@ use anyhow::{Context, Result, bail};
 use construct_core::acp::server::{self, Input};
 use construct_core::config::{Config, Llm, LlmGateway, Paths, stamp};
 use construct_core::tools::ToolSources;
-use construct_core::wake::WakeSources;
+use construct_core::wake::{Delivery, RelaySource, WakeSources};
 use construct_peer::gateway::{self, Relay};
 use construct_peer::join::{self, Event, Outbox, Outcome};
 use construct_peer::{Backoff, Hello, PublicKey, WireError, keyfile, service};
@@ -155,6 +155,9 @@ pub(super) async fn run(
         cfg.llm_gateway = Some(LlmGateway { base_url: gw.base_url, token: gw.token });
         eprintln!("peer: model calls go through the hub (llm = \"hub\")");
     }
+    // Webhooks the hub relays (#420) feed `kind = "webhook"` triggers.
+    let (hooks, relayed) = RelaySource::channel();
+    let wake_sources = wake_sources.with_source(relayed);
     let (to_agent, input) = mpsc::unbounded_channel();
     let (out, acp) = mpsc::unbounded_channel();
     let home = paths.home.clone();
@@ -162,7 +165,7 @@ pub(super) async fn run(
     let mut outbox = Outbox { acp, llm };
     // An installed peer was joined before, so a hub it cannot reach yet
     // (booting, the network not up) is retried, not an exit.
-    let links = follow(&url, &key, hub, &mut hello, &id, args.require_key, &to_agent, &relay, &mut outbox);
+    let links = follow(&url, &key, hub, &mut hello, &id, args.require_key, &to_agent, &relay, &hooks, &mut outbox);
     let outcome = tokio::select! {
         o = links => Some(o),
         () = stop_signal() => None,
@@ -211,6 +214,7 @@ async fn follow(
     joined_before: bool,
     to_agent: &mpsc::UnboundedSender<Input>,
     relay: &Relay,
+    hooks: &mpsc::Sender<Delivery>,
     outbox: &mut Outbox,
 ) -> Result<Outcome, WireError> {
     let mut backoff = Backoff::new(Duration::from_millis(250), Duration::from_secs(15));
@@ -235,6 +239,13 @@ async fn follow(
                 let _ = to_agent.send(Input::Line(line));
             }
             Event::Llm(frame) => relay.deliver(frame),
+            Event::Wake(w) => {
+                let d =
+                    Delivery { id: w.id, trigger: w.trigger, summary: w.summary, data: w.data, dedup_key: w.dedup_key };
+                if hooks.try_send(d).is_err() {
+                    eprintln!("peer: a webhook from the hub was dropped: too many waiting");
+                }
+            }
         })
         .await;
         // Model calls in flight on that link are cut; new ones wait for the next.

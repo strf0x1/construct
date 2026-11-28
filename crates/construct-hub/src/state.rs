@@ -10,6 +10,7 @@
 
 use crate::budget::Meters;
 use crate::files::Files;
+use crate::held::Held;
 use crate::proxy::{LlmUsage, Upstream};
 use crate::registry::{Peer, Registry, State};
 use crate::remote::Remote;
@@ -40,6 +41,10 @@ pub(crate) struct Shared {
     pub(crate) asked: HashMap<String, String>,
     /// Each peer's calls against its `[hub.budget]` (#418).
     pub(crate) meters: Meters,
+    /// Webhooks held for offline peers (#420).
+    pub(crate) held: Held,
+    /// Where webhooks are accepted, when the hub accepts any (#420).
+    pub(crate) webhooks: Option<String>,
 }
 
 /// One live link.
@@ -68,6 +73,19 @@ pub(crate) enum ToLink {
     Denied(String),
     Revoked(String),
     Acp(String),
+    /// A webhook to relay on the `wake` channel (#420).
+    Wake(construct_peer::wake::Relayed),
+}
+
+/// What became of a webhook handed to [`Shared::relay`].
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Relay {
+    Sent,
+    Held,
+    /// The peer is not online and pinned, and the route does not hold.
+    Offline,
+    /// Held webhooks for the peer are at `held::HELD_MAX`.
+    Full,
 }
 
 pub(crate) type Hub = Arc<Mutex<Shared>>;
@@ -119,6 +137,7 @@ impl Shared {
                 questions: remote.map(Remote::questions).unwrap_or_default(),
                 lanes: remote.map(Remote::lanes).unwrap_or_default(),
                 budget: self.meters.view(&p.id, self.upstream.cfg().hub.budget_for(&p.id), now()),
+                held: self.held.len(&p.id, now()),
             }
         };
         let mut peers: Vec<PeerStatus> = self.registry.peers().iter().map(row).collect();
@@ -138,6 +157,7 @@ impl Shared {
             key: Some(self.key.clone()),
             socket: self.files.socket().display().to_string(),
             pairing_until: self.pairing_until.filter(|&u| u > now()),
+            webhooks: self.webhooks.clone(),
             peers,
         }
     }
@@ -165,6 +185,34 @@ impl Shared {
             self.save();
         }
         Ok(())
+    }
+
+    /// Send webhook `w` to pinned peer `peer`'s live link, or hold it until
+    /// `hold` (unix seconds) when the route holds for an offline peer that
+    /// the registry knows (expected or pinned).
+    pub(crate) fn relay(&mut self, peer: &str, w: construct_peer::wake::Relayed, hold: Option<u64>) -> Relay {
+        let live = self.pinned(peer) && self.online.get(peer).is_some_and(|c| c.waiting.is_none());
+        if let Some(conn) = self.online.get(peer).filter(|_| live) {
+            // A link that ended since the check takes it with it: as offline.
+            return if conn.tx.send(ToLink::Wake(w)).is_ok() { Relay::Sent } else { Relay::Offline };
+        }
+        // Held only for a peer the registry knows and has not revoked.
+        let known = self.registry.get(peer).is_some_and(|p| p.state != State::Revoked);
+        match hold.filter(|_| known) {
+            Some(until) if self.held.push(peer, w, until, now()) => Relay::Held,
+            Some(_) => Relay::Full,
+            None => Relay::Offline,
+        }
+    }
+
+    /// Hand the webhooks held for `peer` to its link, now attached.
+    pub(crate) fn flush_held(&mut self, peer: &str) {
+        let held = self.held.take(peer, now());
+        if let Some(conn) = self.online.get(peer) {
+            for w in held {
+                let _ = conn.tx.send(ToLink::Wake(w));
+            }
+        }
     }
 
     /// Whether `id` may make model calls: only while its key is pinned.

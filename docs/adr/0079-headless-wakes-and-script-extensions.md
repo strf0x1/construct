@@ -430,3 +430,45 @@ binary's `wakes` feature (in `full`, not `lean` or bare), registered in
 - **Scripts see them like any event.** File and log events pass the same
   `WakeFilter`s, so a wake script (#417) can threshold or correlate them.
 
+## Slice 5 as built (#420)
+
+Webhooks terminated at the hub and relayed to peers as wakes.
+
+- **Off unless asked for.** The hub opens an HTTP port only when `[hub]
+  webhooks_listen` names one. Routes are `[hub.webhooks.<name>]`, served at
+  `POST /hooks/<name>`, each naming its `peer`, that peer's `wake` trigger
+  (`kind = "webhook"`), its `auth` and the *name* of its `secret` (env, then
+  keyring). A secret that does not resolve stops the hub from starting.
+- **Decided before a peer is touched** (`construct-hub/src/webhook/`): route,
+  `POST`, the body read under `max_body` (default 64 KiB, at most 1 MiB) and
+  a deadline, the credential (`verify.rs`: Bearer, or HMAC-SHA256 of the
+  exact body in `x-hub-signature-256` as GitHub sends it, constant-time),
+  `application/json` or `text/plain`, then the route's `rate` per minute
+  (core's `budget::Meter`). Missing credential `401`, wrong `403`; neither
+  is relayed and the secret is never logged. Auth comes before the rate
+  check so unsigned requests cannot use up a sender's rate. hyper's HTTP/1
+  server parses requests (already in the tree as reqwest's client), with a
+  header deadline, no keep-alive and 32 connections at once.
+- **`Channel::Wake`, tag 4** (`construct-peer/src/wake.rs`), outside
+  `sprawlcommons-acp` like `llm`. One JSON object per envelope, hub to peer,
+  never answered: accepting is the hub's job, what the wake does is the
+  peer's. A peer ignores the channel until joined and drops a message it
+  cannot read without ending the link.
+- **The peer adds nothing new to trust.** `construct peer` feeds each
+  relayed webhook into core's `wake::RelaySource` (`kind = "webhook"`), a
+  bounded channel (64) that drops past capacity. Events are always untrusted
+  (`untrusted = false` is a config error), fenced like any wake, deduplicated
+  by the sender's delivery id (`X-GitHub-Delivery`, `Idempotency-Key`), and
+  subject to the trigger's cooldown, coalescing and wake scripts. Their model
+  calls go through the hub's budget (#418), so a flood of valid webhooks
+  cannot spend past it.
+- **Offline peers.** `offline = "reject"` (default) answers `503`;
+  `"queue"` holds the webhook in memory (`held.rs`, 32 per peer, until
+  `queue_ttl`) for a peer the registry knows and has not revoked, and hands
+  it to the link when the peer is next attached. Held webhooks die with the
+  hub, by design. `construct hub status` shows the webhook address and each
+  peer's held count.
+- **Not built:** the optional loopback listener for standalone `construct
+  watch`. A `webhook` trigger outside `construct peer` fails as an unknown
+  kind. `construct wake emit` on the box itself covers local scripts.
+

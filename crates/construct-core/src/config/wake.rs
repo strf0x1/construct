@@ -17,7 +17,8 @@ pub struct WakeTriggerConfig {
     /// lane lookup, and `Head.origin`).
     pub name: String,
     /// Producer kind: `"timer"`, `"command"`, `"cli"`, or an extension kind
-    /// (`"file"`, `"log"` from `construct-wakes`, #419).
+    /// (`"file"`, `"log"` from `construct-wakes`, #419; `"webhook"`, fed by
+    /// the hub over the peer link, #420).
     pub kind: String,
     /// Schedule interval for `timer` and `command` triggers (`"500ms"`, `"30s"`, `"5m"`, `"1h"`);
     /// how often `file` and `log` look at their paths (default `"1s"`).
@@ -229,6 +230,9 @@ pub fn validate(runtime: &WakeRuntimeConfig, triggers: &[WakeTriggerConfig]) -> 
                 ("log", 2..) => return Err(format!("wakes[{name}]: a log trigger tails one `path`")),
                 _ => {}
             }
+        }
+        if kind == "webhook" && t.untrusted == Some(false) {
+            return Err(format!("wakes[{name}]: webhook payloads are always untrusted; drop `untrusted = false`"));
         }
         if kind == "log" {
             if t.pattern.as_deref().map(str::trim).unwrap_or("").is_empty() {

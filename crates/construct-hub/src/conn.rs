@@ -118,7 +118,10 @@ pub(crate) async fn run(
 
 /// Attach to pinned peer `id`'s agent: `initialize`, then its session.
 fn attach(hub: &Hub, id: &str, cwd: Option<String>) {
-    let _ = lock(hub).drive(id, |r| Ok(r.attach(cwd)));
+    let mut s = lock(hub);
+    let _ = s.drive(id, |r| Ok(r.attach(cwd)));
+    // Webhooks that came while it was away (#420).
+    s.flush_held(id);
 }
 
 /// Keep the link alive, relay ACP both ways and carry out what a human
@@ -191,6 +194,12 @@ async fn follow<S: FrameStream>(
             order = rx.recv() => match order {
                 Some(ToLink::Acp(line)) => {
                     if link.send(&Envelope::new(Channel::Acp, line.into_bytes())).await.is_err() {
+                        return;
+                    }
+                }
+                Some(ToLink::Wake(w)) => {
+                    let Ok(env) = w.encode() else { continue };
+                    if link.send(&env).await.is_err() {
                         return;
                     }
                 }

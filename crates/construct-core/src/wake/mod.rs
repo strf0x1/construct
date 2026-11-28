@@ -11,6 +11,7 @@
 pub mod builtins;
 pub mod bus;
 pub mod fence;
+pub mod relay;
 pub mod socket;
 pub mod source;
 
@@ -23,6 +24,7 @@ use std::sync::{Arc, Mutex};
 pub use builtins::{CliSource, CommandSource, TimerSource};
 pub use bus::{WakeBatch, WakeBus};
 pub use fence::{delivered_payload, escape_wake_close, render, unconsumed};
+pub use relay::{Delivery, RelaySource};
 pub use source::{FilterDecision, MatchFilter, SourceCtx, WakeFilter, WakeSource, WakeSources};
 
 /// Whether a wake event's payload comes from a trusted operator/timer or from
