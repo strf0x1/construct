@@ -94,5 +94,7 @@ mod stream;
 mod tls;
 #[path = "turn.rs"]
 mod turn;
+#[path = "wake_files.rs"]
+mod wake_files;
 #[path = "wakes.rs"]
 mod wakes;

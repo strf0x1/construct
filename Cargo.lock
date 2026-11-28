@@ -956,6 +956,7 @@ dependencies = [
  "construct-tools-skills",
  "construct-tools-web",
  "construct-tui",
+ "construct-wakes",
  "reqwest",
  "serde_json",
  "tokio",
@@ -1177,6 +1178,19 @@ dependencies = [
  "tokio",
  "toml",
  "unicode-width 0.2.2",
+]
+
+[[package]]
+name = "construct-wakes"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "construct-core",
+ "globset",
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

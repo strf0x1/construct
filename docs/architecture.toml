@@ -23,7 +23,7 @@
 # naming another workspace crate is a crate edge.
 
 [crates.construct]
-may_use_crates = ["construct-core", "construct-deck", "construct-hub", "construct-peer", "construct-script", "construct-tools-history", "construct-tools-jobs", "construct-tools-memory", "construct-tools-peers", "construct-tools-skills", "construct-tools-web", "construct-tui"]
+may_use_crates = ["construct-core", "construct-deck", "construct-hub", "construct-peer", "construct-script", "construct-tools-history", "construct-tools-jobs", "construct-tools-memory", "construct-tools-peers", "construct-tools-skills", "construct-tools-web", "construct-tui", "construct-wakes"]
 
 [crates.construct.modules.cli]
 may_use = []
@@ -303,6 +303,33 @@ may_use_crates = ["construct-core"]
 used_only_by = { crates = ["construct"], reason = "an optional tool crate (#271): the binary's `history` feature registers it as a `ToolSource`; the engine never names it" }
 
 [crates.construct-tools-history.modules.lib]
+may_use = []
+
+[crates.construct-wakes]
+may_use_crates = ["construct-core"]
+used_only_by = { crates = ["construct"], reason = "the file and log wake sources (#419, ADR 0079): only the binary's `wakes` feature registers them, so the engine, lean and bare peers never link them" }
+
+# The two sources share paths (what may be watched), fold (bounded events)
+# and tail (following one file); neither source knows the other.
+[crates.construct-wakes.modules.file]
+may_use = ["fold", "paths", "trigger"]
+
+[crates.construct-wakes.modules.fold]
+may_use = []
+
+[crates.construct-wakes.modules.lib]
+may_use = []
+
+[crates.construct-wakes.modules.log]
+may_use = ["fold", "paths", "tail", "trigger"]
+
+[crates.construct-wakes.modules.paths]
+may_use = []
+
+[crates.construct-wakes.modules.tail]
+may_use = []
+
+[crates.construct-wakes.modules.trigger]
 may_use = []
 
 [crates.construct-script]
