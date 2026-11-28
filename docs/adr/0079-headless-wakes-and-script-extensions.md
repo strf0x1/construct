@@ -287,3 +287,42 @@ made along the way that later slices must keep:
   there. Reading it waits for the approval flow (#421).
 - Limits are crate constants for now; a `[script]` config section comes when
   a second role needs different limits.
+
+## Slice 3, part 1 as built (#418)
+
+Wake lanes at the hub. The TUI's lane switching, `peer status` lane
+summaries and the per-peer budget caps follow in later PRs.
+
+- **Learned from turn reports, loaded like any client.** The peer already
+  sends its turn notice for every live session to the attached client (and
+  all of them again after `initialize`). The hub treats a notice for a
+  session that is not its interactive one as a wake lane and `session/load`s
+  it, so the transcript and permission questions arrive the usual way.
+  Nothing new crosses `sprawlcommons-acp`, and no `Channel` was added.
+- **Reload when not loaded here, or on waking from idle.** The peer may evict
+  an idle wake session and rehydrate it under the same id, unattached. So a
+  lane is loaded again whenever a notice finds it not loaded on this
+  attachment, or going from idle to working. A load the peer refuses as
+  "already loaded on this connection" counts as loaded.
+- **Not persisted.** Lanes live in `Remote` (`construct-hub/src/remote/lanes.rs`)
+  and are never written to the registry. A reattach hears every live lane
+  again; a lane the peer has dropped stays as the hub last saw it until it
+  is pruned (16 per peer, quiet lanes first).
+- **Attention is computed, not signalled.** A lane wants a human when it has an
+  open question or reports `waiting`, or when its last turn ended in `error`
+  or `max_turn_requests` and nobody has opened it since (`construct hub
+  session --session` counts as opening it). There is no explicit escalation
+  call yet. Routine lanes stay out of `construct hub status`.
+- **The interactive session keeps its numbering.** Leaving out `session` in
+  `Session`, `Cancel` and `Answer` means the interactive session, as before.
+  The one exception is `Answer` without `session`: it counts in the peer-wide
+  list `PeerStatus.questions`, which puts the interactive session's
+  questions first and then each lane's, each naming its `session`. So the
+  TUI's popup answers a wake's question unchanged, and `construct hub
+  answer` numbering for the interactive session does not move.
+  `SessionView.questions` stays interactive-only, so the coordinator's
+  `peer` tool never mistakes a wake's question for its own prompt stopping.
+- **Lanes are labelled by session id only.** A turn notice carries no origin,
+  and wake deliveries are not ACP updates, so the hub cannot name the
+  trigger. Naming it needs an origin in the turn payload (a contract change)
+  or wake deliveries mapped to updates. That is left for later.

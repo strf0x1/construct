@@ -28,6 +28,16 @@ impl Questions {
         self.0.iter().map(|(_, p)| view::question(p)).collect()
     }
 
+    /// The list with each question naming the session that asks (#418).
+    pub(crate) fn list_for(&self, session: Option<&str>) -> Vec<Question> {
+        let session = session.map(str::to_string);
+        self.list().into_iter().map(|q| Question { session: session.clone(), ..q }).collect()
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.0.len()
+    }
+
     /// Answer question `n` (1-based; may be omitted when only one is open)
     /// with `option`, one of the ids the peer offered; with `expect`, the
     /// question there must still have that title. The line for the peer.

@@ -76,14 +76,14 @@ impl PeerHub for Socket {
             Act::Prompt { id, text } => Request::Prompt { id, text },
             Act::Model { id, model } => Request::Model { id, model },
             Act::Answer { id, question, title, option } => {
-                Request::Answer { id, option, question: Some(question), title: Some(title) }
+                Request::Answer { id, option, question: Some(question), title: Some(title), session: None }
             }
         };
         self.ask(&req).await.map(|_| ())
     }
 
     async fn session(&self, id: &str) -> Result<String, String> {
-        let r = self.ask(&Request::Session { id: id.to_string() }).await?;
+        let r = self.ask(&Request::Session { id: id.to_string(), session: None }).await?;
         Ok(r.session.map(|v| v.render()).unwrap_or_default())
     }
 }

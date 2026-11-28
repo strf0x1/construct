@@ -48,8 +48,13 @@ pub enum Request {
     /// Send `text` to pinned peer `id`'s session (#362); answered at once,
     /// while the turn runs. Sent when the peer attaches if it is away.
     Prompt { id: String, text: String },
-    /// Cancel the turn running on `id`.
-    Cancel { id: String },
+    /// Cancel the turn running on `id`, in `session` if given (a wake lane,
+    /// #418), else in its interactive session.
+    Cancel {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        session: Option<String>,
+    },
     /// Use `model` for `id`'s hub-proxied model calls in place of the one it
     /// sends; `None` clears the override (#390). Answered with the status.
     Model {
@@ -57,8 +62,13 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         model: Option<String>,
     },
-    /// `id`'s session as the hub holds it: turn, transcript, questions.
-    Session { id: String },
+    /// `id`'s session as the hub holds it: turn, transcript, questions, and
+    /// its wake lanes; with `session`, that wake lane instead (#418).
+    Session {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        session: Option<String>,
+    },
     /// Answer `id`'s open permission question `question` (1-based; may be
     /// left out when only one is open) with option `option`.
     Answer {
@@ -70,6 +80,10 @@ pub enum Request {
         /// question at that place is another one by now (#365).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         title: Option<String>,
+        /// The session asking (#418): `question` then counts within it.
+        /// Left out, it counts within the peer-wide list `status` shows.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        session: Option<String>,
     },
 }
 

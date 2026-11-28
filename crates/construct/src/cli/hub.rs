@@ -6,6 +6,7 @@
 
 mod invite;
 mod model;
+mod session;
 pub(super) mod tool;
 pub(super) mod tui;
 
@@ -18,7 +19,6 @@ use construct_hub::invite::parse_span;
 use construct_hub::registry::State;
 use construct_hub::server::{DEFAULT_LISTEN, DEFAULT_PORT};
 use construct_hub::tailnet;
-use construct_hub::view::SessionView;
 use construct_hub::{Files, Options, Status, offline};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -81,7 +81,12 @@ enum HubCmd {
         wait: bool,
     },
     /// Cancel the turn running on a peer.
-    Cancel { id: String },
+    Cancel {
+        id: String,
+        /// A wake lane's session id (`construct hub sessions` lists them).
+        #[arg(long)]
+        session: Option<String>,
+    },
     /// Switch the model a peer with `llm = "hub"` uses: its next model call
     /// goes to this selector, resolved in this host's config. `--clear` goes
     /// back to the model the peer asks for; with neither, show it.
@@ -97,6 +102,17 @@ enum HubCmd {
     /// Show a peer's session: its turn, transcript and open questions.
     Session {
         id: String,
+        /// Show this wake lane instead of the interactive session.
+        #[arg(long)]
+        session: Option<String>,
+        /// Print JSON instead of lines.
+        #[arg(long)]
+        json: bool,
+    },
+    /// List a peer's sessions: the interactive one and the wake lanes it
+    /// started on its own, with the ones that need a human marked.
+    Sessions {
+        id: String,
         /// Print JSON instead of lines.
         #[arg(long)]
         json: bool,
@@ -109,6 +125,9 @@ enum HubCmd {
         /// Which open question (1-based), when more than one is open.
         #[arg(long)]
         question: Option<usize>,
+        /// The wake lane asking; `--question` then counts within it.
+        #[arg(long)]
+        session: Option<String>,
     },
     /// Let peers the hub does not expect wait for approval for a while.
     Pair {
@@ -188,35 +207,13 @@ pub(super) async fn run(cfg: Config, paths: &Paths, args: HubArgs) -> Result<()>
             }
             println!("hub: {id} revoked");
         }
-        HubCmd::Prompt { id, text, wait } => {
-            let view = session(&files, Request::Prompt { id: id.clone(), text: text.join(" ") }).await?;
-            if !wait {
-                println!("hub: sent to {id}; `construct hub session {id}` follows it");
-                return Ok(());
-            }
-            let mut view = view;
-            while view.prompt.is_some() && view.error.is_none() {
-                tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-                view = session(&files, Request::Session { id: id.clone() }).await?;
-            }
-            print!("{}", view.render());
-        }
-        HubCmd::Cancel { id } => {
-            session(&files, Request::Cancel { id: id.clone() }).await?;
-            println!("hub: cancel sent to {id}");
-        }
+        HubCmd::Prompt { id, text, wait } => session::prompt(&files, id, text.join(" "), wait).await?,
+        HubCmd::Cancel { id, session: lane } => session::cancel(&files, id, lane).await?,
         HubCmd::Model { id, model, clear } => model::run(&files, &cfg, &id, model, clear).await?,
-        HubCmd::Session { id, json } => {
-            let view = session(&files, Request::Session { id }).await?;
-            if json {
-                println!("{}", serde_json::to_string_pretty(&view)?);
-            } else {
-                print!("{}", view.render());
-            }
-        }
-        HubCmd::Answer { id, option, question } => {
-            session(&files, Request::Answer { id: id.clone(), option: option.clone(), question, title: None }).await?;
-            println!("hub: answered {id} with {option}");
+        HubCmd::Session { id, session: lane, json } => session::show(&files, id, lane, json).await?,
+        HubCmd::Sessions { id, json } => session::list(&files, id, json).await?,
+        HubCmd::Answer { id, option, question, session: lane } => {
+            session::answer(&files, id, option, question, lane).await?;
         }
         HubCmd::Pair { span, close } => {
             let secs = if close { 0 } else { span };
@@ -241,16 +238,6 @@ pub(super) async fn status(files: &Files) -> Result<Status> {
             None => bail!("hub: {}", resp.error.unwrap_or_else(|| "no status in the reply".into())),
         },
         None => Status::offline(files),
-    }
-}
-
-/// A session request to the running hub; sessions need one.
-async fn session(files: &Files, req: Request) -> Result<SessionView> {
-    let resp = ask(files, &req).await?;
-    expect_ok(resp.clone())?;
-    match resp.and_then(|r| r.session) {
-        Some(v) => Ok(*v),
-        None => bail!("hub: no session in the reply"),
     }
 }
 

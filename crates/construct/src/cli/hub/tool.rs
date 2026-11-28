@@ -82,10 +82,10 @@ impl Hub for Socket {
     }
 
     async fn session(&self, peer: &str) -> Result<Session, String> {
-        self.view(&Request::Session { id: peer.to_string() }).await.map(session)
+        self.view(&Request::Session { id: peer.to_string(), session: None }).await.map(session)
     }
 
     async fn cancel(&self, peer: &str) -> Result<(), String> {
-        self.ask(&Request::Cancel { id: peer.to_string() }).await.map(|_| ())
+        self.ask(&Request::Cancel { id: peer.to_string(), session: None }).await.map(|_| ())
     }
 }

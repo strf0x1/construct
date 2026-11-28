@@ -12,10 +12,14 @@
 //! before the `initialize` response is read: it belongs to an attachment that
 //! ended. No custom resume protocol and no journal cursor (ADR 0071).
 
+mod lanes;
+mod select;
+
 use crate::questions::Questions;
 use crate::registry::{Peer, Prompt};
 use crate::view::{self, Answered, SessionView};
 use construct_core::acp::{map, rpc};
+use lanes::Lanes;
 use rpc::Incoming;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -54,6 +58,8 @@ pub(crate) struct Remote {
     updates: VecDeque<Value>,
     /// Open permission questions, waiting for a human.
     questions: Questions,
+    /// Sessions the peer started on its own (#418).
+    lanes: Lanes,
 }
 
 impl Remote {
@@ -73,6 +79,7 @@ impl Remote {
             answered: None,
             updates: VecDeque::new(),
             questions: Questions::default(),
+            lanes: Lanes::default(),
         }
     }
 
@@ -100,6 +107,7 @@ impl Remote {
         self.phase = Phase::Detached;
         self.sent = None;
         self.questions.clear();
+        self.lanes.detach();
     }
 
     /// One line from the peer; returns the lines to send back.
@@ -124,9 +132,10 @@ impl Remote {
         match msg {
             Incoming::Response { id, result } => self.response(id.as_u64(), result, &mut out),
             Incoming::Request { id, method, params } => {
-                if method == "session/request_permission" && self.ours(&params) {
+                let ask = method == "session/request_permission";
+                if ask && self.ours(&params) {
                     self.questions.push(id, params);
-                } else {
+                } else if !(ask && self.lanes.ask(&id, &params)) {
                     out.push(rpc::err(&id, rpc::METHOD_NOT_FOUND, &format!("the hub does not answer {method}")));
                 }
             }
@@ -135,7 +144,10 @@ impl Remote {
                 map::TURN_METHOD | map::LEGACY_TURN_METHOD => self.turned(params),
                 _ => {}
             },
-            Incoming::Notification { .. } => {}
+            Incoming::Notification { method, params } => {
+                let (cwd, next) = (self.cwd.clone(), &mut self.next_id);
+                out.extend(self.lanes.notify(&method, params, cwd.as_deref(), || bump(next)));
+            }
         }
         out
     }
@@ -152,44 +164,9 @@ impl Remote {
         Ok(out)
     }
 
-    /// Cancel the running turn on the peer. A prompt waiting on its first
-    /// session cannot have reached the peer yet, so it is dropped here and
-    /// answered as cancelled (#366).
-    pub(crate) fn cancel(&mut self) -> Result<Vec<String>, String> {
-        if matches!(self.phase, Phase::Opening { load: false, .. })
-            && let Some(p) = self.prompt.take()
-        {
-            let stop = "cancelled".to_string();
-            self.answered = Some(Answered { key: p.key, stop: stop.clone(), turn: self.turn, reply: String::new() });
-            self.last = Some(stop);
-            return Ok(vec![]);
-        }
-        match (&self.phase, &self.session) {
-            (Phase::Ready, Some(sid)) => Ok(vec![rpc::notification("session/cancel", json!({ "sessionId": sid }))]),
-            (Phase::Ready, None) => Err("no session yet".into()),
-            _ => Err("the peer is not attached; its turn keeps running".into()),
-        }
-    }
-
-    /// Answer open question `n` (1-based; may be omitted when only one is
-    /// open) with `option`; see `Questions::answer`.
-    pub(crate) fn answer(
-        &mut self,
-        option: &str,
-        n: Option<usize>,
-        expect: Option<&str>,
-    ) -> Result<Vec<String>, String> {
-        self.questions.answer(option, n, expect).map(|line| vec![line])
-    }
-
     /// A prompt is in flight, or the peer's last turn report says it runs.
     pub(crate) fn working(&self) -> bool {
         self.prompt.is_some() || self.state.as_ref().is_some_and(|s| s["state"] != "idle")
-    }
-
-    /// The open permission questions, oldest first.
-    pub(crate) fn questions(&self) -> Vec<view::Question> {
-        self.questions.list()
     }
 
     pub(crate) fn view(&self, peer: &str) -> SessionView {
@@ -208,13 +185,14 @@ impl Remote {
                 _ => None,
             },
             transcript: view::transcript(self.updates.iter()),
-            questions: self.questions(),
+            questions: self.questions.list(),
+            wake: false,
+            lanes: self.lanes.list(),
         }
     }
 
     fn id(&mut self) -> u64 {
-        self.next_id += 1;
-        self.next_id
+        bump(&mut self.next_id)
     }
 
     fn ours(&self, params: &Value) -> bool {
@@ -239,6 +217,9 @@ impl Remote {
     }
 
     fn response(&mut self, id: Option<u64>, result: Result<Value, rpc::RpcError>, out: &mut Vec<String>) {
+        if self.lanes.loaded(id, &result) {
+            return;
+        }
         if let Phase::Opening { id: want, load } = self.phase
             && id == Some(want)
         {
@@ -318,6 +299,11 @@ impl Remote {
     }
 }
 
+fn bump(next: &mut u64) -> u64 {
+    *next += 1;
+    *next
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -385,15 +371,15 @@ mod tests {
         );
         assert_eq!(r.view("old-pc").turn.unwrap()["state"], "waiting");
         assert_eq!(r.view("old-pc").transcript, "> go", "the resent prompt is shown");
-        assert!(r.answer("always", None, None).is_err(), "only offered options");
-        assert!(r.answer("once", Some(1), Some("another question")).is_err(), "the title must still match");
-        let answer = parse(&r.answer("once", Some(1), Some("permission")).unwrap().remove(0));
+        assert!(r.answer("always", None, None, None).is_err(), "only offered options");
+        assert!(r.answer("once", Some(1), Some("another question"), None).is_err(), "the title must still match");
+        let answer = parse(&r.answer("once", Some(1), Some("permission"), None).unwrap().remove(0));
         assert_eq!((answer["id"].as_u64(), answer["result"]["outcome"]["optionId"].as_str()), (Some(9), Some("once")));
         // A drop retires question ids; the next attach starts with initialize.
         r.receive(&ask);
         r.detach();
         assert!(r.view("old-pc").questions.is_empty());
-        assert!(r.cancel().is_err());
+        assert!(r.cancel(None).is_err());
         assert_eq!(parse(&r.attach(Some("/w".into()))[0])["method"], "initialize");
     }
 
@@ -403,10 +389,41 @@ mod tests {
         let init = r.attach(Some("/w".into())).remove(0);
         r.receive(&reply(&init, json!({})));
         let new = r.prompt("hi".into(), "k1".into()).unwrap().remove(0);
-        assert!(r.cancel().unwrap().is_empty());
+        assert!(r.cancel(None).unwrap().is_empty());
         assert!(r.receive(&reply(&new, json!({ "sessionId": "s1" }))).is_empty(), "no prompt follows the session");
         let v = r.view("old-pc");
         assert_eq!((v.key, v.answered.map(|a| (a.key, a.stop))), (None, Some(("k1".into(), "cancelled".into()))));
+    }
+
+    #[test]
+    fn a_wake_session_becomes_a_lane_beside_the_interactive_one() {
+        let mut r = Remote::new(None, 0);
+        let init = r.attach(Some("/w".into())).remove(0);
+        r.receive(&reply(&init, json!({})));
+        // The peer reports a session nobody asked for: the hub loads it.
+        let working = json!({ "sessionId": "w1", "turn": 1, "state": "working" });
+        let load = r.receive(&rpc::notification(map::TURN_METHOD, working)).remove(0);
+        assert_eq!(parse(&load)["method"], "session/load");
+        assert!(r.receive(&reply(&load, json!({}))).is_empty());
+        let opts = json!([{ "optionId": "once" }]);
+        let params = json!({ "sessionId": "w1", "toolCall": { "title": "read /etc/x" }, "options": opts });
+        assert!(r.receive(&rpc::request(9, "session/request_permission", params)).is_empty());
+        r.receive(&rpc::notification(map::TURN_METHOD, json!({ "sessionId": "w1", "turn": 1, "state": "waiting" })));
+        // A prompt to the interactive session is not held up by it.
+        let new = r.prompt("hi".into(), "k1".into()).unwrap().remove(0);
+        assert_eq!(parse(&new)["method"], "session/new");
+        let prompt = r.receive(&reply(&new, json!({ "sessionId": "s1" }))).remove(0);
+        assert_eq!(parse(&prompt)["params"]["sessionId"], "s1");
+        let v = r.view("pc");
+        assert_eq!(v.lanes[0].attention.as_deref(), Some("permission"));
+        assert!(v.questions.is_empty(), "the interactive view keeps to its own questions");
+        assert_eq!(r.questions()[0].session.as_deref(), Some("w1"));
+        let lane = r.inspect("pc", Some("w1")).unwrap();
+        assert!(lane.wake && lane.questions.len() == 1, "{lane:?}");
+        let a = parse(&r.answer("once", Some(1), Some("read /etc/x"), None).unwrap().remove(0));
+        assert_eq!(a["id"], 9, "the peer-wide list reaches the lane's question");
+        assert!(r.inspect("pc", Some("nope")).is_err());
+        assert_eq!(parse(&r.cancel(Some("w1")).unwrap()[0])["params"]["sessionId"], "w1");
     }
 
     #[test]
