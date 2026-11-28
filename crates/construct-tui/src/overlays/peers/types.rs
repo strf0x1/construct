@@ -31,6 +31,19 @@ pub struct Question {
     pub options: Vec<(String, String)>,
 }
 
+/// A session a peer started on its own (a wake lane, #418).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lane {
+    pub session: String,
+    /// `working`, `waiting` or `idle`.
+    pub state: String,
+    pub turn: u64,
+    /// How its last turn ended.
+    pub stop: Option<String>,
+    /// Why a human should look: `permission` or `error`.
+    pub attention: Option<String>,
+}
+
 /// One peer as the hub reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PeerRow {
@@ -50,6 +63,15 @@ pub struct PeerRow {
     pub questions: Vec<Question>,
     /// The model its calls use, and whether the hub set it (#390).
     pub model: Option<(String, bool)>,
+    /// Its wake lanes, most recent first (#418).
+    pub lanes: Vec<Lane>,
+}
+
+impl PeerRow {
+    /// Lanes waiting for a human.
+    pub(super) fn attention(&self) -> usize {
+        self.lanes.iter().filter(|l| l.attention.is_some()).count()
+    }
 }
 
 /// What a human did about a peer.
@@ -83,16 +105,21 @@ pub trait PeerHub: Send + Sync {
     /// Every peer; `Ok(None)` when no hub runs for this home.
     async fn peers(&self) -> Result<Option<Vec<PeerRow>>, String>;
     async fn act(&self, act: Act) -> Result<(), String>;
-    /// One peer's session as text (transcript, turn, questions).
-    async fn session(&self, id: &str) -> Result<String, String>;
+    /// One peer's session as text (transcript, turn, questions): its
+    /// interactive session, or the wake lane `lane` names.
+    async fn session(&self, id: &str, lane: Option<&str>) -> Result<String, String>;
 }
+
+/// The peer the attach view shows, and its lane (`None`: interactive).
+pub(crate) type Watched = Option<(String, Option<String>)>;
 
 /// What the poller tells the UI.
 pub(crate) enum Msg {
     Peers(Option<Vec<PeerRow>>),
     /// An act finished: what to say about it, or why it failed.
     Done(Result<String, String>),
-    Session(String, Result<String, String>),
+    /// `(peer, lane)` and its session's text.
+    Session(String, Option<String>, Result<String, String>),
 }
 
 /// Peer text cannot emit terminal commands or hide content with carriage returns.
@@ -120,6 +147,7 @@ pub(super) fn test_row(id: &str, standing: Standing) -> PeerRow {
         expires: None,
         questions: vec![],
         model: None,
+        lanes: vec![],
     }
 }
 

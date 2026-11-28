@@ -9,7 +9,7 @@ use construct_hub::Files;
 use construct_hub::control::{self, Request, Response};
 use construct_hub::registry::State;
 use construct_hub::status::PeerStatus;
-use construct_tui::{Act, PeerHub, PeerRow, Question, Standing};
+use construct_tui::{Act, Lane, PeerHub, PeerRow, Question, Standing};
 use std::path::PathBuf;
 
 pub(in crate::cli) struct Socket {
@@ -35,6 +35,11 @@ fn row(p: PeerStatus) -> PeerRow {
     let model = p.model().map(|(m, set)| (m.to_string(), set));
     PeerRow {
         model,
+        lanes: p
+            .lanes
+            .into_iter()
+            .map(|l| Lane { session: l.session, state: l.state, turn: l.turn, stop: l.stop, attention: l.attention })
+            .collect(),
         standing: match p.peer.state {
             State::Expected => Standing::Expected,
             State::Pending => Standing::Pending,
@@ -82,8 +87,8 @@ impl PeerHub for Socket {
         self.ask(&req).await.map(|_| ())
     }
 
-    async fn session(&self, id: &str) -> Result<String, String> {
-        let r = self.ask(&Request::Session { id: id.to_string(), session: None }).await?;
+    async fn session(&self, id: &str, lane: Option<&str>) -> Result<String, String> {
+        let r = self.ask(&Request::Session { id: id.to_string(), session: lane.map(str::to_string) }).await?;
         Ok(r.session.map(|v| v.render()).unwrap_or_default())
     }
 }

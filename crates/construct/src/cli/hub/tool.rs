@@ -8,7 +8,7 @@
 use construct_hub::Files;
 use construct_hub::control::{self, Request, Response};
 use construct_hub::view::SessionView;
-use construct_tools_peers::{Answered, Hub, PeerRow, Session};
+use construct_tools_peers::{Answered, Hub, Lane, PeerRow, Session};
 use std::path::PathBuf;
 
 pub(in crate::cli) struct Socket {
@@ -48,6 +48,11 @@ fn session(v: SessionView) -> Session {
         answered: v.answered.map(|a| Answered { key: a.key, stop: a.stop, turn: a.turn, reply: a.reply }),
         questions: v.questions.into_iter().map(|q| q.title).collect(),
         transcript: v.transcript,
+        lanes: v
+            .lanes
+            .into_iter()
+            .map(|l| Lane { session: l.session, state: l.state, turn: l.turn, stop: l.stop, attention: l.attention })
+            .collect(),
         error: v.error,
     }
 }
@@ -72,6 +77,8 @@ impl Hub for Socket {
                 online: p.online,
                 working: p.working,
                 questions: p.questions.len(),
+                lanes: p.lanes.len(),
+                attention: p.lanes.iter().filter(|l| l.attention.is_some()).count(),
             })
             .collect())
     }

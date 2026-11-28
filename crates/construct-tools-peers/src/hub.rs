@@ -14,6 +14,24 @@ pub struct PeerRow {
     pub working: bool,
     /// Permission questions waiting for a human at the hub.
     pub questions: usize,
+    /// Sessions the peer started on its own (wake lanes, #418).
+    pub lanes: usize,
+    /// Of those, the ones waiting for a human (a question, or an error).
+    pub attention: usize,
+}
+
+/// A session the peer started on its own (a wake lane, #418). Every field
+/// but the numbers came from the peer, so it reaches the model fenced.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Lane {
+    pub session: String,
+    /// `working`, `waiting` or `idle`.
+    pub state: String,
+    pub turn: u64,
+    /// How its last turn ended.
+    pub stop: Option<String>,
+    /// Why a human should look: `permission` or `error`.
+    pub attention: Option<String>,
 }
 
 /// A prompt the peer answered.
@@ -40,6 +58,8 @@ pub struct Session {
     /// Titles of the permission questions waiting for a human.
     pub questions: Vec<String>,
     pub transcript: String,
+    /// The peer's wake lanes, most recent first.
+    pub lanes: Vec<Lane>,
     /// Why the session could not be opened.
     pub error: Option<String>,
 }

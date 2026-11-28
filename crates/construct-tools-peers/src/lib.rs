@@ -21,7 +21,7 @@ mod tool;
 mod watch;
 
 pub use fence::fence;
-pub use hub::{Answered, Hub, PeerRow, Session};
+pub use hub::{Answered, Hub, Lane, PeerRow, Session};
 pub use tool::PeerTool;
 
 use construct_core::config::ToolsConfig;

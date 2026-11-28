@@ -1,0 +1,53 @@
+# Two wake lanes before the TUI starts: one failed, one waiting for permission.
+wait "ask construct" 5000
+wait "old-pc online" 8000
+wait "ended in error" 4000
+wait "about its own machine" 4000
+# keys are ignored for 450 ms after the popup appears; put the question aside
+sleep 600
+key esc
+gone "about its own machine" 3000
+snap --style tile
+expect-style "!2" fg=#f7768e bold
+image {evidence}/tile.png
+# Watch the peer: the interactive session first, then tab through its lanes.
+# `/peer old-pc` brings the question back; put it aside again.
+type /peer old-pc
+key enter
+wait "interactive · online (1/3)" 4000
+wait "tab next session" 2000
+wait "about its own machine" 4000
+sleep 600
+key esc
+gone "about its own machine" 3000
+key tab
+wait "waiting ! (2/3)" 4000
+wait "log.txt" 4000
+snap --style alert-lane
+image {evidence}/alert-lane.png
+key tab
+wait "(3/3)" 4000
+wait ", wake lane " 4000
+snap --style nightly-lane
+expect-style "!" fg=#f7768e bold
+image {evidence}/nightly-lane.png
+key shift-tab
+wait "(2/3)" 4000
+key esc
+gone "tab next session" 2000
+# List the lanes, then answer the waiting one from the popup it brings back.
+type /peer old-pc --lane
+key enter
+wait "old-pc's wake lanes:" 3000
+type /peer old-pc
+key enter
+wait "about its own machine" 4000
+sleep 600
+type y
+gone "about its own machine" 3000
+# the notice lands in the transcript, under the attach view
+key esc
+gone "tab next session" 2000
+wait "answered" 4000
+snap --style after
+image {evidence}/after.png

@@ -326,3 +326,32 @@ summaries and the per-peer budget caps follow in later PRs.
   and wake deliveries are not ACP updates, so the hub cannot name the
   trigger. Naming it needs an origin in the turn payload (a contract change)
   or wake deliveries mapped to updates. That is left for later.
+
+## Slice 3, part 2 as built (#418)
+
+Wake lanes in the TUI and in the coordinator's `peer` tool. The per-peer
+budget caps follow in part 3.
+
+- **Tab steps sessions in the attach view.** `/peer <name>` still opens the
+  interactive session; when the peer has lanes, tab and shift-tab step
+  through the interactive session and then each lane in the hub's order
+  (most recent first), and the title says which one is on screen and where
+  it sits (`interactive · online (1/3)`, `wake lane <id> · waiting ! (2/3)`).
+  Without lanes, tab stays the composer's. `/peer <name> --lane` lists the
+  lanes, and `--lane <part of an id>` opens one. A prompt typed while
+  watching a lane still goes to the interactive session.
+- **Opening a lane is the TUI asking for it.** The attach view polls
+  `Session` with the lane's id, so watching a failed lane clears its error
+  flag at the hub, the same as `construct hub session --session`.
+- **Attention in the tile, failures in the transcript.** The tile adds a red
+  `!N` for lanes that need a human. A lane whose turn failed is also said
+  once in the transcript, with the command that opens it, and again only if
+  it fails again after clearing. A lane asking a question is not said: the
+  popup already shows it (and answers it, part 1). Routine lanes add nothing.
+- **`peer status` reports lanes, fenced, and never opens them.** `list`
+  counts lanes and those waiting for the user; `status` lists each lane's id,
+  state, turn, how it ended and why it needs the user, inside the peer's
+  untrusted fence, since every word but the numbers came from the peer. The
+  tool reads the interactive session's view, so a status call never clears
+  a lane's error flag: only a human opening it does (ADR 0075).
+
