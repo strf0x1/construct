@@ -21,7 +21,7 @@ expression: "screen(&env, &d)"
   │ /memory                show what construct remembers                       │
   │ /learn                 run the learning pass now                           │
   │ /status                session id, journal and totals                      │
-  │ /peer [name] [prompt]  list peers, watch one, or send it a prompt          │
+  │ /peer [name] [prompt]  list peers, watch one or its lanes, or prompt it    │
   │ /copy [error|status]   last reply (or last tool error, or status) to the   │
   │                        clipboard                                           │
   │ /help                  this list (also /?)                                 │
