@@ -126,6 +126,22 @@ impl Client {
         tx: Option<&mpsc::UnboundedSender<Delta>>,
         notes: &mut dyn notes::Notes,
     ) -> Result<Completion> {
+        // Counted once, before any retry: a refused call never goes upstream.
+        let ticket = crate::budget::admit_local()
+            .map_err(|s| anyhow::anyhow!("{}model budget: {s} ([budget] in config.toml)", self.prefix))?;
+        let done = self.stream_inner(body, tx, notes).await;
+        let used = done.as_ref().map(|c| (c.usage.prompt_tokens + c.usage.completion_tokens, c.usage.cost));
+        let (tokens, usd) = used.unwrap_or((0, None));
+        ticket.settle(tokens, usd);
+        done
+    }
+
+    async fn stream_inner(
+        &self,
+        body: Vec<u8>,
+        tx: Option<&mpsc::UnboundedSender<Delta>>,
+        notes: &mut dyn notes::Notes,
+    ) -> Result<Completion> {
         let mut attempt = 0u32;
         let (resp, first_deadline) = loop {
             // Nothing a stalled server does may hang the turn: the response
@@ -186,8 +202,7 @@ impl Client {
             })?;
             let denial = deck::Denial::parse(status.as_u16(), approval.as_deref(), &text);
             let retryable = denial.as_ref().is_some_and(deck::Denial::retryable)
-                || (denial.is_none()
-                    && ((status.as_u16() == 429 && !insufficient_quota(&text)) || status.is_server_error()));
+                || (denial.is_none() && ((status.as_u16() == 429 && !spent(&text)) || status.is_server_error()));
             if retryable && attempt < 4 {
                 attempt += 1;
                 notes.record(notes::RETRY, &format!("status {status}"));
@@ -247,12 +262,15 @@ impl Client {
     }
 }
 
-/// Billing exhaustion cannot recover after a rate-limit backoff. Match the
-/// structured error fields only; prose and unknown bodies keep normal retries.
-fn insufficient_quota(body: &str) -> bool {
+/// Billing exhaustion, or a hub's budget for this peer spent (#418), cannot
+/// recover after a rate-limit backoff. Match the structured error fields
+/// only; prose and unknown bodies keep normal retries.
+fn spent(body: &str) -> bool {
     serde_json::from_str::<Value>(body).ok().is_some_and(|v| {
-        ["/error/code", "/error/type"]
-            .iter()
-            .any(|p| v.pointer(p).and_then(Value::as_str) == Some("insufficient_quota"))
+        ["/error/code", "/error/type"].iter().any(|p| {
+            v.pointer(p)
+                .and_then(Value::as_str)
+                .is_some_and(|c| c == "insufficient_quota" || c == crate::budget::SPENT_CODE)
+        })
     })
 }

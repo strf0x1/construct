@@ -313,3 +313,46 @@ fn a_model_is_set_with_no_hub_running_and_a_running_hub_reports_it() {
     let _ = command(&env, &["hub", "stop"]).output();
     let _ = hub.wait();
 }
+
+#[test]
+fn a_peer_past_its_budget_is_refused_at_the_hub_once_with_nothing_sent_upstream() {
+    let env = Env::new(
+        "pllm-budget",
+        json!({ "steps": [
+            { "call": "shell", "args": { "command": "echo one > out.txt" } },
+            { "text": "never sent" }
+        ] }),
+    );
+    // The default would let it through; the peer's own table allows one call.
+    env.config(&format!("{QUIET}[hub.budget]\nrequests = 100\n[hub.budgets.old-pc]\nwindow = \"1h\"\nrequests = 1\n"));
+    let mut hub = hub(&env);
+    let (mut peer, _log) = peer(&env, &format!("llm = \"hub\"\n{QUIET}"), None);
+    let peer_home = env.dir.join("peer-home");
+    ok(&env, &["hub", "prompt", "old-pc", "write", "the", "file"]);
+    wait_session(&env, "the turn to stop", |v| v["last"].is_string() && v["prompt"].is_null());
+
+    // The first call went upstream and its tool ran; the second never left the hub.
+    assert_eq!(env.requests().len(), 1, "{:#?}", env.requests());
+    assert_eq!(std::fs::read_to_string(env.work.join("out.txt")).unwrap().trim(), "one");
+    // The peer read the refusal as final, not as a rate limit to retry.
+    let rows = env.journal_of(&peer_home);
+    let errors: Vec<&str> =
+        rows.iter().filter(|r| r.ty == "error").filter_map(|r| r.payload["message"].as_str()).collect();
+    assert_eq!(errors.len(), 1, "{rows:#?}");
+    assert!(errors[0].contains("429") && errors[0].contains("1 requests per 1h spent"), "{errors:?}");
+    assert!(errors[0].contains("[hub.budget]"), "{errors:?}");
+    assert!(!rows.iter().any(|r| r.ty == "note" && r.payload.to_string().contains("retry")), "no retry: {rows:#?}");
+
+    let old_pc = |s: &Value| s["peers"].as_array().and_then(|p| p.iter().find(|p| p["id"] == "old-pc")).cloned();
+    let status = wait_status(&env, "the refusal counted", |s| old_pc(s).is_some_and(|r| r["budget"]["refused"] == 1));
+    let row = old_pc(&status).unwrap();
+    assert_eq!(row["budget"]["requests"], json!([1, 1]), "{row:#}");
+    assert_eq!(row["llm"]["requests"], 1, "a refused call is not a call: {row:#}");
+    let printed = ok(&env, &["hub", "status"]);
+    assert!(printed.contains("budget 1/1 requests per 1h, 1 refused"), "{printed}");
+
+    let _ = peer.kill();
+    let _ = peer.wait();
+    let _ = command(&env, &["hub", "stop"]).output();
+    let _ = hub.wait();
+}

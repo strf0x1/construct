@@ -15,9 +15,11 @@
 //! stamping a drop-and-run peer binary (`construct build`, `build.rs`) is ADR 0073;
 //! what a TUI shows and answers through the control socket is ADR 0074;
 //! what the coordinator's `peer` tool may do through it is ADR 0075;
-//! switching a running peer's model from the hub is ADR 0078.
+//! switching a running peer's model from the hub is ADR 0078;
+//! capping each peer's proxied model calls (`budget.rs`) is ADR 0079 (#418).
 
 pub mod admit;
+pub mod budget;
 pub mod build;
 mod conn;
 pub mod control;

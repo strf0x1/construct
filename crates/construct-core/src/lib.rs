@@ -6,6 +6,7 @@
 
 pub mod acp;
 pub mod agent;
+pub mod budget;
 pub mod clock;
 pub mod compact;
 pub mod config;

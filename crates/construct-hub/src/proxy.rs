@@ -12,9 +12,12 @@
 //! upstream but still ends normally, so what it used is counted: the engine
 //! hangs up as soon as it reads `[DONE]`, often before the upstream body has
 //! quite ended. A model override set at the hub (#390, `model.rs`) replaces
-//! the peer's selector here, before anything is resolved.
+//! the peer's selector here, before anything is resolved. A call past the
+//! peer's budget (#418, `budget.rs`) is answered 429 `budget_exceeded`
+//! before anything goes upstream; the code tells the peer not to retry it.
 
 use crate::model;
+use construct_core::budget::{SPENT_CODE, Spent};
 use construct_core::config::Config;
 use construct_core::llm::{Provider, Usage};
 use construct_peer::llm::{Frame, Msg};
@@ -97,9 +100,18 @@ impl Calls {
 
     /// A request from the peer: refused when `allowed` is false (the peer is
     /// not pinned), the body is not JSON, it cannot fit the window of the
-    /// `model` the hub set for this peer, or too many are in flight; else
-    /// started. Returns the selector the peer asked for, when it named one.
-    pub(crate) fn request(&mut self, id: u64, body: Vec<u8>, allowed: bool, model: Option<&str>) -> Option<String> {
+    /// `model` the hub set for this peer, too many are in flight, or `admit`
+    /// (the peer's budget, asked last so only a call that would start counts)
+    /// says no; else started. Returns the selector the peer asked for, when
+    /// it named one.
+    pub(crate) fn request(
+        &mut self,
+        id: u64,
+        body: Vec<u8>,
+        allowed: bool,
+        model: Option<&str>,
+        admit: impl FnOnce() -> Result<(), Spent>,
+    ) -> Option<String> {
         while self.tasks.try_join_next().is_some() {}
         if !allowed {
             refuse(&self.tx, id, 403, None, "hub: this peer is not pinned; no model calls".into());
@@ -120,6 +132,11 @@ impl Calls {
         if self.live.len() >= MAX_INFLIGHT {
             let why = format!("hub: {MAX_INFLIGHT} model calls already in flight for this peer");
             refuse(&self.tx, id, 429, Some(1), why);
+            return asked;
+        }
+        if let Err(spent) = admit() {
+            let why = format!("hub: this peer's model budget: {spent} ([hub.budget] in the host's config)");
+            refuse_with(&self.tx, id, 429, Some(spent.reset_in), why, Some(SPENT_CODE));
             return asked;
         }
         let (up, tx) = (self.up.clone(), self.tx.clone());
@@ -156,6 +173,18 @@ impl Calls {
 fn refuse(tx: &mpsc::UnboundedSender<Out>, id: u64, status: u16, retry_after: Option<u64>, message: String) {
     // A window refusal carries the code providers use for one (`model.rs`).
     let code = message.contains("maximum context length").then_some("context_length_exceeded");
+    refuse_with(tx, id, status, retry_after, message, code);
+}
+
+/// As `refuse`, with the structured error `code` given.
+fn refuse_with(
+    tx: &mpsc::UnboundedSender<Out>,
+    id: u64,
+    status: u16,
+    retry_after: Option<u64>,
+    message: String,
+    code: Option<&str>,
+) {
     let body = serde_json::json!({ "error": { "message": message, "type": "hub_proxy", "code": code } }).to_string();
     let frames = [Frame::bare(Msg::Head { id, status, retry_after }), Frame::new(Msg::Data { id }, body.into_bytes())];
     for frame in frames {
@@ -287,6 +316,10 @@ mod tests {
         assert_eq!((total.requests, total.prompt_tokens, total.cost), (2, 12, Some(0.5)));
     }
 
+    fn ok() -> Result<(), Spent> {
+        Ok(())
+    }
+
     fn calls() -> Calls {
         Calls::new(Arc::new(Upstream::new(Config::default()).unwrap()))
     }
@@ -309,7 +342,7 @@ mod tests {
     #[tokio::test]
     async fn a_peer_that_is_not_pinned_gets_403_and_nothing_goes_upstream() {
         let mut c = calls();
-        c.request(1, b"{\"model\":\"m\"}".to_vec(), false, None);
+        c.request(1, b"{\"model\":\"m\"}".to_vec(), false, None, ok);
         let (status, body) = drain(&mut c, 1).await;
         assert_eq!(status, 403);
         assert!(body.contains("not pinned"), "{body}");
@@ -327,21 +360,21 @@ mod tests {
         };
         let mut c = Calls::new(Arc::new(Upstream::new(cfg).unwrap()));
         for id in 1..=MAX_INFLIGHT as u64 {
-            c.request(id, b"{\"model\":\"m\"}".to_vec(), true, None);
+            c.request(id, b"{\"model\":\"m\"}".to_vec(), true, None, ok);
         }
-        c.request(9, b"{\"model\":\"m\"}".to_vec(), true, None);
+        c.request(9, b"{\"model\":\"m\"}".to_vec(), true, None, ok);
         let (status, body) = drain(&mut c, 9).await;
         assert_eq!(status, 429, "{body}");
         c.cancel(1);
         assert_eq!(c.live.len(), MAX_INFLIGHT - 1);
-        c.request(10, b"{\"model\":\"m\"}".to_vec(), true, None);
+        c.request(10, b"{\"model\":\"m\"}".to_vec(), true, None, ok);
         assert_eq!(c.live.len(), MAX_INFLIGHT, "the cancelled call's slot went to the next");
     }
 
     #[tokio::test]
     async fn a_body_that_is_not_json_is_refused_400() {
         let mut c = calls();
-        c.request(2, b"not json".to_vec(), true, None);
+        c.request(2, b"not json".to_vec(), true, None, ok);
         assert_eq!(drain(&mut c, 2).await.0, 400);
         assert!(c.live.is_empty(), "the end retires the call");
     }
@@ -355,7 +388,7 @@ mod tests {
         .unwrap();
         let mut c = Calls::new(Arc::new(Upstream::new(cfg).unwrap()));
         let big = format!("{{\"model\":\"big\",\"messages\":\"{}\"}}", "x".repeat(100));
-        let asked = c.request(3, big.clone().into_bytes(), true, Some("small"));
+        let asked = c.request(3, big.clone().into_bytes(), true, Some("small"), ok);
         assert_eq!(asked.as_deref(), Some("big"), "the hub still learns what the peer asked for");
         let (status, body) = drain(&mut c, 3).await;
         assert_eq!(status, 400, "{body}");
@@ -364,7 +397,44 @@ mod tests {
         assert!(body.contains("maximum context length is 10 tokens"), "{body}");
         assert!(c.live.is_empty(), "nothing went upstream");
         // Without the override the same body goes upstream (and fails there).
-        c.request(4, big.into_bytes(), true, None);
+        c.request(4, big.into_bytes(), true, None, ok);
         assert_eq!(drain(&mut c, 4).await.0, 502);
+    }
+
+    #[tokio::test]
+    async fn a_call_past_the_budget_is_429_budget_exceeded_and_nothing_goes_upstream() {
+        // Nothing listens on port 9: a call that went upstream would be 502.
+        let cfg =
+            Config { base_url: "http://127.0.0.1:9/v1".into(), api_key_secret: String::new(), ..Default::default() };
+        let mut c = Calls::new(Arc::new(Upstream::new(cfg).unwrap()));
+        let spent = || Err(Spent { limit: "2 requests".into(), window: "1h".into(), reset_in: 90 });
+        c.request(5, b"{\"model\":\"m\"}".to_vec(), true, None, spent);
+        let mut retry = None;
+        let mut body = Vec::new();
+        loop {
+            let out = c.next().await;
+            match out.frame.msg {
+                Msg::Head { status, retry_after, .. } => {
+                    assert_eq!(status, 429);
+                    retry = retry_after;
+                }
+                Msg::Data { .. } => body.extend(out.frame.bytes),
+                Msg::End { .. } => break,
+                other => panic!("unexpected {other:?}"),
+            }
+        }
+        let err: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(err["error"]["code"], SPENT_CODE);
+        assert_eq!(retry, Some(90));
+        let msg = err["error"]["message"].as_str().unwrap();
+        assert!(msg.contains("2 requests per 1h spent") && msg.contains("[hub.budget]"), "{msg}");
+        assert!(c.live.is_empty(), "nothing went upstream");
+        // A call refused before the budget is asked never counts against it.
+        let mut asked = false;
+        c.request(6, b"not json".to_vec(), true, None, || {
+            asked = true;
+            Ok(())
+        });
+        assert!(!asked, "a malformed body never reaches the budget");
     }
 }

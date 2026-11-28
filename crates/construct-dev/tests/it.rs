@@ -20,6 +20,8 @@ mod acp_keys;
 mod acp_live;
 #[path = "acp_payloads.rs"]
 mod acp_payloads;
+#[path = "budget.rs"]
+mod budget;
 #[path = "catalog.rs"]
 mod catalog;
 #[path = "compaction.rs"]

@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 mod baked;
+mod budget;
 pub mod context;
 pub mod deck;
 mod jobs;
@@ -18,6 +19,7 @@ mod sandbox;
 pub mod stamp;
 mod tools;
 mod wake;
+pub use budget::{Budget, HubConfig};
 pub use jobs::{JobsConfig, ShellConfig};
 pub use llm::{Llm, LlmGateway};
 pub use sandbox::SandboxConfig;
@@ -75,6 +77,13 @@ pub struct Config {
     /// default so an ordinary session's config hash stays unchanged.
     #[serde(default, skip_serializing_if = "WakeRuntimeConfig::is_default")]
     pub wake: WakeRuntimeConfig,
+    /// A ceiling on this process's own model calls (`[budget]`, #418).
+    /// Skipped when unset so an ordinary session's config hash stays unchanged.
+    #[serde(default, skip_serializing_if = "Budget::is_unset")]
+    pub budget: Budget,
+    /// What a running `construct hub` applies to its peers (`[hub]`, #418).
+    #[serde(default, skip_serializing_if = "HubConfig::is_default")]
+    pub hub: HubConfig,
     pub mcp: BTreeMap<String, McpServer>,
     /// Extra headers sent with every model request.
     pub headers: BTreeMap<String, String>,
@@ -171,6 +180,8 @@ impl Default for Config {
             jobs: Default::default(),
             wakes: Vec::new(),
             wake: WakeRuntimeConfig::default(),
+            budget: Budget::default(),
+            hub: HubConfig::default(),
             mcp: BTreeMap::new(),
             headers: BTreeMap::new(),
             provider: ProviderConfig::default(),
@@ -227,6 +238,8 @@ impl Config {
             mcp::check_server_name(name).with_context(|| format!("in {}", path.display()))?;
         }
         wake::validate(&cfg.wake, &cfg.wakes)
+            .and_then(|()| cfg.budget.check("budget"))
+            .and_then(|()| cfg.hub.check())
             .map_err(anyhow::Error::msg)
             .with_context(|| format!("in {}", path.display()))?;
         Ok(cfg)
