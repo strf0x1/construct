@@ -40,6 +40,9 @@ may_use = ["agent", "config", "event", "jobs", "journal", "permission", "text", 
 [crates.construct-core.modules.agent]
 may_use = ["compact", "config", "context", "event", "http", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "prompt", "router", "sandbox", "text", "tools", "wake"]
 
+[crates.construct-core.modules.budget]
+may_use = ["clock", "config"]
+
 [crates.construct-core.modules.clock]
 may_use = []
 
@@ -85,7 +88,7 @@ may_use = ["clock", "config", "guard", "http", "jev", "journal", "llm", "memory"
 may_use = []
 
 [crates.construct-core.modules.llm]
-may_use = ["config", "endpoint", "http", "models", "providers", "text"]
+may_use = ["budget", "config", "endpoint", "http", "models", "providers", "text"]
 
 [crates.construct-core.modules.manifest]
 may_use = ["config", "llm"]
@@ -199,6 +202,10 @@ may_use = ["files", "invite", "lock", "model", "registry"]
 [crates.construct-hub.modules.ops]
 may_use = ["admit", "control", "invite", "model", "remote", "state"]
 
+# Each peer's model budget meter at the hub (#418).
+[crates.construct-hub.modules.budget]
+may_use = []
+
 # The model proxy for `llm = "hub"` peers (#371): the credential boundary.
 [crates.construct-hub.modules.proxy]
 may_use = ["model"]
@@ -218,10 +225,10 @@ may_use = ["questions", "registry", "view"]
 may_use = ["conn", "control", "files", "lock", "proxy", "registry", "state", "status"]
 
 [crates.construct-hub.modules.state]
-may_use = ["files", "proxy", "registry", "remote", "status"]
+may_use = ["budget", "files", "proxy", "registry", "remote", "status"]
 
 [crates.construct-hub.modules.status]
-may_use = ["files", "proxy", "registry", "view"]
+may_use = ["budget", "files", "proxy", "registry", "view"]
 
 # This node's Tailscale address for `--listen tailscale` / `build --tailscale` (#364).
 [crates.construct-hub.modules.tailnet]

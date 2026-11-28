@@ -162,7 +162,12 @@ async fn follow<S: FrameStream>(
                             let pinned = s.pinned(id) && s.online.get(id).is_some_and(|c| c.waiting.is_none());
                             (pinned, s.registry.get(id).and_then(|p| p.model.clone()))
                         };
-                        if let Some(asked) = calls.request(call, bytes, pinned, model.as_deref()) {
+                        let admit = || {
+                            let mut s = lock(hub);
+                            let b = s.upstream.cfg().hub.budget_for(id).clone();
+                            s.meters.admit(id, call, &b, now())
+                        };
+                        if let Some(asked) = calls.request(call, bytes, pinned, model.as_deref(), admit) {
                             lock(hub).asked.insert(id.to_string(), asked);
                         }
                     }
@@ -174,7 +179,9 @@ async fn follow<S: FrameStream>(
             },
             out = calls.next() => {
                 if let Some(usage) = out.usage {
-                    lock(hub).usage.entry(id.to_string()).or_default().add(usage.as_ref());
+                    let mut s = lock(hub);
+                    s.usage.entry(id.to_string()).or_default().add(usage.as_ref());
+                    s.meters.settle(id, out.frame.msg.id(), usage.as_ref());
                 }
                 let Ok(env) = out.frame.encode() else { continue };
                 if link.send(&env).await.is_err() {

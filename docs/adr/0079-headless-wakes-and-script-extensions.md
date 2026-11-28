@@ -355,3 +355,38 @@ budget caps follow in part 3.
   tool reads the interactive session's view, so a status call never clears
   a lane's error flag: only a human opening it does (ADR 0075).
 
+## Slice 3, part 3 as built (#418)
+
+Model budgets, at the hub per peer and in any process for itself.
+
+- **One meter, two places.** `construct_core::budget::Meter` counts calls
+  against a `Budget` (`config/budget.rs`: `window`, and any of `requests`,
+  `tokens`, `usd`) over a sliding window. The hub keeps one per peer for its
+  proxied calls (`construct-hub/src/budget.rs`, against `[hub.budget]` or
+  the peer's own `[hub.budgets.<id>]`, which replaces the default whole).
+  A process keeps one for every model call it makes when its own
+  `[budget]` is set (`llm::Client::stream_body`, set once at startup), which
+  covers `llm = "local"` peers and standalone `construct watch`.
+- **Counted when let through.** A call counts toward `requests` before it
+  goes upstream, and its tokens and cost are added when it ends, so calls in
+  flight together all count and a refusal costs no provider call. At the hub
+  the budget is asked last, after the pin, body, window and in-flight
+  checks, so a call refused for another reason never counts. `usd` only
+  sees cost the provider reports.
+- **Refused as final.** The hub answers `429` with `retry-after` set to when
+  the window frees up and `error.code = "budget_exceeded"`. The engine's
+  client already treated `insufficient_quota` as a 429 not to retry; it now
+  treats `budget_exceeded` the same, so one refusal ends the turn with the
+  hub's words instead of four backoffs. A wake whose turn ends this way is a
+  lane needing attention (part 1), so the cap reaches the TUI with no new
+  signal.
+- **Not persisted.** Meters live in the running hub (or process). A restart
+  starts every window afresh, erring towards letting calls through; the hub
+  reads `[hub]` once at start, so a changed cap takes a restart.
+- **Shown in `construct hub status`.** A capped peer's row prints its use
+  (`budget 3/200 requests, 1200/50000 tokens per 1h, 2 refused`), and
+  `status --json` carries it as `budget` (`[used, limit]` per ceiling and
+  `refused`). An uncapped peer shows nothing. `[budget]` and `[hub]` are
+  left out of the serialized config when unset, so an ordinary config hash
+  is unchanged.
+

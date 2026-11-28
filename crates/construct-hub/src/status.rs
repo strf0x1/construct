@@ -4,6 +4,7 @@
 //! with no hub, the same shape is read from the files (`running: false`,
 //! every peer offline), so the command always works, with or without a TUI.
 
+use crate::budget::BudgetView;
 use crate::files::Files;
 use crate::proxy::LlmUsage;
 use crate::registry::{Peer, Registry};
@@ -63,6 +64,9 @@ pub struct PeerStatus {
     /// Sessions the peer started on its own, most recent first (#418).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lanes: Vec<Lane>,
+    /// Its model budget and what it used of it, when one is set (#418).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget: Option<BudgetView>,
 }
 
 impl PeerStatus {
@@ -80,6 +84,7 @@ impl PeerStatus {
             working: false,
             questions: vec![],
             lanes: vec![],
+            budget: None,
         }
     }
 }
@@ -156,9 +161,10 @@ impl Status {
                 0 => format!("  {} wake lanes", p.lanes.len()),
                 n => format!("  {} wake lanes, {n} need attention", p.lanes.len()),
             };
+            let budget = p.budget.as_ref().map(|b| format!("  {}", b.render())).unwrap_or_default();
             let _ = writeln!(
                 out,
-                "  {}  {}  {link}  {seen}{key}{code}{model}{llm}{lanes}",
+                "  {}  {}  {link}  {seen}{key}{code}{model}{llm}{budget}{lanes}",
                 p.peer.id,
                 p.peer.state.label()
             );

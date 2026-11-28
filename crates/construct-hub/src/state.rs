@@ -1,13 +1,14 @@
 //! What the running hub's tasks share (#360, #361, #362): the registry, live
 //! links by peer id, the pairing window, each peer's ACP session, and the
-//! model proxy with what each peer's calls used and the model each asked for
-//! (#371, #390), behind one mutex.
+//! model proxy with what each peer's calls used, the model each asked for
+//! and each peer's budget meter (#371, #390, #418), behind one mutex.
 //!
 //! The design choice: a link's task owns its socket, and everyone else
 //! reaches it only through `Conn::tx` with a `ToLink`, so the control socket
 //! and the peer tasks never contend for a stream. Every ACP line the hub
 //! sends goes the same way, so lines leave in the order they were made.
 
+use crate::budget::Meters;
 use crate::files::Files;
 use crate::proxy::{LlmUsage, Upstream};
 use crate::registry::{Peer, Registry, State};
@@ -37,6 +38,8 @@ pub(crate) struct Shared {
     pub(crate) usage: HashMap<String, LlmUsage>,
     /// The model selector each peer last sent, override or not (#390).
     pub(crate) asked: HashMap<String, String>,
+    /// Each peer's calls against its `[hub.budget]` (#418).
+    pub(crate) meters: Meters,
 }
 
 /// One live link.
@@ -115,6 +118,7 @@ impl Shared {
                 working: remote.is_some_and(Remote::working),
                 questions: remote.map(Remote::questions).unwrap_or_default(),
                 lanes: remote.map(Remote::lanes).unwrap_or_default(),
+                budget: self.meters.view(&p.id, self.upstream.cfg().hub.budget_for(&p.id), now()),
             }
         };
         let mut peers: Vec<PeerStatus> = self.registry.peers().iter().map(row).collect();

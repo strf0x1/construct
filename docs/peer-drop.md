@@ -164,6 +164,32 @@ with its idempotency key, so it runs once. When the hub's laptop sleeps,
 the peer notices within about 35 s, keeps trying, and is back within one
 backoff step of the hub waking.
 
+## Capping what a peer spends
+
+A peer with `llm = "hub"` spends the host's model key, so the host can cap it.
+In the host's `config.toml`:
+
+```toml
+[hub.budget]            # every peer, unless it has its own table
+window = "1h"           # sliding window: "10m", "1h", "1d"
+requests = 200          # model calls started in the window
+tokens = 2000000        # prompt + completion tokens the provider reported
+usd = 5.0               # cost the provider reported; calls with none count 0
+
+[hub.budgets.old-pc]    # replaces [hub.budget] for old-pc, whole
+requests = 20
+```
+
+A call past a ceiling is answered `429` with code `budget_exceeded` before
+anything goes upstream; the peer does not retry it, and its turn ends with
+an error naming the ceiling, which shows up as a wake lane needing attention
+when a wake made the call. `construct hub status` prints each capped peer's
+use, e.g. `budget 20/20 requests per 1h, 3 refused`. The window lives in the
+running hub: restarting the hub (which also rereads the config) starts it
+afresh. A peer that calls its own provider (`llm = "local"`), or a
+`construct watch` on any machine, can cap itself the same way with a
+top-level `[budget]` table.
+
 ## When it does not connect
 
 - `construct hub status` says where the hub listens. `127.0.0.1` means only

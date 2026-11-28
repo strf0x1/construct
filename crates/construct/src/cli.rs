@@ -14,6 +14,7 @@ mod learning;
 mod peer;
 mod providers;
 mod resume;
+mod secrets_cmd;
 mod sources;
 mod stamped;
 mod watch;
@@ -21,7 +22,7 @@ mod watch;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use construct_core::config::{Config, Paths};
-use construct_core::{acp, home, journal, llm, manifest, memory, secrets, skills, tools};
+use construct_core::{acp, home, journal, llm, manifest, memory, skills, tools};
 use resume::resolve_resume;
 use sources::{peer_hub, tool_sources, wake_sources};
 use std::io::{IsTerminal, Read, Write};
@@ -159,6 +160,8 @@ pub fn run() -> Result<()> {
     if let Some(m) = &cli.model {
         cfg.select_model(m).context("--model")?;
     }
+    // Every model call this process makes counts against `[budget]` (#418).
+    construct_core::budget::limit_this_process(&cfg.budget);
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().worker_threads(4).build()?;
     let cmd = stamped::command(cli.cmd)?;
     match cmd {
@@ -195,35 +198,7 @@ pub fn run() -> Result<()> {
         Some(Cmd::Watch(args)) => rt.block_on(watch::run_watch(cfg, paths, tool_sources(), wake_sources(), args)),
         Some(Cmd::Wake(args)) => rt.block_on(watch::run_wake(&cfg, &paths, args)),
         Some(Cmd::Learn { session, curate }) => rt.block_on(learning::run(cfg, paths, session, curate)),
-        Some(Cmd::Secrets { cmd }) => match cmd {
-            SecretsCmd::Set { name, value } => {
-                // Before reading a value: a Deck guest has no credential store,
-                // so the command must fail at once instead of prompting.
-                if secrets::managed() {
-                    bail!("{}", secrets::HOST_OWNED);
-                }
-                let value = match value {
-                    Some(v) => v,
-                    None => {
-                        if std::io::stdin().is_terminal() {
-                            eprint!("{name}: ");
-                        }
-                        let mut s = String::new();
-                        std::io::stdin().read_line(&mut s)?;
-                        s.trim().to_string()
-                    }
-                };
-                secrets::set(&name, &value)?;
-                println!("stored {name} in the keyring");
-                Ok(())
-            }
-            SecretsCmd::Status => {
-                for status in secrets::status() {
-                    println!("{}", secrets::status_line(&status));
-                }
-                Ok(())
-            }
-        },
+        Some(Cmd::Secrets { cmd }) => secrets_cmd::run(cmd),
         Some(Cmd::Skills { action, name }) => {
             let lib = skills::Library::new(&paths);
             match (action.as_str(), name) {
