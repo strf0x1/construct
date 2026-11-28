@@ -264,5 +264,10 @@ pub(super) async fn prepare(ctx: &Ctx, args: &Value) -> Result<Plan, ToolError> 
         (Body::Push(Push { url, branch, oid, objects, host_config }), scope, detail)
     };
     detail.push_str(&format!("\nHost executable: {}", executable.identity()));
-    Ok(Plan { request: OperationAsk { operation: operation.into(), scope, detail }, executable, cwd, body })
+    Ok(Plan {
+        request: OperationAsk { operation: operation.into(), scope, detail, headline: None },
+        executable,
+        cwd,
+        body,
+    })
 }

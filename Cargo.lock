@@ -954,6 +954,7 @@ dependencies = [
  "construct-tools-memory",
  "construct-tools-peers",
  "construct-tools-skills",
+ "construct-tools-wake",
  "construct-tools-web",
  "construct-tui",
  "construct-wakes",
@@ -1148,6 +1149,18 @@ dependencies = [
  "construct-core",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "construct-tools-wake"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "construct-core",
+ "serde_json",
+ "tokio",
+ "toml",
 ]
 
 [[package]]

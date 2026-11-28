@@ -234,6 +234,7 @@ mod tests {
                 operation: "issue_create".into(),
                 scope: "github.com/o/r".into(),
                 detail: "review".into(),
+                headline: None,
             },
             executable: runner::Executable::fake(file),
             cwd: runner::private_root(ctx).unwrap(),

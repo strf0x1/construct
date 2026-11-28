@@ -63,6 +63,9 @@ pub enum Kind {
     /// Work running somewhere else that a tool crate waits on (a peer's turn,
     /// #366): the body only watches it and reports how it ended.
     Remote,
+    /// A wake the agent set for this session (`wake` tool, #421): ends each
+    /// time its trigger fires, with the fenced event as output.
+    Wake,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

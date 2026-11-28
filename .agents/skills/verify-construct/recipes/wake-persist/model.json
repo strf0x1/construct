@@ -1,0 +1,1 @@
+{"steps":[{"call":"wake","args":{"action":"create","persistent":true,"name":"nightly","kind":"timer","every":"24h","note":"check CI"}},{"text":"persistent wake added"}]}

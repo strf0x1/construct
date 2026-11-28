@@ -149,7 +149,8 @@ impl Prompt {
                 }
             }
             Request::Operation(o) => {
-                out.push(Line::from(Span::styled("Uses host authentication outside the shell sandbox:", theme::dim())));
+                let headline = o.headline.as_deref().unwrap_or("Uses host authentication outside the shell sandbox:");
+                out.extend(wrapped(headline, theme::dim(), w, Span::raw("")));
                 let title = format!("{} ({})", o.operation, o.scope);
                 let detail = review_text(&format!("{title}\n{}", o.detail));
                 let mut lines = Vec::new();
@@ -293,6 +294,7 @@ mod tests {
             operation: "issue_create".into(),
             scope: "github.com/owner/repo".into(),
             detail,
+            headline: None,
         }));
         let first = text(&p.lay_out(80, 18));
         assert!(first.len() <= 18, "{first:#?}");

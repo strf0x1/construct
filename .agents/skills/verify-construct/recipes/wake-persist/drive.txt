@@ -1,0 +1,20 @@
+wait "ask construct" 5000
+type check CI every night
+key enter
+wait "PERMISSION" 15000
+sleep 600
+expect "Keeps a wake past this session"
+gone "Uses host authentication" 200
+expect "wake.persist (nightly)"
+expect "[[wakes]]"
+expect "Allow this operation"
+expect-style "Allow this operation" fg=#9ece6a bg=#2c3048 bold
+snap --style approval
+image {evidence}/approval.svg
+type y
+wait "persistent wake added" 15000
+gone "PERMISSION" 1000
+snap --style result
+image {evidence}/result.svg
+type /quit
+key enter
