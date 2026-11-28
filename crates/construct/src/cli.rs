@@ -24,7 +24,7 @@ use clap::{Parser, Subcommand};
 use construct_core::config::{Config, Paths};
 use construct_core::{acp, home, journal, llm, manifest, memory, skills, tools};
 use resume::resolve_resume;
-use sources::{peer_hub, tool_sources, wake_sources};
+use sources::{Scripts, peer_hub, tool_sources, wake_sources};
 use std::io::{IsTerminal, Read, Write};
 
 #[derive(Parser)]
@@ -195,7 +195,9 @@ pub fn run() -> Result<()> {
             ))
         }
         Some(Cmd::Acp) => rt.block_on(acp::stdio::run(cfg, paths, tool_sources())),
-        Some(Cmd::Watch(args)) => rt.block_on(watch::run_watch(cfg, paths, tool_sources(), wake_sources(), args)),
+        Some(Cmd::Watch(args)) => {
+            rt.block_on(watch::run_watch(cfg, paths, tool_sources(), wake_sources(&Scripts::for_home()), args))
+        }
         Some(Cmd::Wake(args)) => rt.block_on(watch::run_wake(&cfg, &paths, args)),
         Some(Cmd::Learn { session, curate }) => rt.block_on(learning::run(cfg, paths, session, curate)),
         Some(Cmd::Secrets { cmd }) => secrets_cmd::run(cmd),
@@ -268,7 +270,10 @@ pub fn run() -> Result<()> {
         #[cfg(feature = "hub")]
         Some(Cmd::Hub(args)) => rt.block_on(hub::run(cfg, &paths, args)),
         #[cfg(feature = "peer")]
-        Some(Cmd::Peer(args)) => rt.block_on(peer::run(cfg, paths, tool_sources(), wake_sources(), args)),
+        Some(Cmd::Peer(args)) => {
+            let scripts = Scripts::for_home();
+            rt.block_on(peer::run(cfg, paths, tool_sources(), wake_sources(&scripts), scripts, args))
+        }
         #[cfg(feature = "hub")]
         Some(Cmd::Build(args)) => rt.block_on(build::run(&paths, args)),
     }

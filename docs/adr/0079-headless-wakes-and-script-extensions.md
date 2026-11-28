@@ -472,3 +472,43 @@ Webhooks terminated at the hub and relayed to peers as wakes.
   watch`. A `webhook` trigger outside `construct peer` fails as an unknown
   kind. `construct wake emit` on the box itself covers local scripts.
 
+
+## Slice 6, part 2 as built (#421)
+
+Operator push of wake scripts to running peers. (Part 1, the agent `wake`
+tool, is a separate change; tool scripts and approval of agent-written
+scripts wait for #417.)
+
+- **`construct hub script push|list|remove <peer>`.** Wake scripts only: a
+  push is named after its file's stem, which must be a plain name (a letter
+  or digit, then letters, digits, `-`, `_`; at most 64), and `--kind` takes
+  only `wake`. The rule is `construct_peer::script::check_name`, checked by
+  the CLI, the hub and the peer; construct-script refuses anything path-like
+  on its own as well.
+- **`Channel::Script`, tag 5** (`construct-peer/src/script.rs`), outside
+  `sprawlcommons-acp` like `llm` and `wake`, but request and reply: the hub
+  picks an id per link, the peer answers each request once. A push is only
+  done once the peer says whether the script loads, so firing and
+  forgetting (as `wake` does) would hide the one answer the operator needs.
+  A peer too old to know tag 5 drops the link on it and redials; the
+  request then reads as unanswered.
+- **The control socket answers later.** A handler may return
+  `control::Reply::Later` (a future), awaited without the hub's lock, so a
+  peer compiling a script holds up neither the hub nor other clients; the
+  hub gives up after 30 s. The control line limit is 1 MiB, room for a
+  256 KiB source escaped.
+- **Online only.** A peer that is not pinned and connected is refused at
+  the hub, never queued: only the peer can say whether a script loads, and
+  a queued push could land long after the operator stopped watching.
+- **Validated before the disk** (`construct-script/src/push.rs`): the peer
+  compiles and dry-runs the source with `wake::load`, the loader hot reload
+  uses. A script that fails is never written, so the previous version stays
+  live now and after a restart, and the CLI prints the peer's error. One that
+  loads is written as a dot-named temp file the reloader ignores, renamed
+  into `scripts/wakes/<name>.js`, and reloaded under the filter's lock before
+  the push is answered, so the next event runs it. The peer's handler and
+  its wake bus share one `WakeScripts` (`cli/sources.rs::Scripts`), so `list`
+  reports the filter's own load status: live, or the newest version's error
+  and whether an earlier one runs on.
+- **No script feature, still an answer.** A peer built without `script`
+  answers every request with "wake scripts are not supported in this build".

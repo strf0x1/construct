@@ -24,6 +24,8 @@
 //! the exit code that tells it not to restart), `launchd` (the macOS job,
 //! #389) and `account` (the user a system install runs as). For webhooks the
 //! hub verified (#420): `wake` (one relayed event on the `wake` channel).
+//! For wake scripts the operator pushes (#421): `script` (request and reply
+//! on the `script` channel).
 
 pub mod account;
 pub mod chunk;
@@ -41,6 +43,7 @@ pub mod keys;
 pub mod launchd;
 pub mod llm;
 pub mod noise;
+pub mod script;
 pub mod service;
 pub mod wake;
 pub mod ws;

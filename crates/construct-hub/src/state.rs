@@ -75,6 +75,9 @@ pub(crate) enum ToLink {
     Acp(String),
     /// A webhook to relay on the `wake` channel (#420).
     Wake(construct_peer::wake::Relayed),
+    /// A wake script request for the `script` channel, and where its
+    /// answer goes (#421).
+    Script(construct_peer::script::Op, tokio::sync::oneshot::Sender<construct_peer::script::Reply>),
 }
 
 /// What became of a webhook handed to [`Shared::relay`].

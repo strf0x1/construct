@@ -8,10 +8,31 @@
 use construct_core::tools::ToolSources;
 use construct_core::wake::WakeSources;
 
+/// The operator's wake scripts, when this build has them: one instance,
+/// shared by the wake bus's filter and, in `construct peer`, the hub's
+/// `construct hub script` requests (#421), so a push is live in the filter
+/// that acts on the next event.
+#[derive(Clone, Default)]
+pub(super) struct Scripts {
+    #[cfg(feature = "script")]
+    pub(super) wake: Option<construct_script::WakeScripts>,
+}
+
+impl Scripts {
+    pub(super) fn for_home() -> Self {
+        #[cfg(feature = "script")]
+        return Self {
+            wake: construct_core::config::Paths::resolve().ok().map(|p| construct_script::WakeScripts::for_home(&p)),
+        };
+        #[cfg(not(feature = "script"))]
+        Self::default()
+    }
+}
+
 /// Wake sources and filters this binary composes for `construct watch` and
 /// `construct peer` (ADR 0079). Feature-gated sources and script filters plug
 /// in here alongside `tool_sources`.
-pub(super) fn wake_sources() -> WakeSources {
+pub(super) fn wake_sources(scripts: &Scripts) -> WakeSources {
     let sources = WakeSources::builtin();
     // `file` and `log` triggers (#419).
     #[cfg(feature = "wakes")]
@@ -19,10 +40,12 @@ pub(super) fn wake_sources() -> WakeSources {
     // Operator wake scripts in `$CONSTRUCT_HOME/scripts/wakes/`, after the
     // declarative `match` filter (#417).
     #[cfg(feature = "script")]
-    let sources = match construct_core::config::Paths::resolve() {
-        Ok(paths) => sources.with_filter(construct_script::WakeScripts::for_home(&paths)),
-        Err(_) => sources,
+    let sources = match &scripts.wake {
+        Some(w) => sources.with_filter(w.clone()),
+        None => sources,
     };
+    #[cfg(not(feature = "script"))]
+    let _ = scripts;
     sources
 }
 

@@ -40,6 +40,8 @@ mod developer;
 mod e2e;
 #[path = "hub.rs"]
 mod hub;
+#[path = "hub_scripts.rs"]
+mod hub_scripts;
 #[path = "jobs.rs"]
 mod jobs;
 #[path = "join.rs"]

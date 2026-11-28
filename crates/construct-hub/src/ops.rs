@@ -4,22 +4,30 @@
 //! Each operation changes the registry under the hub's one lock, saves it,
 //! and hands any effect on a live link (approve, deny, revoke, an ACP line
 //! for the peer's agent) to that link's task as a `ToLink`. A model
-//! override (#390) needs no message: the link reads it on each call. The design choice: approval exists only here, never
+//! override (#390) needs no message: the link reads it on each call. A wake
+//! script request (#421) goes to the link as a `ToLink::Script` with a
+//! one-shot reply, and the control socket waits on that, not on the lock;
+//! a peer that is not connected is refused, never queued. The design choice: approval exists only here, never
 //! offline, because the SAS code a human compares lives only in an open link.
 
 use crate::admit::Live;
-use crate::control::{Request, Response};
+use crate::control::{Reply, Request, Response};
 use crate::invite::{self, InviteReply};
 use crate::model;
 use crate::remote::Remote;
 use crate::state::{Shared, ToLink, now};
 use anyhow::{Context, Result, bail};
-use tokio::sync::watch;
+use construct_peer::script::{self, Op};
+use std::time::Duration;
+use tokio::sync::{oneshot, watch};
+
+/// How long a wake script request waits for the peer's answer.
+const SCRIPT_WAIT: Duration = Duration::from_secs(30);
 
 impl Shared {
     /// Answer one request.
-    pub(crate) fn handle(&mut self, req: Request, stop: &watch::Sender<bool>) -> Response {
-        match req {
+    pub(crate) fn handle(&mut self, req: Request, stop: &watch::Sender<bool>) -> Reply {
+        let resp = match req {
             Request::Status => Response::status(self.status()),
             Request::Stop => {
                 let _ = stop.send(true);
@@ -51,7 +59,44 @@ impl Shared {
                 eprintln!("construct hub: pairing window {}", if secs > 0 { "open" } else { "closed" });
                 Response::status(self.status())
             }
+            Request::ScriptPush { id, name, source } => return self.script(&id, Op::Push { name, source }),
+            Request::ScriptList { id } => return self.script(&id, Op::List),
+            Request::ScriptRemove { id, name } => return self.script(&id, Op::Remove { name }),
+        };
+        resp.into()
+    }
+
+    /// Hand `op` to connected peer `id`'s link and answer when the peer does.
+    fn script(&mut self, id: &str, op: Op) -> Reply {
+        let checked = match &op {
+            Op::Push { source, .. } if source.len() > script::SOURCE_MAX => {
+                Err(format!("the script is {} bytes, over the {}-byte limit", source.len(), script::SOURCE_MAX))
+            }
+            Op::Push { name, .. } | Op::Remove { name } => script::check_name(name),
+            Op::List => Ok(()),
+        };
+        if let Err(e) = checked {
+            return Response::error(e).into();
         }
+        if !self.pinned(id) {
+            return Response::error(format!("no pinned peer {id}")).into();
+        }
+        let Some(conn) = self.online.get(id).filter(|c| c.waiting.is_none()) else {
+            return Response::error(format!("{id} is not connected; scripts are pushed only to a running peer")).into();
+        };
+        let (tx, rx) = oneshot::channel();
+        if conn.tx.send(ToLink::Script(op, tx)).is_err() {
+            return Response::error(format!("{id} is not connected")).into();
+        }
+        let id = id.to_string();
+        Reply::Later(Box::pin(async move {
+            match tokio::time::timeout(SCRIPT_WAIT, rx).await {
+                Ok(Ok(script::Reply { error: Some(e), .. })) => Response::error(format!("{id}: {e}")),
+                Ok(Ok(r)) => Response::scripts(r.scripts),
+                Ok(Err(_)) => Response::error(format!("the link to {id} ended before it answered")),
+                Err(_) => Response::error(format!("{id} did not answer within {}s", SCRIPT_WAIT.as_secs())),
+            }
+        }))
     }
 
     /// Step `id`'s session with `f` and answer with its view.
