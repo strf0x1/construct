@@ -1,6 +1,7 @@
 //! The peer tile: one row per peer in the upper right, with the state a
 //! human needs at a glance (`pending`, `online`, `working`, `away`, `stale`,
-//! `revoked`) and the model its calls use, marked `(hub)` when the hub set it.
+//! `revoked`), open questions (`?2`), wake lanes waiting for a human (`!1`,
+//! #418), and the model its calls use, marked `(hub)` when the hub set it.
 //!
 //! The design choice: the state is derived here from the hub's plain facts
 //! (registry standing, live link, turn, last seen), so the hub reports what
@@ -89,6 +90,10 @@ pub(super) fn lines(rows: &[PeerRow], now: u64) -> Vec<Line<'static>> {
             if !r.questions.is_empty() {
                 spans.push(Span::styled(format!(" ?{}", r.questions.len()), Style::new().fg(theme::ORANGE)));
             }
+            if r.attention() > 0 {
+                let badge = Style::new().fg(theme::RED).add_modifier(Modifier::BOLD);
+                spans.push(Span::styled(format!(" !{}", r.attention()), badge));
+            }
             if let Some((model, set)) = &r.model {
                 // The model's own name, without its provider path.
                 let short = model.rsplit('/').next().unwrap_or(model);
@@ -168,6 +173,23 @@ mod tests {
         let l = lines(&[join, busy], 0);
         assert_eq!(text(&l[0]), "◆ old-pc pending K7M-4QP");
         assert_eq!(text(&l[1]), "◉ pi working ?1");
+    }
+
+    #[test]
+    fn wake_lanes_waiting_for_a_human_get_a_badge_and_quiet_ones_none() {
+        let lane = |attention: Option<&str>| super::super::types::Lane {
+            session: "w".into(),
+            state: "idle".into(),
+            turn: 1,
+            stop: None,
+            attention: attention.map(str::to_string),
+        };
+        let quiet = PeerRow { lanes: vec![lane(None)], ..row("pi", Standing::Pinned) };
+        let loud = PeerRow { lanes: vec![lane(Some("error")), lane(None)], ..row("pc", Standing::Pinned) };
+        let l = lines(&[quiet, loud], 0);
+        assert_eq!(text(&l[0]), "● pi online");
+        assert_eq!(text(&l[1]), "● pc online !1");
+        assert_eq!(l[1].spans[3].style.fg, Some(theme::RED));
     }
 
     #[test]

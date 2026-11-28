@@ -8,6 +8,7 @@ pub(super) fn bytes(name: &str) -> Result<Vec<u8>> {
         "enter" => b"\r".to_vec(),
         "esc" => b"\x1b".to_vec(),
         "tab" => b"\t".to_vec(),
+        "shift-tab" => b"\x1b[Z".to_vec(),
         "backspace" => b"\x7f".to_vec(),
         "up" => b"\x1b[A".to_vec(),
         "down" => b"\x1b[B".to_vec(),

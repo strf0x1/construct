@@ -1,11 +1,11 @@
 //! The background task between the TUI and its hub: it asks for the peers
-//! once a second (and for the attached peer's session), carries out what a
+//! once a second (and for the attached peer's session or wake lane), carries out what a
 //! human decided, and reports back as [`Msg`]s.
 //!
 //! The design choice: it is spawned after the first frame and talks to the
 //! UI only through a channel, so a slow or missing hub never holds a draw.
 
-use super::types::{Act, Msg, PeerHub};
+use super::types::{Act, Msg, PeerHub, Watched};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
@@ -16,7 +16,7 @@ const EVERY: Duration = Duration::from_secs(1);
 pub(super) async fn run(
     hub: Arc<dyn PeerHub>,
     mut acts: mpsc::UnboundedReceiver<Act>,
-    mut attached: watch::Receiver<Option<String>>,
+    mut attached: watch::Receiver<Watched>,
     tx: mpsc::UnboundedSender<Msg>,
 ) {
     let mut tick = tokio::time::interval(EVERY);
@@ -38,9 +38,9 @@ pub(super) async fn run(
             return;
         }
         let watching = attached.borrow_and_update().clone();
-        if let Some(id) = watching {
-            let session = hub.session(&id).await;
-            if tx.send(Msg::Session(id, session)).is_err() {
+        if let Some((id, lane)) = watching {
+            let session = hub.session(&id, lane.as_deref()).await;
+            if tx.send(Msg::Session(id, lane, session)).is_err() {
                 return;
             }
         }

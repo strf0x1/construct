@@ -21,7 +21,12 @@ const QUIET: &str = "[router]\nmode = \"local\"\n[learn]\nenabled = false\n";
 /// `old-pc`, invited at `hub`'s hub and started in `peer`'s home, work dir
 /// and model; returns once it joined.
 fn join(hub: &Env, peer: &Env) -> Child {
-    peer.config(QUIET);
+    join_with(hub, peer, QUIET)
+}
+
+/// As `join`, with `cfg` as the peer's config.
+fn join_with(hub: &Env, peer: &Env, cfg: &str) -> Child {
+    peer.config(cfg);
     let inv: Value = serde_json::from_str(&ok(hub, &["hub", "invite", "old-pc", "--json"])).unwrap();
     let mut c = Command::new(construct());
     c.args(["peer", "--url", inv["url"].as_str().unwrap(), "--hub-key", inv["key"].as_str().unwrap()])
@@ -244,5 +249,51 @@ fn a_peer_paused_on_a_question_wakes_the_coordinator_once_and_its_answer_wakes_i
     assert_eq!(delivered, [json!(["j1"]), json!(["j2"])]);
     let ended: Vec<Value> = rows(&coord, "job_end").iter().map(|j| j["status"].clone()).collect();
     assert_eq!(ended, [json!("waiting"), json!("completed")]);
+    stop(&coord, peer, hub);
+}
+
+#[test]
+fn status_reports_a_peers_wake_lanes_fenced_and_leaves_them_to_the_user() {
+    // The peer's wake fails at its model: a lane whose last turn errored.
+    let peer_env = Env::new("ptool-lpeer", json!({ "steps": [{ "status": 401, "body": "key rejected" }] }));
+    let coord = Env::new(
+        "ptool-lanes",
+        json!({ "steps": [
+            { "call": "peer", "args": { "action": "list" } },
+            { "call": "peer", "args": { "action": "status", "peer": "old-pc" } },
+            { "text": "old-pc has a failed wake" }
+        ] }),
+    );
+    coord.config(&format!("{QUIET}[tools]\ninitial = [\"peers\"]\n"));
+    let hub = hub_on(&coord, free_port());
+    let wakes = format!(
+        "{QUIET}[[wakes]]\nname = \"nightly\"\nkind = \"cli\"\nsession = \"dedicated\"\nprompt = \"Run the nightly check.\"\n"
+    );
+    let peer = join_with(&coord, &peer_env, &wakes);
+    let emitted = peer_env.run(&["wake", "emit", "nightly", "--summary", "nightly check"]);
+    assert!(emitted.status.success(), "{}", text(&emitted));
+    let deadline = Instant::now() + Duration::from_millis(budget(15_000));
+    loop {
+        let v: Value = serde_json::from_str(&ok(&coord, &["hub", "sessions", "old-pc", "--json"])).unwrap();
+        if v["lanes"][0]["attention"] == "error" {
+            break;
+        }
+        assert!(Instant::now() < deadline, "no failed lane at the hub: {v:#}\n{}", logs(&coord, &peer_env));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    let out = coord.run(&["run", "--json", "what is old-pc doing?"]);
+    assert!(out.status.success(), "{}\n{}", text(&out), logs(&coord, &peer_env));
+    let reqs = coord.requests();
+    let listed = last_tool_result(&reqs[1]);
+    assert!(listed.contains("old-pc · pinned · online · idle · 1 wake lane(s), 1 waiting for the user"), "{listed}");
+    let status = last_tool_result(&reqs[2]);
+    assert!(status.contains("only the user opens or answers them"), "{status}");
+    assert!(status.contains("<peer id=\"old-pc\" part=\"lanes\">"), "{status}");
+    assert!(status.contains(" · idle · turn 1 · ended error · its last turn failed"), "{status}");
+    assert_eq!(status.matches("</peer>").count(), 1, "{status}");
+    // Reading status is not opening the lane: it still needs the user.
+    let v: Value = serde_json::from_str(&ok(&coord, &["hub", "sessions", "old-pc", "--json"])).unwrap();
+    assert_eq!(v["lanes"][0]["attention"], "error", "{v:#}");
     stop(&coord, peer, hub);
 }

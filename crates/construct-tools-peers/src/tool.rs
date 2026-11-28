@@ -9,7 +9,7 @@
 //! the wait to a job instead of dropping it.
 
 use crate::fence::fence;
-use crate::hub::Hub;
+use crate::hub::{Hub, Lane};
 use crate::watch::{self, Outcome, Watch, Watching};
 use construct_core::tools::{Call, Ctx, Display, Group, Output, Tool, ToolError, arg, def, obj};
 use serde_json::{Value, json};
@@ -56,7 +56,12 @@ impl PeerTool {
                     0 => String::new(),
                     n => format!(" · {n} permission question(s) waiting for the user"),
                 };
-                format!("{} · {} · {link} · {work}{asks}", p.id, p.state)
+                let lanes = match (p.lanes, p.attention) {
+                    (0, _) => String::new(),
+                    (n, 0) => format!(" · {n} wake lane(s)"),
+                    (n, m) => format!(" · {n} wake lane(s), {m} waiting for the user"),
+                };
+                format!("{} · {} · {link} · {work}{asks}{lanes}", p.id, p.state)
             })
             .collect();
         Ok(Output::plain(lines.join("\n")))
@@ -155,6 +160,12 @@ impl PeerTool {
             lines.push(format!("waiting for the user to answer a permission question at the hub: {q}"));
         }
         let mut text = lines.join("\n");
+        if !s.lanes.is_empty() {
+            text.push_str(&format!(
+                "\nwake lanes: sessions {peer} started on its own; only the user opens or answers them, at the hub or in the TUI:\n{}",
+                fence(peer, &[("part", "lanes".into())], &lanes(&s.lanes))
+            ));
+        }
         if let Some(a) = &s.answered {
             let attrs = [("stop", a.stop.clone())];
             text.push_str(&format!("\nlast reply:\n{}", fence(peer, &attrs, &a.reply)));
@@ -163,7 +174,9 @@ impl PeerTool {
             let tail = construct_core::text::tail(&s.transcript, TRANSCRIPT_MAX);
             text.push_str(&format!("\ntranscript (end):\n{}", fence(peer, &[("part", "transcript".into())], tail)));
         }
-        Ok(Output::plain(text).with_data(json!({ "peer": peer, "working": s.working })))
+        let attention = s.lanes.iter().filter(|l| l.attention.is_some()).count();
+        let data = json!({ "peer": peer, "working": s.working, "lanes": s.lanes.len(), "attention": attention });
+        Ok(Output::plain(text).with_data(data))
     }
 
     async fn cancel(&self, args: &Value) -> Result<Output, ToolError> {
@@ -176,6 +189,21 @@ impl PeerTool {
         self.hub.cancel(peer).await.map_err(|e| ToolError::new("peer_refused", e))?;
         Ok(Output::plain(format!("cancelling {peer}'s turn; it will not wake you")).with_data(json!({ "peer": peer })))
     }
+}
+
+/// One line per wake lane; every word but the numbers is the peer's.
+fn lanes(lanes: &[Lane]) -> String {
+    let line = |l: &Lane| {
+        let stop = l.stop.as_deref().map(|s| format!(" · ended {s}")).unwrap_or_default();
+        let ask = match l.attention.as_deref() {
+            Some("permission") => " · waiting for the user to answer a permission question".to_string(),
+            Some("error") => " · its last turn failed; the user has not looked yet".to_string(),
+            Some(other) => format!(" · needs the user: {other}"),
+            None => String::new(),
+        };
+        format!("{} · {} · turn {}{stop}{ask}", l.session, l.state, l.turn)
+    };
+    lanes.iter().map(line).collect::<Vec<_>>().join("\n")
 }
 
 fn required<'a>(args: &'a Value, name: &str) -> Result<&'a str, ToolError> {
