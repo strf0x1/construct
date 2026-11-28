@@ -24,6 +24,21 @@ fn append(p: &std::path::Path, text: &str) {
     std::fs::OpenOptions::new().create(true).append(true).open(p).unwrap().write_all(text.as_bytes()).unwrap();
 }
 
+/// Wait until the model has had `n` requests: a turn's delivery is
+/// journaled before its model call, so stopping on the row alone can stop
+/// the turn before it calls.
+fn wait_requests(env: &Env, n: usize) -> Vec<serde_json::Value> {
+    let deadline = std::time::Instant::now() + Duration::from_millis(budget(15_000));
+    loop {
+        let reqs = env.requests();
+        if reqs.len() >= n {
+            return reqs;
+        }
+        assert!(std::time::Instant::now() < deadline, "{} of {n} requests\n{}", reqs.len(), file(env, "watch.err"));
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
 /// What the wake turn told the model: its last user message.
 fn woke(req: &serde_json::Value) -> String {
     let msgs = req["messages"].as_array().unwrap();
@@ -45,10 +60,9 @@ fn a_flood_of_log_matches_wakes_once_with_a_count_and_a_fenced_sample() {
     }
     append(&log, &burst);
 
-    wait_rows(&env, "wakes_delivered", 1);
+    let reqs = wait_requests(&env, 1);
     std::thread::sleep(Duration::from_millis(800));
-    let reqs = env.requests();
-    assert_eq!(reqs.len(), 1, "one wake for the whole flood:\n{}", file(&env, "watch.err"));
+    assert_eq!(env.requests().len(), 1, "one wake for the whole flood:\n{}", file(&env, "watch.err"));
     let msg = woke(&reqs[0]);
     assert!(msg.contains("Look into these errors."), "{msg}");
     assert!(msg.contains("errs: 200 line(s) matching \"ERROR\" in app.log"), "{msg}");
@@ -76,10 +90,9 @@ fn a_burst_of_file_changes_wakes_once_naming_them() {
     std::fs::write(env.work.join("conf/b.toml"), "b").unwrap();
     std::fs::remove_file(env.work.join("conf/old.toml")).unwrap();
 
-    wait_rows(&env, "wakes_delivered", 1);
+    let reqs = wait_requests(&env, 1);
     std::thread::sleep(Duration::from_millis(700));
-    let reqs = env.requests();
-    assert_eq!(reqs.len(), 1, "{}", file(&env, "watch.err"));
+    assert_eq!(env.requests().len(), 1, "{}", file(&env, "watch.err"));
     let msg = woke(&reqs[0]);
     assert!(msg.contains("3 file(s) changed: created conf/a.toml, conf/b.toml; removed conf/old.toml"), "{msg}");
     stop(&env, w);
@@ -94,15 +107,15 @@ fn a_restarted_watch_resumes_from_its_cursor_without_realerting() {
     let w = watch(&env);
     std::thread::sleep(Duration::from_millis(300));
     append(&log, "ERROR one\n");
-    wait_rows(&env, "wakes_delivered", 1);
+    wait_requests(&env, 1);
+    wait_rows(&env, "turn_end", 1);
     stop(&env, w);
 
     append(&log, "ERROR two, while stopped\n");
     let w = watch(&env);
-    wait_rows(&env, "wakes_delivered", 2);
+    let reqs = wait_requests(&env, 2);
     std::thread::sleep(Duration::from_millis(800));
-    let reqs = env.requests();
-    assert_eq!(reqs.len(), 2, "{}", file(&env, "watch.err"));
+    assert_eq!(env.requests().len(), 2, "nothing re-alerted: {}", file(&env, "watch.err"));
     let second = woke(&reqs[1]);
     assert!(second.contains("ERROR two, while stopped") && !second.contains("ERROR one"), "{second}");
     assert!(second.contains("\"count\": 1"), "{second}");
