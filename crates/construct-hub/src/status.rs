@@ -26,6 +26,9 @@ pub struct Status {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
     pub socket: String,
+    /// Where webhooks are accepted (`http://host:port/hooks/`), when any are (#420).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub webhooks: Option<String>,
     /// Unix seconds until which unknown ids may wait for approval.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pairing_until: Option<u64>,
@@ -67,6 +70,13 @@ pub struct PeerStatus {
     /// Its model budget and what it used of it, when one is set (#418).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub budget: Option<BudgetView>,
+    /// Webhooks held for it while it is offline (#420).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub held: usize,
+}
+
+const fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 impl PeerStatus {
@@ -85,6 +95,7 @@ impl PeerStatus {
             questions: vec![],
             lanes: vec![],
             budget: None,
+            held: 0,
         }
     }
 }
@@ -113,6 +124,7 @@ impl Status {
             listen: None,
             key,
             socket: files.socket().display().to_string(),
+            webhooks: None,
             pairing_until: None,
             peers: registry.peers().iter().cloned().map(PeerStatus::offline).collect(),
         })
@@ -132,6 +144,9 @@ impl Status {
         }
         let _ = writeln!(out, "key: {}", self.key.as_deref().unwrap_or("none yet (`construct hub key` creates it)"));
         let _ = writeln!(out, "socket: {}", self.socket);
+        if let Some(url) = self.webhooks.as_deref().filter(|_| self.running) {
+            let _ = writeln!(out, "webhooks: {url}<route>");
+        }
         if let Some(until) = self.pairing_until.filter(|&u| u > now) {
             let _ = writeln!(out, "pairing: open for {}", left(until - now));
         }
@@ -162,9 +177,10 @@ impl Status {
                 n => format!("  {} wake lanes, {n} need attention", p.lanes.len()),
             };
             let budget = p.budget.as_ref().map(|b| format!("  {}", b.render())).unwrap_or_default();
+            let held = if p.held > 0 { format!("  {} webhook(s) held", p.held) } else { String::new() };
             let _ = writeln!(
                 out,
-                "  {}  {}  {link}  {seen}{key}{code}{model}{llm}{budget}{lanes}",
+                "  {}  {}  {link}  {seen}{key}{code}{model}{llm}{budget}{held}{lanes}",
                 p.peer.id,
                 p.peer.state.label()
             );
@@ -204,6 +220,7 @@ mod tests {
             listen: Some("ws://127.0.0.1:9443".into()),
             key: Some("cd".repeat(32)),
             socket: "/h/hub.sock".into(),
+            webhooks: None,
             pairing_until: Some(400),
             peers: vec![PeerStatus { online: true, code: Some("K7M-4QP".into()), ..PeerStatus::offline(peer) }],
         };

@@ -29,6 +29,8 @@ pub enum Event {
     Acp(String),
     /// A model response frame from the hub, for the gateway (only once joined).
     Llm(Frame),
+    /// A webhook the hub verified, for the local wake bus (only once joined).
+    Wake(crate::wake::Relayed),
 }
 
 /// What the peer sends the hub once joined: its agent's ACP lines and the
@@ -114,8 +116,15 @@ pub async fn run(
                 on(Event::Llm(Frame::decode(&env)?));
                 continue;
             }
+            Channel::Wake if joined => {
+                // One the peer cannot read is dropped, never fatal to the link.
+                if let Ok(w) = crate::wake::Relayed::decode(&env) {
+                    on(Event::Wake(w));
+                }
+                continue;
+            }
             // Nothing but control before the hub accepts.
-            Channel::Acp | Channel::Llm => continue,
+            Channel::Acp | Channel::Llm | Channel::Wake => continue,
         }
         match env.decode_control()? {
             Control::Pending => {

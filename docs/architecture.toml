@@ -222,10 +222,18 @@ may_use = []
 may_use = ["questions", "registry", "view"]
 
 [crates.construct-hub.modules.server]
-may_use = ["conn", "control", "files", "lock", "proxy", "registry", "state", "status"]
+may_use = ["conn", "control", "files", "lock", "proxy", "registry", "state", "status", "webhook"]
 
 [crates.construct-hub.modules.state]
-may_use = ["budget", "files", "proxy", "registry", "remote", "status"]
+may_use = ["budget", "files", "held", "proxy", "registry", "remote", "status"]
+
+# Webhooks held for an offline peer (#420).
+[crates.construct-hub.modules.held]
+may_use = []
+
+# The webhook listener (#420): verifies a request, then relays it through state.
+[crates.construct-hub.modules.webhook]
+may_use = ["state"]
 
 [crates.construct-hub.modules.status]
 may_use = ["budget", "files", "proxy", "registry", "view"]
@@ -267,7 +275,7 @@ may_use = ["envelope", "error"]
 may_use = ["envelope", "keys", "llm"]
 
 [crates.construct-peer.modules.join]
-may_use = ["envelope", "error", "keepalive", "keys", "llm", "noise", "ws"]
+may_use = ["envelope", "error", "keepalive", "keys", "llm", "noise", "wake", "ws"]
 
 [crates.construct-peer.modules.keepalive]
 may_use = ["envelope", "error", "frame", "noise"]
@@ -286,6 +294,10 @@ may_use = ["account", "service"]
 may_use = []
 
 [crates.construct-peer.modules.llm]
+may_use = ["envelope", "error"]
+
+# A webhook the hub relays on the `wake` channel (#420).
+[crates.construct-peer.modules.wake]
 may_use = ["envelope", "error"]
 
 [crates.construct-peer.modules.noise]

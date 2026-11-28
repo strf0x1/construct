@@ -16,7 +16,8 @@
 //! what a TUI shows and answers through the control socket is ADR 0074;
 //! what the coordinator's `peer` tool may do through it is ADR 0075;
 //! switching a running peer's model from the hub is ADR 0078;
-//! capping each peer's proxied model calls (`budget.rs`) is ADR 0079 (#418).
+//! capping each peer's proxied model calls (`budget.rs`) and relaying
+//! webhooks to peers (`webhook/`, #420) are ADR 0079 (#418).
 
 pub mod admit;
 pub mod budget;
@@ -24,6 +25,7 @@ pub mod build;
 mod conn;
 pub mod control;
 pub mod files;
+mod held;
 pub mod invite;
 pub mod lock;
 pub mod model;
@@ -38,6 +40,7 @@ mod state;
 pub mod status;
 pub mod tailnet;
 pub mod view;
+mod webhook;
 
 pub use files::Files;
 pub use server::{Options, serve};

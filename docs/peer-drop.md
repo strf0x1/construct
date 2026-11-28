@@ -190,6 +190,38 @@ afresh. A peer that calls its own provider (`llm = "local"`), or a
 `construct watch` on any machine, can cap itself the same way with a
 top-level `[budget]` table.
 
+## Waking a peer from a webhook
+
+The hub can take webhooks (GitHub, CI, alerting) and relay them to a peer
+over its link, so the peer never opens a port. On the host:
+
+```toml
+[hub]
+webhooks_listen = "127.0.0.1:9444"   # put a tunnel or proxy in front for the internet
+
+[hub.webhooks.ci]                    # POST /hooks/ci
+peer = "old-pc"
+wake = "ci"                          # old-pc's [[wakes]] trigger
+secret = "CI_HOOK"                   # a name: `construct secrets set CI_HOOK`, or env
+# auth = "bearer"                    # default "hmac-sha256" (GitHub's X-Hub-Signature-256)
+# offline = "queue"                  # default "reject" (503) while old-pc is offline
+```
+
+On the peer:
+
+```toml
+[[wakes]]
+name = "ci"
+kind = "webhook"
+cooldown = "10m"
+prompt = "A CI run finished; look at what failed."
+```
+
+Unsigned or wrongly signed requests get `401`/`403` and never reach the
+peer. What does reach it is untrusted and fenced, follows the trigger's
+cooldown, and its model calls count against the peer's `[hub.budget]`.
+`construct hub status` prints the webhook address.
+
 ## When it does not connect
 
 - `construct hub status` says where the hub listens. `127.0.0.1` means only

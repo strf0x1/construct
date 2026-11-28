@@ -19,6 +19,7 @@ use crate::proxy::Upstream;
 use crate::registry::Registry;
 use crate::state::{Hub, Shared, lock as hub_lock, stopped};
 use crate::status::Status;
+use crate::webhook;
 use anyhow::{Context, Result};
 use construct_core::config::Config;
 use std::collections::HashMap;
@@ -59,6 +60,16 @@ pub async fn serve(opts: Options, ready: impl FnOnce(&Status)) -> Result<()> {
     let registry = Registry::load(&files.registry())?;
     let tcp = TcpListener::bind(&opts.listen).await.with_context(|| format!("listen on {}", opts.listen))?;
     let listen = format!("ws://{}", tcp.local_addr()?);
+    // Webhooks (#420): bound and their secrets resolved before anything is
+    // reported ready, so a bad address or a missing secret stops the start.
+    let hooks = match &opts.cfg.hub.webhooks_listen {
+        Some(addr) => Some((webhook::bind(addr).await?, webhook::Routes::resolve(&opts.cfg.hub)?)),
+        None => None,
+    };
+    let webhooks = match &hooks {
+        Some((tcp, _)) => Some(format!("http://{}/hooks/", tcp.local_addr()?)),
+        None => None,
+    };
     let ctl = control::bind(&socket)?;
     let upstream = Arc::new(Upstream::new(opts.cfg)?);
 
@@ -74,6 +85,8 @@ pub async fn serve(opts: Options, ready: impl FnOnce(&Status)) -> Result<()> {
         upstream,
         usage: HashMap::new(),
         meters: Default::default(),
+        held: Default::default(),
+        webhooks,
         asked: HashMap::new(),
     }));
     let (stop_tx, stop_rx) = watch::channel(false);
@@ -81,6 +94,7 @@ pub async fn serve(opts: Options, ready: impl FnOnce(&Status)) -> Result<()> {
     let ctl_hub = hub.clone();
     let ctl_stop = stop_tx.clone();
     let ctl_task = tokio::spawn(control::serve(ctl, move |req: Request| hub_lock(&ctl_hub).handle(req, &ctl_stop)));
+    let hooks_task = hooks.map(|(tcp, routes)| tokio::spawn(webhook::serve(tcp, hub.clone(), routes, stop_rx.clone())));
 
     ready(&hub_lock(&hub).status());
 
@@ -105,6 +119,9 @@ pub async fn serve(opts: Options, ready: impl FnOnce(&Status)) -> Result<()> {
     let _ = tokio::time::timeout(CLOSE_GRACE, async { while peers.join_next().await.is_some() {} }).await;
     peers.abort_all();
     ctl_task.abort();
+    if let Some(t) = hooks_task {
+        t.abort();
+    }
     let shared = hub_lock(&hub);
     shared.save();
     let _ = std::fs::remove_file(&socket);
