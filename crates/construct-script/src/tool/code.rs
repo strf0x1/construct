@@ -1,0 +1,150 @@
+//! Code mode (#267, ADR 0080): `codemode { code }`, one tool that runs a short
+//! JS program over the session's other tools, so a run of calls costs one
+//! model round and only the program's answer reaches the model.
+//!
+//! The design choice: a program is a tool script with no file and no state.
+//! It is compiled per call into the same confined runtime, gets the same
+//! `ctx.tools` (`tool/bridge.rs`) and is served by the same `host::serve`,
+//! so every call it makes goes through the session's catalog, sandbox,
+//! permission prompts and journal (`Event::ChildTool` under this call)
+//! exactly as a tool script's would. The code is the body of an async
+//! function `(ctx, tools, console)`; `tools` is `ctx.tools`, passed on its
+//! own because that is what models write.
+
+use super::bridge::{self, Host};
+use super::host;
+use crate::bridge::{Call as Bridged, log_fn, to_json};
+use crate::sandbox::{self, Limits};
+use construct_core::tools::{Call, Ctx, Group, Output, Tool, ToolError, def, read::Read, shell::Shell};
+use rquickjs::{Function, Object};
+use serde_json::{Value, json};
+use std::rc::Rc;
+use std::time::Duration;
+
+/// The most tools one program may call: room for a sweep.
+pub const CALLS_MAX: usize = 64;
+/// What `console` answers to; each adds a line after the result.
+const CONSOLE: [&str; 5] = ["log", "info", "warn", "error", "debug"];
+
+/// What one program may use. Time spent in the tools it calls is not
+/// counted (`sandbox::Clock`); the model sees at most the session's output
+/// cap, the rest kept in a file (`Ctx::cap_output`).
+pub fn limits() -> Limits {
+    Limits { memory: 64 << 20, timeout: Duration::from_secs(10), output: 256 << 10 }
+}
+
+pub(crate) struct CodeMode {
+    limits: Limits,
+    description: String,
+}
+
+impl CodeMode {
+    pub const NAME: &str = "codemode";
+
+    pub(crate) fn new(limits: Limits) -> Self {
+        Self { limits, description: description() }
+    }
+}
+
+fn description() -> String {
+    let (read, shell) = (Read::NAME, Shell::NAME);
+    format!(
+        "Run a short JavaScript program that calls your other tools and returns only what you need. Use it to \
+         batch work that would otherwise take several calls (read many files, search then read the hits, run a \
+         command per item, filter a long output); the intermediate results stay out of the conversation.\n\
+         `code` is the body of an async function: use `await` and `return` at the top level. Call a tool as \
+         `await tools.{read}({{ path: \"src/main.rs\" }})` or `await tools.call(\"{read}\", {{ path: \"src/main.rs\" }})`, \
+         with the same arguments as calling it directly. A tool gives back its text output as a string. A failed \
+         call throws a ToolCallError with `code` and `message`; a `{shell}` command that exits non-zero does not \
+         throw: its output ends with `[exit N]`. `tools.list()` names the tools you can call and \
+         `tools.describe(name)` gives one's schema.\n\
+         Return a string or any JSON value; do not JSON.stringify it. `console.log` lines are added after the \
+         result. For independent calls use `Promise.allSettled`, so one failure does not lose the rest. There is \
+         no fs, network, timers, require or import: everything goes through tools, and each still asks for \
+         permission as it would when called directly. At most {CALLS_MAX} tool calls per program."
+    )
+}
+
+/// The program as a module: its code as the body of the default export, on
+/// the first line so error line numbers are the model's own.
+fn module(code: &str) -> String {
+    format!("export default async function (ctx, tools, console) {{ {code}\n}}\n")
+}
+
+/// Compile and run one program on this (blocking) thread: its answer, then
+/// its console lines. A failure says what it printed first.
+fn run(code: &str, limits: &Limits, host: Host) -> Result<String, String> {
+    let compiled = sandbox::compile("codemode.js", &module(code))?;
+    let call = Bridged::new(Err("code mode keeps no state".into()), limits.output);
+    let clock = host.clock.clone();
+    let host = Rc::new(host);
+    let out = sandbox::run_clocked(&compiled, limits, &clock, |ctx, ns| {
+        let main: Function = ns.get("default")?;
+        let tools = bridge::tools_obj(ctx, host.clone())?;
+        let c = Object::new(ctx.clone())?;
+        c.set("tools", tools.clone())?;
+        c.set("log", log_fn(ctx, &call)?)?;
+        let console = Object::new(ctx.clone())?;
+        for k in CONSOLE {
+            console.set(k, log_fn(ctx, &call)?)?;
+        }
+        let v = sandbox::settle(main.call((c, tools, console))?)?;
+        if v.is_undefined() {
+            return Ok(String::new());
+        }
+        if let Some(s) = v.as_string() {
+            return s.to_string();
+        }
+        Ok(to_json(ctx, v)?.unwrap_or_default())
+    });
+    let logs = std::mem::take(&mut call.borrow_mut().logs);
+    let printed = if logs.is_empty() { String::new() } else { format!("\n\nconsole:\n{}", logs.join("\n")) };
+    match out {
+        Ok(v) if v.is_empty() && printed.is_empty() => Ok("(the program returned nothing)".into()),
+        Ok(v) => Ok(format!("{v}{printed}").trim_start().to_string()),
+        Err(e) => Err(format!("{e}{printed}")),
+    }
+}
+
+#[async_trait::async_trait]
+impl Tool for CodeMode {
+    fn name(&self) -> &str {
+        Self::NAME
+    }
+    fn group(&self) -> Group {
+        Group::Core
+    }
+    fn definition(&self) -> Value {
+        let schema = json!({
+            "type": "object",
+            "properties": { "code": { "type": "string", "description": "The body of an async JavaScript function." } },
+            "required": ["code"],
+        });
+        def(Self::NAME, &self.description, schema)
+    }
+    async fn call(&self, ctx: &Ctx, args: Value) -> Result<Output, ToolError> {
+        self.call_with(ctx, &Call::detached(""), args).await
+    }
+    async fn call_with(&self, ctx: &Ctx, call: &Call, args: Value) -> Result<Output, ToolError> {
+        let Some(code) = args.get("code").and_then(Value::as_str).map(str::to_string) else {
+            return Err(ToolError::new("bad_args", "codemode needs `code`: the body of an async JS function"));
+        };
+        let limits = self.limits;
+        let result = host::serve(ctx, call, Self::NAME, CALLS_MAX, move |h| run(&code, &limits, h)).await;
+        let text = result.map_err(|e| {
+            ToolError::new("program_failed", format!("{e}\n(tool calls the program made before failing did run)"))
+        })?;
+        Ok(Output::plain(ctx.cap_output(Self::NAME, &text)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::module;
+
+    #[test]
+    fn the_code_starts_on_the_first_line() {
+        let m = module("return 1;");
+        assert!(m.lines().next().is_some_and(|l| l.ends_with("return 1;")), "{m}");
+    }
+}

@@ -3,10 +3,10 @@
 //! shared by every script role: wake scripts (`WakeScripts`, a
 //! `WakeFilter`) and the operator's tool scripts (`ToolScripts`, a
 //! `ToolSource` whose tools reload at a turn's start, plus a project's own
-//! once a person approves them through the `script` tool). Learned tool scripts
-//! (#186) and Code Mode (#267) build on the same `sandbox`, `bridge` and
-//! `reload`. The operator
-//! can push, list and remove a running peer's wake scripts from the hub
+//! once a person approves them through the `script` tool), and Code Mode
+//! (`codemode`, #267, `[tools.codemode]`), a program with no file run on the
+//! same `ctx.tools`. Learned tool scripts (#186) build on the same `sandbox`,
+//! `bridge` and `reload`. The operator can push, list and remove a running peer's wake scripts from the hub
 //! (`push`, #421).
 //!
 //! The design choice: this crate sits above the engine behind the binary's
@@ -23,5 +23,5 @@ mod wake;
 
 pub use reload::Status;
 pub use sandbox::Limits;
-pub use tool::{CALLS_MAX, ToolScripts};
+pub use tool::{CALLS_MAX, CODE_CALLS_MAX, ToolScripts};
 pub use wake::{EVENT_FAILED, NOTE_CLASS, RELOAD_FAILED, WakeScripts};
