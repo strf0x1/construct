@@ -41,6 +41,7 @@ This directory is the maintained source for the user-facing behavior of construc
 - [Agent wakes](./agent-wakes.md) — the `wake` tool: timers, commands, files or logs that start a turn when they fire; persistent ones only with the user's yes
 - [Queued messages](./turn-queue.md) — a message typed while a turn runs waits and runs next; the TUI settles when the queue empties
 - [Interrupt and quit](./interrupt-quit.md) — `esc` or ctrl-c interrupts a turn; idle ctrl-c arms quit for two seconds
+- [A program's calls under its row](./codemode-children.md) — with code mode on, a `codemode` program's tool calls are listed under it as they run; ctrl+o lists all
 - [Activity line](./activity-line.md) — the line above the prompt: starting, thinking, writing, running a tool, the timer and chars/s
 - [Motion: comet and unfurl](./tool-motion.md) — a comet laps the rule while a turn runs; a finished tool's output unfurls; `CONSTRUCT_MOTION=off` stills it
 - [Motion: permission panel and outcomes](./panel-motion.md) — the panel draws its border as it arrives and dissolves once answered; a failed tool shakes

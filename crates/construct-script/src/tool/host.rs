@@ -18,7 +18,7 @@ use super::bridge::{Ask, Host};
 use super::inflight::Answer;
 use crate::sandbox::Clock;
 use construct_core::event::Event;
-use construct_core::event::payload::ChildTool;
+use construct_core::event::payload::{ChildTool, ChildToolStart};
 use construct_core::tools::{Call, Catalog, Ctx, ENABLE_TOOLS, Group, Tool};
 use futures::stream::{FuturesUnordered, StreamExt};
 use serde_json::Value;
@@ -127,6 +127,8 @@ async fn child(catalog: Option<&Catalog>, ctx: &Ctx, call: &Call, order: &RwLock
 /// failure is its code and message.
 async fn run(catalog: &Catalog, ctx: &Ctx, call: &Call, ask: &Ask) -> Answer {
     let id = format!("{}.{}", call.id, ask.id);
+    let (parent, name, args) = (call.id.clone(), ask.name.clone(), ask.args.clone());
+    call.stream(Event::ChildToolStart(ChildToolStart { parent, id: id.clone(), name, args }));
     let t = Instant::now();
     let r = catalog.call_with(ctx, &call.child(&id), &ask.name, &ask.args).await;
     let (ok, text, code) = match &r {

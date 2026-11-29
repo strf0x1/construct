@@ -161,6 +161,18 @@ pub struct Permission {
     pub scope: String,
 }
 
+/// A tool another tool runs has started (#267, ADR 0080): live only, so the
+/// UI can show it running under `parent`. Not journaled (`Event::durable`):
+/// the `ChildTool` row it ends with is the record.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChildToolStart {
+    /// The model's tool call this one runs inside.
+    pub parent: String,
+    pub id: String,
+    pub name: String,
+    pub args: String,
+}
+
 /// One tool call a tool made through the catalog (a tool script's
 /// `ctx.tools.call`, #417): journaled under the model's call it ran inside,
 /// never shown to the model as a call of its own.

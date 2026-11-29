@@ -4,6 +4,7 @@
 //! high-level entries and agent events and ask for the visible frame.
 
 mod block;
+mod child;
 mod events;
 mod tool;
 
@@ -73,6 +74,8 @@ pub(super) struct Block {
     live: Vec<(String, Instant)>,
     partial: String,
     had_live: bool,
+    /// For tool blocks: the calls the tool made (`child.rs`).
+    children: Vec<child::Child>,
     /// For `Kind::Boxes`: what to draw.
     boxes: Vec<boxed::Section>,
 }
@@ -94,6 +97,7 @@ impl Block {
             live: Vec::new(),
             partial: String::new(),
             had_live: false,
+            children: Vec::new(),
             boxes: Vec::new(),
         }
     }
@@ -180,6 +184,7 @@ impl Block {
     }
 
     fn settle_running(&mut self) {
+        self.settle_children();
         if self.status == Status::Running {
             self.status = if self.kind == Kind::Tool { Status::Err } else { Status::Ok };
             self.version += 1;
@@ -187,6 +192,7 @@ impl Block {
     }
 
     fn fail_if_running(&mut self) {
+        self.settle_children();
         if self.status == Status::Running {
             self.status = Status::Err;
         }

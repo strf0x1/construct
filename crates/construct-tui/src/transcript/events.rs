@@ -45,6 +45,20 @@ impl Transcript {
                     motion.live_tick();
                 }
             }
+            Event::ChildToolStart(c) => {
+                let detail =
+                    tool::primary_arg(catalog.map(|x| x.display(&c.name)).unwrap_or_default().primary_arg, &c.args);
+                if let Some(b) = self.blocks.iter_mut().rev().find(|b| b.matches_tool(&c.parent)) {
+                    b.start_child(&c.id, &c.name, detail);
+                }
+            }
+            Event::ChildTool(c) => {
+                let detail =
+                    tool::primary_arg(catalog.map(|x| x.display(&c.name)).unwrap_or_default().primary_arg, &c.args);
+                if let Some(b) = self.blocks.iter_mut().rev().find(|b| b.matches_tool(&c.parent)) {
+                    b.end_child(&c.id, &c.name, detail, c.ok, c.ms);
+                }
+            }
             Event::ToolEnd { id, ok, output, ms, kind, .. } => {
                 if let Some(i) = self.blocks.iter().rposition(|b| b.matches_tool(id)) {
                     let from_live = self.blocks[i].finish_tool(*ok, output.clone(), *ms, *kind);
@@ -172,7 +186,7 @@ impl Transcript {
                     jobs_running = jobs_running.saturating_sub(1);
                     self.on_event(&e.event, catalog, &mut no_motion);
                 }
-                Event::ToolStart { .. } | Event::ToolEnd { .. } | Event::Compacted { .. } => {
+                Event::ToolStart { .. } | Event::ChildTool(_) | Event::ToolEnd { .. } | Event::Compacted { .. } => {
                     self.on_event(&e.event, catalog, &mut no_motion);
                 }
                 _ => {}

@@ -29,6 +29,7 @@ impl Event {
                 | Event::Reasoning { .. }
                 | Event::ToolPending { .. }
                 | Event::ToolOutput { .. }
+                | Event::ChildToolStart(_)
                 | Event::Learn { .. }
         )
     }
