@@ -50,16 +50,19 @@ impl Catalog {
         sources: &ToolSources,
     ) -> Result<Catalog> {
         let jobs = crate::jobs::Jobs::new(&Default::default());
-        Self::build_session(cfg, mcp, deck, &jobs, sources)
+        Self::build_session(cfg, mcp, deck, &jobs, sources, None)
     }
 
-    /// `build_extended` bound to a live session's background job registry.
+    /// `build_extended` bound to a live session's background job registry
+    /// and its project kit (`kit`, for live sources such as a project's
+    /// approved tool scripts).
     pub fn build_session(
         cfg: &ToolsConfig,
         mcp: Option<Arc<crate::mcp::Manager>>,
         deck: &Deck,
         jobs: &crate::jobs::Jobs,
         sources: &ToolSources,
+        kit: Option<&std::path::Path>,
     ) -> Result<Catalog> {
         let mut tools = builtin::core_tools(cfg, sources, jobs)?;
         tools.extend(sources.tools(cfg, deck, jobs)?);
@@ -79,7 +82,7 @@ impl Catalog {
             }
         }
         tools.retain(|t| !disabled.iter().any(|d| d == t.name()));
-        let live = sources.live(cfg).into_iter().map(|l| (l, Mutex::new(Vec::new()))).collect();
+        let live = sources.live(cfg, kit).into_iter().map(|l| (l, Mutex::new(Vec::new()))).collect();
         let c = Catalog { tools: RwLock::new(tools), mcp, disabled, live, pending: Mutex::new(Vec::new()) };
         let notes = c.reload_live();
         c.pending.lock().unwrap_or_else(|e| e.into_inner()).extend(notes);
@@ -237,7 +240,11 @@ impl Catalog {
                 continue;
             }
             // The web pair and the scripts are described by their tools' names.
-            let d = if d.is_empty() { names.join(", ") } else { d.to_string() };
+            let d = match (g == Group::Scripts, d.is_empty()) {
+                (true, _) => format!("write and run JS tools: {}", names.join(", ")),
+                (false, true) => names.join(", "),
+                (false, false) => d.to_string(),
+            };
             out.push((g, d));
         }
         if let Some(m) = &self.mcp {

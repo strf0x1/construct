@@ -2,7 +2,8 @@
 //! one capability-scoped Host Bridge (`ctx`) and one hot-reload lifecycle,
 //! shared by every script role: wake scripts (`WakeScripts`, a
 //! `WakeFilter`) and the operator's tool scripts (`ToolScripts`, a
-//! `ToolSource` whose tools reload at a turn's start). Learned tool scripts
+//! `ToolSource` whose tools reload at a turn's start, plus a project's own
+//! once a person approves them through the `script` tool). Learned tool scripts
 //! (#186) and Code Mode (#267) build on the same `sandbox`, `bridge` and
 //! `reload`. The operator
 //! can push, list and remove a running peer's wake scripts from the hub

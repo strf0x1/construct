@@ -15,10 +15,13 @@
 //! The design choices: scripts reload only at a turn's start (`LiveTools`),
 //! keeping the last version that loaded; a script calls the session's other
 //! tools through `ctx.tools`, never another script or `enable_tools`; and
-//! only the operator's home is read. A project's `.construct/scripts/` and
-//! anything the agent writes wait for the approval flow (#417's trust tiers).
+//! only construct's home is read. A project's own scripts
+//! (`.construct/scripts/tools/`, which the agent can write) run only as the
+//! copy a person approved into the project's kit (`propose`, the `script`
+//! tool), and an operator script of the same name wins.
 
 mod bridge;
+mod propose;
 mod script;
 
 pub use bridge::CALLS_MAX;
@@ -32,7 +35,8 @@ use construct_core::tools::live::{LiveTools, Note, Refreshed};
 use construct_core::tools::{Deck, Tool, ToolSource};
 use script::ScriptTool;
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -56,7 +60,10 @@ pub struct ToolScripts {
 }
 
 struct Inner {
+    /// The operator's, in `$CONSTRUCT_HOME/scripts/tools/`.
     library: Library<ScriptTool>,
+    /// Each project's approved copies, by kit (`approved_dir`).
+    projects: BTreeMap<PathBuf, Library<ScriptTool>>,
     /// Bumped whenever the live set changes, so each view knows it is behind.
     generation: u64,
     limits: Limits,
@@ -90,71 +97,152 @@ impl ToolScripts {
 
     pub fn new(dir: PathBuf, state_file: PathBuf, limits: Limits) -> Self {
         let store = Arc::new(StoreCell { file: state_file, open: Mutex::new(None) });
-        let inner = Inner { library: Library::new(dir), generation: 0, limits, store };
+        let inner = Inner { library: Library::new(dir), projects: BTreeMap::new(), generation: 0, limits, store };
         Self { inner: Arc::new(Mutex::new(inner)) }
+    }
+}
+
+/// Where a project's approved tool scripts live: in its kit, inside
+/// construct's home, where the agent cannot write.
+pub(crate) fn approved_dir(kit: &Path) -> PathBuf {
+    kit.join("scripts").join("tools")
+}
+
+/// Who a script belongs to, which names its errors and its state.
+pub(crate) struct Origin {
+    name: String,
+    label: String,
+    key: String,
+    store: Arc<StoreCell>,
+}
+
+impl Origin {
+    fn operator(name: &str, store: &Arc<StoreCell>) -> Self {
+        let (label, key) = (format!("tools/{name}.js"), format!("tools/{name}"));
+        Self { name: name.into(), label, key, store: store.clone() }
+    }
+
+    /// A project's script, keyed by its kit so two projects' `ctx.state`
+    /// never meet.
+    pub(crate) fn project(name: &str, kit: &Path, store: &Arc<StoreCell>) -> Self {
+        let id = kit.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let (label, key) = (format!(".construct/scripts/tools/{name}.js"), format!("project/{id}/tools/{name}"));
+        Self { name: name.into(), label, key, store: store.clone() }
+    }
+}
+
+impl ToolScripts {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Dry-run `source` as the project script `name` of `kit`, the check a
+    /// proposal passes before anyone is asked.
+    pub(crate) fn check_project(&self, name: &str, source: &str, kit: &Path) -> Result<(), String> {
+        let g = self.lock();
+        load(&Origin::project(name, kit, &g.store), source, &g.limits).map(|_| ())
+    }
+
+    /// Whether the operator has a tool script called `name`, live or not.
+    pub(crate) fn operator_has(&self, name: &str) -> bool {
+        let g = self.lock();
+        g.library.dir().join(format!("{name}.js")).exists() || g.library.is_live(name)
+    }
+
+    /// The operator's scripts as of the last refresh.
+    pub(crate) fn operator_status(&self) -> Vec<crate::reload::Status> {
+        self.lock().library.status()
     }
 }
 
 impl ToolSource for ToolScripts {
     fn tools(&self, _cfg: &ToolsConfig, _deck: &Deck, _jobs: &Jobs) -> anyhow::Result<Vec<Arc<dyn Tool>>> {
-        Ok(Vec::new())
+        Ok(vec![Arc::new(propose::Propose::new(self.clone()))])
     }
 
-    fn live(&self, _cfg: &ToolsConfig) -> Option<Arc<dyn LiveTools>> {
-        Some(Arc::new(View { scripts: self.clone(), seen: Mutex::new(None) }))
+    fn live(&self, _cfg: &ToolsConfig, kit: Option<&Path>) -> Option<Arc<dyn LiveTools>> {
+        Some(Arc::new(View { scripts: self.clone(), kit: kit.map(Path::to_path_buf), seen: Mutex::new(None) }))
     }
 }
 
-/// One catalog's view: the generation it last took the tools at.
+/// One catalog's view: its project's kit, and the generation it last took
+/// the tools at.
 struct View {
     scripts: ToolScripts,
+    kit: Option<PathBuf>,
     seen: Mutex<Option<u64>>,
 }
 
 impl LiveTools for View {
     fn refresh(&self) -> Refreshed {
-        let mut g = self.scripts.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut g = self.scripts.lock();
         let (limits, store) = (g.limits, g.store.clone());
-        let changes = g.library.refresh(|name, src| load(name, src, &limits, &store));
-        let mut notes = Vec::new();
-        for change in changes {
-            match change {
-                Change::Loaded { name } => {
-                    g.generation += 1;
-                    status(&format!("loaded tools/{name}.js"));
-                }
-                Change::Removed { name } => {
-                    g.generation += 1;
-                    status(&format!("removed tools/{name}.js"));
-                }
-                Change::Failed { name, error, kept } => {
-                    let tail = if kept { "keeping the previous version" } else { "not loaded" };
-                    let detail = crate::bridge::cap(&format!("tools/{name}.js: {error}; {tail}"), 300);
-                    status(&detail);
-                    notes.push(Note { class: NOTE_CLASS.into(), kind: RELOAD_FAILED.into(), detail });
-                }
-            }
+        let mut changes = g.library.refresh(|name, src| load(&Origin::operator(name, &store), src, &limits));
+        let label = |name: &str| format!("tools/{name}.js");
+        let mut notes = report(&mut g.generation, changes.drain(..), label);
+        if let Some(kit) = &self.kit {
+            let lib = g.projects.entry(kit.clone()).or_insert_with(|| Library::new(approved_dir(kit)));
+            let changes = lib.refresh(|name, src| load(&Origin::project(name, kit, &store), src, &limits));
+            let label = |name: &str| format!("approved .construct/scripts/tools/{name}.js");
+            notes.extend(report(&mut g.generation, changes.into_iter(), label));
         }
         let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
         if *seen == Some(g.generation) {
             return Refreshed { tools: None, notes };
         }
         *seen = Some(g.generation);
-        let tools = g.library.iter().map(|(_, t)| -> Arc<dyn Tool> { Arc::new(t.as_ref().clone()) }).collect();
+        let mut tools: Vec<Arc<dyn Tool>> =
+            g.library.iter().map(|(_, t)| -> Arc<dyn Tool> { Arc::new(t.as_ref().clone()) }).collect();
+        // The operator's script wins a name both have.
+        if let Some(lib) = self.kit.as_ref().and_then(|k| g.projects.get(k)) {
+            let theirs = lib.iter().filter(|(n, _)| !g.library.is_live(n));
+            tools.extend(theirs.map(|(_, t)| -> Arc<dyn Tool> { Arc::new(t.as_ref().clone()) }));
+        }
         Refreshed { tools: Some(tools), notes }
     }
 }
 
+/// Status lines and notes for one library's `changes`, bumping
+/// `generation` when the live set changed.
+fn report(generation: &mut u64, changes: impl Iterator<Item = Change>, label: impl Fn(&str) -> String) -> Vec<Note> {
+    let mut notes = Vec::new();
+    for change in changes {
+        match change {
+            Change::Loaded { name } => {
+                *generation += 1;
+                status(&format!("loaded {}", label(&name)));
+            }
+            Change::Removed { name } => {
+                *generation += 1;
+                status(&format!("removed {}", label(&name)));
+            }
+            Change::Failed { name, error, kept } => {
+                let tail = if kept { "keeping the previous version" } else { "not loaded" };
+                let detail = crate::bridge::cap(&format!("{}: {error}; {tail}", label(&name)), 300);
+                status(&detail);
+                notes.push(Note { class: NOTE_CLASS.into(), kind: RELOAD_FAILED.into(), detail });
+            }
+        }
+    }
+    notes
+}
+
+/// Whether `name` can name a tool: letters, digits, `_` or `-`, at most
+/// the provider's limit.
+pub(crate) fn plain(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= NAME_MAX
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
 /// Compile and dry-run a tool script: a plain name, an exported `run`, and
 /// `meta.description`; `meta.schema` defaults to an object with no fields.
-fn load(name: &str, source: &str, limits: &Limits, store: &Arc<StoreCell>) -> Result<ScriptTool, String> {
-    let plain = !name.is_empty()
-        && name.len() <= NAME_MAX
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
-    if !plain {
+fn load(origin: &Origin, source: &str, limits: &Limits) -> Result<ScriptTool, String> {
+    let name = origin.name.as_str();
+    if !plain(name) {
         return Err(format!("the file name must be a tool name: letters, digits, _ or -, at most {NAME_MAX}"));
     }
-    let compiled = sandbox::compile(&format!("tools/{name}.js"), source)?;
+    let compiled = sandbox::compile(&origin.label, source)?;
     let meta = sandbox::run(&compiled, limits, |ctx, ns| {
         let run: rquickjs::Value = ns.get("run")?;
         if !run.is_function() {
@@ -178,7 +266,7 @@ fn load(name: &str, source: &str, limits: &Limits, store: &Arc<StoreCell>) -> Re
         Some(s) if s.get("type").and_then(Value::as_str) == Some("object") => s.clone(),
         Some(_) => return Err("meta.schema must be a JSON schema with type \"object\"".into()),
     };
-    Ok(ScriptTool::new(name, description, schema, compiled, *limits, store.clone()))
+    Ok(ScriptTool::new(origin, description, schema, compiled, *limits))
 }
 
 fn status(line: &str) {

@@ -592,3 +592,45 @@ Approval of agent-written scripts (the trust tiers) is the next part.
 - **Not built:** read-only `ctx.tools` for wake scripts (a filter runs before
   any session exists), and `.construct/scripts/` or agent-written scripts
   (approval, next).
+
+## Slice 2, project tool scripts as built (#417, part 3)
+
+The trust tiers for tool scripts: a project's own JS tools, which the agent
+writes and only a person activates.
+
+- **The agent proposes, a person approves.** The agent writes
+  `.construct/scripts/tools/<name>.js` (under the project root, or the
+  working directory outside a repo) with its usual tools, then calls the new
+  `script` tool (`propose`, in the `scripts` group, from `ToolScripts`
+  itself). `propose` reads the file through the session's sandbox, refuses a
+  name the operator already uses, and dry-runs it with the loader hot reload
+  uses: a script that does not load is refused and nobody is asked. One that
+  loads is an operation question (`script.approve`, scope = the name) showing
+  the path and the whole source, so it reaches the TUI, an ACP client or a
+  peer's hub; a headless run has nobody to ask and is refused.
+- **Approval is a copy, not a mark.** A yes writes the exact source to the
+  project's kit, `$CONSTRUCT_HOME/projects/<id>/scripts/tools/<name>.js`
+  (temp file, then rename), which the agent cannot write (home is
+  protected). That copy is the only thing that runs: editing the project
+  file afterwards changes nothing until it is proposed and approved again,
+  and nothing has to compare hashes at load time. `remove` deletes the copy
+  without asking, since it only takes a capability away; `list` shows the
+  operator's scripts and each project script as approved, edited since,
+  not approved, or approved with its file gone.
+- **Live tools learn the session's project.** `ToolSource::live` gains the
+  session's kit (`Catalog::build_session(…, kit)`, `None` outside a
+  session), so `ToolScripts` keeps one library per kit beside the
+  operator's. A project script runs exactly like an operator one (limits,
+  `ctx.tools` under the session's permissions and sandbox, `child_tool`
+  rows); its errors name `.construct/scripts/tools/<name>.js` and its
+  `ctx.state` lives under `project/<kit>/tools/<name>`, so two projects never
+  share state. The operator's script wins a name both have. An approval takes
+  effect at the next turn's start, like any edit, because the tool list only
+  changes between turns.
+- **The first request grows by one offer.** With the `script` feature the
+  `scripts` group always has the `script` tool, so `enable_tools` offers
+  `scripts (write and run JS tools: script, …)` in every session (+55 bytes
+  in the golden snapshots).
+- **Not built:** project wake scripts (`.construct/scripts/wakes/`) and the
+  learner proposing scripts (#186), which would go through the same
+  `propose` path; `construct hub script push --kind tool`.

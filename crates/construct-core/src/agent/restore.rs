@@ -128,7 +128,8 @@ impl Agent {
             github: cfg.github_gateway.clone(),
             control: crate::config::deck::control_url(),
         };
-        let catalog = Arc::new(Catalog::build_session(&cfg.tools, mcp.clone(), &deck, &jobs, sources)?);
+        let kit = crate::project::dir_for(&paths, &cwd);
+        let catalog = Arc::new(Catalog::build_session(&cfg.tools, mcp.clone(), &deck, &jobs, sources, Some(&kit))?);
         let manifest = Manifest::new(&cfg, catalog.names());
         let cwd_s = cwd.display().to_string();
         let mut unsent = vec![];
