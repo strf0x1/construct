@@ -143,7 +143,7 @@ impl Agent {
                 let before = deck::before_tool(boundary.as_ref()).await;
                 let t = Instant::now();
                 let call = Call::new(&c.id, journal.clone(), tx.clone()).with_catalog(catalog.clone());
-                let r = catalog.call_with(&ctx, &call, &c.function.name, &c.function.arguments).await;
+                let r = catalog.call_from_model(&ctx, &call, &c.function.name, &c.function.arguments).await;
                 let ms = t.elapsed().as_millis() as u64;
                 let (ok, mut out, kind, data, code) = match r {
                     Ok(o) => (true, o.text, o.kind, o.data, None),

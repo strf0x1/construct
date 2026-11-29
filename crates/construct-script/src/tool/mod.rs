@@ -25,6 +25,7 @@ mod code;
 mod host;
 mod propose;
 mod script;
+mod signature;
 
 pub use bridge::CALLS_MAX;
 pub use code::CALLS_MAX as CODE_CALLS_MAX;
@@ -161,10 +162,10 @@ impl ToolScripts {
 impl ToolSource for ToolScripts {
     fn tools(&self, cfg: &ToolsConfig, _deck: &Deck, _jobs: &Jobs) -> anyhow::Result<Vec<Arc<dyn Tool>>> {
         let mut tools: Vec<Arc<dyn Tool>> = vec![Arc::new(propose::Propose::new(self.clone()))];
-        match cfg.codemode.mode.as_str() {
-            "off" => {}
-            "on" => tools.push(Arc::new(code::CodeMode::new(code::limits()))),
-            m => anyhow::bail!("[tools.codemode] mode: {m:?} is not \"off\" or \"on\""),
+        match code::Mode::parse(&cfg.codemode.mode) {
+            None => {}
+            Some(Ok(mode)) => tools.push(Arc::new(code::CodeMode::new(code::limits(), mode))),
+            Some(Err(e)) => anyhow::bail!("[tools.codemode] mode: {e}"),
         }
         Ok(tools)
     }

@@ -188,6 +188,14 @@ impl Agent {
             match &e.event {
                 Event::Route { groups: saved, .. } => groups.extend(saved.iter().filter_map(|g| Group::parse(g))),
                 Event::Request { tools, .. } => groups.extend(tools.iter().filter_map(|name| catalog.group_of(name))),
+                // A request names only what the model was shown; under a
+                // fronting tool (code mode's `only`) that hides the groups
+                // the model switched on.
+                Event::ToolStart { name, args, .. } if name == ENABLE_TOOLS => {
+                    let v: serde_json::Value = serde_json::from_str(args).unwrap_or_default();
+                    let named = v["groups"].as_array().into_iter().flatten().filter_map(serde_json::Value::as_str);
+                    groups.extend(named.filter_map(Group::parse));
+                }
                 _ => {}
             }
         }

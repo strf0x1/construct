@@ -3,7 +3,10 @@
 //! program whose tool calls go through the session (sandboxed shell
 //! included) and are journaled as `child_tool` rows under it, while only the
 //! program's answer reaches the model. Off by default, the first request has
-//! no such tool. Assertions read the requests the model got and the journal.
+//! no such tool. With `mode = "only"` the model is shown `codemode` alone,
+//! the tools as TypeScript signatures in its description, a direct call is
+//! refused, and a group switched on stays in the signatures after a resume.
+//! Assertions read the requests the model got and the journal.
 
 use crate::common::*;
 use serde_json::{Value, json};
@@ -64,4 +67,51 @@ fn codemode_is_off_by_default() {
     let out = env.run(&["run", "--json", "--no-learn", "hello"]);
     assert!(out.status.success(), "{}", text(&out));
     assert!(!tool_names(&env.requests()[0]).contains(&"codemode".to_string()));
+}
+
+fn codemode_description(req: &Value) -> String {
+    let tools = req["tools"].as_array().unwrap();
+    let t = tools.iter().find(|t| t["function"]["name"] == "codemode").unwrap();
+    t["function"]["description"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn only_mode_shows_codemode_alone_and_refuses_a_direct_call() {
+    let env = Env::new(
+        "codemode-only",
+        json!({ "steps": [
+            { "call": "read", "args": { "path": "notes.txt" } },
+            { "call": "enable_tools", "args": { "groups": ["memory"] } },
+            { "call": "codemode", "args": { "code": "return await tools.read({ path: \"notes.txt\" });" } },
+            { "text": "read it" },
+            { "text": "still here" },
+        ] }),
+    );
+    env.config(&format!("{CONFIG}[tools.codemode]\nmode = \"only\"\n"));
+    std::fs::write(env.work.join("notes.txt"), "item one\n").unwrap();
+    let out = env.run(&["run", "--json", "--no-learn", "read the notes"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let id = env.sessions()[0].clone();
+    let out = env.run(&["--resume", &id, "run", "--json", "--no-learn", "again"]);
+    assert!(out.status.success(), "{}", text(&out));
+
+    let reqs = env.requests();
+    assert_eq!(reqs.len(), 5, "{}", text(&out));
+    assert_eq!(tool_names(&reqs[0]), ["codemode", "enable_tools"]);
+    let first = codemode_description(&reqs[0]);
+    assert!(first.contains("```ts\ninterface Tools {") && first.contains("  read(args: {\n"), "{first}");
+    assert!(!first.contains("  memory(args"), "memory is not on yet: {first}");
+    let refused = last_tool_result(&reqs[1]);
+    assert!(refused.contains("read is not called directly") && refused.contains("tools.read("), "{refused}");
+    assert!(codemode_description(&reqs[2]).contains("  memory(args"), "switched on, so signed");
+    assert!(last_tool_result(&reqs[3]).contains("item one"), "{}", last_tool_result(&reqs[3]));
+    assert_eq!(tool_names(&reqs[4]), ["codemode", "enable_tools"], "still code mode alone after the resume");
+    assert!(codemode_description(&reqs[4]).contains("  memory(args"), "the resume keeps memory on");
+
+    let rows = env.journal();
+    let ends: Vec<&Value> = rows.iter().filter(|r| r.ty == "tool_end").map(|r| &r.payload).collect();
+    let direct = ends.iter().find(|e| e["name"] == "read").unwrap();
+    assert_eq!((direct["ok"].as_bool(), direct["code"].as_str()), (Some(false), Some("fronted")));
+    let child = rows.iter().find(|r| r.ty == "child_tool").unwrap();
+    assert_eq!((child.payload["name"].as_str(), child.payload["ok"].as_bool()), (Some("read"), Some(true)));
 }

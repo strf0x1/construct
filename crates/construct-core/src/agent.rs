@@ -104,7 +104,7 @@ impl Agent {
     }
 
     fn tool_defs(&self) -> Vec<Value> {
-        let mut defs = self.catalog.definitions(&self.groups);
+        let mut defs = self.catalog.model_definitions(&self.groups);
         defs.extend(self.context.tools());
         let offer: Vec<(String, String)> =
             self.catalog.offerable(&self.groups).into_iter().map(|(g, d)| (g.label(), d)).collect();

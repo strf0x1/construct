@@ -1,6 +1,8 @@
 //! The session's tool catalog: registration, routing groups and dispatch.
 //! A disabled tool is absent from every lookup, including lazy MCP discovery.
 
+mod front;
+
 use super::live::{LiveTools, Note};
 use super::{Call, Ctx, Deck, Display, ENABLE_TOOLS, Group, Output, Tool, ToolError, ToolKind, ToolSources, builtin};
 use crate::config::ToolsConfig;
