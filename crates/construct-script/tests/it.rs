@@ -3,5 +3,7 @@
 //! run until it is listed; the `docs` gate in `cargo xtask check` fails until
 //! it is. Filter with `cargo test -p construct-script --test it <file>::`.
 
+#[path = "tool_scripts.rs"]
+mod tool_scripts;
 #[path = "wake_scripts.rs"]
 mod wake_scripts;

@@ -374,6 +374,9 @@ may_use = []
 [crates.construct-script.modules.state]
 may_use = []
 
+[crates.construct-script.modules.tool]
+may_use = ["bridge", "reload", "sandbox", "state"]
+
 [crates.construct-script.modules.wake]
 may_use = ["bridge", "reload", "sandbox", "state"]
 

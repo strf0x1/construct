@@ -1,6 +1,7 @@
 //! The Host Bridge: the `ctx` object a script receives, and the only way out
-//! of the sandbox (ADR 0079). Each role gets the capabilities it is allowed;
-//! today that is the wake role's `ctx.state`, `ctx.wake` and `ctx.log`.
+//! of the sandbox (ADR 0079). Each role gets the capabilities it is allowed:
+//! the wake role's `ctx.state`, `ctx.wake` and `ctx.log` here, the tool
+//! role's `ctx.tools` beside `state` and `log` in `tool/bridge.rs`.
 //!
 //! The design choice: the bridge never acts during the call. It records what
 //! the script asked for in a `Call`, and the caller acts on it only after the
@@ -62,18 +63,23 @@ pub fn wake_ctx<'js>(ctx: &Ctx<'js>, call: &Rc<RefCell<Call>>) -> rquickjs::Resu
     })?;
     obj.set("wake", wake)?;
 
+    obj.set("log", log_fn(ctx, call)?)?;
+    Ok(obj)
+}
+
+/// `ctx.log(msg)`: kept on the call, at most `LOG_LINES` lines.
+pub fn log_fn<'js>(ctx: &Ctx<'js>, call: &Rc<RefCell<Call>>) -> rquickjs::Result<Function<'js>> {
     let c = call.clone();
-    let log = Function::new(ctx.clone(), move |msg: Coerced<String>| {
+    Function::new(ctx.clone(), move |msg: Coerced<String>| {
         let mut call = c.borrow_mut();
         if call.logs.len() < LOG_LINES {
             call.logs.push(cap(&msg.0, LOG_LINE_MAX));
         }
-    })?;
-    obj.set("log", log)?;
-    Ok(obj)
+    })
 }
 
-fn state_obj<'js>(ctx: &Ctx<'js>, call: &Rc<RefCell<Call>>) -> rquickjs::Result<Object<'js>> {
+/// `ctx.state`: `get`, `set`, `delete` on the script's own keys.
+pub fn state_obj<'js>(ctx: &Ctx<'js>, call: &Rc<RefCell<Call>>) -> rquickjs::Result<Object<'js>> {
     let state = Object::new(ctx.clone())?;
     let c = call.clone();
     let get = Function::new(ctx.clone(), move |ctx: Ctx<'js>, key: String| -> rquickjs::Result<Value<'js>> {
@@ -107,11 +113,11 @@ fn state_obj<'js>(ctx: &Ctx<'js>, call: &Rc<RefCell<Call>>) -> rquickjs::Result<
 }
 
 /// A JS value as JSON text; `None` for what JSON cannot hold (`undefined`).
-fn to_json<'js>(ctx: &Ctx<'js>, value: Value<'js>) -> rquickjs::Result<Option<String>> {
+pub fn to_json<'js>(ctx: &Ctx<'js>, value: Value<'js>) -> rquickjs::Result<Option<String>> {
     ctx.json_stringify(value)?.map(|s| s.to_string()).transpose()
 }
 
-fn throw(ctx: &Ctx<'_>, msg: &str) -> rquickjs::Error {
+pub fn throw(ctx: &Ctx<'_>, msg: &str) -> rquickjs::Error {
     Exception::throw_message(ctx, msg)
 }
 

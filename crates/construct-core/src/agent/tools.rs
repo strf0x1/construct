@@ -16,6 +16,15 @@ use serde_json::Value;
 use std::time::Instant;
 
 impl Agent {
+    /// A turn's start, for its tools: the per-turn counters reset, and live
+    /// tools (operator tool scripts, #417) reloaded, their notes journaled.
+    pub(super) fn tools_turn_began(&mut self, tx: &Events) {
+        self.ctx.turn_began();
+        for n in self.catalog.refresh_live() {
+            self.journal.emit(Event::Note { class: n.class, kind: n.kind, detail: n.detail, count: 1 }, tx);
+        }
+    }
+
     /// Push a group of tool messages that are ready together in one journal
     /// commit. The rows are durable before the first event is sent (ADR 0034,
     /// #248).
@@ -133,7 +142,7 @@ impl Agent {
                 // gateway's events after it.
                 let before = deck::before_tool(boundary.as_ref()).await;
                 let t = Instant::now();
-                let call = Call::new(&c.id, journal.clone(), tx.clone());
+                let call = Call::new(&c.id, journal.clone(), tx.clone()).with_catalog(catalog.clone());
                 let r = catalog.call_with(&ctx, &call, &c.function.name, &c.function.arguments).await;
                 let ms = t.elapsed().as_millis() as u64;
                 let (ok, mut out, kind, data, code) = match r {

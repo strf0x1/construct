@@ -144,3 +144,37 @@ pub struct Summary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request: Option<String>,
 }
+
+/// A delegated ACP agent asked for permission (`session/request_permission`)
+/// and the parent answered by the definition's `on_permission`. `decision`
+/// is "allow", "reject" or "cancelled" (no option of the wanted kind).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Permission {
+    pub tool_call_id: String,
+    pub title: String,
+    /// The kinds the child offered (`allow_once`, `reject_once`, ...).
+    pub options: Vec<String>,
+    pub decision: String,
+    /// Who decided: "policy" (`on_permission`), "config" (`allow_kinds`),
+    /// or the user's answer ("once", "session", "always", "cancelled").
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub scope: String,
+}
+
+/// One tool call a tool made through the catalog (a tool script's
+/// `ctx.tools.call`, #417): journaled under the model's call it ran inside,
+/// never shown to the model as a call of its own.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChildTool {
+    /// The model's tool call this one ran inside.
+    pub parent: String,
+    pub id: String,
+    pub name: String,
+    pub args: String,
+    pub ok: bool,
+    /// The output, cut short for the journal.
+    pub output: String,
+    pub ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+}

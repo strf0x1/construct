@@ -19,6 +19,9 @@ pub enum Group {
     /// Setting wakes: timers, commands, files or logs that start a turn when
     /// they fire (#421).
     Wakes,
+    /// The operator's tool scripts (`$CONSTRUCT_HOME/scripts/tools/`, #417);
+    /// present only while there is one.
+    Scripts,
     /// Deck's boundary tools; present only when the VM runtime set an
     /// endpoint, so it is never offered by the router.
     Boundary,
@@ -40,6 +43,7 @@ impl Group {
             Group::Developer => "developer".into(),
             Group::Peers => "peers".into(),
             Group::Wakes => "wakes".into(),
+            Group::Scripts => "scripts".into(),
             Group::Boundary => "boundary".into(),
             Group::Coordinator => "coordinator".into(),
             Group::Jobs => "jobs".into(),
@@ -61,6 +65,7 @@ impl Group {
             "developer" => Group::Developer,
             "peers" => Group::Peers,
             "wakes" => Group::Wakes,
+            "scripts" => Group::Scripts,
             "skills" => Group::Skills,
             "skill-write" => Group::SkillWrite,
             l => Group::Mcp(l.strip_prefix("mcp:")?.to_string()),

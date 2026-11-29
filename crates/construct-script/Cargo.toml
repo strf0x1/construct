@@ -21,6 +21,7 @@ workspace = true
 
 [dependencies]
 construct-core = { workspace = true, default-features = false }
+anyhow.workspace = true
 async-trait.workspace = true
 # QuickJS (a C library) behind the binary's `script` feature only: `lean` and
 # bare peers never compile it (ADR 0079). No `futures`, `loader` or `full`:
@@ -28,7 +29,8 @@ async-trait.workspace = true
 rquickjs = { version = "0.14", default-features = false, features = ["std"] }
 rusqlite.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["rt"] }
+tokio = { workspace = true, features = ["rt", "sync", "macros"] }
 
 [dev-dependencies]
+construct-core = { workspace = true, default-features = false, features = ["test-support"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

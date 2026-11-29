@@ -144,8 +144,8 @@ pub fn transcript(entries: &[Entry]) -> String {
             Event::Operation { operation, scope, decision, .. } => {
                 let _ = writeln!(out, "!! operation {decision}: {operation} ({scope})\n");
             }
-            Event::Permission { title, decision, scope, .. } => {
-                let _ = writeln!(out, "!! permission {decision} ({scope}): {title}\n");
+            Event::Permission(p) => {
+                let _ = writeln!(out, "!! permission {} ({}): {}\n", p.decision, p.scope, p.title);
             }
             Event::Usage { prompt, completion, cached, cost, .. } => {
                 let cost = cost.map_or(String::new(), |c| format!(", ${c:.3}"));
