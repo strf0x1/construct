@@ -17,7 +17,9 @@
 //! catalog refuses a direct call to one of them.
 
 use super::bridge::{self, Host};
-use super::{host, signature};
+use super::host::{self, PARALLEL_MAX};
+use super::inflight::{self, Inflight};
+use super::signature;
 use crate::bridge::{Call as Bridged, log_fn, to_json};
 use crate::sandbox::{self, Limits};
 use construct_core::tools::{Call, Ctx, Group, Output, Tool, ToolError, def, read::Read, shell::Shell};
@@ -107,9 +109,12 @@ fn usage() -> String {
          throw: its output ends with `[exit N]`. `tools.list()` names the tools you can call and \
          `tools.describe(name)` gives one's schema.\n\
          Return a string or any JSON value; do not JSON.stringify it. `console.log` lines are added after the \
-         result. For independent calls use `Promise.allSettled`, so one failure does not lose the rest. There is \
-         no fs, network, timers, require or import: everything goes through tools, and each still asks for \
-         permission as it would when called directly. At most {CALLS_MAX} tool calls per program."
+         result. Calls you start before awaiting them run at the same time (read-only tools together; one that \
+         changes things runs alone, after the calls started before it), so start independent calls together \
+         and await them with `Promise.allSettled`, which keeps the rest when one fails. There is no fs, \
+         network, timers, require or import: everything goes through tools, and each still asks for \
+         permission as it would when called directly. At most {CALLS_MAX} tool calls per program, \
+         {PARALLEL_MAX} at once."
     )
 }
 
@@ -128,7 +133,9 @@ fn run(code: &str, limits: &Limits, host: Host) -> Result<String, String> {
     let host = Rc::new(host);
     let out = sandbox::run_clocked(&compiled, limits, &clock, |ctx, ns| {
         let main: Function = ns.get("default")?;
-        let tools = bridge::tools_obj(ctx, host.clone())?;
+        let inflight = Rc::new(Inflight::new());
+        let _clear = inflight.clear_on_drop();
+        let tools = bridge::tools_obj(ctx, host.clone(), &inflight)?;
         let c = Object::new(ctx.clone())?;
         c.set("tools", tools.clone())?;
         c.set("log", log_fn(ctx, &call)?)?;
@@ -136,7 +143,7 @@ fn run(code: &str, limits: &Limits, host: Host) -> Result<String, String> {
         for k in CONSOLE {
             console.set(k, log_fn(ctx, &call)?)?;
         }
-        let v = sandbox::settle(main.call((c, tools, console))?)?;
+        let v = inflight::drive(ctx, main.call((c, tools, console))?, &inflight, &host.answers, &host.clock)?;
         if v.is_undefined() {
             return Ok(String::new());
         }

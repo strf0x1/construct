@@ -53,9 +53,23 @@ limits, and the journal.
    command that ran and exited non-zero resolves with its output, ending
    `[exit N]`. This changes tool scripts from #417 too: a call is now
    awaited, as `run` is already async.
-3. **Calls run one at a time.** The promise is made after the call has run.
-   Concurrency would need host futures in the runtime (rquickjs `futures`),
-   which ADR 0079 left out; revisit when a fan-out task shows the cost.
+3. **Calls run at the same time, as the agent's own do (#267, part 3).**
+   A call returns a pending promise at once (`tool/inflight.rs`); the
+   program's promise is driven by a loop on its own thread that runs
+   QuickJS's job queue and, only when the program has nothing left to do,
+   waits off its clock for the next answer and settles that call. No host
+   futures in the runtime (rquickjs `futures`, which ADR 0079 left out):
+   the async side (`tool/host.rs::serve`) runs the children, read-only
+   tools together and a tool that changes things alone, behind a fair lock
+   taken in the order the program asked, so a write waits for every call
+   asked before it and later calls wait for it; at most `PARALLEL_MAX` (8)
+   at once. Child ids are `<call>.<n>` in the order asked, whatever order
+   they end in. The answer is returned only after every call the program
+   made has ended, awaited or not; a resolver left pending is dropped
+   before the runtime is. This replaced "one at a time", where the promise
+   was made after the call had run: one failure no longer has to cost the
+   others their turn, and a program that starts independent calls together
+   pays for the slowest instead of the sum. Tool scripts share it.
 4. **Off by default.** `[tools.codemode] mode = "off" | "on"`
    (`CONSTRUCT_TOOLS_CODEMODE` for one run). `on` adds `codemode` to the core
    group beside the other tools (the prototype's `optional`), so the first
@@ -109,8 +123,7 @@ limits, and the journal.
   apart. A build without `script` (`lean`, bare peers) ignores `mode = "on"`,
   so check `tools` before trusting an arm run on one.
 - Revisit the default after a fan-out task family and a frontier-model run
-  (#267's open questions); revisit serial calls if programs with many
-  independent slow calls show up there.
+  (#267's open questions).
 
 ## Evidence
 
@@ -125,5 +138,10 @@ limits, and the journal.
   succeeds) and e2e `only_mode_shows_codemode_alone_and_refuses_a_direct_call`
   (the requests the model got, the refused call's `fronted` code, the
   child row, and the signatures kept across a resume).
+- Parallel calls (decision 3): contract tests in
+  `crates/construct-script/tests/parallel_calls.rs` (read-only calls
+  overlap, a write runs alone in the order asked, the `PARALLEL_MAX` cap,
+  the answer waits for an unawaited call, time waiting on calls is off the
+  program's limit) and e2e `calls_started_together_all_run_and_settle_on_their_own`.
 - No tier-2 run of this implementation yet: the arms are
   `--arm on:'codemode={mode="on"}' --arm only:'codemode={mode="only"}'`.

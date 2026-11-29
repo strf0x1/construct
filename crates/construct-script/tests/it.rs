@@ -5,6 +5,8 @@
 
 #[path = "code_mode.rs"]
 mod code_mode;
+#[path = "parallel_calls.rs"]
+mod parallel_calls;
 #[path = "tool_scripts.rs"]
 mod tool_scripts;
 #[path = "wake_scripts.rs"]

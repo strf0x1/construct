@@ -6,6 +6,7 @@
 //! at once (`tool/bridge.rs`).
 
 use super::bridge::{self, CALLS_MAX, Host};
+use super::inflight::{self, Inflight};
 use super::{Origin, StoreCell, host};
 use crate::bridge::Call as Bridged;
 use crate::sandbox::{self, Compiled, Limits};
@@ -52,8 +53,10 @@ impl ScriptTool {
         let out = sandbox::run_clocked(&self.compiled, &self.limits, &clock, |ctx, ns| {
             let run: rquickjs::Function = ns.get("run")?;
             let a = ctx.json_parse(args)?;
-            let c = bridge::tool_ctx(ctx, &call, host.clone())?;
-            let v = sandbox::settle(run.call((a, c))?)?;
+            let inflight = Rc::new(Inflight::new());
+            let _clear = inflight.clear_on_drop();
+            let c = bridge::tool_ctx(ctx, &call, host.clone(), &inflight)?;
+            let v = inflight::drive(ctx, run.call((a, c))?, &inflight, &host.answers, &host.clock)?;
             if let Some(s) = v.as_string() {
                 return s.to_string();
             }

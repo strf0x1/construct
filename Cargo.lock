@@ -1090,6 +1090,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "construct-core",
+ "futures",
  "rquickjs",
  "rusqlite",
  "serde_json",
