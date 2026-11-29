@@ -23,6 +23,7 @@ construct-tools-web = { path = "crates/construct-tools-web" }
 construct-tools-history = { path = "crates/construct-tools-history" }
 construct-tools-jobs = { path = "crates/construct-tools-jobs" }
 construct-tools-peers = { path = "crates/construct-tools-peers" }
+construct-tools-wake = { path = "crates/construct-tools-wake" }
 construct-tools-memory = { path = "crates/construct-tools-memory" }
 construct-tools-skills = { path = "crates/construct-tools-skills" }
 # Wake scripts on a confined QuickJS runtime; the binary's `script` feature wires them in (ADR 0079).

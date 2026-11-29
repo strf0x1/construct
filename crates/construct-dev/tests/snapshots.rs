@@ -186,13 +186,23 @@ fn screen(env: &Env, d: &drive::Driver) -> String {
     normalize(env, &lines.join("\n"))
 }
 
-/// Token counts and cache rates come from request bytes, so they move with the
-/// length of this machine's temp paths; the status-line test proves them.
+/// Token counts, cache rates and the context gauge come from request bytes,
+/// so they move with the length of this machine's temp paths (the gauge sits
+/// near 1%, where a few bytes flip `<1%` and `~1%`); the status-line test
+/// proves them.
 fn masked(line: &str) -> String {
     let mut out: Vec<String> = Vec::new();
-    let (mut billed, mut cache) = (false, false);
+    let (mut billed, mut cache, mut ctx) = (false, false, false);
     for w in line.trim_end().split(' ') {
-        let token = if is_duration(w) {
+        // After `ctx`: its bar (when wide enough to draw one) is dropped and
+        // its percentage becomes `[CTX]`.
+        if ctx && w.chars().any(|c| matches!(c, '▰' | '▱')) {
+            continue;
+        }
+        let token = if ctx && w.ends_with('%') {
+            ctx = false;
+            "[CTX]"
+        } else if is_duration(w) {
             "[T]"
         } else if billed && (w.starts_with('↑') || w.starts_with('↓')) {
             "[TOKENS]"
@@ -204,10 +214,14 @@ fn masked(line: &str) -> String {
                 billed = false;
             }
             cache = w == "cache";
+            ctx = false;
             w
         };
         if w == "billed" {
             billed = true;
+        }
+        if w == "ctx" {
+            ctx = true;
         }
         out.push(token.to_string());
     }

@@ -98,6 +98,8 @@ mod tls;
 mod turn;
 #[path = "wake_files.rs"]
 mod wake_files;
+#[path = "wake_tool.rs"]
+mod wake_tool;
 #[path = "wakes.rs"]
 mod wakes;
 #[path = "webhook_wakes.rs"]

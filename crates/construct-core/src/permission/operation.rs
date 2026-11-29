@@ -73,6 +73,7 @@ mod tests {
             operation: "issue_create".into(),
             scope: "github.com/owner/repo".into(),
             detail: "executable=/usr/bin/gh cwd=/private/tmp/construct input={title: bug, body: reproduction}".into(),
+            headline: None,
         }
     }
 

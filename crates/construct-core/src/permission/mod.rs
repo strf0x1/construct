@@ -23,6 +23,7 @@ pub use grants::protected;
 pub use named::{Outside, PolicyTools, outside};
 pub use paths::blocked_in;
 pub use perms::Perms;
+pub use persist::add_wake;
 
 use serde::{Deserialize, Serialize};
 
@@ -72,6 +73,10 @@ pub struct OperationAsk {
     pub scope: String,
     /// The complete frozen execution plan, without credentials.
     pub detail: String,
+    /// What allowing it does, shown above the plan. `None` is a developer
+    /// operation: host authentication outside the shell sandbox.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub headline: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

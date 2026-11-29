@@ -23,7 +23,7 @@ default = ["full"]
 # Bundles (#271). `full` is every release build. `lean` is the small drop
 # build: `--no-default-features --features lean`. Add single features on top
 # (`--features lean,keyring`) to measure one at a time.
-full = ["keyring", "web", "memory", "skills", "history", "jobs", "deck", "hub", "peer", "script", "wakes"]
+full = ["keyring", "web", "memory", "skills", "history", "jobs", "deck", "hub", "peer", "script", "wakes", "wake-tool"]
 lean = ["web", "memory", "skills"]
 # Forwarded to the engine: off is env-only secrets (ADR 0051). The TUI
 # never forces the keyring on.
@@ -57,6 +57,9 @@ script = ["dep:construct-script"]
 # logs for `construct watch` and `construct peer`. Pure Rust, but a watcher a
 # small drop build need not carry, so `lean` and bare leave it out.
 wakes = ["dep:construct-wakes"]
+# The agent's `wake` tool (construct-tools-wake, #421): wakes a session sets
+# for itself, and persistent ones the user approves into `config.toml`.
+wake-tool = ["dep:construct-tools-wake"]
 # `construct hub` (construct-hub, #360): the host process peers dial home to.
 # A host build only: a dropped peer never links the listener, the registry or
 # the control socket, so `lean` and bare leave it out (ADR 0069). It also
@@ -73,6 +76,7 @@ construct-tools-history = { workspace = true, optional = true }
 construct-tools-jobs = { workspace = true, optional = true }
 construct-script = { workspace = true, optional = true }
 construct-wakes = { workspace = true, optional = true }
+construct-tools-wake = { workspace = true, optional = true }
 construct-tools-peers = { workspace = true, optional = true }
 construct-tools-memory = { workspace = true, optional = true }
 construct-tools-skills = { workspace = true, optional = true }

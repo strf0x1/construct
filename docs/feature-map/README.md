@@ -38,6 +38,7 @@ This directory is the maintained source for the user-facing behavior of construc
 - [Approved developer operations](./developer-operations.md) — approve authenticated issue, commit, push, and pull request operations
 - [Permission prompt](./permission-prompt.md) — a tool reaching past the sandbox asks the user: once, for the session, always, or deny
 - [Background jobs](./background-jobs.md) — a shell command runs in the background; its ending wakes the agent, a cancel never does
+- [Agent wakes](./agent-wakes.md) — the `wake` tool: timers, commands, files or logs that start a turn when they fire; persistent ones only with the user's yes
 - [Queued messages](./turn-queue.md) — a message typed while a turn runs waits and runs next; the TUI settles when the queue empties
 - [Interrupt and quit](./interrupt-quit.md) — `esc` or ctrl-c interrupts a turn; idle ctrl-c arms quit for two seconds
 - [Activity line](./activity-line.md) — the line above the prompt: starting, thinking, writing, running a tool, the timer and chars/s

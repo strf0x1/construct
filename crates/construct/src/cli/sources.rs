@@ -63,6 +63,10 @@ pub(super) fn tool_sources() -> ToolSources {
     let sources = sources.with(construct_tools_history::History);
     #[cfg(feature = "jobs")]
     let sources = sources.with(construct_tools_jobs::Jobs);
+    // Wakes the agent sets, run by the same sources as `[[wakes]]` (#421);
+    // operator scripts filter the bus, never an agent's own wake.
+    #[cfg(feature = "wake-tool")]
+    let sources = sources.with(construct_tools_wake::WakeTools(wake_sources(&Scripts::default())));
     #[cfg(feature = "deck")]
     let sources = sources.with(construct_deck::DeckTools);
     // The `peer` tool talks to this home's hub; it exists only once there is one.

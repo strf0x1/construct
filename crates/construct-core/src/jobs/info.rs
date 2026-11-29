@@ -44,6 +44,7 @@ impl Kind {
             Kind::Shell => "shell",
             Kind::Delegate => "delegate",
             Kind::Remote => "remote",
+            Kind::Wake => "wake",
         }
     }
 }

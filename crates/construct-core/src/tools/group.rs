@@ -16,6 +16,9 @@ pub enum Group {
     /// Sending work to peers (constructs on other machines, #366); present
     /// only when this home runs a hub.
     Peers,
+    /// Setting wakes: timers, commands, files or logs that start a turn when
+    /// they fire (#421).
+    Wakes,
     /// Deck's boundary tools; present only when the VM runtime set an
     /// endpoint, so it is never offered by the router.
     Boundary,
@@ -36,6 +39,7 @@ impl Group {
             Group::History => "history".into(),
             Group::Developer => "developer".into(),
             Group::Peers => "peers".into(),
+            Group::Wakes => "wakes".into(),
             Group::Boundary => "boundary".into(),
             Group::Coordinator => "coordinator".into(),
             Group::Jobs => "jobs".into(),
@@ -56,6 +60,7 @@ impl Group {
             "history" => Group::History,
             "developer" => Group::Developer,
             "peers" => Group::Peers,
+            "wakes" => Group::Wakes,
             "skills" => Group::Skills,
             "skill-write" => Group::SkillWrite,
             l => Group::Mcp(l.strip_prefix("mcp:")?.to_string()),

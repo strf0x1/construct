@@ -170,6 +170,7 @@ impl Catalog {
                 "approved host-authenticated GitHub issues, git commits, pushes and pull requests; git status and staging in a linked worktree",
             ),
             (Group::Peers, "send work to peer constructs on other machines and check on it"),
+            (Group::Wakes, "be woken later by a timer, a command, a file change or a log line"),
             (Group::Memory, "durable memory of the user and machine"),
             (Group::History, "search past sessions"),
             (Group::Skills, "load saved procedures"),

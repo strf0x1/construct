@@ -473,6 +473,44 @@ Webhooks terminated at the hub and relayed to peers as wakes.
   kind. `construct wake emit` on the box itself covers local scripts.
 
 
+## Slice 6, part 1 as built (#421)
+
+The agent's `wake` tool. #421 was rescoped (see the issue): this part and
+`construct hub script` for wake scripts stand on their own; pushing tool
+scripts and approving agent-written scripts wait for the rest of #417.
+
+- **An optional tool crate** (`construct-tools-wake`, the binary's
+  `wake-tool` feature, in `full`), in a new `wakes` group the model turns on
+  with `enable_tools` like `peers`. It gets the binary's `WakeSources`, so an
+  agent's wake runs on the same `timer`, `command`, `file` and `log` sources,
+  and is validated by the same `config::validate_wakes`, as a `[[wakes]]`
+  entry. `cli` and `webhook` stay the operator's.
+- **Ephemeral wakes are jobs.** Each is a running source plus a chain of
+  background jobs of the new kind `wake` (`live.rs`): a job ends when the
+  source fires, with the events rendered by `wake::render` (fenced, with
+  trust fixed by the kind: only a timer is trusted, and the agent cannot
+  say otherwise) and hands over to the next job while fires and time are
+  left, as a peer watch does. So the job registry's guarantees are the
+  wake's: delivery only at a turn boundary and exactly once, cancel never
+  wakes, the job limit applies, and nothing survives the process (a resume
+  starts no wake). The source runs across the hand-over, so nothing is
+  replayed between fires. Limits: 8 wakes a session, at most 50 fires
+  (default 5), at most 24 h (default 30 min), `every` at least 5 s for a
+  timer or command. `construct run` waits for a wake's job like any other,
+  so a run ends when its wakes do.
+- **Persistent wakes need a person.** `persistent = true` asks an operation
+  question (`wake.persist`, scope = the name) showing the exact `[[wakes]]`
+  entry; only a yes appends it to `config.toml` (`permission::add_wake`,
+  edited in place, a name already there refused). A headless run has nobody
+  to ask and is refused; a peer's question goes to the hub like any other.
+  It runs from the next start of `construct watch` or `construct peer`, never
+  in the session that asked. `OperationAsk` gained an optional `headline`,
+  so the panel says what allowing does instead of the developer tool's
+  "host authentication" line. The agent cannot pause or remove a persistent
+  wake; `list` shows them as the operator's.
+- **Not built:** reading a fire's events without ending the job, and live
+  activation of an approved persistent wake in a running `construct watch`.
+
 ## Slice 6, part 2 as built (#421)
 
 Operator push of wake scripts to running peers. (Part 1, the agent `wake`
