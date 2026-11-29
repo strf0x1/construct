@@ -7,7 +7,7 @@
 //!   schema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] },
 //! };
 //! export async function run(args, ctx) {
-//!   const out = ctx.tools.call("grep", { pattern: "TODO", path: args.path });
+//!   const out = await ctx.tools.call("grep", { pattern: "TODO", path: args.path });
 //!   return `${out.split("\n").filter(Boolean).length} TODOs`;
 //! }
 //! ```
@@ -21,10 +21,13 @@
 //! tool), and an operator script of the same name wins.
 
 mod bridge;
+mod code;
+mod host;
 mod propose;
 mod script;
 
 pub use bridge::CALLS_MAX;
+pub use code::CALLS_MAX as CODE_CALLS_MAX;
 
 use crate::reload::{Change, Library};
 use crate::sandbox::{self, Limits};
@@ -156,8 +159,14 @@ impl ToolScripts {
 }
 
 impl ToolSource for ToolScripts {
-    fn tools(&self, _cfg: &ToolsConfig, _deck: &Deck, _jobs: &Jobs) -> anyhow::Result<Vec<Arc<dyn Tool>>> {
-        Ok(vec![Arc::new(propose::Propose::new(self.clone()))])
+    fn tools(&self, cfg: &ToolsConfig, _deck: &Deck, _jobs: &Jobs) -> anyhow::Result<Vec<Arc<dyn Tool>>> {
+        let mut tools: Vec<Arc<dyn Tool>> = vec![Arc::new(propose::Propose::new(self.clone()))];
+        match cfg.codemode.mode.as_str() {
+            "off" => {}
+            "on" => tools.push(Arc::new(code::CodeMode::new(code::limits()))),
+            m => anyhow::bail!("[tools.codemode] mode: {m:?} is not \"off\" or \"on\""),
+        }
+        Ok(tools)
     }
 
     fn live(&self, _cfg: &ToolsConfig, kit: Option<&Path>) -> Option<Arc<dyn LiveTools>> {

@@ -6,10 +6,11 @@
 //! crate's tests, so a tool moved out of core, or a replacement for one,
 //! is held to the same contract without a copy of it.
 
-use super::{Catalog, Ctx, Group, Output, ToolError};
+use super::{Call, Catalog, Ctx, Group, Output, ToolError};
 use crate::config::{MemoryConfig, Paths, SandboxConfig};
 use serde_json::json;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// A throwaway home and work dir under the system temp dir, and a `Ctx` on
 /// them with the default sandbox; removed when dropped.
@@ -35,6 +36,24 @@ impl Scratch {
 
     pub async fn call(&self, catalog: &Catalog, name: &str, args: &str) -> Result<Output, ToolError> {
         catalog.call(&self.ctx, name, args).await
+    }
+
+    /// `call`, as the model's own call `id` makes it: able to run the
+    /// catalog's other tools (a tool script's or code mode's `ctx.tools`).
+    pub async fn call_as_model(
+        &self,
+        catalog: &Arc<Catalog>,
+        id: &str,
+        name: &str,
+        args: &str,
+    ) -> Result<Output, ToolError> {
+        let call = Call::detached(id).with_catalog(catalog.clone());
+        catalog.call_with(&self.ctx, &call, name, args).await
+    }
+
+    /// The work dir tools run in.
+    pub fn work(&self) -> &std::path::Path {
+        self.ctx.cwd()
     }
 
     pub fn load_skill(&self, name: &str, file: Option<&str>) -> Result<String, String> {

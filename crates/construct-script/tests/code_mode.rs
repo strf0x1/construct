@@ -1,0 +1,126 @@
+//! Code mode as a catalog sees it (#267, ADR 0080): `codemode` exists only
+//! when `[tools.codemode] mode = "on"`; a program calls the session's tools
+//! through the same `ctx.tools` a tool script gets (as `tools.<name>(...)` or
+//! `tools.call(...)`), never itself or a script; a failed child throws a
+//! `ToolCallError` it can catch; `console.log` lines follow the answer; and
+//! a broken or runaway program fails in prose that says what it printed.
+
+use construct_core::config::ToolsConfig;
+use construct_core::tools::{Catalog, Deck, Group, ToolSources, contract::Scratch};
+use construct_script::{CODE_CALLS_MAX, Limits, ToolScripts};
+use serde_json::json;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+fn scripts(tag: &str) -> ToolScripts {
+    let root: PathBuf = std::env::temp_dir().join(format!("cs-code-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    ToolScripts::new(root.join("tools"), root.join("state.sqlite"), Limits::default())
+}
+
+fn config(mode: &str) -> ToolsConfig {
+    let mut cfg = ToolsConfig::default();
+    cfg.codemode.mode = mode.into();
+    cfg
+}
+
+fn catalog(tag: &str, mode: &str) -> Arc<Catalog> {
+    let sources = ToolSources::default().with(scripts(tag));
+    let c = Catalog::build_extended(&config(mode), None, &Deck::default(), &sources).unwrap_or_else(|e| panic!("{e}"));
+    Arc::new(c)
+}
+
+fn core_names(c: &Catalog) -> Vec<String> {
+    c.definitions(&[Group::Core]).iter().map(|d| d["function"]["name"].as_str().unwrap_or("").to_string()).collect()
+}
+
+async fn program(s: &Scratch, c: &Arc<Catalog>, code: &str) -> Result<String, (String, String)> {
+    let args = json!({ "code": code }).to_string();
+    s.call_as_model(c, "call_1", "codemode", &args).await.map(|o| o.text).map_err(|e| (e.code.to_string(), e.message))
+}
+
+#[test]
+fn codemode_is_a_core_tool_only_when_turned_on() {
+    assert!(!core_names(&catalog("off", "off")).contains(&"codemode".to_string()));
+    let on = catalog("on", "on");
+    assert!(core_names(&on).contains(&"codemode".to_string()), "{:?}", core_names(&on));
+    let sources = ToolSources::default().with(scripts("bad"));
+    let err = Catalog::build_extended(&config("only"), None, &Deck::default(), &sources).err().map(|e| e.to_string());
+    assert!(err.as_deref().is_some_and(|e| e.contains("[tools.codemode] mode")), "{err:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_reads_files_through_the_bridge_and_prints_after_its_answer() {
+    let s = Scratch::new("codemode-read");
+    std::fs::write(s.work().join("a.txt"), "alpha\n").unwrap_or_else(|e| panic!("{e}"));
+    std::fs::write(s.work().join("b.txt"), "beta\n").unwrap_or_else(|e| panic!("{e}"));
+    let c = catalog("read", "on");
+    let out = program(
+        &s,
+        &c,
+        r#"const a = await tools.read({ path: "a.txt" });
+           const b = await tools.call("read", { path: "b.txt" });
+           console.log("read", 2);
+           const names = tools.list();
+           return { a: a.includes("alpha"), b: b.includes("beta"),
+                    self: names.includes("codemode"), script: names.includes("script"), read: names.includes("read") };"#,
+    )
+    .await
+    .unwrap_or_else(|e| panic!("{e:?}"));
+    let (answer, printed) = out.split_once("\n\nconsole:\n").unwrap_or_else(|| panic!("{out}"));
+    let v: serde_json::Value = serde_json::from_str(answer).unwrap_or_else(|e| panic!("{e}: {answer}"));
+    assert_eq!(v, json!({ "a": true, "b": true, "self": false, "script": false, "read": true }));
+    assert_eq!(printed, "read 2");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_child_throws_a_tool_call_error_the_program_can_catch() {
+    let s = Scratch::new("codemode-catch");
+    let c = catalog("catch", "on");
+    let out = program(
+        &s,
+        &c,
+        r#"const settled = await Promise.allSettled([tools.read({ path: "missing.txt" })]);
+           try { await tools.read({ path: "missing.txt" }); return "read it"; }
+           catch (e) { return [settled[0].status, e.name, e.code, e.tool, e.message.startsWith("read: ")].join(" "); }"#,
+    )
+    .await
+    .unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(out.starts_with("rejected ToolCallError ") && out.ends_with(" read true"), "{out}");
+    assert!(!out.contains("ToolCallError undefined"), "the error carries its code: {out}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_broken_or_runaway_program_fails_and_says_what_it_printed() {
+    let s = Scratch::new("codemode-fail");
+    let c = catalog("fail", "on");
+    let (code, msg) = program(&s, &c, "return (;").await.err().unwrap_or_default();
+    assert_eq!(code, "program_failed", "{msg}");
+
+    let (code, msg) =
+        program(&s, &c, r#"console.log("before"); throw new Error("boom");"#).await.err().unwrap_or_default();
+    assert_eq!(code, "program_failed");
+    assert!(msg.contains("boom") && msg.contains("console:\nbefore"), "{msg}");
+    assert!(msg.contains("tool calls the program made before failing did run"), "{msg}");
+
+    let many = format!(
+        "for (let i = 0; i < {}; i++) await tools.glob({{ pattern: \"*.txt\" }}); return 1;",
+        CODE_CALLS_MAX + 1
+    );
+    let (_, msg) = program(&s, &c, &many).await.err().unwrap_or_default();
+    assert!(msg.contains(&format!("at most {CODE_CALLS_MAX} calls")), "{msg}");
+
+    let ambient = program(&s, &c, "return typeof require + typeof fetch + typeof setTimeout;").await;
+    assert_eq!(ambient, Ok("undefinedundefinedundefined".to_string()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_with_no_session_has_no_tools() {
+    let s = Scratch::new("codemode-detached");
+    let c = catalog("detached", "on");
+    let out = s
+        .call(&c, "codemode", &json!({ "code": "return tools.list().length;" }).to_string())
+        .await
+        .unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!(out.text, "0");
+}

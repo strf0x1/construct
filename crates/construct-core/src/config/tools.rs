@@ -23,6 +23,7 @@ pub struct ToolsConfig {
     pub search_name: String,
     pub web: WebConfig,
     pub shell: super::ShellConfig,
+    pub codemode: CodeModeConfig,
     /// Tool groups on from the first request instead of when routed or
     /// asked for (`web`, `memory`, `history`, `skills`, `developer`, `jobs`, ...).
     /// Every group switched on later changes the `tools` array, which comes
@@ -46,6 +47,7 @@ impl Default for ToolsConfig {
             search_name: SEARCH_TOOL.into(),
             web: WebConfig::default(),
             shell: Default::default(),
+            codemode: CodeModeConfig::default(),
             initial: vec![],
         }
     }
@@ -64,5 +66,21 @@ pub struct WebConfig {
 impl Default for WebConfig {
     fn default() -> Self {
         Self { search: "auto".into() }
+    }
+}
+
+/// Code mode (#267, ADR 0080): one tool that runs a short JS program over the
+/// session's other tools, in builds with the `script` feature.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CodeModeConfig {
+    /// "off" (the default: no such tool) or "on" (offered beside the other
+    /// tools from the first request). `CONSTRUCT_TOOLS_CODEMODE` for one run.
+    pub mode: String,
+}
+
+impl Default for CodeModeConfig {
+    fn default() -> Self {
+        Self { mode: "off".into() }
     }
 }

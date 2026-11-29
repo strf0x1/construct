@@ -25,7 +25,7 @@ pub use hub::{HubConfig, WEBHOOK_BODY_MAX, Webhook};
 pub use jobs::{JobsConfig, ShellConfig};
 pub use llm::{Llm, LlmGateway};
 pub use sandbox::SandboxConfig;
-pub use tools::{SEARCH_TOOL, ToolsConfig, WebConfig};
+pub use tools::{CodeModeConfig, SEARCH_TOOL, ToolsConfig, WebConfig};
 pub use wake::{WakeRuntimeConfig, WakeTriggerConfig, parse_duration, validate as validate_wakes};
 pub use {context::ContextConfig, deck::DeckConfig, learn::LearnConfig, mcp::McpServer};
 

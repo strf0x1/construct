@@ -10,6 +10,7 @@
 
 use crate::state::Txn;
 use rquickjs::convert::Coerced;
+use rquickjs::function::Rest;
 use rquickjs::{Ctx, Exception, Function, Object, Value};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -67,13 +68,15 @@ pub fn wake_ctx<'js>(ctx: &Ctx<'js>, call: &Rc<RefCell<Call>>) -> rquickjs::Resu
     Ok(obj)
 }
 
-/// `ctx.log(msg)`: kept on the call, at most `LOG_LINES` lines.
+/// `ctx.log(...args)`: its arguments as text, joined by spaces, kept on the
+/// call, at most `LOG_LINES` lines.
 pub fn log_fn<'js>(ctx: &Ctx<'js>, call: &Rc<RefCell<Call>>) -> rquickjs::Result<Function<'js>> {
     let c = call.clone();
-    Function::new(ctx.clone(), move |msg: Coerced<String>| {
+    Function::new(ctx.clone(), move |args: Rest<Coerced<String>>| {
         let mut call = c.borrow_mut();
         if call.logs.len() < LOG_LINES {
-            call.logs.push(cap(&msg.0, LOG_LINE_MAX));
+            let line: Vec<String> = args.0.into_iter().map(|a| a.0).collect();
+            call.logs.push(cap(&line.join(" "), LOG_LINE_MAX));
         }
     })
 }

@@ -63,6 +63,7 @@ const ENV_OVERRIDES: &[(&str, &str)] = &[
     ("CONSTRUCT_SANDBOX_MEMORY_MAX", "sandbox.memory_max"),
     ("CONSTRUCT_ROUTER", "router.mode"),
     ("CONSTRUCT_TOOLS_WEB_SEARCH", "tools.web.search"),
+    ("CONSTRUCT_TOOLS_CODEMODE", "tools.codemode.mode"),
 ];
 
 /// Apply the `CONSTRUCT_*` env layer over `merged` and record `"env"` provenance.

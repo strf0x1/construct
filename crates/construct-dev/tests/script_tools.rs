@@ -17,7 +17,7 @@ export const meta = {
   schema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] },
 };
 export async function run(args, ctx) {
-  const text = ctx.tools.call("read", { path: args.path });
+  const text = await ctx.tools.call("read", { path: args.path });
   const runs = (ctx.state.get("runs") ?? 0) + 1;
   ctx.state.set("runs", runs);
   const callable = ctx.tools.list();

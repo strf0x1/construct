@@ -24,6 +24,8 @@ mod acp_payloads;
 mod budget;
 #[path = "catalog.rs"]
 mod catalog;
+#[path = "code_mode.rs"]
+mod code_mode;
 #[path = "compaction.rs"]
 mod compaction;
 #[path = "crash_sweep.rs"]

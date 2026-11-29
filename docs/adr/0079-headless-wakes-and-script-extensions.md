@@ -157,7 +157,7 @@ Constraints:
     normal `Perms`, sandbox and `parent_call_id` journaling) and optional
     `ctx.state`.
   - **Code Mode (`#267`):** fresh QuickJS context per call using the same
-    `ctx.tools` bridge scoped to the turn's enabled tool groups.
+    `ctx.tools` bridge as tool scripts (ADR 0080).
 
 ### 5. Atomic boundary hot-reload and trust tiers
 

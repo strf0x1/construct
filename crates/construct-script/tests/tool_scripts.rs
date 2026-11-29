@@ -106,9 +106,9 @@ async fn a_call_with_no_session_has_no_tools_to_call() {
     home.write(
         "probe.js",
         "export const meta = { description: \"probe\" };\n\
-         export function run(args, ctx) {\n\
+         export async function run(args, ctx) {\n\
            const listed = ctx.tools.list().length;\n\
-           try { ctx.tools.call(\"read\", { path: \"x\" }); return \"called\"; }\n\
+           try { await ctx.tools.call(\"read\", { path: \"x\" }); return \"called\"; }\n\
            catch (e) { return `listed ${listed}; ${e.message}`; }\n\
          }\n",
     );
