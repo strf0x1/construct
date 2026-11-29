@@ -289,6 +289,9 @@ class Construct(Harness):
     overlay = ""
     # The binary under test; an arm may name another (NAME@BIN), e.g. main's build.
     bin = CONSTRUCT
+    # Per run: the task's vars, filled into the arm's overlay as {{name}}
+    # (bench/menu.py points an arm's MCP servers at {{outside}}).
+    vars = {}
     # Per task: the model's context window (task.toml `window`), or None.
     window = None
     # Per task: no web tools. An [external] task replays a public PR, and a
@@ -300,8 +303,19 @@ class Construct(Harness):
         if self.jev and JEV_KEY_FILE.exists():
             e["TYPESAFE_API_KEY"] = read_key(JEV_KEY_FILE)
         else:
-            e["CONSTRUCT_ROUTER"] = "local"
+            # The env beats config.toml, so an arm that sets the router
+            # (`cfg:router.mode = "off"`) must not be overridden here.
+            e["CONSTRUCT_ROUTER"] = self.router_mode() or "local"
         return e
+
+    def router_mode(self):
+        """The arm overlay's `router.mode`, or None when it sets none."""
+        import tomllib
+
+        try:
+            return (tomllib.loads(tasklib.fill(self.overlay, self.vars)).get("router") or {}).get("mode")
+        except ValueError:
+            return None
 
     def configure(self, url, model, upstream=None):
         self.home.mkdir(parents=True, exist_ok=True)
@@ -309,7 +323,7 @@ class Construct(Harness):
         if self.window:
             cfg += f"context_window = {self.window}\n"
         if self.overlay:
-            cfg += self.overlay + "\n"
+            cfg += tasklib.fill(self.overlay, self.vars) + "\n"
         tools = ", ".join(t for t in (self.tools, 'disabled = ["web_search", "web_fetch"]' if self.no_web else "") if t)
         if tools:
             cfg += f"tools = {{ {tools} }}\n"
@@ -700,6 +714,12 @@ def run_provider_failures(main, turns) -> int:
     turn that construct ended on an in-stream provider error is one."""
     killed = any(t["timed_out"] for t in turns)
     bad = provider_failures(main[:-1] if killed else main)
+    # A run that ended on a rate limit (OpenRouter's free daily cap answers
+    # 429 to everything) was stopped by the provider, not finished by the
+    # model; a 429 the harness retried past is the provider's noise.
+    agent = [r for r in main if not is_side(r)]
+    if agent and agent[-1].get("status") == 429:
+        bad += 1
     return bad + sum(1 for t in turns if STREAM_ERROR in (t.get("stderr_tail") or ""))
 
 
@@ -1032,7 +1052,7 @@ def suite_task(args):
         upstream = None if args.script else args.upstream
         ep = Endpoint(base / "ep", script=scripted_steps(args.script), upstream=upstream, window=window)
         if isinstance(h, Construct):
-            h.window, h.no_web = window, bool(task.external)
+            h.window, h.no_web, h.vars = window, bool(task.external), vars
         h.configure(ep.url, args.model, upstream=upstream)
         tasklib.seed_home(task, h.home, vars)
         if isinstance(h, Construct) and task.config:
@@ -1082,7 +1102,12 @@ def suite_task(args):
         failed = run_provider_failures(main, turns)
         first = next((x for x in recs if x.get("n_tools")), None)
         # How it got there, from construct's own tool records.
-        proc = process.metrics(process.tool_events(h.home, t0)) if isinstance(h, Construct) else {}
+        events = process.tool_events(h.home, t0) if isinstance(h, Construct) else []
+        proc = process.metrics(events) if isinstance(h, Construct) else {}
+        if isinstance(h, Construct):
+            # Every call by wire name, in order: which tools a run reached for
+            # (bench/menu.py sorts them into useful, near neighbor and distractor).
+            proc["tool_calls"] = [[e.get("name"), bool(e.get("ok"))] for e in events]
         if isinstance(h, Construct):
             proc["prompt_cache"] = journal.cache_metrics(h.home, t0)
         if isinstance(h, Construct) and (window or task.window):

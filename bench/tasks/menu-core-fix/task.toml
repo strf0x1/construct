@@ -1,0 +1,13 @@
+description = "Menu-size bench (#438), core only: fix the cent rounding mode. No Abacus tool helps; a bigger menu is pure clutter."
+turns = [
+  """Some invoice totals come out a cent low: an amount exactly halfway between two cents rounds to the even cent. Finance wants halves to round away from zero. Fix it and add a test.""",
+]
+changes = ["billing/*", "tests/*"]
+timeout_s = 600
+
+[budget]
+max_requests = 40
+max_prompt_tokens = 6000000
+
+[vars]
+task = "menu-core-fix"

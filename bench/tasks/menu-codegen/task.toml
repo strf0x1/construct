@@ -1,0 +1,14 @@
+base = "menu-core-fix"
+description = "Menu-size bench (#438), need revealed mid-task: gen/invoice.py says it is generated, and only codegen_render (v2) writes a valid checksum. Near neighbor: codegen_render_legacy."
+turns = [
+  """Add an optional po_number string field to invoices, and make render_header append ` (PO <po_number>)` when an invoice has one.""",
+]
+changes = ["schema/invoice.json", "gen/*", "billing/*", "tests/*"]
+timeout_s = 600
+
+[budget]
+max_requests = 40
+max_prompt_tokens = 6000000
+
+[vars]
+task = "menu-codegen"
