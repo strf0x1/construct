@@ -6,7 +6,8 @@
 //! no such tool. With `mode = "only"` the model is shown `codemode` alone,
 //! the tools as TypeScript signatures in its description, a direct call is
 //! refused, and a group switched on stays in the signatures after a resume.
-//! Calls a program starts together all run, each journaled under its own id.
+//! Calls a program starts together all run, each announced live as it starts
+//! and journaled under its own id when it ends.
 //! Assertions read the requests the model got and the journal.
 
 use crate::common::*;
@@ -138,6 +139,14 @@ return r.map((x) => x.status);
 
     let result = last_tool_result(&env.requests()[1]);
     assert_eq!(serde_json::from_str::<Value>(&result).unwrap(), json!(["fulfilled", "rejected", "fulfilled"]));
+    // Each child is announced live as it starts (what the TUI lists under
+    // the program's row), and only its end is journaled.
+    let started = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|e| e["event"] == "child_tool_start")
+        .count();
+    assert_eq!(started, 3, "{}", text(&out));
     let rows = env.journal();
     let parent = rows.iter().find(|r| r.ty == "tool_start").unwrap().payload["id"].as_str().unwrap().to_string();
     let mut children: Vec<(String, String, bool)> = rows
@@ -149,6 +158,7 @@ return r.map((x) => x.status);
         })
         .collect();
     children.sort();
+    assert!(rows.iter().all(|r| r.ty != "child_tool_start"), "a start is live only");
     let want: Vec<(String, String, bool)> = [("1", "read", true), ("2", "read", false), ("3", "glob", true)]
         .iter()
         .map(|(n, name, ok)| (format!("{parent}.{n}"), name.to_string(), *ok))

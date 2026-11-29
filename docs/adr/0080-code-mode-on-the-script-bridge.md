@@ -84,10 +84,17 @@ limits, and the journal.
 6. **Limits are host constants.** 64 MiB, 10 s of the program's own running
    (time inside tools is not counted, `sandbox::Clock`), 64 tool calls per
    program (tool scripts keep 32).
-7. **Children stay out of the UI and ACP.** They are journaled, never
-   streamed (`Call::child`); clients see only the `codemode` call. Showing
-   them nested is a `sprawlcommons-acp` change first.
-
+7. **Children are listed under their parent in the TUI, not over ACP
+   (#267, part 4).** A child is announced as it starts with
+   `Event::ChildToolStart` (live only, `durable() == false`, streamed with
+   `Call::stream` once it has its turn) and settles on its journaled
+   `Event::ChildTool`. The TUI lists children as lines under the parent's
+   row (`transcript/child.rs`), never as blocks of their own, with the
+   argument their tool's `Display` names; collapsed, the latest six under a
+   count; a resumed session rebuilds them from the `child_tool` rows alone.
+   `codemode`'s own `Display` names `code`. ACP's mapper ignores both
+   events, so clients still see only the `codemode` call: showing them
+   nested there is a `sprawlcommons-acp` change first.
 8. **`only`: code mode in front of the tools (#267, part 2).** With
    `mode = "only"` the model is shown `codemode` in place of every tool a
    program may call (`host::reachable`: not scripts, not `enable_tools`,
@@ -143,5 +150,10 @@ limits, and the journal.
   overlap, a write runs alone in the order asked, the `PARALLEL_MAX` cap,
   the answer waits for an unawaited call, time waiting on calls is off the
   program's limit) and e2e `calls_started_together_all_run_and_settle_on_their_own`.
+- Children in the TUI (decision 7): recipe `codemode-children`
+  (`docs/feature-map/codemode-children.md`), unit tests in
+  `crates/construct-tui/src/transcript/child.rs` (replay, and a child left
+  running at a turn's end), and the e2e above asserting one live
+  `child_tool_start` per child and none journaled.
 - No tier-2 run of this implementation yet: the arms are
   `--arm on:'codemode={mode="on"}' --arm only:'codemode={mode="only"}'`.

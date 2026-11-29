@@ -22,7 +22,7 @@ use super::inflight::{self, Inflight};
 use super::signature;
 use crate::bridge::{Call as Bridged, log_fn, to_json};
 use crate::sandbox::{self, Limits};
-use construct_core::tools::{Call, Ctx, Group, Output, Tool, ToolError, def, read::Read, shell::Shell};
+use construct_core::tools::{Call, Ctx, Display, Group, Output, Tool, ToolError, def, read::Read, shell::Shell};
 use rquickjs::{Function, Object};
 use serde_json::{Value, json};
 use std::rc::Rc;
@@ -171,6 +171,11 @@ impl Tool for CodeMode {
     }
     fn definition(&self) -> Value {
         def(Self::NAME, &self.description, Self::schema())
+    }
+    /// The program on the call line; its calls are listed under it and its
+    /// answer previewed below them.
+    fn display(&self) -> Display {
+        Display { primary_arg: "code", preview_lines: 4 }
     }
     fn fronts(&self, other: &dyn Tool) -> bool {
         self.mode == Mode::Only && host::reachable(other, Self::NAME)
