@@ -1,8 +1,10 @@
 //! construct's script layer (ADR 0079, #417): one confined QuickJS runtime,
 //! one capability-scoped Host Bridge (`ctx`) and one hot-reload lifecycle,
-//! shared by every script role. Today the role is wake scripts
-//! (`WakeScripts`, a `WakeFilter`); learned tool scripts (#186) and Code Mode
-//! (#267) build on the same `sandbox`, `bridge` and `reload`. The operator
+//! shared by every script role: wake scripts (`WakeScripts`, a
+//! `WakeFilter`) and the operator's tool scripts (`ToolScripts`, a
+//! `ToolSource` whose tools reload at a turn's start). Learned tool scripts
+//! (#186) and Code Mode (#267) build on the same `sandbox`, `bridge` and
+//! `reload`. The operator
 //! can push, list and remove a running peer's wake scripts from the hub
 //! (`push`, #421).
 //!
@@ -15,8 +17,10 @@ mod push;
 mod reload;
 pub mod sandbox;
 mod state;
+mod tool;
 mod wake;
 
 pub use reload::Status;
 pub use sandbox::Limits;
+pub use tool::{CALLS_MAX, ToolScripts};
 pub use wake::{EVENT_FAILED, NOTE_CLASS, RELOAD_FAILED, WakeScripts};

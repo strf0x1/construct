@@ -69,6 +69,13 @@ pub(super) fn tool_sources() -> ToolSources {
     let sources = sources.with(construct_tools_wake::WakeTools(wake_sources(&Scripts::default())));
     #[cfg(feature = "deck")]
     let sources = sources.with(construct_deck::DeckTools);
+    // The operator's tool scripts in `$CONSTRUCT_HOME/scripts/tools/`,
+    // reloaded at each turn's start (#417).
+    #[cfg(feature = "script")]
+    let sources = match construct_core::config::Paths::resolve() {
+        Ok(paths) => sources.with(construct_script::ToolScripts::for_home(&paths)),
+        Err(_) => sources,
+    };
     // The `peer` tool talks to this home's hub; it exists only once there is one.
     #[cfg(feature = "hub")]
     let sources = match construct_core::config::Paths::resolve() {

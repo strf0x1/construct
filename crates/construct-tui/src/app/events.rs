@@ -19,7 +19,9 @@ impl App {
             // The record, not the screen: the UI already shows what these carry.
             Event::Manifest(_)
             | Event::Head { .. }
-            | Event::Permission { .. }
+            | Event::Permission(_)
+            // Inside the tool call the transcript already shows.
+            | Event::ChildTool(_)
             // Shown when the prompt is answered.
             | Event::Access { .. }
             | Event::Operation { .. }

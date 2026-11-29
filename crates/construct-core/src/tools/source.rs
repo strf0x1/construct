@@ -10,6 +10,7 @@
 //! behave as they do for a built-in.
 
 use super::boundary::BoundaryHost;
+use super::live::LiveTools;
 use super::{SHELL_NAME, Tool};
 use crate::config::ToolsConfig;
 use crate::jobs::Jobs;
@@ -62,6 +63,12 @@ pub trait ToolSource: Send + Sync {
     fn boundary(&self, _base_url: &str) -> Option<Arc<dyn BoundaryHost>> {
         None
     }
+
+    /// Tools of this source that change while the session runs, asked again
+    /// at each turn's start (`live`); `None` when it has none.
+    fn live(&self, _cfg: &ToolsConfig) -> Option<Arc<dyn LiveTools>> {
+        None
+    }
 }
 
 /// The sources a session's catalog is built with. Cheap to clone and share.
@@ -89,6 +96,10 @@ impl ToolSources {
         for s in &self.0 {
             s.policy_tools(tools);
         }
+    }
+
+    pub(super) fn live(&self, cfg: &ToolsConfig) -> Vec<Arc<dyn LiveTools>> {
+        self.0.iter().filter_map(|s| s.live(cfg)).collect()
     }
 
     pub(super) fn tools(&self, cfg: &ToolsConfig, deck: &Deck, jobs: &Jobs) -> Result<Vec<Arc<dyn Tool>>> {

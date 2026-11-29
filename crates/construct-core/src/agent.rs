@@ -166,7 +166,7 @@ impl Agent {
     /// The caller has already cleared or kept the cancel flag (`rearm`).
     async fn run_turn(&mut self, user: Option<user_turn::UserTurn<'_>>, tx: &Events) -> Result<()> {
         let started = Instant::now();
-        self.ctx.turn_began();
+        self.tools_turn_began(tx);
         self.perms.set_sink(self.journal.clone(), tx.clone());
         for ev in std::mem::take(&mut self.unsent) {
             let _ = tx.send(ev);

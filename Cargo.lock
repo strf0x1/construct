@@ -1087,6 +1087,7 @@ dependencies = [
 name = "construct-script"
 version = "0.6.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "construct-core",
  "rquickjs",

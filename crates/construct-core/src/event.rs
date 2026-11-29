@@ -114,6 +114,8 @@ pub enum Event {
         id: String,
         text: String,
     },
+    /// A tool another tool ran (a tool script's `ctx.tools.call`, #417).
+    ChildTool(payload::ChildTool),
     ToolEnd {
         id: String,
         name: String,
@@ -236,21 +238,9 @@ pub enum Event {
     Learn {
         status: String,
     },
-    /// A delegated ACP agent asked for permission (`session/request_permission`)
-    /// and the parent answered by the definition's `on_permission`. `decision`
-    /// is "allow", "reject" or "cancelled" (no option of the wanted kind).
-    /// Only journals from before delegation was removed (#294) have these.
-    Permission {
-        tool_call_id: String,
-        title: String,
-        /// The kinds the child offered (`allow_once`, `reject_once`, ...).
-        options: Vec<String>,
-        decision: String,
-        /// Who decided: "policy" (`on_permission`), "config" (`allow_kinds`),
-        /// or the user's answer ("once", "session", "always", "cancelled").
-        #[serde(default, skip_serializing_if = "String::is_empty")]
-        scope: String,
-    },
+    /// A delegated ACP agent's permission question, answered by policy; only
+    /// in journals from before delegation was removed (#294).
+    Permission(payload::Permission),
     /// The user decided whether a tool may go past the sandbox. Not recorded
     /// for headless runs, which only ever say no. `decision` is "once",
     /// "session", "always", "deny" or "cancelled"; `paths` are what was granted

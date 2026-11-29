@@ -1,24 +1,35 @@
 //! The session's tool catalog: registration, routing groups and dispatch.
 //! A disabled tool is absent from every lookup, including lazy MCP discovery.
 
+use super::live::{LiveTools, Note};
 use super::{Call, Ctx, Deck, Display, ENABLE_TOOLS, Group, Output, Tool, ToolError, ToolKind, ToolSources, builtin};
 use crate::config::ToolsConfig;
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 /// The tools this session has. Definition order in requests is the order
 /// tools are pushed in `build` (then MCP tools in discovery order), grouped
 /// by `Group`'s order.
 pub struct Catalog {
-    /// Grows only when an MCP server starts (`start_mcp`).
+    /// Grows when an MCP server starts (`start_mcp`); a live source's tools
+    /// are swapped at a turn's start (`refresh_live`).
     tools: RwLock<Vec<Arc<dyn Tool>>>,
     mcp: Option<Arc<crate::mcp::Manager>>,
     /// Names removed by `[tools] disabled`, kept to filter MCP tools, which
     /// are only known once their server starts.
     disabled: Vec<String>,
+    /// Sources whose tools change while the session runs, and the names each
+    /// has in `tools` now.
+    live: Vec<Live>,
+    /// Notes from loading the live tools when the catalog was built, for the
+    /// first `refresh_live` to hand the session.
+    pending: Mutex<Vec<Note>>,
 }
+
+/// A live source and the names its tools have in the catalog now.
+type Live = (Arc<dyn LiveTools>, Mutex<Vec<String>>);
 
 impl Catalog {
     /// The one place implementations are chosen.
@@ -68,7 +79,49 @@ impl Catalog {
             }
         }
         tools.retain(|t| !disabled.iter().any(|d| d == t.name()));
-        Ok(Catalog { tools: RwLock::new(tools), mcp, disabled })
+        let live = sources.live(cfg).into_iter().map(|l| (l, Mutex::new(Vec::new()))).collect();
+        let c = Catalog { tools: RwLock::new(tools), mcp, disabled, live, pending: Mutex::new(Vec::new()) };
+        let notes = c.reload_live();
+        c.pending.lock().unwrap_or_else(|e| e.into_inner()).extend(notes);
+        Ok(c)
+    }
+
+    /// Ask the live sources for their tools again, at a turn's start: a
+    /// source whose set changed has its old tools replaced. A live tool
+    /// named like one the catalog already has, or disabled, is left out.
+    /// Returns what to journal as notes.
+    pub fn refresh_live(&self) -> Vec<Note> {
+        let mut notes = std::mem::take(&mut *self.pending.lock().unwrap_or_else(|e| e.into_inner()));
+        notes.extend(self.reload_live());
+        notes
+    }
+
+    fn reload_live(&self) -> Vec<Note> {
+        let mut notes = Vec::new();
+        for (source, names) in &self.live {
+            let found = source.refresh();
+            notes.extend(found.notes);
+            let Some(set) = found.tools else { continue };
+            let mut names = names.lock().unwrap_or_else(|e| e.into_inner());
+            #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
+            let mut tools = self.tools.write().unwrap();
+            tools.retain(|t| !names.iter().any(|n| n == t.name()));
+            names.clear();
+            for t in set {
+                let name = t.name().to_string();
+                if self.disabled.contains(&name) {
+                    continue;
+                }
+                if tools.iter().any(|x| x.name() == name) {
+                    let detail = format!("{name} is already a tool; the live one is left out");
+                    notes.push(Note { class: "tools".into(), kind: "name_clash".into(), detail });
+                    continue;
+                }
+                names.push(name);
+                tools.push(t);
+            }
+        }
+        notes
     }
 
     /// Start an MCP server if needed and add the tools it lists, minus
@@ -171,6 +224,7 @@ impl Catalog {
             ),
             (Group::Peers, "send work to peer constructs on other machines and check on it"),
             (Group::Wakes, "be woken later by a timer, a command, a file change or a log line"),
+            (Group::Scripts, ""),
             (Group::Memory, "durable memory of the user and machine"),
             (Group::History, "search past sessions"),
             (Group::Skills, "load saved procedures"),
@@ -182,7 +236,7 @@ impl Catalog {
             if names.is_empty() || enabled.contains(&g) {
                 continue;
             }
-            // The web pair is described by its tools' names.
+            // The web pair and the scripts are described by their tools' names.
             let d = if d.is_empty() { names.join(", ") } else { d.to_string() };
             out.push((g, d));
         }

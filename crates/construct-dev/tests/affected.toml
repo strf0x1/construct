@@ -123,7 +123,7 @@ tests = ["hub", "hub_scripts", "join", "peer_acp", "peer_install", "peer_llm", "
 [[area]]
 name = "peer-tool"
 paths = ["crates/construct-tools-peers/", "crates/construct/src/cli/hub/tool.rs", "crates/construct/src/cli/sources.rs"]
-tests = ["e2e", "hub_scripts", "peer_tool", "script_wakes", "snapshots", "wake_tool", "wakes"]
+tests = ["e2e", "hub_scripts", "peer_tool", "script_tools", "script_wakes", "snapshots", "wake_tool", "wakes"]
 
 # Stamped peer binaries (#363): the trailer and its config layer, and
 # `construct build`.
@@ -146,7 +146,7 @@ tests = ["peer_wakes", "script_wakes", "wakes"]
 [[area]]
 name = "script"
 paths = ["crates/construct-script/"]
-tests = ["hub_scripts", "script_wakes"]
+tests = ["hub_scripts", "script_tools", "script_wakes"]
 
 # `file` and `log` wake sources (#419): the optional crate, and the
 # `[[wakes]]` schema its triggers are validated by.

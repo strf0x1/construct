@@ -7,6 +7,7 @@
 //! is the only journal writer. Tools that need neither take `Tool::call` and
 //! never see this.
 
+use super::Catalog;
 use crate::event::{Event, Events};
 use crate::journal::Writer;
 use std::sync::Arc;
@@ -15,6 +16,13 @@ use std::time::{Duration, Instant};
 pub struct Call {
     pub id: String,
     sink: Option<(Arc<Writer>, Events)>,
+    /// The session's catalog, for a tool that runs other tools (a tool
+    /// script's `ctx.tools`, #417). Only the model's own calls carry it, so
+    /// a tool run by a tool cannot run more.
+    catalog: Option<Arc<Catalog>>,
+    /// A call a tool made: its events are journaled, never streamed, since
+    /// the UI shows the model's calls.
+    quiet: bool,
 }
 
 /// Minimum spacing between live `ToolOutput` chunks so runaway output cannot
@@ -25,7 +33,24 @@ const STREAM_CAP_BYTES: usize = 4096;
 
 impl Call {
     pub fn new(id: &str, journal: Arc<Writer>, tx: Events) -> Self {
-        Self { id: id.to_string(), sink: Some((journal, tx)) }
+        Self { id: id.to_string(), sink: Some((journal, tx)), catalog: None, quiet: false }
+    }
+
+    /// This call, able to run the session's other tools (`catalog`).
+    pub fn with_catalog(mut self, catalog: Arc<Catalog>) -> Self {
+        self.catalog = Some(catalog);
+        self
+    }
+
+    /// The session's catalog, when this is one of the model's calls.
+    pub fn catalog(&self) -> Option<Arc<Catalog>> {
+        self.catalog.clone()
+    }
+
+    /// A call this one makes, with its own `id`: same journal, nothing
+    /// streamed, and no catalog of its own.
+    pub fn child(&self, id: &str) -> Self {
+        Self { id: id.to_string(), sink: self.sink.clone(), catalog: None, quiet: true }
     }
 
     /// The session's journal and event stream, for a tool that starts work
@@ -36,14 +61,16 @@ impl Call {
 
     /// Journal and send one event of the session's own.
     pub fn emit(&self, ev: Event) {
-        if let Some((journal, tx)) = &self.sink {
-            journal.emit(ev, tx);
+        match &self.sink {
+            Some((journal, _)) if self.quiet => journal.record(&ev),
+            Some((journal, tx)) => journal.emit(ev, tx),
+            None => {}
         }
     }
 
     /// Send a non-durable live event without journaling it.
     pub fn stream(&self, ev: Event) {
-        if let Some((_, tx)) = &self.sink {
+        if let Some((_, tx)) = self.sink.as_ref().filter(|_| !self.quiet) {
             let _ = tx.send(ev);
         }
     }
@@ -55,7 +82,7 @@ impl Call {
 
     /// A call with nowhere to stream to (tests, the learning pass).
     pub fn detached(id: &str) -> Self {
-        Self { id: id.to_string(), sink: None }
+        Self { id: id.to_string(), sink: None, catalog: None, quiet: false }
     }
 }
 
@@ -69,7 +96,7 @@ pub struct OutputStream<'a> {
 
 impl OutputStream<'_> {
     pub fn push(&mut self, bytes: &[u8]) {
-        if self.call.sink.is_none() || bytes.is_empty() {
+        if self.call.sink.is_none() || self.call.quiet || bytes.is_empty() {
             return;
         }
         self.pending.extend_from_slice(bytes);

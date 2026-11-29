@@ -17,6 +17,7 @@ mod catalog;
 pub mod contract;
 mod ctx;
 mod group;
+pub mod live;
 mod source;
 
 pub use builtin::{canonical, edit, glob, grep, mcp, read, shell, write};

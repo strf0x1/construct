@@ -13,7 +13,8 @@
 use rquickjs::context::intrinsic;
 use rquickjs::module::WriteOptions;
 use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Module, Object, Runtime, Value};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// What one call may use. Defaults suit a wake filter that runs per event.
@@ -85,11 +86,58 @@ pub fn run<R>(
     limits: &Limits,
     call: impl for<'js> FnOnce(&Ctx<'js>, Object<'js>) -> rquickjs::Result<R>,
 ) -> Result<R, String> {
+    run_clocked(script, limits, &Arc::new(Clock::default()), call)
+}
+
+/// What a call's time limit counts, and a way to stop it from outside.
+/// Time the host spends working for the script (a tool it called, `held`)
+/// is not the script's: `limits.timeout` bounds the script's own running.
+#[derive(Default)]
+pub struct Clock {
+    held: Mutex<Duration>,
+    stopped: AtomicBool,
+}
+
+impl Clock {
+    /// Stop the call at its next instruction (the turn was cancelled).
+    pub fn stop(&self) {
+        self.stopped.store(true, Ordering::Relaxed);
+    }
+
+    pub fn stopped(&self) -> bool {
+        self.stopped.load(Ordering::Relaxed)
+    }
+
+    /// Run `f` (host work for the script) off the script's clock.
+    pub fn hold<T>(&self, f: impl FnOnce() -> T) -> T {
+        let t = Instant::now();
+        let out = f();
+        *self.held.lock().unwrap_or_else(|e| e.into_inner()) += t.elapsed();
+        out
+    }
+
+    fn held(&self) -> Duration {
+        *self.held.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// `run` on `clock`: stopped when `clock` is, and timed without what it held.
+pub fn run_clocked<R>(
+    script: &Compiled,
+    limits: &Limits,
+    clock: &Arc<Clock>,
+    call: impl for<'js> FnOnce(&Ctx<'js>, Object<'js>) -> rquickjs::Result<R>,
+) -> Result<R, String> {
     let rt = Runtime::new().map_err(|e| e.to_string())?;
     rt.set_memory_limit(limits.memory);
     rt.set_max_stack_size(STACK_MAX);
     let deadline = Instant::now() + limits.timeout;
-    rt.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
+    let over = {
+        let clock = clock.clone();
+        move || clock.stopped() || Instant::now() >= deadline + clock.held()
+    };
+    let interrupt = over.clone();
+    rt.set_interrupt_handler(Some(Box::new(interrupt)));
     let ctx = Context::custom::<Confined>(&rt).map_err(|e| e.to_string())?;
     let out = ctx.with(|ctx| {
         let res = (|| {
@@ -102,8 +150,15 @@ pub fn run<R>(
         })();
         res.catch(&ctx).map_err(|e| caught(&e))
     });
-    let timed_out = Instant::now() >= deadline;
-    out.map_err(|e| if timed_out { format!("timed out after {:?}: {e}", limits.timeout) } else { e })
+    out.map_err(|e| {
+        if clock.stopped() {
+            format!("stopped: {e}")
+        } else if over() {
+            format!("timed out after {:?}: {e}", limits.timeout)
+        } else {
+            e
+        }
+    })
 }
 
 /// Settle what a call returned: a promise is driven to its end (nothing
@@ -178,6 +233,33 @@ mod tests {
         let limits = Limits { memory: 4 << 20, ..Limits::default() };
         let src = "export function main() { const a = []; for (;;) a.push('x'.repeat(1024)); }";
         assert!(eval(src, limits).is_err());
+    }
+
+    #[test]
+    fn held_time_is_not_the_scripts_and_a_stop_interrupts() {
+        let limits = Limits { timeout: Duration::from_millis(100), ..Limits::default() };
+        let c = compile("t.js", "export function main(wait) { wait(); return 'ok'; }").unwrap();
+        let clock = Arc::new(Clock::default());
+        let held = clock.clone();
+        let out = run_clocked(&c, &limits, &clock, |ctx, ns| {
+            let f: rquickjs::Function = ns.get("main")?;
+            let wait = rquickjs::Function::new(ctx.clone(), move || {
+                held.hold(|| std::thread::sleep(Duration::from_millis(250)))
+            })?;
+            let v: String = f.call((wait,))?;
+            Ok(v)
+        });
+        assert_eq!(out.as_deref(), Ok("ok"), "250ms held is not the script's 100ms");
+        let c = compile("t.js", "export function main() { for (;;) {} }").unwrap();
+        let clock = Arc::new(Clock::default());
+        clock.stop();
+        let long = Limits { timeout: Duration::from_secs(30), ..Limits::default() };
+        let err = run_clocked(&c, &long, &clock, |_, ns| {
+            let f: rquickjs::Function = ns.get("main")?;
+            f.call::<_, ()>(())
+        })
+        .unwrap_err();
+        assert!(err.starts_with("stopped"), "{err}");
     }
 
     #[test]

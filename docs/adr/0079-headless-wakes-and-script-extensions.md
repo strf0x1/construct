@@ -550,3 +550,45 @@ scripts wait for #417.)
   and whether an earlier one runs on.
 - **No script feature, still an answer.** A peer built without `script`
   answers every request with "wake scripts are not supported in this build".
+
+## Slice 2, tool scripts as built (#417, part 2)
+
+The operator's JS tools, and the `ctx.tools` bridge #186 and #267 build on.
+Approval of agent-written scripts (the trust tiers) is the next part.
+
+- **One script, one routed tool.** `$CONSTRUCT_HOME/scripts/tools/<name>.js`
+  exports `meta = { description, schema? }` and `run(args, ctx)`; the file
+  stem is the tool's name (`meta.name`, if given, must match), `schema` must
+  be an object schema (default: no fields). The tools sit in a new `scripts`
+  group, offered through `enable_tools` by their names, so a home with no
+  scripts sends the same first request as before.
+- **Live tools, swapped at a turn's start.** Core gains `tools::LiveTools`, a
+  source a crate above core hands the catalog through `ToolSource::live`.
+  `Catalog::refresh_live` asks each again when a turn starts (user or wake),
+  replacing a source's tools only when its set changed, so an unchanged
+  library leaves the request, and the prompt cache, alone. One process-wide
+  `ToolScripts` gives each catalog its own view (a generation counter), so
+  every session sees an edit. A live tool named like a fixed one, or
+  disabled, is left out (a `tools`/`name_clash` note). Reload is
+  content-compared with last-known-good, as for wake scripts; a broken edit
+  is a `script`/`reload_failed` note in the session that next starts a turn.
+- **`ctx.tools.list/describe/call`.** `call(name, args)` returns the tool's
+  output text and throws on its error. The script runs on a blocking thread
+  and hands each call to the async side, which runs it with
+  `Catalog::call_with` under the model's call (`Call::child`): the session's
+  own permissions, sandbox and journal. The model's calls now carry the
+  catalog (`Call::with_catalog`); a child does not, so a tool run by a tool
+  cannot run more, and scripts and `enable_tools` are not callable. Each
+  child is one additive `Event::ChildTool` row (`parent`, `id` =
+  `<parent>.<n>`, output cut to 2 KiB), never a `tool_start`/`tool_end` of
+  its own and never streamed to the UI. The legacy `Permission` event moved
+  its fields to `payload::Permission` (same JSON) to keep `event.rs` under
+  its ratchet.
+- **Limits.** 32 MiB, 5 s of the script's own time (`sandbox::Clock` holds
+  the time spent in a child call off the clock), 64 KiB of output, 32 child
+  calls a run. A cancelled turn stops the script at its next instruction.
+  `ctx.state` is per script (`tools/<name>` keys in the shared store) and
+  commits only on a clean return; a child call acts at once.
+- **Not built:** read-only `ctx.tools` for wake scripts (a filter runs before
+  any session exists), and `.construct/scripts/` or agent-written scripts
+  (approval, next).
