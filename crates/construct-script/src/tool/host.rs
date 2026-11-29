@@ -1,26 +1,37 @@
 //! The async side of `ctx.tools`, shared by every role that calls the
 //! session's tools from JS (a tool script, a code-mode program): it runs the
-//! script on a blocking thread and serves each `ctx.tools.call` it asks for
+//! script on a blocking thread and serves the `ctx.tools` calls it asks for
 //! through the session's catalog, under the model's call.
 //!
 //! The design choice: what a script may call is fixed when its call starts
 //! (the catalog's tools, minus scripts, `enable_tools` and the caller
 //! itself), each child call runs through `Catalog::call_with` under the
 //! model's call (`Call::child`) and is journaled as `Event::ChildTool`, and a
-//! cancelled turn stops the script at its next instruction.
+//! cancelled turn stops the script at its next instruction. Children run at
+//! the same time as the agent runs the model's own calls: read-only tools
+//! together, and a tool that changes things alone, after every call asked
+//! before it (a fair lock taken in the order asked), at most
+//! `PARALLEL_MAX` at once. The script's answer is returned only once every
+//! call it asked for has ended, awaited or not.
 
 use super::bridge::{Ask, Host};
+use super::inflight::Answer;
 use crate::sandbox::Clock;
 use construct_core::event::Event;
 use construct_core::event::payload::ChildTool;
 use construct_core::tools::{Call, Catalog, Ctx, ENABLE_TOOLS, Group, Tool};
+use futures::stream::{FuturesUnordered, StreamExt};
 use serde_json::Value;
+use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Instant;
-use tokio::sync::mpsc;
+use tokio::sync::{RwLock, mpsc};
 
 /// The most of a child call's output its journal row keeps, in bytes.
 const ROW_OUTPUT_MAX: usize = 2 << 10;
+/// The most child calls one script runs at once; more wait their turn.
+pub const PARALLEL_MAX: usize = 8;
 
 /// Whether a call of `caller` may run `tool`: any tool but scripts,
 /// `enable_tools` and `caller` itself. Code mode's `only` fronts exactly
@@ -43,7 +54,8 @@ fn callable(catalog: Option<&Catalog>, caller: &str) -> Vec<(String, Value)> {
 }
 
 /// Run `job` (the script) on a blocking thread with a `Host` for `caller`'s
-/// call, serving its tool calls until it ends. At most `calls` tool calls.
+/// call, serving its tool calls until it has ended and so have they. At
+/// most `calls` tool calls.
 pub(crate) async fn serve(
     ctx: &Ctx,
     call: &Call,
@@ -53,22 +65,37 @@ pub(crate) async fn serve(
 ) -> Result<String, String> {
     let catalog = call.catalog();
     let (asks, mut asked) = mpsc::unbounded_channel::<Ask>();
+    let (answer, answers) = mpsc::unbounded_channel::<(u64, Answer)>();
     let clock = Arc::new(Clock::default());
-    let host = Host { asks, callable: callable(catalog.as_deref(), caller), clock: clock.clone(), calls };
+    let callable = callable(catalog.as_deref(), caller);
+    let host = Host { asks, answers: RefCell::new(answers), callable, clock: clock.clone(), calls };
     let mut done = tokio::task::spawn_blocking(move || job(host));
     let mut cancel = ctx.cancel_signal();
-    let mut watching = true;
-    let mut n = 0u32;
+    let (mut watching, mut open) = (true, true);
+    let order = RwLock::new(());
+    let mut queued: VecDeque<Ask> = VecDeque::new();
+    let mut running = FuturesUnordered::new();
+    let mut result = None;
     loop {
+        while running.len() < PARALLEL_MAX
+            && let Some(ask) = queued.pop_front()
+        {
+            running.push(child(catalog.as_deref(), ctx, call, &order, ask));
+        }
+        if result.is_some() && !open && queued.is_empty() && running.is_empty() {
+            break;
+        }
         tokio::select! {
-            r = &mut done => break r.unwrap_or_else(|e| Err(format!("the script crashed: {e}"))),
-            Some(ask) = asked.recv() => {
-                n += 1;
-                let answer = match &catalog {
-                    Some(c) => child(c, ctx, call, n, &ask).await,
-                    None => Err(("no_session".into(), "this call has no session to run tools in".into())),
-                };
-                let _ = ask.reply.send(answer);
+            r = &mut done, if result.is_none() => {
+                result = Some(r.unwrap_or_else(|e| Err(format!("the script crashed: {e}"))));
+            }
+            ask = asked.recv(), if open => match ask {
+                Some(ask) => queued.push_back(ask),
+                None => open = false,
+            },
+            Some((id, a)) = running.next(), if !running.is_empty() => {
+                // The script may have ended without awaiting this one.
+                let _ = answer.send((id, a));
             }
             changed = cancel.changed(), if watching => match changed {
                 Ok(()) if *cancel.borrow() => clock.stop(),
@@ -77,12 +104,29 @@ pub(crate) async fn serve(
             },
         }
     }
+    result.unwrap_or_else(|| Err("the script never ended".into()))
+}
+
+/// One child call in its turn: read-only beside others, anything else
+/// alone; its id and answer.
+async fn child(catalog: Option<&Catalog>, ctx: &Ctx, call: &Call, order: &RwLock<()>, ask: Ask) -> (u64, Answer) {
+    let Some(c) = catalog else {
+        return (ask.id, Err(("no_session".into(), "this call has no session to run tools in".into())));
+    };
+    let answer = if c.readonly(&ask.name) {
+        let _turn = order.read().await;
+        run(c, ctx, call, &ask).await
+    } else {
+        let _turn = order.write().await;
+        run(c, ctx, call, &ask).await
+    };
+    (ask.id, answer)
 }
 
 /// Run one `ctx.tools.call` under the model's call, and journal it. A
 /// failure is its code and message.
-async fn child(catalog: &Catalog, ctx: &Ctx, call: &Call, n: u32, ask: &Ask) -> Result<String, (String, String)> {
-    let id = format!("{}.{n}", call.id);
+async fn run(catalog: &Catalog, ctx: &Ctx, call: &Call, ask: &Ask) -> Answer {
+    let id = format!("{}.{}", call.id, ask.id);
     let t = Instant::now();
     let r = catalog.call_with(ctx, &call.child(&id), &ask.name, &ask.args).await;
     let (ok, text, code) = match &r {

@@ -23,12 +23,14 @@
 mod bridge;
 mod code;
 mod host;
+mod inflight;
 mod propose;
 mod script;
 mod signature;
 
 pub use bridge::CALLS_MAX;
 pub use code::CALLS_MAX as CODE_CALLS_MAX;
+pub use host::PARALLEL_MAX;
 
 use crate::reload::{Change, Library};
 use crate::sandbox::{self, Limits};

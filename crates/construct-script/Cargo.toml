@@ -23,6 +23,7 @@ workspace = true
 construct-core = { workspace = true, default-features = false }
 anyhow.workspace = true
 async-trait.workspace = true
+futures.workspace = true
 # QuickJS (a C library) behind the binary's `script` feature only: `lean` and
 # bare peers never compile it (ADR 0079). No `futures`, `loader` or `full`:
 # scripts get no module loader and no host futures, only the bridge in `bridge.rs`.

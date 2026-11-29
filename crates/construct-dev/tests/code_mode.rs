@@ -6,6 +6,7 @@
 //! no such tool. With `mode = "only"` the model is shown `codemode` alone,
 //! the tools as TypeScript signatures in its description, a direct call is
 //! refused, and a group switched on stays in the signatures after a resume.
+//! Calls a program starts together all run, each journaled under its own id.
 //! Assertions read the requests the model got and the journal.
 
 use crate::common::*;
@@ -114,4 +115,43 @@ fn only_mode_shows_codemode_alone_and_refuses_a_direct_call() {
     assert_eq!((direct["ok"].as_bool(), direct["code"].as_str()), (Some(false), Some("fronted")));
     let child = rows.iter().find(|r| r.ty == "child_tool").unwrap();
     assert_eq!((child.payload["name"].as_str(), child.payload["ok"].as_bool()), (Some("read"), Some(true)));
+}
+
+#[test]
+fn calls_started_together_all_run_and_settle_on_their_own() {
+    let code = r#"
+const r = await Promise.allSettled([
+  tools.read({ path: "a.txt" }),
+  tools.read({ path: "missing.txt" }),
+  tools.glob({ pattern: "*.txt" }),
+]);
+return r.map((x) => x.status);
+"#;
+    let env = Env::new(
+        "codemode-parallel",
+        json!({ "steps": [ { "call": "codemode", "args": { "code": code } }, { "text": "done" } ] }),
+    );
+    env.config(&format!("{CONFIG}[tools.codemode]\nmode = \"on\"\n"));
+    std::fs::write(env.work.join("a.txt"), "alpha\n").unwrap();
+    let out = env.run(&["run", "--json", "--no-learn", "read them"]);
+    assert!(out.status.success(), "{}", text(&out));
+
+    let result = last_tool_result(&env.requests()[1]);
+    assert_eq!(serde_json::from_str::<Value>(&result).unwrap(), json!(["fulfilled", "rejected", "fulfilled"]));
+    let rows = env.journal();
+    let parent = rows.iter().find(|r| r.ty == "tool_start").unwrap().payload["id"].as_str().unwrap().to_string();
+    let mut children: Vec<(String, String, bool)> = rows
+        .iter()
+        .filter(|r| r.ty == "child_tool")
+        .map(|r| {
+            let p = &r.payload;
+            (p["id"].as_str().unwrap().to_string(), p["name"].as_str().unwrap().to_string(), p["ok"].as_bool().unwrap())
+        })
+        .collect();
+    children.sort();
+    let want: Vec<(String, String, bool)> = [("1", "read", true), ("2", "read", false), ("3", "glob", true)]
+        .iter()
+        .map(|(n, name, ok)| (format!("{parent}.{n}"), name.to_string(), *ok))
+        .collect();
+    assert_eq!(children, want, "ids follow the order asked, whatever order they ended in");
 }
