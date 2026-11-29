@@ -39,7 +39,8 @@ impl Scratch {
     }
 
     /// `call`, as the model's own call `id` makes it: able to run the
-    /// catalog's other tools (a tool script's or code mode's `ctx.tools`).
+    /// catalog's other tools (a tool script's or code mode's `ctx.tools`),
+    /// and refused for a tool another fronts.
     pub async fn call_as_model(
         &self,
         catalog: &Arc<Catalog>,
@@ -48,7 +49,7 @@ impl Scratch {
         args: &str,
     ) -> Result<Output, ToolError> {
         let call = Call::detached(id).with_catalog(catalog.clone());
-        catalog.call_with(&self.ctx, &call, name, args).await
+        catalog.call_from_model(&self.ctx, &call, name, args).await
     }
 
     /// The work dir tools run in.

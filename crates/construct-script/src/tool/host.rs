@@ -13,7 +13,7 @@ use super::bridge::{Ask, Host};
 use crate::sandbox::Clock;
 use construct_core::event::Event;
 use construct_core::event::payload::ChildTool;
-use construct_core::tools::{Call, Catalog, Ctx, ENABLE_TOOLS, Group};
+use construct_core::tools::{Call, Catalog, Ctx, ENABLE_TOOLS, Group, Tool};
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Instant;
@@ -22,15 +22,23 @@ use tokio::sync::mpsc;
 /// The most of a child call's output its journal row keeps, in bytes.
 const ROW_OUTPUT_MAX: usize = 2 << 10;
 
-/// What `ctx.tools` offers a call of `caller`: every tool but scripts,
-/// `enable_tools` and `caller` itself. A child call carries no catalog, so
-/// nothing it runs could run tools in turn.
+/// Whether a call of `caller` may run `tool`: any tool but scripts,
+/// `enable_tools` and `caller` itself. Code mode's `only` fronts exactly
+/// these (`CodeMode::fronts`).
+pub(crate) fn reachable(tool: &dyn Tool, caller: &str) -> bool {
+    let name = tool.name();
+    name != ENABLE_TOOLS && name != caller && tool.group() != Group::Scripts
+}
+
+/// What `ctx.tools` offers a call of `caller`. A child call carries no
+/// catalog, so nothing it runs could run tools in turn.
 fn callable(catalog: Option<&Catalog>, caller: &str) -> Vec<(String, Value)> {
     let Some(c) = catalog else { return Vec::new() };
     c.names()
         .into_iter()
-        .filter(|n| n != ENABLE_TOOLS && n != caller && c.group_of(n) != Some(Group::Scripts))
-        .filter_map(|n| c.get(&n).map(|t| (n, t.definition())))
+        .filter_map(|n| c.get(&n))
+        .filter(|t| reachable(t.as_ref(), caller))
+        .map(|t| (t.name().to_string(), t.definition()))
         .collect()
 }
 

@@ -10,9 +10,14 @@
 //! exactly as a tool script's would. The code is the body of an async
 //! function `(ctx, tools, console)`; `tools` is `ctx.tools`, passed on its
 //! own because that is what models write.
+//!
+//! In `only` mode the tool fronts every tool a program may call
+//! (`Tool::fronts`): the model is shown `codemode` alone, with those tools
+//! as TypeScript signatures in its description (`signature.rs`), and the
+//! catalog refuses a direct call to one of them.
 
 use super::bridge::{self, Host};
-use super::host;
+use super::{host, signature};
 use crate::bridge::{Call as Bridged, log_fn, to_json};
 use crate::sandbox::{self, Limits};
 use construct_core::tools::{Call, Ctx, Group, Output, Tool, ToolError, def, read::Read, shell::Shell};
@@ -33,26 +38,69 @@ pub fn limits() -> Limits {
     Limits { memory: 64 << 20, timeout: Duration::from_secs(10), output: 256 << 10 }
 }
 
+/// How the model meets code mode (`[tools.codemode] mode`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mode {
+    /// Beside the other tools.
+    On,
+    /// In place of every tool a program may call.
+    Only,
+}
+
+impl Mode {
+    /// `None` for "off", else the mode or why the value is not one.
+    pub(crate) fn parse(s: &str) -> Option<Result<Mode, String>> {
+        match s {
+            "off" => None,
+            "on" => Some(Ok(Mode::On)),
+            "only" => Some(Ok(Mode::Only)),
+            m => Some(Err(format!("{m:?} is not \"off\", \"on\" or \"only\""))),
+        }
+    }
+}
+
 pub(crate) struct CodeMode {
     limits: Limits,
+    mode: Mode,
     description: String,
 }
 
 impl CodeMode {
     pub const NAME: &str = "codemode";
 
-    pub(crate) fn new(limits: Limits) -> Self {
-        Self { limits, description: description() }
+    pub(crate) fn new(limits: Limits, mode: Mode) -> Self {
+        let lead = match mode {
+            Mode::On => {
+                "Run a short JavaScript program that calls your other tools and returns only what you need. Use it \
+                 to batch work that would otherwise take several calls (read many files, search then read the \
+                 hits, run a command per item, filter a long output); the intermediate results stay out of the \
+                 conversation."
+            }
+            Mode::Only => {
+                "Run a short JavaScript program that calls your tools and returns only what you need. This is how \
+                 you use every tool listed at the end: they are not called directly, only from a program. One \
+                 program can do several steps (read many files, search then read the hits, run a command per \
+                 item, filter a long output) and the intermediate results stay out of the conversation; a \
+                 single call is a one-line program."
+            }
+        };
+        Self { limits, mode, description: format!("{lead}\n{}", usage()) }
+    }
+
+    fn schema() -> Value {
+        json!({
+            "type": "object",
+            "properties": { "code": { "type": "string", "description": "The body of an async JavaScript function." } },
+            "required": ["code"],
+        })
     }
 }
 
-fn description() -> String {
+/// How to write a program, the same in either mode.
+fn usage() -> String {
     let (read, shell) = (Read::NAME, Shell::NAME);
     format!(
-        "Run a short JavaScript program that calls your other tools and returns only what you need. Use it to \
-         batch work that would otherwise take several calls (read many files, search then read the hits, run a \
-         command per item, filter a long output); the intermediate results stay out of the conversation.\n\
-         `code` is the body of an async function: use `await` and `return` at the top level. Call a tool as \
+        "`code` is the body of an async function: use `await` and `return` at the top level. Call a tool as \
          `await tools.{read}({{ path: \"src/main.rs\" }})` or `await tools.call(\"{read}\", {{ path: \"src/main.rs\" }})`, \
          with the same arguments as calling it directly. A tool gives back its text output as a string. A failed \
          call throws a ToolCallError with `code` and `message`; a `{shell}` command that exits non-zero does not \
@@ -115,12 +163,18 @@ impl Tool for CodeMode {
         Group::Core
     }
     fn definition(&self) -> Value {
-        let schema = json!({
-            "type": "object",
-            "properties": { "code": { "type": "string", "description": "The body of an async JavaScript function." } },
-            "required": ["code"],
-        });
-        def(Self::NAME, &self.description, schema)
+        def(Self::NAME, &self.description, Self::schema())
+    }
+    fn fronts(&self, other: &dyn Tool) -> bool {
+        self.mode == Mode::Only && host::reachable(other, Self::NAME)
+    }
+    fn front_definition(&self, fronted: &[Value]) -> Value {
+        let tools = signature::interface(fronted);
+        let desc = format!(
+            "{}\nThe tools switched on now (`tools.list()` names any others you can call):\n```ts\n{tools}\n```",
+            self.description
+        );
+        def(Self::NAME, &desc, Self::schema())
     }
     async fn call(&self, ctx: &Ctx, args: Value) -> Result<Output, ToolError> {
         self.call_with(ctx, &Call::detached(""), args).await

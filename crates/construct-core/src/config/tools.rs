@@ -74,8 +74,10 @@ impl Default for WebConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CodeModeConfig {
-    /// "off" (the default: no such tool) or "on" (offered beside the other
-    /// tools from the first request). `CONSTRUCT_TOOLS_CODEMODE` for one run.
+    /// "off" (the default: no such tool), "on" (offered beside the other
+    /// tools from the first request) or "only" (offered in place of every
+    /// tool a program may call, which the model then reaches only through
+    /// it). `CONSTRUCT_TOOLS_CODEMODE` for one run.
     pub mode: String,
 }
 

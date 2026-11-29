@@ -60,8 +60,7 @@ limits, and the journal.
    (`CONSTRUCT_TOOLS_CODEMODE` for one run). `on` adds `codemode` to the core
    group beside the other tools (the prototype's `optional`), so the first
    request and the golden snapshots are unchanged unless it is on. Any other
-   value fails the catalog build. `only` (code mode alone, every tool as a
-   signature in its description) is the next part of #267.
+   value fails the catalog build. `only` is decision 8.
 5. **What reaches the model.** The program's return value (a string as it is,
    anything else as JSON), then `console:` and its `console.log` lines (at
    most 20 of 500 bytes, the bridge's log limits). Over the session's output
@@ -74,6 +73,27 @@ limits, and the journal.
 7. **Children stay out of the UI and ACP.** They are journaled, never
    streamed (`Call::child`); clients see only the `codemode` call. Showing
    them nested is a `sprawlcommons-acp` change first.
+
+8. **`only`: code mode in front of the tools (#267, part 2).** With
+   `mode = "only"` the model is shown `codemode` in place of every tool a
+   program may call (`host::reachable`: not scripts, not `enable_tools`,
+   not itself). Core knows nothing of code mode: a tool may say it fronts
+   another (`Tool::fronts`), and then `Catalog::model_definitions`, what
+   the agent sends, leaves the fronted tools out and asks the front for a
+   definition built over theirs (`Tool::front_definition`), and
+   `Catalog::call_from_model`, what the agent runs a model's call through,
+   refuses a fronted tool with code `fronted` and says to call it from the
+   program. `Catalog::definitions` is unchanged, so the learning pass and
+   the curator still get their tools whole. Code mode writes the fronted
+   tools as `interface Tools { name(args: {...}): Promise<string>; }`
+   (`tool/signature.rs`), each with its whole description and each field's,
+   so hiding the tools loses nothing the model would have read. Only the
+   groups switched on are written; `enable_tools` stays a direct tool, and
+   a group it switches on joins the signatures (and, like any change to the
+   tool list, misses the provider's cache once, #187). Since a request now
+   names only `codemode`, a resume also restores the groups `enable_tools`
+   switched on from its journaled calls. Tools a program cannot reach
+   (tool scripts, the `script` tool, a strategy's own tools) stay direct.
 
 ## Consequences
 
@@ -100,4 +120,10 @@ limits, and the journal.
   `crates/construct-dev/tests/code_mode.rs` (one program reads a file and
   runs a failing sandboxed command; only its answer reaches the model; two
   `child_tool` rows under its call).
-- No tier-2 run of this implementation yet.
+- `only` (decision 8): contract tests in `crates/construct-script/tests/code_mode.rs`
+  (shown alone with signatures, a direct `read` refused while a program's
+  succeeds) and e2e `only_mode_shows_codemode_alone_and_refuses_a_direct_call`
+  (the requests the model got, the refused call's `fronted` code, the
+  child row, and the signatures kept across a resume).
+- No tier-2 run of this implementation yet: the arms are
+  `--arm on:'codemode={mode="on"}' --arm only:'codemode={mode="only"}'`.

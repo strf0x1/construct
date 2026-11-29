@@ -59,6 +59,18 @@ pub trait Tool: Send + Sync {
     fn display(&self) -> Display {
         Display::default()
     }
+    /// Whether this tool stands in front of `other` (code mode's `only`,
+    /// ADR 0080): the model is shown this tool in `other`'s place and a
+    /// direct call to `other` is refused; `other` is still in the catalog,
+    /// reachable through this tool. Never true for itself.
+    fn fronts(&self, _other: &dyn Tool) -> bool {
+        false
+    }
+    /// The definition the model gets when this tool fronts others:
+    /// `fronted` are their definitions, for the groups switched on.
+    fn front_definition(&self, _fronted: &[Value]) -> Value {
+        self.definition()
+    }
     async fn call(&self, ctx: &Ctx, args: Value) -> Result<Output, ToolError>;
     /// `call`, for a tool that runs work of its own and streams that work's
     /// events up through `call`. Most tools ignore it.

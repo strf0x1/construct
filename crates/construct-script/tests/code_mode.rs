@@ -1,5 +1,7 @@
 //! Code mode as a catalog sees it (#267, ADR 0080): `codemode` exists only
-//! when `[tools.codemode] mode = "on"`; a program calls the session's tools
+//! when `[tools.codemode] mode` is "on" or "only"; under "only" the model is
+//! shown it in place of every tool a program may call, as TypeScript
+//! signatures, and a direct call to one is refused; a program calls the session's tools
 //! through the same `ctx.tools` a tool script gets (as `tools.<name>(...)` or
 //! `tools.call(...)`), never itself or a script; a failed child throws a
 //! `ToolCallError` it can catch; `console.log` lines follow the answer; and
@@ -45,8 +47,47 @@ fn codemode_is_a_core_tool_only_when_turned_on() {
     let on = catalog("on", "on");
     assert!(core_names(&on).contains(&"codemode".to_string()), "{:?}", core_names(&on));
     let sources = ToolSources::default().with(scripts("bad"));
-    let err = Catalog::build_extended(&config("only"), None, &Deck::default(), &sources).err().map(|e| e.to_string());
+    let err = Catalog::build_extended(&config("always"), None, &Deck::default(), &sources).err().map(|e| e.to_string());
     assert!(err.as_deref().is_some_and(|e| e.contains("[tools.codemode] mode")), "{err:?}");
+}
+
+fn model_names(c: &Catalog, groups: &[Group]) -> Vec<String> {
+    let defs = c.model_definitions(groups);
+    defs.iter().map(|d| d["function"]["name"].as_str().unwrap_or("").to_string()).collect()
+}
+
+#[test]
+fn only_shows_codemode_in_place_of_the_tools_a_program_can_call() {
+    let on = catalog("on-shown", "on");
+    assert_eq!(model_names(&on, &[Group::Core]), core_names(&on), "on changes nothing the model is shown");
+
+    let only = catalog("only-shown", "only");
+    let groups = [Group::Core, Group::Scripts];
+    assert_eq!(model_names(&only, &groups), ["codemode", "script"], "a script is not reachable, so stays");
+    assert!(core_names(&only).contains(&"read".to_string()), "the catalog still has read");
+    let defs = only.model_definitions(&groups);
+    let desc = defs[0]["function"]["description"].as_str().unwrap_or_default();
+    assert!(desc.contains("```ts\ninterface Tools {"), "{desc}");
+    assert!(desc.contains("  read(args: {\n"), "{desc}");
+    assert!(desc.contains("  bash(args: {\n"), "{desc}");
+    assert!(!desc.contains("codemode(args"), "never itself: {desc}");
+    assert!(!desc.contains("  script(args"), "never a script: {desc}");
+    assert_eq!(only.fronted_by("read").as_deref(), Some("codemode"));
+    assert_eq!(only.fronted_by("script"), None);
+    assert_eq!(only.fronted_by("codemode"), None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_refuses_a_direct_call_that_a_program_still_makes() {
+    let s = Scratch::new("codemode-only");
+    std::fs::write(s.work().join("a.txt"), "alpha\n").unwrap_or_else(|e| panic!("{e}"));
+    let c = catalog("only-call", "only");
+    let direct = s.call_as_model(&c, "call_1", "read", &json!({ "path": "a.txt" }).to_string()).await;
+    let err = direct.err().unwrap_or_else(|| panic!("a direct read ran"));
+    assert_eq!(err.code, "fronted");
+    assert!(err.message.contains("codemode") && err.message.contains("tools.read("), "{}", err.message);
+    let out = program(&s, &c, r#"return await tools.read({ path: "a.txt" });"#).await;
+    assert!(out.as_ref().is_ok_and(|o| o.contains("alpha")), "{out:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
