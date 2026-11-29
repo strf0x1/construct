@@ -38,7 +38,7 @@ may_use_crates = []
 may_use = ["agent", "config", "event", "jobs", "journal", "permission", "text", "tools", "wake"]
 
 [crates.construct-core.modules.agent]
-may_use = ["compact", "config", "context", "event", "http", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "prompt", "router", "sandbox", "text", "tools", "wake"]
+may_use = ["compact", "config", "context", "event", "http", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "project", "prompt", "router", "sandbox", "text", "tools", "wake"]
 
 [crates.construct-core.modules.budget]
 may_use = ["clock", "config"]

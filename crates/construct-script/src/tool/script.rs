@@ -8,8 +8,8 @@
 //! and is journaled as `Event::ChildTool`, and a cancelled turn stops the
 //! script at its next instruction. State commits only on a clean return.
 
-use super::StoreCell;
 use super::bridge::{self, Ask, Host};
+use super::{Origin, StoreCell};
 use crate::bridge::Call as Bridged;
 use crate::sandbox::{self, Clock, Compiled, Limits};
 use crate::state::Txn;
@@ -28,6 +28,10 @@ const ROW_OUTPUT_MAX: usize = 2 << 10;
 #[derive(Clone)]
 pub(crate) struct ScriptTool {
     name: String,
+    /// Where it came from, in errors and logs (`tools/<name>.js`).
+    label: String,
+    /// Its `ctx.state` namespace in the shared store.
+    key: String,
     description: String,
     schema: Value,
     compiled: Compiled,
@@ -36,15 +40,17 @@ pub(crate) struct ScriptTool {
 }
 
 impl ScriptTool {
-    pub(crate) fn new(
-        name: &str,
-        description: &str,
-        schema: Value,
-        compiled: Compiled,
-        limits: Limits,
-        store: Arc<StoreCell>,
-    ) -> Self {
-        Self { name: name.into(), description: description.into(), schema, compiled, limits, store }
+    pub(crate) fn new(origin: &Origin, description: &str, schema: Value, compiled: Compiled, limits: Limits) -> Self {
+        Self {
+            name: origin.name.clone(),
+            label: origin.label.clone(),
+            key: origin.key.clone(),
+            description: description.into(),
+            schema,
+            compiled,
+            limits,
+            store: origin.store.clone(),
+        }
     }
 
     /// What `ctx.tools` offers: every tool but scripts and `enable_tools`.
@@ -59,7 +65,7 @@ impl ScriptTool {
 
     /// The script's own run, on a blocking thread: the text it returns.
     fn run(&self, args: String, host: Host) -> Result<String, String> {
-        let txn = self.store.get().map(|s| Txn::new(s, &format!("tools/{}", self.name)));
+        let txn = self.store.get().map(|s| Txn::new(s, &self.key));
         let call = Bridged::new(txn, self.limits.output);
         let clock = host.clock.clone();
         let host = Rc::new(host);
@@ -76,7 +82,7 @@ impl ScriptTool {
         drop(host);
         let call = Rc::try_unwrap(call).map_err(|_| "the script kept its ctx".to_string())?.into_inner();
         for line in &call.logs {
-            eprintln!("construct: script tools/{}.js: {line}", self.name);
+            eprintln!("construct: script {}: {line}", self.label);
         }
         if let Ok(txn) = call.state {
             txn.commit()?;
@@ -130,7 +136,7 @@ impl Tool for ScriptTool {
                 },
             }
         };
-        let text = result.map_err(|e| ToolError::new("script_failed", format!("tools/{}.js: {e}", self.name)))?;
+        let text = result.map_err(|e| ToolError::new("script_failed", format!("{}: {e}", self.label)))?;
         Ok(Output::plain(ctx.cap_output(&self.name, &text)))
     }
 }

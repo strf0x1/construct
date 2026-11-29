@@ -65,8 +65,10 @@ pub trait ToolSource: Send + Sync {
     }
 
     /// Tools of this source that change while the session runs, asked again
-    /// at each turn's start (`live`); `None` when it has none.
-    fn live(&self, _cfg: &ToolsConfig) -> Option<Arc<dyn LiveTools>> {
+    /// at each turn's start (`live`); `None` when it has none. `kit` is the
+    /// session's project kit (`$CONSTRUCT_HOME/projects/<id>`), `None` for a
+    /// catalog built outside a session.
+    fn live(&self, _cfg: &ToolsConfig, _kit: Option<&Path>) -> Option<Arc<dyn LiveTools>> {
         None
     }
 }
@@ -98,8 +100,8 @@ impl ToolSources {
         }
     }
 
-    pub(super) fn live(&self, cfg: &ToolsConfig) -> Vec<Arc<dyn LiveTools>> {
-        self.0.iter().filter_map(|s| s.live(cfg)).collect()
+    pub(super) fn live(&self, cfg: &ToolsConfig, kit: Option<&Path>) -> Vec<Arc<dyn LiveTools>> {
+        self.0.iter().filter_map(|s| s.live(cfg, kit)).collect()
     }
 
     pub(super) fn tools(&self, cfg: &ToolsConfig, deck: &Deck, jobs: &Jobs) -> Result<Vec<Arc<dyn Tool>>> {

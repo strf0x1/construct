@@ -147,3 +147,106 @@ fn a_tool_script_reloads_at_a_turn_start_and_keeps_the_last_good_version() {
             && notes[0]["detail"].as_str().unwrap().contains("keeping the previous version")
     );
 }
+
+/// A project tool the agent proposes, in `.construct/scripts/tools/`.
+fn proposed(env: &Env, name: &str, src: &str) {
+    let dir = env.work.join(".construct").join("scripts").join("tools");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(format!("{name}.js")), src).unwrap();
+}
+
+/// Where an approved copy of the project's `name` lands: its kit, in the home.
+fn approved(env: &Env, name: &str) -> Vec<std::path::PathBuf> {
+    let Ok(kits) = std::fs::read_dir(env.home.join("projects")) else { return vec![] };
+    kits.flatten()
+        .map(|k| k.path().join("scripts").join("tools").join(format!("{name}.js")))
+        .filter(|p| p.exists())
+        .collect()
+}
+
+#[test]
+fn a_proposed_script_nobody_approves_never_runs_and_a_broken_one_is_not_asked_about() {
+    let env = Env::new(
+        "script-propose-headless",
+        json!({ "steps": [
+            { "call": "script", "args": { "action": "propose", "name": "ver" } },
+            { "call": "script", "args": { "action": "propose", "name": "broken" } },
+            { "call": "script", "args": { "action": "list" } },
+            { "text": "could not" }
+        ] }),
+    );
+    env.config(CONFIG);
+    proposed(&env, "ver", &version("p1"));
+    proposed(&env, "broken", "export function run( {");
+    let out = env.run(&["run", "--json", "--no-learn", "make a tool"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let reqs = env.requests();
+    let refused = last_tool_result(&reqs[1]);
+    assert!(refused.contains("was not approved, so it will not run"), "{refused}");
+    let broken = last_tool_result(&reqs[2]);
+    assert!(broken.contains("does not load, so nothing was asked"), "{broken}");
+    let list = last_tool_result(&reqs[3]);
+    assert!(list.contains("ver (.construct/scripts/tools): not approved"), "{list}");
+    assert!(approved(&env, "ver").is_empty() && approved(&env, "broken").is_empty());
+    // Only the loadable script was put to the user.
+    let ops: Vec<Value> = rows(&env, "operation").into_iter().map(|r| r.payload).collect();
+    assert_eq!(ops.len(), 1, "{ops:?}");
+    assert_eq!(
+        (ops[0]["operation"].as_str(), ops[0]["scope"].as_str(), ops[0]["decision"].as_str()),
+        (Some("script.approve"), Some("ver"), Some("deny"))
+    );
+    assert!(ops[0]["detail"].as_str().unwrap().contains("return \"p1\""), "the user is shown the source");
+    assert!(!reqs[3]["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"] == "ver"));
+}
+
+#[test]
+fn an_approved_script_runs_from_the_next_turn_and_a_later_edit_needs_approving_again() {
+    let env = Env::new(
+        "script-propose-approve",
+        json!({ "steps": [
+            { "call": "script", "args": { "action": "propose", "name": "ver" } }, { "text": "proposed" },
+            { "call": "ver", "args": {} }, { "text": "ran it" }
+        ] }),
+    );
+    env.config(CONFIG);
+    proposed(&env, "ver", &version("p1"));
+    let mut d = drive::Driver::spawn(
+        &[construct().display().to_string()],
+        &env.env(),
+        Some(env.work.to_str().unwrap()),
+        110,
+        34,
+    )
+    .unwrap();
+    let play = |d: &mut drive::Driver, s: &str| {
+        let mut log = Vec::new();
+        if let Err(e) = drive::run_script(d, s, &mut log) {
+            panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
+        }
+    };
+    play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" {}\ntype make a tool\nkey enter\nwait \"PERMISSION\" {}\nwait \"Lets a JS tool this project wrote\" {}\nwait \"script.approve (ver)\" {}\nsleep 600\ntype y\nwait \"proposed\" {}\n",
+            budget(3000),
+            budget(8000),
+            budget(8000),
+            budget(8000),
+            budget(8000)
+        ),
+    );
+    // The agent edits its file after approval: the approved copy still runs.
+    proposed(&env, "ver", &version("p2"));
+    play(&mut d, &format!("type run it\nkey enter\nwait \"ran it\" {}\n", budget(8000)));
+    d.send(b"/quit\r").unwrap();
+
+    let ops: Vec<Value> = rows(&env, "operation").into_iter().map(|r| r.payload).collect();
+    assert_eq!((ops.len(), ops[0]["decision"].as_str()), (1, Some("once")), "{ops:?}");
+    let copies = approved(&env, "ver");
+    assert_eq!(copies.len(), 1, "one approved copy, in the project's kit");
+    assert_eq!(std::fs::read_to_string(&copies[0]).unwrap(), version("p1"));
+    let results: Vec<String> =
+        rows(&env, "tool_end").iter().map(|r| r.payload["output"].as_str().unwrap_or("").into()).collect();
+    assert_eq!(results.last().map(String::as_str), Some("p1"), "{results:?}");
+    assert!(results[0].contains("joins the scripts group when the next turn starts"), "{results:?}");
+}
