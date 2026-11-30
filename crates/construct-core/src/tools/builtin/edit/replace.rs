@@ -107,8 +107,12 @@ pub fn replace_batch(text: &str, edits: &[EditSpec]) -> Result<String, ToolError
     if edits.is_empty() {
         return Err(ToolError::new("no_change", "no edits given"));
     }
-    let crlf = text.contains("\r\n");
-    let view = if crlf { text.replace("\r\n", "\n") } else { text.to_string() };
+    // A leading BOM is excluded from matching and reattached byte-for-byte
+    // after the write; files without one never gain one.
+    let bom = text.strip_prefix('\u{feff}').is_some();
+    let body = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let crlf = body.contains("\r\n");
+    let view = if crlf { body.replace("\r\n", "\n") } else { body.to_string() };
     let mut located: Vec<(usize, Vec<Span>, &str)> = Vec::new();
     for (i, e) in edits.iter().enumerate() {
         if e.old.is_empty() {
@@ -175,7 +179,8 @@ pub fn replace_batch(text: &str, edits: &[EditSpec]) -> Result<String, ToolError
             out.replace_range(s.start..s.end, &replacement);
         }
     }
-    Ok(if crlf { out.replace('\n', "\r\n") } else { out })
+    let out = if crlf { out.replace('\n', "\r\n") } else { out };
+    Ok(if bom { format!("\u{feff}{out}") } else { out })
 }
 
 /// Replace `old` with `new` in `text`. Unless `all`, `old` must match exactly

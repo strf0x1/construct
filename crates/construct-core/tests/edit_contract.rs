@@ -49,3 +49,18 @@ fn batch_replace_all_is_per_edit() {
     let edits = [EditSpec { old: "x", new: "X", all: false }];
     assert!(replace_batch(text, &edits).is_err());
 }
+
+#[test]
+fn bom_is_stripped_for_matching_and_restored_byte_for_byte() {
+    let text = "\u{feff}line one\nline two\n";
+    assert_eq!(
+        replace_once(text, "line one", "first", false).unwrap(),
+        "\u{feff}first\nline two\n"
+    );
+    assert_eq!(
+        replace_once(text, "line two", "last", false).unwrap(),
+        "\u{feff}line one\nlast\n"
+    );
+    // no BOM added to a file that had none
+    assert_eq!(replace_once("line one\n", "line one", "first", false).unwrap(), "first\n");
+}
