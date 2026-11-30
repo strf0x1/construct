@@ -72,6 +72,7 @@ impl WakeSource for TimerSource {
                                 prompt: cfg.prompt.clone(),
                                 learn: cfg.learn,
                                 notes: Vec::new(),
+                                looked: Vec::new(),
                             };
                             if tx.send(ev).is_err() {
                                 break;
@@ -167,6 +168,7 @@ async fn run_probe(cfg: &WakeTriggerConfig, script: &str, ctx: &SourceCtx) -> Op
                 prompt: cfg.prompt.clone(),
                 learn: cfg.learn,
                 notes: Vec::new(),
+                looked: Vec::new(),
             });
         }
         Err(_) => {
@@ -184,6 +186,7 @@ async fn run_probe(cfg: &WakeTriggerConfig, script: &str, ctx: &SourceCtx) -> Op
                 prompt: cfg.prompt.clone(),
                 learn: cfg.learn,
                 notes: Vec::new(),
+                looked: Vec::new(),
             });
         }
     };
@@ -210,6 +213,7 @@ async fn run_probe(cfg: &WakeTriggerConfig, script: &str, ctx: &SourceCtx) -> Op
         prompt: cfg.prompt.clone(),
         learn: cfg.learn,
         notes: Vec::new(),
+        looked: Vec::new(),
     })
 }
 

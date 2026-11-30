@@ -65,10 +65,25 @@ pub(crate) async fn serve(
     job: impl FnOnce(Host) -> Result<String, String> + Send + 'static,
 ) -> Result<String, String> {
     let catalog = call.catalog();
+    let callable = callable(catalog.as_deref(), caller);
+    serve_on(catalog.as_deref(), callable, ctx, call, calls, job).await.0
+}
+
+/// `serve` over a given catalog and set of `callable` tools, for a role with
+/// no model call to hang them on (a wake filter, #435): what `job` returned,
+/// and the `ChildTool` row of each call, in the order they ended. The rows
+/// are also emitted on `call`, which journals them when it has a session.
+pub(crate) async fn serve_on<R: Send + 'static>(
+    catalog: Option<&Catalog>,
+    callable: Vec<(String, Value)>,
+    ctx: &Ctx,
+    call: &Call,
+    calls: usize,
+    job: impl FnOnce(Host) -> Result<R, String> + Send + 'static,
+) -> (Result<R, String>, Vec<ChildTool>) {
     let (asks, mut asked) = mpsc::unbounded_channel::<Ask>();
     let (answer, answers) = mpsc::unbounded_channel::<(u64, Answer)>();
     let clock = Arc::new(Clock::default());
-    let callable = callable(catalog.as_deref(), caller);
     let host = Host { asks, answers: RefCell::new(answers), callable, clock: clock.clone(), calls };
     let mut done = tokio::task::spawn_blocking(move || job(host));
     let mut cancel = ctx.cancel_signal();
@@ -76,12 +91,12 @@ pub(crate) async fn serve(
     let order = RwLock::new(());
     let mut queued: VecDeque<Ask> = VecDeque::new();
     let mut running = FuturesUnordered::new();
-    let mut result = None;
+    let (mut result, mut rows) = (None, Vec::new());
     loop {
         while running.len() < PARALLEL_MAX
             && let Some(ask) = queued.pop_front()
         {
-            running.push(child(catalog.as_deref(), ctx, call, &order, ask));
+            running.push(child(catalog, ctx, call, &order, ask));
         }
         if result.is_some() && !open && queued.is_empty() && running.is_empty() {
             break;
@@ -94,7 +109,8 @@ pub(crate) async fn serve(
                 Some(ask) => queued.push_back(ask),
                 None => open = false,
             },
-            Some((id, a)) = running.next(), if !running.is_empty() => {
+            Some((id, a, row)) = running.next(), if !running.is_empty() => {
+                rows.extend(row);
                 // The script may have ended without awaiting this one.
                 let _ = answer.send((id, a));
             }
@@ -105,30 +121,37 @@ pub(crate) async fn serve(
             },
         }
     }
-    result.unwrap_or_else(|| Err("the script never ended".into()))
+    (result.unwrap_or_else(|| Err("the script never ended".into())), rows)
 }
 
 /// One child call in its turn: read-only beside others, anything else
 /// alone; its id and answer.
-async fn child(catalog: Option<&Catalog>, ctx: &Ctx, call: &Call, order: &RwLock<()>, ask: Ask) -> (u64, Answer) {
+async fn child(
+    catalog: Option<&Catalog>,
+    ctx: &Ctx,
+    call: &Call,
+    order: &RwLock<()>,
+    ask: Ask,
+) -> (u64, Answer, Option<ChildTool>) {
     let Some(c) = catalog else {
-        return (ask.id, Err(("no_session".into(), "this call has no session to run tools in".into())));
+        return (ask.id, Err(("no_session".into(), "this call has no session to run tools in".into())), None);
     };
-    let answer = if c.readonly(&ask.name) {
+    let (answer, row) = if c.readonly(&ask.name) {
         let _turn = order.read().await;
         run(c, ctx, call, &ask).await
     } else {
         let _turn = order.write().await;
         run(c, ctx, call, &ask).await
     };
-    (ask.id, answer)
+    (ask.id, answer, Some(row))
 }
 
 /// Run one `ctx.tools.call` under the model's call, and journal it. A tool
 /// that declares `returns` gives its value, also for a failure that carries
 /// one (a command that exited non-zero); any other failure is its code and
-/// message. The journal row is the text either way.
-async fn run(catalog: &Catalog, ctx: &Ctx, call: &Call, ask: &Ask) -> Answer {
+/// message. The journal row is the text either way; it is emitted on `call`
+/// and returned.
+async fn run(catalog: &Catalog, ctx: &Ctx, call: &Call, ask: &Ask) -> (Answer, ChildTool) {
     let id = format!("{}.{}", call.id, ask.id);
     let (parent, name, args) = (call.id.clone(), ask.name.clone(), ask.args.clone());
     call.stream(Event::ChildToolStart(ChildToolStart { parent, id: id.clone(), name, args }));
@@ -139,7 +162,7 @@ async fn run(catalog: &Catalog, ctx: &Ctx, call: &Call, ask: &Ask) -> Answer {
         Ok(o) => (true, o.text, None, o.value),
         Err(e) => (false, e.message, Some(e.code.to_string()), e.value.map(|v| *v)),
     };
-    call.emit(Event::ChildTool(ChildTool {
+    let row = ChildTool {
         parent: call.id.clone(),
         id,
         name: ask.name.clone(),
@@ -148,10 +171,12 @@ async fn run(catalog: &Catalog, ctx: &Ctx, call: &Call, ask: &Ask) -> Answer {
         output: crate::bridge::cap(&text, ROW_OUTPUT_MAX),
         ms: t.elapsed().as_millis() as u64,
         code: code.clone(),
-    }));
-    match (value.filter(|_| typed), code) {
+    };
+    call.emit(Event::ChildTool(row.clone()));
+    let answer = match (value.filter(|_| typed), code) {
         (Some(v), _) => Ok(Got::Value(v)),
         (None, None) => Ok(Got::Text(text)),
         (None, Some(code)) => Err((code, text)),
-    }
+    };
+    (answer, row)
 }

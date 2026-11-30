@@ -90,6 +90,7 @@ impl WakeSource for RelaySource {
                     prompt: cfg.prompt.clone(),
                     learn: cfg.learn,
                     notes: Vec::new(),
+                    looked: Vec::new(),
                 };
                 if tx.send(event).is_err() {
                     break;

@@ -86,6 +86,9 @@ impl Agent {
                     Event::Note { class: n.class.clone(), kind: n.kind.clone(), detail: n.detail.clone(), count: 1 };
                 self.journal.record(&note);
             }
+            for c in &e.looked {
+                self.journal.record(&Event::ChildTool(c.clone()));
+            }
             self.journal.record(&Event::WakeReceived(e.to_received()));
         }
         // A headless lane has no user turn to release what a resume recovered,

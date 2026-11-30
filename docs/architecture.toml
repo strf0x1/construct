@@ -377,8 +377,9 @@ may_use = []
 [crates.construct-script.modules.tool]
 may_use = ["bridge", "reload", "sandbox", "state"]
 
+# A wake script's read-only `ctx.tools` is the tool role's bridge (#435).
 [crates.construct-script.modules.wake]
-may_use = ["bridge", "reload", "sandbox", "state"]
+may_use = ["bridge", "reload", "sandbox", "state", "tool"]
 
 [crates.construct-tools-jobs]
 may_use_crates = ["construct-core"]

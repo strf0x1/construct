@@ -65,6 +65,7 @@ pub(super) async fn run_watch(
     paths: Paths,
     tool_sources: ToolSources,
     wake_sources: WakeSources,
+    scripts: super::Scripts,
     args: WatchArgs,
 ) -> Result<()> {
     llm::overlay::prepare(&mut cfg, &paths, None).await;
@@ -75,6 +76,7 @@ pub(super) async fn run_watch(
         Some(c) => c.canonicalize().with_context(|| format!("--cwd {}", c.display()))?,
         None => std::env::current_dir()?,
     };
+    scripts.attach_tools(&cfg, &cwd);
     let (cancel_tx, cancel_rx) = tokio_watch::channel(false);
     let sig_tx = cancel_tx.clone();
     tokio::spawn(async move {

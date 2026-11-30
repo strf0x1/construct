@@ -15,7 +15,7 @@ pub mod relay;
 pub mod socket;
 pub mod source;
 
-use crate::event::payload::WakeReceived;
+use crate::event::payload::{ChildTool, WakeReceived};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -103,6 +103,12 @@ pub struct WakeEvent {
     /// session this event reaches. Never shown to the model.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<WakeNote>,
+    /// The read-only tool calls a filter made deciding to pass this event
+    /// (a wake script's `ctx.tools`, #435), journaled as `Event::ChildTool`
+    /// rows whose `parent` is this event's id in the session it reaches. A
+    /// dropped event leaves none. Never shown to the model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub looked: Vec<ChildTool>,
 }
 
 /// One `Event::Note` a `WakeFilter` hands to the session an event reaches:

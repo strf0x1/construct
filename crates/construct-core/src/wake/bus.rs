@@ -235,6 +235,7 @@ mod tests {
             prompt: None,
             learn: false,
             notes: Vec::new(),
+            looked: Vec::new(),
         }
     }
 

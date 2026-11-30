@@ -196,7 +196,8 @@ pub fn run() -> Result<()> {
         }
         Some(Cmd::Acp) => rt.block_on(acp::stdio::run(cfg, paths, tool_sources())),
         Some(Cmd::Watch(args)) => {
-            rt.block_on(watch::run_watch(cfg, paths, tool_sources(), wake_sources(&Scripts::for_home()), args))
+            let scripts = Scripts::for_home();
+            rt.block_on(watch::run_watch(cfg, paths, tool_sources(), wake_sources(&scripts), scripts, args))
         }
         Some(Cmd::Wake(args)) => rt.block_on(watch::run_wake(&cfg, &paths, args)),
         Some(Cmd::Learn { session, curate }) => rt.block_on(learning::run(cfg, paths, session, curate)),

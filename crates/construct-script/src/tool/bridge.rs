@@ -53,6 +53,16 @@ pub struct Host {
     pub calls: usize,
 }
 
+impl Host {
+    /// A host with no tools to call: `ctx.tools` lists none and every call
+    /// is refused (a wake script with no `WakeTools` attached).
+    pub fn idle() -> Self {
+        let (asks, _) = mpsc::unbounded_channel();
+        let (_, answers) = mpsc::unbounded_channel();
+        Self { asks, answers: RefCell::new(answers), callable: Vec::new(), clock: Arc::default(), calls: 0 }
+    }
+}
+
 /// `ctx` for a tool script.
 pub fn tool_ctx<'js>(
     ctx: &Ctx<'js>,

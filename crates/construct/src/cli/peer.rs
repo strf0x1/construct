@@ -130,6 +130,7 @@ pub(super) async fn run(
         let target = Target { id: &id, url: &url, hub_key: &hub_key, cwd: &cwd };
         return install(&cfg, &paths, &target, &args);
     }
+    scripts.attach_tools(&cfg, &cwd);
     let key = if args.require_key {
         match keyfile::load(&path).context("peer key")? {
             Some(k) => k,

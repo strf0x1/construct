@@ -133,6 +133,7 @@ pub fn unconsumed(entries: &[(u64, &Event)], now_ms: u64, ttl_ms: u64) -> Vec<Wa
                     prompt: w.prompt.clone(),
                     learn: false,
                     notes: Vec::new(),
+                    looked: Vec::new(),
                 })
             }
             _ => None,
@@ -160,6 +161,7 @@ mod tests {
             prompt: Some("Investigate alert.".into()),
             learn: false,
             notes: Vec::new(),
+            looked: Vec::new(),
         }
     }
 

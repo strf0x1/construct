@@ -1,9 +1,13 @@
 //! `WakeScripts` as the `WakeBus` drives it: one event at a time, reloading
 //! between firings, state kept across restarts, last-known-good on a broken
-//! edit, and trust that a script can raise but never lower.
+//! edit, and trust that a script can raise but never lower. With tools
+//! attached, a script can look before it decides: read-only tools only, in
+//! the watch process's work dir and sandbox, nobody asked, a few calls an
+//! event, each carried on the event it passes (#435).
 
+use construct_core::config::{Config, Paths};
 use construct_core::wake::{FilterDecision, SessionPolicy, WakeEvent, WakeFilter, WakeTrust};
-use construct_script::{EVENT_FAILED, Limits, NOTE_CLASS, RELOAD_FAILED, WakeScripts};
+use construct_script::{EVENT_FAILED, Limits, NOTE_CLASS, RELOAD_FAILED, WAKE_CALLS_MAX, WakeScripts, WakeTools};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
@@ -25,6 +29,21 @@ impl Home {
 
     fn scripts(&self) -> WakeScripts {
         WakeScripts::new(self.root.join("wakes"), self.root.join("state.sqlite"), Limits::default())
+    }
+
+    /// The work dir wake tools run in.
+    fn work(&self) -> PathBuf {
+        self.root.join("work")
+    }
+
+    /// `scripts` with read-only tools in `work`, under the default sandbox.
+    fn scripts_with_tools(&self) -> WakeScripts {
+        std::fs::create_dir_all(self.work()).unwrap_or_else(|e| panic!("{e}"));
+        let paths = Paths { home: self.root.join("home") };
+        let tools = WakeTools::new(&Config::default(), &paths, self.work()).unwrap_or_else(|e| panic!("{e}"));
+        let s = self.scripts();
+        s.set_tools(tools);
+        s
     }
 }
 
@@ -49,6 +68,7 @@ fn event(trigger: &str, trust: WakeTrust) -> WakeEvent {
         prompt: None,
         learn: false,
         notes: Vec::new(),
+        looked: Vec::new(),
     }
 }
 
@@ -163,4 +183,102 @@ async fn a_script_without_its_exports_does_not_load() {
     // Neither loads, so nothing filters the event.
     assert!(pass(&s, event("tick", WakeTrust::Trusted)).await.is_some());
     assert!(!Path::new(&home.root.join("state.sqlite")).exists(), "no script ran, so no store");
+}
+
+const PROBE: &str = r#"
+export const wake = { on: ["svc"] };
+export async function onEvent(event, ctx) {
+  const status = await ctx.tools.read({ path: "status.txt" });
+  if (status.includes("DOWN")) ctx.wake({ summary: "service down" });
+}
+"#;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_script_reads_a_file_and_wakes_only_when_it_matches() {
+    let home = Home::new("probe");
+    home.write("probe.js", PROBE);
+    let s = home.scripts_with_tools();
+    std::fs::write(home.work().join("status.txt"), "all up\n").unwrap_or_else(|e| panic!("{e}"));
+    assert!(pass(&s, event("svc", WakeTrust::Trusted)).await.is_none(), "the probe says no: dropped");
+
+    std::fs::write(home.work().join("status.txt"), "db DOWN\n").unwrap_or_else(|e| panic!("{e}"));
+    let e = event("svc", WakeTrust::Trusted);
+    let id = e.id.clone();
+    let woke = pass(&s, e).await.expect("the probe says yes: woken");
+    assert_eq!(woke.summary, "service down");
+    // What the filter looked at rides the event, under it, for the journal.
+    assert_eq!(woke.looked.len(), 1, "{:?}", woke.looked);
+    let row = &woke.looked[0];
+    assert_eq!((row.name.as_str(), row.ok, row.parent.as_str()), ("read", true, id.as_str()));
+    assert_eq!(row.id, format!("{id}.1"));
+    assert!(row.output.contains("DOWN"), "{}", row.output);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_read_only_tools_are_callable_and_nothing_is_asked() {
+    let home = Home::new("readonly");
+    home.write(
+        "gate.js",
+        r#"export const wake = { on: ["svc"] };
+           export async function onEvent(event, ctx) {
+             const got = {};
+             for (const [name, args] of [
+               ["write", { path: "pwned.txt", content: "x" }],
+               ["bash", { command: "touch pwned.txt" }],
+               ["read", { path: "../outside.txt" }],
+             ]) {
+               try { await ctx.tools.call(name, args); got[name] = "ran"; }
+               catch (e) { got[name] = `${e.name}:${e.code ?? ""}`; }
+             }
+             ctx.wake({ data: { tools: ctx.tools.list(), got } });
+           }"#,
+    );
+    std::fs::write(home.root.join("outside.txt"), "secret").unwrap_or_else(|e| panic!("{e}"));
+    let s = home.scripts_with_tools();
+    let woke = pass(&s, event("svc", WakeTrust::Trusted)).await.expect("passes");
+    let mut tools: Vec<&str> = woke.data["tools"].as_array().into_iter().flatten().filter_map(|v| v.as_str()).collect();
+    tools.sort_unstable();
+    assert_eq!(tools, ["glob", "grep", "read"], "the engine's read-only tools, and only those");
+    let got = &woke.data["got"];
+    assert_eq!(got["write"], "Error:", "write is not callable: {got}");
+    assert_eq!(got["bash"], "Error:", "the shell is not callable: {got}");
+    assert_eq!(got["read"], "ToolCallError:sandbox", "outside the sandbox, refused: {got}");
+    assert!(!home.work().join("pwned.txt").exists());
+    // The refused read was still made, and is on the record.
+    assert_eq!(woke.looked.iter().map(|r| (r.name.as_str(), r.ok)).collect::<Vec<_>>(), [("read", false)]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_script_has_a_few_calls_an_event() {
+    let home = Home::new("calls");
+    home.write(
+        "greedy.js",
+        r#"export const wake = { on: ["svc"] };
+           export async function onEvent(event, ctx) {
+             const r = await Promise.allSettled(Array.from({ length: 6 }, () => ctx.tools.glob({ pattern: "*" })));
+             ctx.wake({ data: r.map((x) => x.status) });
+           }"#,
+    );
+    let s = home.scripts_with_tools();
+    let woke = pass(&s, event("svc", WakeTrust::Trusted)).await.expect("passes");
+    let ok = woke.data.as_array().into_iter().flatten().filter(|v| *v == "fulfilled").count();
+    assert_eq!(ok, WAKE_CALLS_MAX);
+    assert_eq!(woke.looked.len(), WAKE_CALLS_MAX);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_tools_attached_ctx_tools_is_empty() {
+    let home = Home::new("notools");
+    home.write(
+        "gate.js",
+        r#"export const wake = { on: ["svc"] };
+           export async function onEvent(event, ctx) {
+             let err = "";
+             try { await ctx.tools.read({ path: "x" }); } catch (e) { err = e.message; }
+             ctx.wake({ data: { tools: ctx.tools.list(), err } });
+           }"#,
+    );
+    let woke = pass(&home.scripts(), event("svc", WakeTrust::Trusted)).await.expect("passes");
+    assert_eq!(woke.data["tools"], json!([]));
+    assert!(woke.data["err"].as_str().is_some_and(|e| e.contains("not a function")), "{}", woke.data["err"]);
 }

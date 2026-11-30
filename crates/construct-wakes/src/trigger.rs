@@ -30,5 +30,6 @@ pub(crate) fn event(cfg: &WakeTriggerConfig, kind: &str, trusted: bool, summary:
         prompt: cfg.prompt.clone(),
         learn: cfg.learn,
         notes: Vec::new(),
+        looked: Vec::new(),
     }
 }
