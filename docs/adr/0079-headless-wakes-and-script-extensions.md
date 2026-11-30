@@ -590,8 +590,8 @@ Approval of agent-written scripts (the trust tiers) is the next part.
   `ctx.state` is per script (`tools/<name>` keys in the shared store) and
   commits only on a clean return; a child call acts at once.
 - **Not built:** read-only `ctx.tools` for wake scripts (a filter runs before
-  any session exists), and `.construct/scripts/` or agent-written scripts
-  (approval, next).
+  any session exists; built in #435, below), and `.construct/scripts/` or
+  agent-written scripts (approval, next).
 
 ## Slice 2, project tool scripts as built (#417, part 3)
 
@@ -634,3 +634,41 @@ writes and only a person activates.
 - **Not built:** project wake scripts (`.construct/scripts/wakes/`) and the
   learner proposing scripts (#186), which would go through the same
   `propose` path; `construct hub script push --kind tool`.
+
+## Amendment: read-only `ctx.tools` for wake scripts (#435)
+
+What §4 promised the wake role ("policy-gated read-only `ctx.tools`"), so a
+filter can take one look at the world before it wakes a session.
+
+- **Same contract as the other roles.** `ctx.tools.list/describe/call` and
+  `ctx.tools.<name>(args)` on the bridge tool scripts and code mode use
+  (ADR 0080): a promise of the tool's text or declared value, a
+  `ToolCallError` on failure. `onEvent` is driven like a tool script's `run`
+  (`tool::drive`), so calls started before an `await` run together.
+- **Read-only, and only the engine's.** The callable set is the core
+  catalog's tools whose `readonly()` is true: `read`, `grep`, `glob` today.
+  The shell is not read-only and gets no read-only mode here: a probe that
+  needs a command is a `command` source, whose output the filter reads from
+  the event. Tool crates (web, history, …) are left out, so a filter fed
+  untrusted events cannot reach the network or another project's journal.
+  A write tool, the shell or anything else is "no tool to call".
+- **Nobody is asked.** A filter runs outside any turn, so its `Ctx` has
+  `NoAsk`: a path outside the sandbox, or anything else that would ask, is
+  refused (a `ToolCallError` with code `sandbox`), never queued.
+- **Where it runs: the watch process's own work dir and sandbox**, not the
+  lane's. A filter decides before routing, when a `fresh` or not-yet-started
+  lane has no session to borrow from; this is the same cwd and `[sandbox]`
+  the `command` source probes with (`SourceCtx`). `construct watch` and
+  `construct peer` attach the tools once they have resolved `--cwd`
+  (`WakeScripts::set_tools`); with none attached `ctx.tools` lists nothing.
+- **Journaled with the wake it decided.** Each call is an `Event::ChildTool`
+  whose `parent` is the wake event's id and whose `id` is `<event>.<n>`. The
+  rows ride the event (`WakeEvent.looked`, additive, like `notes`) and are
+  recorded before its `wake_received` row in the session it reaches. A
+  dropped event leaves no row; its `ctx.log` lines still reach stderr. The
+  model never sees them.
+- **Limits.** 4 calls per script per event (`WAKE_CALLS_MAX`: the bus can
+  fire every second) and 5 s of tool time per script per event
+  (`WAKE_TOOL_TIME`), after which its calls are cancelled and the script is
+  stopped (the event drops with an `event_failed` note). Tool time is held
+  off the script's own 500 ms clock, as for tool scripts.

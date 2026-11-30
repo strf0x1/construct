@@ -23,5 +23,5 @@ mod wake;
 
 pub use reload::Status;
 pub use sandbox::Limits;
-pub use tool::{CALLS_MAX, CODE_CALLS_MAX, PARALLEL_MAX, ToolScripts};
+pub use tool::{CALLS_MAX, CODE_CALLS_MAX, PARALLEL_MAX, ToolScripts, WAKE_CALLS_MAX, WAKE_TOOL_TIME, WakeTools};
 pub use wake::{EVENT_FAILED, NOTE_CLASS, RELOAD_FAILED, WakeScripts};

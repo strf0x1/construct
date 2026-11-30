@@ -25,12 +25,17 @@ mod code;
 mod host;
 mod inflight;
 mod propose;
+mod readonly;
 mod script;
 mod signature;
 
 pub use bridge::CALLS_MAX;
+pub(crate) use bridge::{Host, tools_obj};
 pub use code::CALLS_MAX as CODE_CALLS_MAX;
 pub use host::PARALLEL_MAX;
+use host::serve_on;
+pub(crate) use inflight::{Inflight, drive};
+pub use readonly::{CALLS_MAX as WAKE_CALLS_MAX, TIME as WAKE_TOOL_TIME, WakeTools};
 
 use crate::reload::{Change, Library};
 use crate::sandbox::{self, Limits};

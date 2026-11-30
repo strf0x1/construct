@@ -27,6 +27,21 @@ impl Scripts {
         #[cfg(not(feature = "script"))]
         Self::default()
     }
+
+    /// Give the wake scripts read-only `ctx.tools` (#435), run in `cwd` (the
+    /// process's own, which a filter decides in before any lane exists)
+    /// under `cfg`'s sandbox. Called once the subcommand has resolved it.
+    pub(super) fn attach_tools(&self, cfg: &construct_core::config::Config, cwd: &std::path::Path) {
+        #[cfg(feature = "script")]
+        if let (Some(w), Ok(paths)) = (&self.wake, construct_core::config::Paths::resolve()) {
+            match construct_script::WakeTools::new(cfg, &paths, cwd.to_path_buf()) {
+                Ok(tools) => w.set_tools(tools),
+                Err(e) => eprintln!("construct: wake scripts get no tools: {e:#}"),
+            }
+        }
+        #[cfg(not(feature = "script"))]
+        let _ = (cfg, cwd);
+    }
 }
 
 /// Wake sources and filters this binary composes for `construct watch` and

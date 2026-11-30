@@ -138,6 +138,7 @@ async fn handle_conn(
                         prompt: cfg.prompt.clone(),
                         learn: cfg.learn,
                         notes: Vec::new(),
+                        looked: Vec::new(),
                     };
                     if ingress.send(event).is_ok() {
                         EmitReply::Ok { id, trigger: cfg.name.clone() }

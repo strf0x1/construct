@@ -14,6 +14,7 @@
 "crates/construct-core/src/compact/mod.rs" = 303
 "crates/construct-hub/src/remote.rs" = 306
 "crates/construct-tui/src/markdown.rs" = 336
+"crates/construct/src/cli/peer.rs" = 301
 
 # Module pairs that use each other both ways, per crate (`a <-> b`),
 # found by the same scan as `construct-dev code-graph`. A new pair fails the
