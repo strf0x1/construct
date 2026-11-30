@@ -81,6 +81,21 @@ fn edit_batch_failure_leaves_the_file_untouched() {
 }
 
 #[test]
+fn edit_preserves_a_utf8_bom() {
+    let env = Env::new(
+        "edit-bom",
+        json!({ "steps": [
+            { "call": "edit", "args": { "path": "notes.txt", "old_string": "line one", "new_string": "first" } },
+            { "text": "Done." }
+        ] }),
+    );
+    std::fs::write(env.work.join("notes.txt"), "\u{feff}line one\nline two\n").unwrap();
+    let out = env.run(&["run", "--no-learn", "edit it"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(std::fs::read_to_string(env.work.join("notes.txt")).unwrap(), "\u{feff}first\nline two\n");
+}
+
+#[test]
 fn first_request_is_lean_and_router_adds_groups_on_demand() {
     let env = Env::new("router", json!({ "steps": [ { "text": "ok" }, { "text": "ok" }, { "text": "ok" } ] }));
     env.config("[router]\nmode = \"local\"\n");
