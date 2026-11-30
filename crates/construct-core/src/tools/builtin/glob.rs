@@ -1,6 +1,6 @@
 //! glob: find files by pattern, newest first, honouring .gitignore.
 
-use super::blocking;
+use super::blocking_value;
 use super::fs::{display, walker};
 use crate::tools::{Ctx, Display, Group, Output, Tool, ToolError, ToolKind, arg, def, obj};
 use serde_json::{Value, json};
@@ -39,13 +39,22 @@ impl Tool for Glob {
     fn display(&self) -> Display {
         Display { primary_arg: "pattern", ..Display::default() }
     }
+    fn returns(&self) -> Option<Value> {
+        Some(obj(
+            json!({
+                "paths": { "type": "array", "items": { "type": "string" }, "description": format!("Newest first, at most {GLOB_MAX}") },
+                "total": { "type": "integer", "description": "How many files matched" }
+            }),
+            &["paths", "total"],
+        ))
+    }
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
         ctx.can_read(Self::NAME, &a, "path").await?;
-        blocking(ctx, || run(ctx, &a))
+        blocking_value(ctx, || run(ctx, &a))
     }
 }
 
-fn run(ctx: &Ctx, a: &Value) -> Result<String, ToolError> {
+fn run(ctx: &Ctx, a: &Value) -> Result<(String, Value), ToolError> {
     let pattern = arg(a, "pattern").ok_or("pattern is required")?;
     let root = arg(a, "path").map(|p| ctx.resolve_path(p)).unwrap_or_else(|| ctx.cwd().to_path_buf());
     let pat =
@@ -65,12 +74,14 @@ fn run(ctx: &Ctx, a: &Value) -> Result<String, ToolError> {
     }
     hits.sort_by_key(|h| std::cmp::Reverse(h.0));
     let n = hits.len();
-    let mut out: Vec<String> = hits.into_iter().take(GLOB_MAX).map(|(_, p)| display(ctx.cwd(), &p)).collect();
+    let paths: Vec<String> = hits.into_iter().take(GLOB_MAX).map(|(_, p)| display(ctx.cwd(), &p)).collect();
+    let value = json!({ "paths": paths, "total": n });
     if n == 0 {
-        return Ok("no files matched".into());
+        return Ok(("no files matched".into(), value));
     }
+    let mut out = paths;
     if n > GLOB_MAX {
         out.push(format!("… {n} matches, showing the {GLOB_MAX} most recently modified"));
     }
-    Ok(out.join("\n"))
+    Ok((out.join("\n"), value))
 }

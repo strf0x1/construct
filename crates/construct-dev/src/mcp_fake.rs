@@ -57,9 +57,17 @@ fn tools(o: &Opts) -> Vec<Value> {
     if o.spec {
         t.push(tool("dotted.tool", json!({ "$schema": "http://json-schema.org/draft-07/schema#", "type": "object" })));
         t.push(tool(LONG_NAME, obj.clone()));
-        for n in ["crash", "ping_first", "ask_sampling", "garbage", "rich", "structured", "slow", "hang"] {
+        for n in ["crash", "ping_first", "ask_sampling", "garbage", "rich", "slow", "hang"] {
             t.push(tool(n, obj.clone()));
         }
+        let mut structured = tool("structured", obj.clone());
+        structured["outputSchema"] = json!({
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "type": "object",
+            "properties": { "answer": { "type": "integer" } },
+            "required": ["answer"]
+        });
+        t.push(structured);
     }
     t
 }

@@ -86,6 +86,18 @@ impl Tool for Shell {
     fn display(&self) -> Display {
         Display { primary_arg: "command", preview_lines: 4 }
     }
+    /// A command that ran, whatever its exit code; a timeout, interrupt or
+    /// signal is still a failure.
+    fn returns(&self) -> Option<Value> {
+        Some(obj(
+            json!({
+                "output": { "type": "string", "description": "stdout and stderr together" },
+                "exit": { "type": "integer", "description": "The exit code; absent for a background job" },
+                "job": { "type": "string", "description": "The background job's id" }
+            }),
+            &["output"],
+        ))
+    }
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
         self.call_with(ctx, &Call::detached(""), a).await
     }
@@ -133,10 +145,12 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
     if a.get("background").and_then(Value::as_bool).unwrap_or(false) {
         let job = job::start(&shell.jobs, call, command, &cwd, &policy, shell.background_timeout, a.get("timeout"))?;
         let (text, data) = ctx.annotate_shell_sandbox(job.text, &named, &policy, false);
+        let value = json!({ "output": text, "job": job.id });
         return Ok(match data {
             Some(d) => Output::plain(text).with_data(json!({ "job": job.id, "sandbox": d["sandbox"] })),
             None => Output::plain(text).with_data(json!({ "job": job.id })),
-        });
+        }
+        .with_value(value));
     }
     let mut asks = 0;
     let r = loop {
@@ -162,8 +176,9 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
     };
     match r {
         Ok(out) => {
+            let value = json!({ "output": out, "exit": 0 });
             let (text, data) = ctx.annotate_shell_sandbox(out, &named, &policy, false);
-            let o = Output::plain(text);
+            let o = Output::plain(text).with_value(value);
             Ok(match data {
                 Some(d) => o.with_data(d),
                 None => o,
@@ -173,7 +188,7 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
             let hinted = e.message.contains("[sandbox:");
             let (text, data) = ctx.annotate_shell_sandbox(std::mem::take(&mut e.message), &named, &policy, hinted);
             e.message = text;
-            e.data = data.or(e.data);
+            e.data = data.map(Box::new).or(e.data);
             Err(e)
         }
     }
@@ -264,7 +279,8 @@ async fn run_once(
         (None, Some(0)) => Ok(out),
         (None, Some(c)) => {
             let hint = exit::hint(policy, cwd, sources, &out);
-            Err(ToolError::new("exit", format!("{out}\n[exit {c}]{hint}")))
+            let value = json!({ "output": format!("{out}{hint}"), "exit": c });
+            Err(ToolError::new("exit", format!("{out}\n[exit {c}]{hint}")).with_value(value))
         }
         (None, None) => Err(ToolError::new("signal", format!("{out}\n[killed by signal]"))),
     }

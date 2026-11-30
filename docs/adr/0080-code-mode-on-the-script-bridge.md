@@ -47,12 +47,13 @@ limits, and the journal.
    the program at its next instruction. Core links no QuickJS; `lean` and
    bare builds have no code mode.
 2. **One `ctx.tools` contract for every role.** A call (`ctx.tools.call(name,
-   args)` or `ctx.tools.<name>(args)`) returns a promise: it resolves to the
-   tool's text, or rejects with a `ToolCallError` (`name`, `code`, `tool`,
+   args)` or `ctx.tools.<name>(args)`) returns a promise: it resolves to what
+   the tool gives a program (decision 9: its value where it declares one,
+   else its text), or rejects with a `ToolCallError` (`name`, `code`, `tool`,
    message `"<tool>: ..."`), so `Promise.allSettled` sees a failure. A
-   command that ran and exited non-zero resolves with its output, ending
-   `[exit N]`. This changes tool scripts from #417 too: a call is now
-   awaited, as `run` is already async.
+   command that ran and exited non-zero resolves too, as `{ output, exit }`.
+   This changes tool scripts from #417 too: a call is now awaited, as `run`
+   is already async.
 3. **Calls run at the same time, as the agent's own do (#267, part 3).**
    A call returns a pending promise at once (`tool/inflight.rs`); the
    program's promise is driven by a loop on its own thread that runs
@@ -108,7 +109,8 @@ limits, and the journal.
    the curator still get their tools whole. Code mode writes the fronted
    tools as `interface Tools { name(args: {...}): Promise<string>; }`
    (`tool/signature.rs`), each with its whole description and each field's,
-   so hiding the tools loses nothing the model would have read. Only the
+   so hiding the tools loses nothing the model would have read; a tool that
+   declares a return type (decision 9) returns `Promise<T>`. Only the
    groups switched on are written; `enable_tools` stays a direct tool, and
    a group it switches on joins the signatures (and, like any change to the
    tool list, misses the provider's cache once, #187). Since a request now
@@ -155,5 +157,12 @@ limits, and the journal.
   `crates/construct-tui/src/transcript/child.rs` (replay, and a child left
   running at a turn's end), and the e2e above asserting one live
   `child_tool_start` per child and none journaled.
+- Typed returns (decision 9): unit tests in `tool/signature.rs`, contract
+  test `core_tools_give_a_program_values_where_they_declare_them`, and e2e
+  `one_program_runs_the_sessions_tools_and_only_its_answer_reaches_the_model`
+  (a command's `{ output, exit }`, `grep`'s matches, the types in `on`'s
+  description), `only_mode_shows_codemode_alone_and_refuses_a_direct_call`
+  (`Promise<string>` for `read`, an object for `grep`) and
+  `an_mcp_tools_structured_content_reaches_a_program_as_its_value`.
 - No tier-2 run of this implementation yet: the arms are
   `--arm on:'codemode={mode="on"}' --arm only:'codemode={mode="only"}'`.

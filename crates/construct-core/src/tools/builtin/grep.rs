@@ -3,7 +3,7 @@
 //! the output is in path order whichever thread finishes first, and only the
 //! first `GREP_MAX` lines are ever held, however many files match.
 
-use super::blocking;
+use super::blocking_value;
 use super::fs::{display, walker};
 use crate::sandbox::{Policy, open};
 use crate::tools::{Ctx, Display, Group, Output, Tool, ToolError, ToolKind, arg, def, obj};
@@ -69,13 +69,27 @@ impl Tool for Grep {
     fn display(&self) -> Display {
         Display { primary_arg: "pattern", ..Display::default() }
     }
+    fn returns(&self) -> Option<Value> {
+        let hit = obj(
+            json!({ "path": { "type": "string" }, "line": { "type": "integer" }, "text": { "type": "string" } }),
+            &["path", "line", "text"],
+        );
+        Some(obj(
+            json!({
+                "matches": { "type": "array", "items": hit, "description": format!("In path order, at most {GREP_MAX}") },
+                "total": { "type": "integer", "description": "How many lines matched" },
+                "files": { "type": "integer", "description": "How many files they are in" }
+            }),
+            &["matches", "total", "files"],
+        ))
+    }
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
         let policy = ctx.can_read(&self.name, &a, "path").await?;
-        blocking(ctx, || run(ctx, &policy, &a))
+        blocking_value(ctx, || run(ctx, &policy, &a))
     }
 }
 
-fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<String, ToolError> {
+fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<(String, Value), ToolError> {
     let pattern = arg(a, "pattern").ok_or("pattern is required")?;
     let root = arg(a, "path").map(|p| ctx.resolve_path(p)).unwrap_or_else(|| ctx.cwd().to_path_buf());
     let insensitive = a.get("ignore_case").and_then(Value::as_bool).unwrap_or(false);
@@ -97,11 +111,13 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<String, ToolError> {
     } else {
         search_tree(ctx, &root, policy, &matcher, include.as_ref())
     };
-    let total = found.total;
+    let (total, files) = (found.total, found.files);
+    let hits = found.top.into_lines();
+    let value = json!({ "matches": hits, "total": total, "files": files });
     if total == 0 {
-        return Ok("no matches".into());
+        return Ok(("no matches".into(), value));
     }
-    let mut out = found.top.into_lines();
+    let mut out: Vec<String> = hits.iter().map(Hit::line).collect();
     if total > out.len() {
         out.push(format!(
             "… {total} matches in {} files, showing {}. Narrow the pattern or path.",
@@ -109,7 +125,7 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<String, ToolError> {
             out.len()
         ));
     }
-    Ok(out.join("\n"))
+    Ok((out.join("\n"), value))
 }
 
 fn searcher() -> Searcher {
@@ -119,7 +135,21 @@ fn searcher() -> Searcher {
 /// What one file held: how many lines matched, and the first `GREP_MAX` of them.
 struct Hits {
     count: usize,
-    lines: Vec<String>,
+    lines: Vec<Hit>,
+}
+
+/// One matching line: the text and the value a program gets.
+#[derive(serde::Serialize)]
+struct Hit {
+    path: String,
+    line: u64,
+    text: String,
+}
+
+impl Hit {
+    fn line(&self) -> String {
+        format!("{}:{}: {}", self.path, self.line, self.text)
+    }
 }
 
 fn search_file(ctx: &Ctx, searcher: &mut Searcher, matcher: &RegexMatcher, policy: &Policy, path: &Path) -> Hits {
@@ -133,7 +163,8 @@ fn search_file(ctx: &Ctx, searcher: &mut Searcher, matcher: &RegexMatcher, polic
         UTF8(|ln, line| {
             hits.count += 1;
             if hits.lines.len() < GREP_MAX {
-                hits.lines.push(format!("{shown}:{ln}: {}", crate::text::truncate(line.trim_end(), 300)));
+                let text = crate::text::truncate(line.trim_end(), 300);
+                hits.lines.push(Hit { path: shown.clone(), line: ln, text });
             }
             Ok(true)
         }),
@@ -145,14 +176,19 @@ fn search_file(ctx: &Ctx, searcher: &mut Searcher, matcher: &RegexMatcher, polic
 /// they hold `GREP_MAX` lines between them. A file that sorts after those can
 /// never show, so it is dropped, and what is held stays small however many
 /// files match.
-#[derive(Default)]
-struct Top {
-    files: BTreeMap<PathBuf, Vec<String>>,
+struct Top<T> {
+    files: BTreeMap<PathBuf, Vec<T>>,
     lines: usize,
 }
 
-impl Top {
-    fn offer(&mut self, path: &Path, lines: Vec<String>) {
+impl<T> Default for Top<T> {
+    fn default() -> Self {
+        Self { files: BTreeMap::new(), lines: 0 }
+    }
+}
+
+impl<T> Top<T> {
+    fn offer(&mut self, path: &Path, lines: Vec<T>) {
         if lines.is_empty()
             || (self.lines >= GREP_MAX && self.files.last_key_value().is_some_and(|(last, _)| path > last.as_path()))
         {
@@ -169,14 +205,14 @@ impl Top {
         }
     }
 
-    fn into_lines(self) -> Vec<String> {
+    fn into_lines(self) -> Vec<T> {
         self.files.into_values().flatten().take(GREP_MAX).collect()
     }
 }
 
 #[derive(Default)]
 struct Found {
-    top: Top,
+    top: Top<Hit>,
     total: usize,
     files: usize,
 }

@@ -3,7 +3,7 @@
   {
    "call": "codemode",
    "args": {
-    "code": "const [a, b, slow] = await Promise.allSettled([\n  tools.read({ path: \"a.txt\" }),\n  tools.read({ path: \"missing.txt\" }),\n  tools.bash({ command: \"sleep 1.5; echo slow-done\" }),\n]);\nconst more = [];\nfor (const f of [\"c.txt\", \"d.txt\", \"e.txt\", \"f.txt\", \"g.txt\"]) more.push(await tools.read({ path: f }));\nreturn { a: a.status, b: b.status, slow: slow.value.trim(), more: more.length };"
+    "code": "const [a, b, slow] = await Promise.allSettled([\n  tools.read({ path: \"a.txt\" }),\n  tools.read({ path: \"missing.txt\" }),\n  tools.bash({ command: \"sleep 1.5; echo slow-done\" }),\n]);\nconst more = [];\nfor (const f of [\"c.txt\", \"d.txt\", \"e.txt\", \"f.txt\", \"g.txt\"]) more.push(await tools.read({ path: f }));\nreturn { a: a.status, b: b.status, slow: slow.value.output.trim(), more: more.length };"
    }
   },
   {

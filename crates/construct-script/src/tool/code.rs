@@ -22,7 +22,11 @@ use super::inflight::{self, Inflight};
 use super::signature;
 use crate::bridge::{Call as Bridged, log_fn, to_json};
 use crate::sandbox::{self, Limits};
-use construct_core::tools::{Call, Ctx, Display, Group, Output, Tool, ToolError, def, read::Read, shell::Shell};
+use construct_core::config::ToolsConfig;
+use construct_core::tools::{
+    Call, Ctx, Display, Group, Output, Tool, ToolError, def, edit::Edit, glob::Glob, grep::Grep, program_definition,
+    read::Read, shell::Shell, write::Write,
+};
 use rquickjs::{Function, Object};
 use serde_json::{Value, json};
 use std::rc::Rc;
@@ -70,7 +74,7 @@ pub(crate) struct CodeMode {
 impl CodeMode {
     pub const NAME: &str = "codemode";
 
-    pub(crate) fn new(limits: Limits, mode: Mode) -> Self {
+    pub(crate) fn new(limits: Limits, mode: Mode, cfg: &ToolsConfig) -> Self {
         let lead = match mode {
             Mode::On => {
                 "Run a short JavaScript program that calls your other tools and returns only what you need. Use it \
@@ -86,7 +90,14 @@ impl CodeMode {
                  single call is a one-line program."
             }
         };
-        Self { limits, mode, description: format!("{lead}\n{}", usage()) }
+        let mut description = format!("{lead}\n{}", usage());
+        if mode == Mode::On {
+            description.push_str(&format!(
+                "\nWhat these tools give a program (`tools.describe(name).returns` is any tool's):\n```ts\n{}```",
+                signature::returned(&core_definitions(cfg))
+            ));
+        }
+        Self { limits, mode, description }
     }
 
     fn schema() -> Value {
@@ -98,16 +109,24 @@ impl CodeMode {
     }
 }
 
+/// The program definitions of core's tools, which the model already has
+/// beside code mode in `on`, but without what they give a program.
+fn core_definitions(cfg: &ToolsConfig) -> Vec<Value> {
+    let tools: [&dyn Tool; 5] = [&Shell::new(&cfg.shell), &Edit, &Write, &Grep::named(&cfg.search_name), &Glob];
+    tools.into_iter().map(program_definition).collect()
+}
+
 /// How to write a program, the same in either mode.
 fn usage() -> String {
     let (read, shell) = (Read::NAME, Shell::NAME);
     format!(
         "`code` is the body of an async function: use `await` and `return` at the top level. Call a tool as \
          `await tools.{read}({{ path: \"src/main.rs\" }})` or `await tools.call(\"{read}\", {{ path: \"src/main.rs\" }})`, \
-         with the same arguments as calling it directly. A tool gives back its text output as a string. A failed \
-         call throws a ToolCallError with `code` and `message`; a `{shell}` command that exits non-zero does not \
-         throw: its output ends with `[exit N]`. `tools.list()` names the tools you can call and \
-         `tools.describe(name)` gives one's schema.\n\
+         with the same arguments as calling it directly. A call resolves to what the tool gives a program: a value \
+         where its type says so, else its text output as a string. A failed call throws a ToolCallError with \
+         `code` and `message`; a `{shell}` command that exits non-zero does not throw: it resolves to \
+         `{{ output, exit }}` with its exit code. `tools.list()` names the tools you can call and \
+         `tools.describe(name)` gives one's schema, and `returns` when it gives a value.\n\
          Return a string or any JSON value; do not JSON.stringify it. `console.log` lines are added after the \
          result. Calls you start before awaiting them run at the same time (read-only tools together; one that \
          changes things runs alone, after the calls started before it), so start independent calls together \

@@ -1,6 +1,7 @@
 //! write: create a file or replace its content; an existing file must have
 //! been read first.
 
+use super::fs::display;
 use crate::sandbox::{Policy, open};
 use crate::tools::{Ctx, Display, Group, Output, Tool, ToolError, ToolKind, arg, def, obj};
 use serde_json::{Value, json};
@@ -32,13 +33,23 @@ impl Tool for Write {
     fn display(&self) -> Display {
         Display { primary_arg: "path", preview_lines: 8 }
     }
+    fn returns(&self) -> Option<Value> {
+        Some(obj(
+            json!({
+                "path": { "type": "string" },
+                "created": { "type": "boolean", "description": "False when it replaced a file" },
+                "lines": { "type": "integer" }
+            }),
+            &["path", "created", "lines"],
+        ))
+    }
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
         let policy = ctx.can_write(Self::NAME, &a, "path").await?;
-        run(ctx, &policy, &a).map(Output::plain)
+        run(ctx, &policy, &a)
     }
 }
 
-fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<String, ToolError> {
+fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<Output, ToolError> {
     let path = ctx.resolve_path(arg(a, "path").ok_or("path is required")?);
     let content = arg(a, "content").ok_or("content is required")?;
     let existed = open::exists(policy, &path);
@@ -50,10 +61,8 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<String, ToolError> {
     }
     open::write_file(policy, &path, content.as_bytes())?;
     ctx.mark_read(&path);
-    Ok(format!(
-        "{} {} ({} lines)",
-        if existed { "overwrote" } else { "created" },
-        path.display(),
-        content.lines().count()
-    ))
+    let lines = content.lines().count();
+    let text = format!("{} {} ({lines} lines)", if existed { "overwrote" } else { "created" }, path.display());
+    let value = json!({ "path": display(ctx.cwd(), &path), "created": !existed, "lines": lines });
+    Ok(Output::plain(text).with_value(value))
 }

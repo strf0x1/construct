@@ -166,7 +166,7 @@ impl ToolSource for ToolScripts {
         let mut tools: Vec<Arc<dyn Tool>> = vec![Arc::new(propose::Propose::new(self.clone()))];
         match code::Mode::parse(&cfg.codemode.mode) {
             None => {}
-            Some(Ok(mode)) => tools.push(Arc::new(code::CodeMode::new(code::limits(), mode))),
+            Some(Ok(mode)) => tools.push(Arc::new(code::CodeMode::new(code::limits(), mode, cfg))),
             Some(Err(e)) => anyhow::bail!("[tools.codemode] mode: {e}"),
         }
         Ok(tools)
