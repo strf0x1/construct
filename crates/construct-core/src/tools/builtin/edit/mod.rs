@@ -99,13 +99,17 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<String, ToolError> {
     }
     let text = String::from_utf8(bytes).map_err(|_| encoding_error(&shown, false))?;
     let updated = replace::replace_batch(&text, &edits)?;
+    // Compute the diff before writing: any failure leaves the file unchanged.
+    let diff = diff_summary(&text, &updated)?;
     open::write_file(policy, &path, updated.as_bytes())?;
     ctx.mark_read(&path);
-    Ok(format!("edited {}\n{}", path.display(), diff_summary(&text, &updated)))
+    Ok(format!("edited {}\n{}", path.display(), diff))
 }
 
 /// A compact unified diff so the model (and the UI) can see what changed.
-pub fn diff_summary(before: &str, after: &str) -> String {
+/// Computed before the write; an empty diff is an internal error, not a
+/// success.
+pub fn diff_summary(before: &str, after: &str) -> Result<String, ToolError> {
     let diff = similar::TextDiff::from_lines(before, after);
     let mut out = String::new();
     for group in diff.grouped_ops(1).iter().take(6) {
@@ -122,5 +126,9 @@ pub fn diff_summary(before: &str, after: &str) -> String {
         }
         out.push_str("…\n");
     }
-    crate::text::truncate(&out, 4000)
+    let out = crate::text::truncate(&out, 4000);
+    if out.trim().is_empty() {
+        return Err(ToolError::new("no_change", "edit produced no diff"));
+    }
+    Ok(out)
 }

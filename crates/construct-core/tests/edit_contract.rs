@@ -53,14 +53,16 @@ fn batch_replace_all_is_per_edit() {
 #[test]
 fn bom_is_stripped_for_matching_and_restored_byte_for_byte() {
     let text = "\u{feff}line one\nline two\n";
-    assert_eq!(
-        replace_once(text, "line one", "first", false).unwrap(),
-        "\u{feff}first\nline two\n"
-    );
-    assert_eq!(
-        replace_once(text, "line two", "last", false).unwrap(),
-        "\u{feff}line one\nlast\n"
-    );
+    assert_eq!(replace_once(text, "line one", "first", false).unwrap(), "\u{feff}first\nline two\n");
+    assert_eq!(replace_once(text, "line two", "last", false).unwrap(), "\u{feff}line one\nlast\n");
     // no BOM added to a file that had none
     assert_eq!(replace_once("line one\n", "line one", "first", false).unwrap(), "first\n");
+}
+
+#[test]
+fn diff_summary_fails_on_an_empty_diff() {
+    use construct_core::tools::edit::diff_summary;
+    assert!(diff_summary("", "").is_err());
+    assert!(diff_summary("a\n", "a\n").is_err());
+    assert!(diff_summary("a\n", "b\n").is_ok());
 }
