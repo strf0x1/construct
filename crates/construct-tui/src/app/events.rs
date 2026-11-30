@@ -20,8 +20,9 @@ impl App {
             Event::Manifest(_)
             | Event::Head { .. }
             | Event::Permission(_)
-            // Inside the tool call the transcript already shows.
+            // Listed under their parent's row by the transcript.
             | Event::ChildTool(_)
+            | Event::ChildToolStart(_)
             // Shown when the prompt is answered.
             | Event::Access { .. }
             | Event::Operation { .. }

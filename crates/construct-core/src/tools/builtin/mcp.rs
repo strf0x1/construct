@@ -17,6 +17,7 @@ pub struct McpTool {
     remote: String,
     definition: Value,
     readonly: bool,
+    output: Option<Value>,
     manager: Arc<Manager>,
 }
 
@@ -37,6 +38,7 @@ impl McpTool {
             remote: t.name,
             definition,
             readonly: t.readonly,
+            output: t.output,
             manager: manager.clone(),
         }
     }
@@ -56,7 +58,16 @@ impl Tool for McpTool {
     fn readonly(&self) -> bool {
         self.readonly
     }
+    /// The server's `outputSchema`, when it gave one.
+    fn returns(&self) -> Option<Value> {
+        self.output.clone()
+    }
     async fn call(&self, _ctx: &Ctx, args: Value) -> Result<Output, ToolError> {
-        self.manager.call(&self.server, &self.remote, args).await.map(Output::plain).map_err(ToolError::from)
+        let called = self.manager.call(&self.server, &self.remote, args).await.map_err(ToolError::from)?;
+        let out = Output::plain(called.text);
+        Ok(match called.structured {
+            Some(v) if self.output.is_some() => out.with_value(v),
+            _ => out,
+        })
     }
 }

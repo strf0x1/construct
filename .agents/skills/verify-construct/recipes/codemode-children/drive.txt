@@ -1,0 +1,19 @@
+# Code mode on (setup.sh). One program reads two files at once (one missing)
+# and runs a slow command, then reads five more. Its calls are listed under the
+# codemode row as they run: settled ones with ✓/✗, the running one spinning.
+# Settled, eight calls collapse to the latest six under a count of the
+# earlier ones; ctrl+o lists them all.
+wait "ask construct" 5000
+type run the program
+key enter
+wait "sleep 1.5" 8000
+snap --style running
+image {evidence}/running.png
+wait "summarised the eight calls" 10000
+wait "ask construct anything… (/help)" 5000
+snap settled
+image {evidence}/settled.png
+key ctrl-o
+sleep 300
+snap expanded
+image {evidence}/expanded.png

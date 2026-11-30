@@ -61,6 +61,15 @@ pub struct RemoteTool {
     /// The server's `readOnlyHint`. A hint from the server, so it only ever
     /// decides scheduling (read-only calls may run in parallel).
     pub readonly: bool,
+    /// The server's `outputSchema`: the shape of a call's
+    /// `structuredContent`, which a program gets in place of the text.
+    pub output: Option<Value>,
+}
+
+/// What one `tools/call` gave: its text, and its `structuredContent`.
+pub struct Called {
+    pub text: String,
+    pub structured: Option<Value>,
 }
 
 pub struct Manager {
@@ -92,11 +101,16 @@ impl Manager {
                 if let Some(o) = schema.as_object_mut() {
                     o.remove("$schema");
                 }
+                let mut output = t.get("outputSchema").filter(|o| o.is_object()).cloned();
+                if let Some(o) = output.as_mut().and_then(Value::as_object_mut) {
+                    o.remove("$schema");
+                }
                 RemoteTool {
                     name: t["name"].as_str().unwrap_or("").to_string(),
                     description: t["description"].as_str().unwrap_or("").to_string(),
                     schema,
                     readonly: t["annotations"]["readOnlyHint"].as_bool().unwrap_or(false),
+                    output,
                 }
             })
             .collect())
@@ -120,7 +134,7 @@ impl Manager {
         Ok(c)
     }
 
-    pub async fn call(&self, server: &str, tool: &str, args: Value) -> Result<String, String> {
+    pub async fn call(&self, server: &str, tool: &str, args: Value) -> Result<Called, String> {
         let conn = self.conn(server).await.map_err(|e| format!("{e:#}"))?;
         let idle = Duration::from_secs(self.servers[server].timeout.max(1));
         let res = conn
@@ -128,7 +142,10 @@ impl Manager {
             .await
             .map_err(|e| format!("{e:#}"))?;
         let text = content::render(&res);
-        if res["isError"].as_bool().unwrap_or(false) { Err(text) } else { Ok(text) }
+        if res["isError"].as_bool().unwrap_or(false) {
+            return Err(text);
+        }
+        Ok(Called { text, structured: res.get("structuredContent").filter(|s| !s.is_null()).cloned() })
     }
 }
 

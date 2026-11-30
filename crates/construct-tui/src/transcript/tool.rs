@@ -76,6 +76,7 @@ impl Block {
         }
         head.push(Span::styled(time, theme::faint()));
         out.push(Line::from(head));
+        self.render_children(w, phase, expand, &mut out);
 
         if self.status == Status::Running {
             self.render_live(w, motion_on, &mut out);

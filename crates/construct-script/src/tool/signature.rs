@@ -6,8 +6,10 @@
 //! The design choice: a signature carries everything the function
 //! definition did (the tool's description, each field's description,
 //! which fields are required), so hiding the tools from the model loses
-//! nothing it would have read. Every tool returns its text output, so each
-//! returns `Promise<string>`. A schema shape with no TypeScript reading is
+//! nothing it would have read. A tool that declares what a program gets
+//! (`Tool::returns`, under `returns` in its program definition) returns
+//! `Promise<T>` of that schema; any other returns its text,
+//! `Promise<string>`. A schema shape with no TypeScript reading is
 //! `unknown`, never an error.
 
 use serde_json::Value;
@@ -16,7 +18,8 @@ use std::fmt::Write;
 /// How deep nested objects are written out before `unknown`.
 const DEPTH_MAX: usize = 4;
 
-/// `interface Tools { ... }` for these OpenAI function definitions.
+/// `interface Tools { ... }` for these program definitions
+/// (`tools::program_definition`).
 pub(crate) fn interface(defs: &[Value]) -> String {
     let mut out = String::from("interface Tools {\n");
     for d in defs {
@@ -26,9 +29,26 @@ pub(crate) fn interface(defs: &[Value]) -> String {
             doc(&mut out, desc, 1);
         }
         let args = f.get("parameters").map(|p| ty(p, 1, 0)).unwrap_or_else(|| "{}".into());
-        let _ = writeln!(out, "  {}(args: {args}): Promise<string>;", key(name));
+        let _ = writeln!(out, "  {}(args: {args}): Promise<{}>;", key(name), returns(d));
     }
     out.push('}');
+    out
+}
+
+/// What a call of the tool `def` describes resolves to.
+fn returns(def: &Value) -> String {
+    def.get("returns").map(|r| ty(r, 1, 0)).unwrap_or_else(|| "string".into())
+}
+
+/// `name: T` lines for the tools among `defs` that declare `returns`, for
+/// code mode beside the other tools, whose definitions the model already
+/// has.
+pub(crate) fn returned(defs: &[Value]) -> String {
+    let mut out = String::new();
+    for d in defs.iter().filter(|d| d.get("returns").is_some()) {
+        let Some(name) = d.pointer("/function/name").and_then(Value::as_str) else { continue };
+        let _ = writeln!(out, "{}: {};", key(name), returns(d));
+    }
     out
 }
 
@@ -90,7 +110,7 @@ fn named(t: &str, schema: &Value, level: usize, depth: usize) -> String {
         "null" => "null".into(),
         "array" => {
             let item = schema.get("items").map(|i| ty(i, level, depth + 1)).unwrap_or_else(|| "unknown".into());
-            if item.contains(' ') { format!("({item})[]") } else { format!("{item}[]") }
+            if item.contains(' ') && !item.starts_with('{') { format!("({item})[]") } else { format!("{item}[]") }
         }
         "object" => object(schema, level, depth),
         _ => "unknown".into(),
@@ -163,6 +183,28 @@ mod tests {
         let ts = interface(&[d]);
         let want = "interface Tools {\n  /** Read a file. */\n  read(args: {\n    /** Where */\n    path: string;\n    /** (default 200) */\n    limit?: number;\n    mode?: \"a\" | \"b\";\n    tags?: (string | null)[];\n  }): Promise<string>;\n}";
         assert_eq!(ts, want);
+    }
+
+    #[test]
+    fn a_tool_that_declares_returns_resolves_to_that_type() {
+        let mut d = def("glob", "", json!({ "type": "object", "properties": {} }));
+        d["returns"] = json!({
+            "type": "object",
+            "properties": {
+                "paths": { "type": "array", "items": { "type": "string" } },
+                "hits": { "type": "array", "items": { "type": "object", "properties": { "n": { "type": "integer" } } } },
+            },
+            "required": ["paths"],
+        });
+        let plain = def("read", "", json!({ "type": "object", "properties": {} }));
+        let ts = interface(&[d.clone(), plain.clone()]);
+        assert!(
+            ts.contains("): Promise<{\n    paths: string[];\n    hits?: {\n      n?: number;\n    }[];\n  }>;"),
+            "{ts}"
+        );
+        assert!(ts.contains("read(args: Record<string, unknown>): Promise<string>;"), "{ts}");
+        let lines = super::returned(&[d, plain]);
+        assert!(lines.starts_with("glob: {\n") && !lines.contains("read"), "{lines}");
     }
 
     #[test]

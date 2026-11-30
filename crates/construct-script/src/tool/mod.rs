@@ -23,12 +23,14 @@
 mod bridge;
 mod code;
 mod host;
+mod inflight;
 mod propose;
 mod script;
 mod signature;
 
 pub use bridge::CALLS_MAX;
 pub use code::CALLS_MAX as CODE_CALLS_MAX;
+pub use host::PARALLEL_MAX;
 
 use crate::reload::{Change, Library};
 use crate::sandbox::{self, Limits};
@@ -164,7 +166,7 @@ impl ToolSource for ToolScripts {
         let mut tools: Vec<Arc<dyn Tool>> = vec![Arc::new(propose::Propose::new(self.clone()))];
         match code::Mode::parse(&cfg.codemode.mode) {
             None => {}
-            Some(Ok(mode)) => tools.push(Arc::new(code::CodeMode::new(code::limits(), mode))),
+            Some(Ok(mode)) => tools.push(Arc::new(code::CodeMode::new(code::limits(), mode, cfg))),
             Some(Err(e)) => anyhow::bail!("[tools.codemode] mode: {e}"),
         }
         Ok(tools)

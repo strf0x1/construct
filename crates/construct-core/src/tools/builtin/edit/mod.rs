@@ -4,7 +4,7 @@
 
 pub mod replace;
 
-use super::fs::{encoding_error, is_utf16};
+use super::fs::{display, encoding_error, is_utf16};
 use crate::sandbox::{Policy, open};
 use crate::tools::{Ctx, Display, Group, Output, OutputKind, Tool, ToolError, ToolKind, arg, def, obj};
 use serde_json::{Value, json};
@@ -55,9 +55,18 @@ impl Tool for Edit {
     fn display(&self) -> Display {
         Display { primary_arg: "path", preview_lines: 8 }
     }
+    fn returns(&self) -> Option<Value> {
+        Some(obj(
+            json!({
+                "path": { "type": "string" },
+                "diff": { "type": "string", "description": "A compact unified diff of the change" }
+            }),
+            &["path", "diff"],
+        ))
+    }
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
         let policy = ctx.can_write(Self::NAME, &a, "path").await?;
-        run(ctx, &policy, &a).map(|s| Output::plain(s).with_kind(OutputKind::Diff))
+        run(ctx, &policy, &a)
     }
 }
 
@@ -89,7 +98,7 @@ fn parse_edits<'a>(a: &'a Value) -> Result<Vec<replace::EditSpec<'a>>, ToolError
     Ok(vec![replace::EditSpec { old, new, all }])
 }
 
-fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<String, ToolError> {
+fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<Output, ToolError> {
     let path = ctx.resolve_path(arg(a, "path").ok_or("path is required")?);
     let edits = parse_edits(a)?;
     let bytes = open::read_file(policy, &path)?;
@@ -103,7 +112,8 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<String, ToolError> {
     let diff = diff_summary(&text, &updated)?;
     open::write_file(policy, &path, updated.as_bytes())?;
     ctx.mark_read(&path);
-    Ok(format!("edited {}\n{}", path.display(), diff))
+    let value = json!({ "path": display(ctx.cwd(), &path), "diff": diff });
+    Ok(Output::plain(format!("edited {}\n{diff}", path.display())).with_kind(OutputKind::Diff).with_value(value))
 }
 
 /// A compact unified diff so the model (and the UI) can see what changed.

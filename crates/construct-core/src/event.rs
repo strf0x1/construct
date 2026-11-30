@@ -116,6 +116,8 @@ pub enum Event {
     },
     /// A tool another tool ran (a tool script's `ctx.tools.call`, #417).
     ChildTool(payload::ChildTool),
+    /// A tool another tool runs has started (#267): live only, never journaled.
+    ChildToolStart(payload::ChildToolStart),
     ToolEnd {
         id: String,
         name: String,

@@ -1,0 +1,3818 @@
+{
+ "manifest": {
+  "harnesses": {
+   "construct": {
+    "version": "0.4.0",
+    "git_sha": "6a7b095f6e44418fbf31dc303ea2482928660364",
+    "git_dirty": false,
+    "binary_sha256": "62b5033ae8ebd5bcdd5f768c788b8710d25b029d1ea61b68bd177116e8109ac4",
+    "config_sha256": "9318a131518a737853f942f6ef01d34d934f8994c8c7a09956be4f032ce29ae7",
+    "tools": [
+     "shell",
+     "read",
+     "write",
+     "edit",
+     "grep",
+     "glob",
+     "web_search",
+     "web_fetch",
+     "memory",
+     "skill",
+     "skill_manage",
+     "recall_result",
+     "journal_query",
+     "job",
+     "developer"
+    ],
+    "editor": "replace",
+    "context": "compact",
+    "web_search": "auto",
+    "model": "hy4-flash-q3k",
+    "router_mode": "local",
+    "context_window": 131072,
+    "compaction": {
+     "threshold": 0.7,
+     "target": 0.5,
+     "keep_results": 2,
+     "keep_rounds": 4,
+     "age_rounds": 0,
+     "model": ""
+    },
+    "dialect": "openai",
+    "cache": "auto",
+    "window_source": "default",
+    "bin": "/home/brandon/git/construct/target/release/construct"
+   }
+  },
+  "dev_git_sha": "6a7b095f6e44418fbf31dc303ea2482928660364",
+  "dev_dirty": false,
+  "model": "hy4-flash-q3k",
+  "bench_py_sha256": "4e7e4fbfc298fd6e0e5cab380afeefdac394f67e43bc6426eba8ff8f7da14562",
+  "host": "echo",
+  "started": "2026-11-23T11:53:32Z"
+ },
+ "model": "hy4-flash-q3k",
+ "rounds": 1,
+ "tasks": {
+  "rust-replay-hashline-salt": [
+   "Add a `[tools.hashline] salt = \"rank\" | \"count\"` knob to the hashline editor (see `docs/adr/0007-hashline-stale-duplicates.md`).\n\nWhy: duplicate lines are salted by rank only (`content + \" \" + rank` in `anchors::build`). A new copy inserted above shifts ranks, so a stale hash-only anchor follows the shifted rank to the wrong copy, and line+hash misses it when the inserted block is exactly as tall as the gap between copies.\n\nDesign:\n- `salt` is a field of `HashlineConfig` (`crates/construct/src/config.rs`), a serde enum `construct::config::Salt` with variants `Rank` (`\"rank\"`, the default, today's behaviour, byte-identical to the TypeScript reference) and `Count` (`\"count\"`), like `AnchorMode`.\n- Under `\"count\"` a duplicate hashes as `content + \" \" + rank + \"/\" + count`, in both anchor modes. Adding or removing any copy then re-hashes every copy, so a stale anchor fails loudly (`ANCHOR_NOT_FOUND` under hash, `ANCHOR_MISMATCH` under line+hash). Lines with a count of 1 hash exactly as before.\n- Thread it through `anchors::build`, which takes it as a new last parameter (`build(lines, min_hash_len, mode, salt)`), and its callers in `hashline/mod.rs`. `construct manifest` (and the manifest event) must show it under `hashline.salt`.\n- Unit tests in `anchors.rs` under `\"count\"`: the stale relocation is rejected in hash mode; the gap case is rejected in line+hash; a count-unchanged swap still relocates (document that remaining hole). `matches_the_reference_implementation` stays on `\"rank\"`, unchanged.\n- One e2e scenario: under `salt = \"count\"`, a stale duplicate anchor is rejected and the retry lands.\n- Golden snapshots must not change: the default salt is `\"rank\"`.\n\nWork the way AGENTS.md says: follow its conventions, add tests for what you change (prefer an e2e scenario), and run `cargo xtask check` until it prints `ok`. Don't edit golden snapshots by hand. When you are done, end with a short summary: what you changed, where, and how you verified it."
+  ]
+ },
+ "raw": {
+  "construct": [
+   {
+    "search": {
+     "tool": 0,
+     "shell": 15,
+     "find": 1,
+     "tool_failed": 0,
+     "adoption": 0.0
+    },
+    "tool_failures": {
+     "calls": 76,
+     "failed": 3,
+     "rate": 0.039473684210526314
+    },
+    "failure_codes": {
+     "edit:not_found": 1,
+     "shell:exit": 2
+    },
+    "tool_calls": 76,
+    "reads": 1,
+    "shell": {
+     "calls": 52,
+     "blocked": 2,
+     "stops": 0,
+     "refused": 0,
+     "broad": 0
+    },
+    "edit": {
+     "calls": 23,
+     "applied": 22,
+     "rejected": 1,
+     "unrecovered": 0,
+     "recoveries": 1,
+     "rewrites": 0,
+     "rereads_after_rejection": 1,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": 352.0869565217391
+    },
+    "rejection_codes": {
+     "not_found": 1
+    },
+    "prompt_cache": {
+     "prompt_tokens": 3547440,
+     "cached_tokens": 3061350,
+     "cache_hit_rate": 0.8629744266287802,
+     "drops": 37,
+     "series": [
+      {
+       "session": "20261123-115333-fcd6",
+       "prompt_tokens": 3547440,
+       "cached_tokens": 3061350,
+       "cache_hit_rate": 0.8629744266287802,
+       "drops": 37,
+       "first_drop": 6,
+       "calls": [
+        {
+         "index": 1,
+         "at": 1795434841481,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 3871,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": false
+        },
+        {
+         "index": 2,
+         "at": 1795434872336,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 10738,
+         "cached_tokens": 4092,
+         "cache_hit_rate": 0.381076550568076,
+         "drop": false
+        },
+        {
+         "index": 3,
+         "at": 1795434897751,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 17290,
+         "cached_tokens": 10976,
+         "cache_hit_rate": 0.6348178137651822,
+         "drop": false
+        },
+        {
+         "index": 4,
+         "at": 1795434917456,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 23576,
+         "cached_tokens": 17573,
+         "cache_hit_rate": 0.7453766542246352,
+         "drop": false
+        },
+        {
+         "index": 5,
+         "at": 1795435024893,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 31762,
+         "cached_tokens": 23849,
+         "cache_hit_rate": 0.7508658144953089,
+         "drop": false
+        },
+        {
+         "index": 6,
+         "at": 1795435052869,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 35708,
+         "cached_tokens": 4096,
+         "cache_hit_rate": 0.11470818864120085,
+         "drop": true
+        },
+        {
+         "index": 7,
+         "at": 1795435070584,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 36741,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.8918646743420158,
+         "drop": false
+        },
+        {
+         "index": 8,
+         "at": 1795435082837,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 37125,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.8826397306397307,
+         "drop": true
+        },
+        {
+         "index": 9,
+         "at": 1795435091219,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 37508,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.8736269595819558,
+         "drop": true
+        },
+        {
+         "index": 10,
+         "at": 1795435104186,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 37685,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.8695236831630623,
+         "drop": true
+        },
+        {
+         "index": 11,
+         "at": 1795435112578,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 38113,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.8597591373022329,
+         "drop": true
+        },
+        {
+         "index": 12,
+         "at": 1795435129070,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 38368,
+         "cached_tokens": 38233,
+         "cache_hit_rate": 0.9964814428690576,
+         "drop": false
+        },
+        {
+         "index": 13,
+         "at": 1795435138507,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 39081,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.8384637035899798,
+         "drop": true
+        },
+        {
+         "index": 14,
+         "at": 1795435151534,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 39611,
+         "cached_tokens": 39207,
+         "cache_hit_rate": 0.989800812905506,
+         "drop": false
+        },
+        {
+         "index": 15,
+         "at": 1795435199685,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 40192,
+         "cached_tokens": 39929,
+         "cache_hit_rate": 0.9934564092356688,
+         "drop": false
+        },
+        {
+         "index": 16,
+         "at": 1795435232342,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 42155,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.7773217886371724,
+         "drop": true
+        },
+        {
+         "index": 17,
+         "at": 1795435240731,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 42965,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.762667287326894,
+         "drop": true
+        },
+        {
+         "index": 18,
+         "at": 1795435254570,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 43642,
+         "cached_tokens": 43033,
+         "cache_hit_rate": 0.9860455524494752,
+         "drop": false
+        },
+        {
+         "index": 19,
+         "at": 1795435263766,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 44268,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.7402186681124062,
+         "drop": true
+        },
+        {
+         "index": 20,
+         "at": 1795435274237,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 44483,
+         "cached_tokens": 44364,
+         "cache_hit_rate": 0.9973248207180271,
+         "drop": false
+        },
+        {
+         "index": 21,
+         "at": 1795435283815,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 44836,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.730841288250513,
+         "drop": true
+        },
+        {
+         "index": 22,
+         "at": 1795435290515,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 45062,
+         "cached_tokens": 44942,
+         "cache_hit_rate": 0.9973370023523146,
+         "drop": false
+        },
+        {
+         "index": 23,
+         "at": 1795435296305,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 45311,
+         "cached_tokens": 45170,
+         "cache_hit_rate": 0.9968881728498599,
+         "drop": true
+        },
+        {
+         "index": 24,
+         "at": 1795435305479,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 45539,
+         "cached_tokens": 45423,
+         "cache_hit_rate": 0.997452732822416,
+         "drop": false
+        },
+        {
+         "index": 25,
+         "at": 1795435311773,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 45815,
+         "cached_tokens": 45707,
+         "cache_hit_rate": 0.9976426934410128,
+         "drop": false
+        },
+        {
+         "index": 26,
+         "at": 1795435319960,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 46072,
+         "cached_tokens": 45942,
+         "cache_hit_rate": 0.9971783295711061,
+         "drop": true
+        },
+        {
+         "index": 27,
+         "at": 1795435349334,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 46348,
+         "cached_tokens": 46224,
+         "cache_hit_rate": 0.997324587900233,
+         "drop": false
+        },
+        {
+         "index": 28,
+         "at": 1795435361879,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 47811,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.6853652925059087,
+         "drop": true
+        },
+        {
+         "index": 29,
+         "at": 1795435370430,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 48049,
+         "cached_tokens": 47912,
+         "cache_hit_rate": 0.9971487439905097,
+         "drop": false
+        },
+        {
+         "index": 30,
+         "at": 1795435382885,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 49421,
+         "cached_tokens": 48222,
+         "cache_hit_rate": 0.9757390582950568,
+         "drop": true
+        },
+        {
+         "index": 31,
+         "at": 1795435388476,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 49760,
+         "cached_tokens": 49608,
+         "cache_hit_rate": 0.9969453376205788,
+         "drop": false
+        },
+        {
+         "index": 32,
+         "at": 1795435408245,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 49925,
+         "cached_tokens": 49844,
+         "cache_hit_rate": 0.9983775663495242,
+         "drop": false
+        },
+        {
+         "index": 33,
+         "at": 1795435448432,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 50401,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.6501458304398722,
+         "drop": true
+        },
+        {
+         "index": 34,
+         "at": 1795435488233,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 51358,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.6380310759764788,
+         "drop": true
+        },
+        {
+         "index": 35,
+         "at": 1795435503086,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 53309,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.6146804479543791,
+         "drop": true
+        },
+        {
+         "index": 36,
+         "at": 1795435518814,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 54082,
+         "cached_tokens": 53476,
+         "cache_hit_rate": 0.9887947930919715,
+         "drop": false
+        },
+        {
+         "index": 37,
+         "at": 1795435530706,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 55349,
+         "cached_tokens": 54217,
+         "cache_hit_rate": 0.9795479593127248,
+         "drop": true
+        },
+        {
+         "index": 38,
+         "at": 1795435551194,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 56035,
+         "cached_tokens": 55524,
+         "cache_hit_rate": 0.9908806995627732,
+         "drop": false
+        },
+        {
+         "index": 39,
+         "at": 1795435563524,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 57525,
+         "cached_tokens": 56366,
+         "cache_hit_rate": 0.9798522381573229,
+         "drop": true
+        },
+        {
+         "index": 40,
+         "at": 1795435571348,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 57917,
+         "cached_tokens": 57759,
+         "cache_hit_rate": 0.9972719581470034,
+         "drop": false
+        },
+        {
+         "index": 41,
+         "at": 1795435591573,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 58585,
+         "cached_tokens": 58086,
+         "cache_hit_rate": 0.9914824613808996,
+         "drop": true
+        },
+        {
+         "index": 42,
+         "at": 1795435610233,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 59155,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.5539345786493112,
+         "drop": true
+        },
+        {
+         "index": 43,
+         "at": 1795435625599,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 59652,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.549319385770804,
+         "drop": true
+        },
+        {
+         "index": 44,
+         "at": 1795435634633,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 60005,
+         "cached_tokens": 59797,
+         "cache_hit_rate": 0.9965336221981501,
+         "drop": false
+        },
+        {
+         "index": 45,
+         "at": 1795435638998,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 60193,
+         "cached_tokens": 60145,
+         "cache_hit_rate": 0.9992025650823185,
+         "drop": false
+        },
+        {
+         "index": 46,
+         "at": 1795435644169,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 60557,
+         "cached_tokens": 60298,
+         "cache_hit_rate": 0.9957230377990983,
+         "drop": true
+        },
+        {
+         "index": 47,
+         "at": 1795435653663,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 61772,
+         "cached_tokens": 60624,
+         "cache_hit_rate": 0.9814155280709707,
+         "drop": true
+        },
+        {
+         "index": 48,
+         "at": 1795435684094,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 64030,
+         "cached_tokens": 61901,
+         "cache_hit_rate": 0.966749960955802,
+         "drop": true
+        },
+        {
+         "index": 49,
+         "at": 1795435702578,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 66654,
+         "cached_tokens": 64368,
+         "cache_hit_rate": 0.9657034836618957,
+         "drop": true
+        },
+        {
+         "index": 50,
+         "at": 1795435760004,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 73545,
+         "cached_tokens": 66939,
+         "cache_hit_rate": 0.910177442382215,
+         "drop": true
+        },
+        {
+         "index": 51,
+         "at": 1795435790181,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 74544,
+         "cached_tokens": 74415,
+         "cache_hit_rate": 0.9982694784288474,
+         "drop": false
+        },
+        {
+         "index": 52,
+         "at": 1795435811155,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 75497,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.43403049127779914,
+         "drop": true
+        },
+        {
+         "index": 53,
+         "at": 1795435851081,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 76749,
+         "cached_tokens": 75650,
+         "cache_hit_rate": 0.985680595186908,
+         "drop": false
+        },
+        {
+         "index": 54,
+         "at": 1795435883760,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 78165,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.4192157615300966,
+         "drop": true
+        },
+        {
+         "index": 55,
+         "at": 1795435905357,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 79037,
+         "cached_tokens": 78437,
+         "cache_hit_rate": 0.9924086187481812,
+         "drop": false
+        },
+        {
+         "index": 56,
+         "at": 1795435927297,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 81782,
+         "cached_tokens": 79324,
+         "cache_hit_rate": 0.9699444865618351,
+         "drop": true
+        },
+        {
+         "index": 57,
+         "at": 1795435935775,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 82336,
+         "cached_tokens": 82192,
+         "cache_hit_rate": 0.9982510687912942,
+         "drop": false
+        },
+        {
+         "index": 58,
+         "at": 1795435976645,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 83086,
+         "cached_tokens": 82493,
+         "cache_hit_rate": 0.9928628168403822,
+         "drop": true
+        },
+        {
+         "index": 59,
+         "at": 1795435987553,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 84207,
+         "cached_tokens": 84088,
+         "cache_hit_rate": 0.9985868158229125,
+         "drop": false
+        },
+        {
+         "index": 60,
+         "at": 1795436005863,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 85185,
+         "cached_tokens": 84420,
+         "cache_hit_rate": 0.9910195456946645,
+         "drop": true
+        },
+        {
+         "index": 61,
+         "at": 1795436032533,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 85682,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.38243738474825517,
+         "drop": true
+        },
+        {
+         "index": 62,
+         "at": 1795436060819,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 85954,
+         "cached_tokens": 85830,
+         "cache_hit_rate": 0.9985573678944552,
+         "drop": false
+        },
+        {
+         "index": 63,
+         "at": 1795436088003,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 35192,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 64,
+         "at": 1795436115945,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 37152,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.8819982773471146,
+         "drop": false
+        },
+        {
+         "index": 65,
+         "at": 1795436123298,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 37824,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.8663282571912013,
+         "drop": true
+        },
+        {
+         "index": 66,
+         "at": 1795436138725,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 38479,
+         "cached_tokens": 37910,
+         "cache_hit_rate": 0.9852127134281037,
+         "drop": false
+        },
+        {
+         "index": 67,
+         "at": 1795436147362,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 38954,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.8411973096472762,
+         "drop": true
+        },
+        {
+         "index": 68,
+         "at": 1795436178673,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 39132,
+         "cached_tokens": 39081,
+         "cache_hit_rate": 0.9986967187979148,
+         "drop": false
+        },
+        {
+         "index": 69,
+         "at": 1795436201441,
+         "model": "hy4-flash-q3k",
+         "prompt_tokens": 39528,
+         "cached_tokens": 32768,
+         "cache_hit_rate": 0.8289819874519329,
+         "drop": true
+        }
+       ]
+      }
+     ]
+    },
+    "provider_failures": 0,
+    "task": "rust-replay-hashline-salt",
+    "turns": [
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 1387.5862831310078,
+      "peak_mb": 8319.3046875,
+      "stdout_tail": "ejection, the line+hash gap case, unchanged hashes for unique lines, and the documented remaining hole where a count-unchanged swap still relocates. The reference test remains on `rank`.\n- One e2e scenario rejects a stale duplicate anchor and lands the retry under `count`; default-mode assertions pin `salt: \"rank\"`. No golden snapshot was touched.\n\nVerified with tier 0: `cargo xtask check` printed `ok` (using `/usr/bin/cargo` plus short-`TMPDIR`/alternate-`HOME` overrides required by this sandbox\u2019s broken mise shim, long temp paths affecting token estimates, and the sandbox fixture location).\n",
+      "stderr_tail": "anifest\\\" crates/construct-dev/tests/e2e.rs | head -20\",\"workdir\":\"/home/brandon/.cache/c\u2026\n\u00b7 edit {\"path\":\"/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-hashline-salt/r0/work/crates/construct-dev/tests/e2e.rs\",\"old_stri\u2026\n\u00b7 shell {\"command\":\"/usr/bin/cargo fmt --all && TMPDIR=/home/brandon/.cache/ct HOME=\\\"$PWD/.check-home\\\" CARGO_HOME=/home/brandon/.cargo CARGO=/usr/bin/cargo /usr/bin/c\u2026\n\u00b7 shell {\"command\":\"rm -rf .check-home /home/brandon/.cache/construct-check /home/brandon/.cargo/construct-check /home/brandon/.npm/construct-check && git status --shor\u2026\n"
+     }
+    ],
+    "checks": {
+     "xtask_check": false,
+     "hidden_tests": true,
+     "conventions": true,
+     "hidden.hashline_count_salt_rejects_a_stale_duplicate_and_the_retry_lands": true,
+     "hidden.hashline_contract": true
+    },
+    "success": false,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 1387.5862831310078,
+    "requests": 69,
+    "agent_requests": 69,
+    "errors": [],
+    "first_request": {
+     "prompt_tokens": 3871,
+     "bytes": 14633,
+     "n_tools": 7,
+     "system_chars": 9147,
+     "tools_chars": 3126
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 3547440,
+    "completion_tokens": 23039,
+    "cached_tokens": 3061350,
+    "cache_write_tokens": 0,
+    "cache_hit_rate": 0.8629744266287802,
+    "cost_usd": null,
+    "tool_gaps_ms": [
+     18.070943999999145,
+     18.452435000006517,
+     71.81227900000522,
+     59.18581399999675,
+     58.24384499998996,
+     52.328458999982104,
+     6.927245000028051,
+     47.05709099996602,
+     45.8898020000197,
+     9.595229000027757,
+     48.53224999998929,
+     4.64880299998913,
+     49.5876050000079,
+     37.363738999993075,
+     47.321706000017,
+     45.98285400005989,
+     7.629779000009876,
+     4.419550999940839,
+     39.84761000005528,
+     36.89102600002661,
+     47.75069299997995,
+     9.778451999998651,
+     47.70109799999045,
+     46.656766000029165,
+     23.85005100001581,
+     46.8347219999996,
+     43.85373799991794,
+     70.4710709998617,
+     93.49918199994136,
+     61.758376999991015,
+     6086.512706000009,
+     61.89629900001455,
+     45.26654999994207,
+     46.0798519999953,
+     6127.942668000003,
+     1170.3184240000555,
+     3797.613685999997,
+     52.26767599990126,
+     79.55150499998126,
+     147.92560999991838,
+     4.590952999889851,
+     4.712138000060804,
+     1926.1812090000603,
+     35.5439029999543,
+     35.13675800000783,
+     34.373351000016555,
+     11972.536806000047,
+     57.887726999935694,
+     2020.0275889999466,
+     60.115703999996185,
+     1646.1504430000205,
+     10881.546299000038,
+     7707.116276999819,
+     7082.820824000053,
+     55.6793460000772,
+     58.65268799988553,
+     57.31722500012256,
+     62.9534149998799,
+     69.0232689997647,
+     3755.8391920002177,
+     15719.547692999942,
+     66.05486199981533,
+     51.46453700005077,
+     55.205504999961704,
+     51.32673700014129,
+     48.151886000297964,
+     18522.231942999875,
+     58.11886400007643
+    ],
+    "peak_mb": 8319.3046875,
+    "learn_wait_s": 0.01784515380859375,
+    "report": {
+     "pr": 40,
+     "lint": {
+      "counts": {
+       "unwrap": 0,
+       "wire-name": 0,
+       "module-doc": 0,
+       "file-length": 1,
+       "dependency": 0,
+       "workspace-dependency": 0,
+       "snap": 0,
+       "clippy-pedantic": 0
+      },
+      "findings": [
+       {
+        "rule": "file-length",
+        "severity": "info",
+        "file": "crates/construct/src/config.rs",
+        "line": null,
+        "message": "292 -> 307 lines, past the 300-line soft ceiling: split by concern"
+       }
+      ]
+     },
+     "lint_violations": 0,
+     "scope": {
+      "diff_lines": 165,
+      "diff_files": 6,
+      "test_lines": 49,
+      "reference_lines": 164,
+      "scope_ratio": 1.006
+     },
+     "xtask_tail": "test tools::edit::hashline::anchors::tests::parse_hash_takes_a_bare_hash_or_an_echoed_row ... ok\ntest tools::edit::hashline::anchors::tests::maps_are_deterministic ... ok\ntest tools::edit::hashline::anchors::tests::line_hash_accepts_a_stale_duplicate_when_the_insert_matches_the_gap ... ok\ntest tools::edit::hashline::anchors::tests::parse_tolerates_echoes_and_case_but_not_garbage ... ok\ntest tools::edit::hashline::anchors::tests::matches_the_reference_implementation ... ok\ntest tools::edit::hashline::apply::tests::deleting_everything_leaves_no_lines ... ok\ntest tools::edit::hashline::apply::tests::a_mixed_batch_applies_on_original_coordinates ... ok\ntest tools::edit::hashline::anchors::tests::prefix_collisions_extend_the_colliding_group ... ok\ntest tools::edit::hashline::apply::tests::regions_report_new_coordinates ... ok\ntest tools::edit::hashline::apply::tests::same_gap_inserts_land_in_edits_order ... ok\ntest tools::edit::hashline::format::tests::rejection_is_atomic_per_op_and_windowed ... ok\ntest tools::edit::hashline::format::tests::success_for_a_pure_delete_shows_the_seam ... ok\ntest tools::edit::hashline::apply::tests::batch_order_does_not_matter ... ok\ntest tools::edit::hashline::format::tests::success_summarizes_notes_the_shift_and_refreshes_anchors ... ok\ntest tools::edit::hashline::format::tests::windows_clamp_at_the_edges ... ok\ntest tools::edit::hashline::format::tests::windows_merge_touching_spans_and_separate_distant_ones ... ok\ntest tools::edit::hashline::fsio::tests::nul_bytes_and_invalid_utf8_are_refused ... ok\ntest tools::edit::hashline::fsio::tests::lf_round_trip_keeps_the_trailing_newline ... ok\ntest tools::edit::hashline::fsio::tests::no_trailing_newline_round_trip ... ok\ntest tools::edit::hashline::fsio::tests::a_bom_is_kept_and_not_part_of_line_one ... ok\ntest jev::tests::fit_shortens_longest_and_marks_it ... ok\ntest tools::edit::hashline::fsio::tests::crlf_round_trip ... ok\ntest tools::edit::hashline::fsio::tests::writing_no_lines_leaves_an_empty_file ... ok\ntest tools::edit::hashline::fsio::tests::zero_bytes_is_no_lines_and_a_lone_newline_is_one_blank_line ... ok\ntest tools::edit::hashline::fsio::tests::mode_survives_the_atomic_write ... ok\ntest tools::edit::hashline::fsio::tests::writing_through_a_symlink_replaces_the_target ... ok\ntest tools::edit::hashline::hash::tests::deterministic_and_input_sensitive ... ok\ntest tools::edit::hashline::hash::tests::matches_the_reference_implementation ... ok\ntest tools::edit::hashline::hash::tests::streams_are_max_len_lowercase ... ok\ntest tools::edit::hashline::ops::tests::echoes_are_stripped_only_when_every_non_blank_line_has_one ... ok\ntest tools::edit::hashline::ops::tests::line_out_of_range_is_reported_as_such ... ok\ntest tools::edit::hashline::ops::tests::all_errors_are_collected ... ok\ntest tools::edit::hashline::ops::tests::op_count_is_capped ... ok\ntest tools::edit::hashline::ops::tests::text_to_lines_forgives_one_trailing_newline ... ok\ntest tools::edit::hashline::ops::tests::strip_echoes_false_disables_both_forms ... ok\ntest tools::shell::tests::report_separates_swept_names_from_helper_messages ... ok\ntest tools::edit::hashline::ops::tests::every_op_kind_resolves_with_correct_coordinates ... ok\ntest tools::edit::hashline::ops::tests::inserts_inside_a_range_are_rejected_edges_are_fine ... ok\ntest tools::edit::hashline::ops::tests::overlapping_content_ops_are_rejected ... ok\ntest tools::edit::hashline::ops::tests::the_targets_own_hash_echoed_into_text_is_stripped ... ok\n\nfailures:\n\n---- sandbox::supervise::tests::stat_parses_this_process stdout ----\n\nthread 'sandbox::supervise::tests::stat_parses_this_process' (1861171) panicked at crates/construct/src/sandbox/supervise.rs:185:9:\nassertion failed: matches!(state, 'R' | 'S')\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    sandbox::supervise::tests::stat_parses_this_process\n\ntest result: FAILED. 56 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling construct v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-hashline-salt/r0/work/crates/construct)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.66s\n     Running unittests src/lib.rs (target/debug/deps/construct-77dbb6c842ab376a)\nerror: test failed, to rerun pass `-p construct --lib`\nFAILED test",
+     "hidden_tail": "",
+     "diff_text": "diff --git c/crates/construct-dev/tests/e2e.rs w/crates/construct-dev/tests/e2e.rs\nindex 109ade5..30f66b6 100644\n--- c/crates/construct-dev/tests/e2e.rs\n+++ w/crates/construct-dev/tests/e2e.rs\n@@ -144,6 +144,7 @@ fn hashline_rejects_a_stale_anchor_with_a_window_and_the_retry_lands() {\n     let manifest = events.iter().find(|e| e[\"event\"] == \"manifest\").expect(\"manifest event\");\n     assert_eq!(manifest[\"editor\"], \"hashline\");\n     assert_eq!(manifest[\"hashline\"][\"anchor\"], \"line+hash\");\n+    assert_eq!(manifest[\"hashline\"][\"salt\"], \"rank\");\n     // The session log keeps the same record for the bench, joined to the call by id.\n     let log = std::fs::read_to_string(env.home.join(\"sessions\").join(format!(\"{}.jsonl\", env.sessions()[0]))).unwrap();\n     let logged: Vec<Value> = log\n@@ -184,6 +185,52 @@ fn hashline_hash_mode_follows_moved_content() {\n         .find(|e| e[\"event\"] == \"manifest\")\n         .expect(\"manifest event\");\n     assert_eq!(manifest[\"hashline\"][\"anchor\"], \"hash\");\n+    assert_eq!(manifest[\"hashline\"][\"salt\"], \"rank\");\n+}\n+\n+#[test]\n+fn hashline_count_salt_rejects_a_stale_duplicate_and_the_retry_lands() {\n+    // The last `}` was `4:zv` when read (rank 2 of 2). A new `}` above makes\n+    // three copies, so every brace is re-hashed and the stale anchor misses.\n+    let env = Env::new(\n+        \"hashline-count\",\n+        json!({ \"steps\": [\n+            { \"call\": \"read\", \"args\": { \"path\": \"notes.txt\" } },\n+            { \"call\": \"shell\", \"args\": { \"command\": \"sed -i '1i }' notes.txt\" } },\n+            { \"call\": \"edit\", \"args\": { \"path\": \"notes.txt\", \"edits\": [ { \"op\": \"set\", \"anchor\": \"4:zv\", \"text\": \"} // done\" } ] } },\n+            { \"call\": \"edit\", \"args\": { \"path\": \"notes.txt\", \"edits\": [ { \"op\": \"set\", \"anchor\": \"5:fh\", \"text\": \"} // done\" } ] } },\n+            { \"text\": \"done\" }\n+        ] }),\n+    );\n+    env.config(\"[tools]\\neditor = \\\"hashline\\\"\\n\\n[tools.hashline]\\nsalt = \\\"count\\\"\\n\");\n+    std::fs::write(env.work.join(\"notes.txt\"), \"if (a) {\\n}\\nif (b) {\\n}\\n\").unwrap();\n+    let out = env.run(&[\"run\", \"--json\", \"--no-learn\", \"fix the last brace\"]);\n+    assert!(out.status.success(), \"{}\", text(&out));\n+    let reqs = env.requests();\n+    assert_eq!(last_tool_result(&reqs[1]), \"1:zg|if (a) {\\n2:wt|}\\n3:sy|if (b) {\\n4:zv|}\\n\");\n+    // Count salt re-hashed all three braces, including the one at the stale line.\n+    let rejected = last_tool_result(&reqs[3]);\n+    assert!(rejected.starts_with(\"Error: REJECTED: 1 of 1 edit(s)\"), \"{rejected}\");\n+    assert!(rejected.contains(\"ANCHOR_MISMATCH\") && rejected.contains(\"4:sy|if (b) {\"), \"{rejected}\");\n+    let applied = last_tool_result(&reqs[4]);\n+    assert!(applied.starts_with(\"ok: applied 1 edit(s) to notes.txt: replaced line 5\"), \"{applied}\");\n+    assert_eq!(std::fs::read_to_string(env.work.join(\"notes.txt\")).unwrap(), \"}\\nif (a) {\\n}\\nif (b) {\\n} // done\\n\");\n+    let events: Vec<Value> =\n+        String::from_utf8_lossy(&out.stdout).lines().filter_map(|l| serde_json::from_str(l).ok()).collect();\n+    let edits: Vec<&Value> = events.iter().filter(|e| e[\"event\"] == \"tool_end\" && e[\"name\"] == \"edit\").collect();\n+    assert_eq!(\n+        (edits[0][\"ok\"].clone(), edits[0][\"code\"].clone(), edits[0][\"data\"][\"status\"].clone()),\n+        (json!(false), json!(\"ANCHOR_MISMATCH\"), json!(\"rejected\"))\n+    );\n+    assert_eq!((edits[1][\"ok\"].clone(), edits[1][\"data\"][\"status\"].clone()), (json!(true), json!(\"applied\")));\n+    let manifest = events.iter().find(|e| e[\"event\"] == \"manifest\").expect(\"manifest event\");\n+    assert_eq!(manifest[\"hashline\"][\"salt\"], \"count\");\n+    assert_eq!(manifest[\"hashline\"][\"anchor\"], \"line+hash\");\n+    // The CLI prints the same manifest the event carried.\n+    let cli = env.run(&[\"manifest\"]);\n+    assert!(cli.status.success(), \"{}\", text(&cli));\n+    let cli: Value = serde_json::from_slice(&cli.stdout).unwrap();\n+    assert_eq!(cli[\"hashline\"][\"salt\"], \"count\");\n }\n \n #[test]\ndiff --git c/crates/construct/src/config.rs w/crates/construct/src/config.rs\nindex 1ff8d6d..2330e06 100644\n--- c/crates/construct/src/config.rs\n+++ w/crates/construct/src/config.rs\n@@ -170,6 +170,8 @@ pub struct HashlineConfig {\n     pub strip_echoes: bool,\n     /// What an anchor is: `LINE:HASH`, or the hash alone.\n     pub anchor: AnchorMode,\n+    /// Salt for duplicate lines: their rank, or rank and total count.\n+    pub salt: Salt,\n }\n \n /// `\"line+hash\"` pins where and what, so moved content is a loud mismatch.\n@@ -184,6 +186,18 @@ pub enum AnchorMode {\n     Hash,\n }\n \n+/// `\"rank\"` is the default (and the TypeScript reference): only the\n+/// occurrence number salts a duplicate. `\"count\"` adds the number of copies,\n+/// so a stale anchor fails loudly when a copy is added or removed.\n+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]\n+pub enum Salt {\n+    #[default]\n+    #[serde(rename = \"rank\")]\n+    Rank,\n+    #[serde(rename = \"count\")]\n+    Count,\n+}\n+\n impl Default for HashlineConfig {\n     fn default() -> Self {\n         Self {\n@@ -193,6 +207,7 @@ impl Default for HashlineConfig {\n             max_ops: 256,\n             strip_echoes: true,\n             anchor: AnchorMode::LineHash,\n+            salt: Salt::Rank,\n         }\n     }\n }\ndiff --git c/crates/construct/src/manifest.rs w/crates/construct/src/manifest.rs\nindex 8530346..f94e8b0 100644\n--- c/crates/construct/src/manifest.rs\n+++ w/crates/construct/src/manifest.rs\n@@ -21,7 +21,7 @@ pub struct Manifest {\n     pub tools: Vec<&'static str>,\n     pub editor: String,\n     /// The editor's knobs, when it has any, so bench arms that differ only\n-    /// in them (`anchor`, `window_radius`) are told apart.\n+    /// in them (`anchor`, `salt`, `window_radius`) are told apart.\n     #[serde(skip_serializing_if = \"Option::is_none\")]\n     pub hashline: Option<HashlineConfig>,\n     pub model: String,\ndiff --git c/crates/construct/src/tools/edit/hashline/anchors.rs w/crates/construct/src/tools/edit/hashline/anchors.rs\nindex 9a2fcee..e1807bc 100644\n--- c/crates/construct/src/tools/edit/hashline/anchors.rs\n+++ w/crates/construct/src/tools/edit/hashline/anchors.rs\n@@ -8,10 +8,12 @@\n //! last-resort salt).\n //!\n //! Under `anchor = \"hash\"` the model sees and sends the hash alone, and it\n-//! resolves to whichever line shows that hash now.\n+//! resolves to whichever line shows that hash now. The `salt` knob decides\n+//! whether a duplicate's hash includes the number of copies: `\"rank\"` matches\n+//! the reference, `\"count\"` makes a changed copy count invalidate every copy.\n \n use super::hash::{MAX_HASH_LEN, fnv1a64, stream};\n-use crate::config::AnchorMode;\n+use crate::config::{AnchorMode, Salt};\n use std::collections::HashMap;\n use unicode_normalization::UnicodeNormalization;\n \n@@ -58,7 +60,7 @@ pub fn normalize(line: &str) -> String {\n     line.nfc().filter(|c| !js_space(*c)).collect()\n }\n \n-pub fn build(lines: Vec<String>, min_hash_len: usize, mode: AnchorMode) -> AnchorMap {\n+pub fn build(lines: Vec<String>, min_hash_len: usize, mode: AnchorMode, salt: Salt) -> AnchorMap {\n     let norm: Vec<String> = lines.iter().map(|l| normalize(l)).collect();\n     let mut counts: HashMap<&str, usize> = HashMap::new();\n     for n in &norm {\n@@ -67,15 +69,21 @@ pub fn build(lines: Vec<String>, min_hash_len: usize, mode: AnchorMode) -> Ancho\n \n     // Identical lines (blank lines, lone braces) get their occurrence rank as\n     // a salt. Rank, not line number: shifts that keep the duplicates' order\n-    // keep their anchors.\n+    // keep their anchors. Under `count`, the total number of copies is part\n+    // of the salt too, so adding or removing one re-hashes them all.\n     let mut rank: HashMap<&str, usize> = HashMap::new();\n     let mut streams: Vec<String> = norm\n         .iter()\n         .map(|n| {\n-            if counts[n.as_str()] > 1 {\n+            let count = counts[n.as_str()];\n+            if count > 1 {\n                 let r = rank.entry(n).or_default();\n                 *r += 1;\n-                stream(fnv1a64(&format!(\"{n} {r}\")))\n+                let key = match salt {\n+                    Salt::Rank => format!(\"{n} {r}\"),\n+                    Salt::Count => format!(\"{n} {r}/{count}\"),\n+                };\n+                stream(fnv1a64(&key))\n             } else {\n                 stream(fnv1a64(n))\n             }\n@@ -230,12 +238,17 @@ pub fn check(map: &AnchorMap, a: &Anchor) -> Result<(), (Failure, String)> {\n \n #[cfg(test)]\n pub(super) fn map(lines: &[&str]) -> AnchorMap {\n-    build(lines.iter().map(|s| s.to_string()).collect(), 2, AnchorMode::LineHash)\n+    build(lines.iter().map(|s| s.to_string()).collect(), 2, AnchorMode::LineHash, Salt::Rank)\n }\n \n #[cfg(test)]\n pub(super) fn hash_map(lines: &[&str]) -> AnchorMap {\n-    build(lines.iter().map(|s| s.to_string()).collect(), 2, AnchorMode::Hash)\n+    build(lines.iter().map(|s| s.to_string()).collect(), 2, AnchorMode::Hash, Salt::Rank)\n+}\n+\n+#[cfg(test)]\n+fn count_map(lines: &[&str], mode: AnchorMode) -> AnchorMap {\n+    build(lines.iter().map(|s| s.to_string()).collect(), 2, mode, Salt::Count)\n }\n \n #[cfg(test)]\n@@ -408,6 +421,63 @@ mod tests {\n         assert_eq!(resolve(&taller, &old.anchor(5)).err().unwrap().failure, Failure::Mismatch);\n     }\n \n+    /// `salt = \"count\"` closes hash mode's hole: the inserted brace changes\n+    /// the copy count, so the stale hash is nowhere in the new map.\n+    #[test]\n+    fn count_salt_rejects_a_relocated_duplicate_in_hash_mode() {\n+        let old = count_map(&[\"if (a) {\", \"}\", \"if (b) {\", \"}\"], AnchorMode::Hash);\n+        let new = count_map(&[\"}\", \"if (a) {\", \"}\", \"if (b) {\", \"}\"], AnchorMode::Hash);\n+        let u = resolve(&new, &old.anchor(4)).err().unwrap();\n+        assert_eq!(u.failure, Failure::NotFound);\n+        assert!(!new.hashes.contains(&old.hashes[3]), \"both copies were re-hashed\");\n+    }\n+\n+    /// The gap geometry: with the un-salted ranks the stale line+hash anchor\n+    /// checked out on the admin branch. The count changed from 2 to 3, so now\n+    /// it is a mismatch at the stale line.\n+    #[test]\n+    fn count_salt_rejects_the_gap_case_in_line_hash_mode() {\n+        let old = count_map(\n+            &[\"def f(u):\", \"    if u.banned:\", \"        return None\", \"    audit(u)\", \"    return None\"],\n+            AnchorMode::LineHash,\n+        );\n+        let new = count_map(\n+            &[\n+                \"def f(u):\",\n+                \"    if u.admin:\",\n+                \"        return None\",\n+                \"    if u.banned:\",\n+                \"        return None\",\n+                \"    audit(u)\",\n+                \"    return None\",\n+            ],\n+            AnchorMode::LineHash,\n+        );\n+        assert_eq!(resolve(&new, &old.anchor(5)).err().unwrap().failure, Failure::Mismatch);\n+        // One copy removed: the survivor is no longer salted at all.\n+        let fewer = count_map(\n+            &[\"def f(u):\", \"    if u.admin:\", \"        return None\", \"    audit(u)\", \"    pass\"],\n+            AnchorMode::LineHash,\n+        );\n+        assert_eq!(resolve(&fewer, &old.anchor(5)).err().unwrap().failure, Failure::Mismatch);\n+    }\n+\n+    #[test]\n+    fn count_salt_leaves_unique_lines_alone() {\n+        let lines = [\"alpha\", \"beta\", \"gamma\"];\n+        assert_eq!(count_map(&lines, AnchorMode::LineHash).hashes, map(&lines).hashes);\n+    }\n+\n+    /// Remaining hole: when the count does not change, rank and count name the\n+    /// same key, so hash mode still follows the second copy to its new line.\n+    #[test]\n+    fn count_salt_still_relocates_a_count_unchanged_swap() {\n+        let old = count_map(&[\"x\", \"mid\", \"x\"], AnchorMode::Hash);\n+        let new = count_map(&[\"x\", \"x\", \"mid\"], AnchorMode::Hash);\n+        assert_eq!(old.hashes[2], new.hashes[1]);\n+        assert_eq!(resolve(&new, &old.anchor(3)).ok(), Some(2));\n+    }\n+\n     /// Whole maps from the TypeScript reference, covering rank salts,\n     /// NFC, full-width spaces and a shift by one inserted line.\n     #[test]\ndiff --git c/crates/construct/src/tools/edit/hashline/mod.rs w/crates/construct/src/tools/edit/hashline/mod.rs\nindex 3c7693f..6194a02 100644\n--- c/crates/construct/src/tools/edit/hashline/mod.rs\n+++ w/crates/construct/src/tools/edit/hashline/mod.rs\n@@ -15,7 +15,7 @@ pub mod ops;\n use super::super::fs::{encoding_error, resolve};\n use super::super::read::{LINE_MAX, READ_LINES, list_dir};\n use super::super::{Ctx, Display, Group, Output, Tool, ToolError, arg, blocking, def, num, obj};\n-use crate::config::{AnchorMode, HashlineConfig};\n+use crate::config::{AnchorMode, HashlineConfig, Salt};\n use fsio::ReadError;\n use serde_json::{Value, json};\n \n@@ -78,12 +78,13 @@ Example call:\n pub struct HashlineRead {\n     min_hash_len: usize,\n     mode: AnchorMode,\n+    salt: Salt,\n }\n \n impl HashlineRead {\n     pub const NAME: &str = \"read\";\n     pub fn new(cfg: &HashlineConfig) -> Self {\n-        Self { min_hash_len: cfg.min_hash_len, mode: cfg.anchor }\n+        Self { min_hash_len: cfg.min_hash_len, mode: cfg.anchor, salt: cfg.salt }\n     }\n }\n \n@@ -143,7 +144,7 @@ impl HashlineRead {\n             Err(ReadError::Io(e)) => return Err(format!(\"{}: {e}\", path.display()).into()),\n         };\n         let (lines, _) = fsio::split(&text);\n-        let map = anchors::build(lines, self.min_hash_len, self.mode);\n+        let map = anchors::build(lines, self.min_hash_len, self.mode, self.salt);\n         let total = map.len();\n         let offset = num(a, \"offset\").unwrap_or(1).max(1);\n         let limit = num(a, \"limit\").unwrap_or(READ_LINES);\n@@ -312,7 +313,7 @@ impl HashlineEdit {\n         }\n \n         let cfg = &self.cfg;\n-        let map = anchors::build(snap.lines.clone(), cfg.min_hash_len, cfg.anchor);\n+        let map = anchors::build(snap.lines.clone(), cfg.min_hash_len, cfg.anchor, cfg.salt);\n         let (resolved, errors) = ops::validate(&map, edits, cfg.max_ops, cfg.strip_echoes);\n \n         // Forgiveness is never silent: it is in the text and in the data, so\n@@ -342,7 +343,7 @@ impl HashlineEdit {\n         let outcome = apply::apply(&snap.lines, &resolved);\n         fsio::write(&snap, &outcome.lines).map_err(|e| fail(\"io\", format!(\"{raw}: {e}\")))?;\n         ctx.mark_read(&path);\n-        let new = anchors::build(outcome.lines, cfg.min_hash_len, cfg.anchor);\n+        let new = anchors::build(outcome.lines, cfg.min_hash_len, cfg.anchor, cfg.salt);\n         let text =\n             format::success(raw, &outcome.regions, &new, snap.lines.len(), outcome.line_delta, cfg.context_lines);\n         data[\"status\"] = json!(\"applied\");\ndiff --git c/crates/construct/tests/hashline_contract.rs w/crates/construct/tests/hashline_contract.rs\nindex 4938211..b52c6b6 100644\n--- c/crates/construct/tests/hashline_contract.rs\n+++ w/crates/construct/tests/hashline_contract.rs\n@@ -3,7 +3,7 @@\n //! shown are anchors accepted, any stale anchor rejects the whole batch with\n //! fresh ones, nothing is relocated, and the file round-trips byte for byte.\n \n-use construct::config::{AnchorMode, MemoryConfig, Paths, SandboxConfig, ToolsConfig};\n+use construct::config::{AnchorMode, MemoryConfig, Paths, Salt, SandboxConfig, ToolsConfig};\n use construct::memory::Store;\n use construct::sandbox::Policy;\n use construct::tools::edit::hashline::anchors;\n@@ -51,7 +51,7 @@ impl Fixture {\n     /// Anchors for the file as it is now, the way read would show them.\n     fn anchors(&self, name: &str) -> anchors::AnchorMap {\n         let text = self.content(name);\n-        anchors::build(construct::tools::edit::hashline::fsio::split(&text).0, 2, self.mode)\n+        anchors::build(construct::tools::edit::hashline::fsio::split(&text).0, 2, self.mode, Salt::Rank)\n     }\n \n     async fn edit(&self, path: &str, edits: Value) -> Result<(String, Value), ToolError> {\n"
+    },
+    "final_message": "Added the `[tools.hashline] salt = \"rank\" | \"count\"` knob.\n\n- `config.rs:173` gains `Salt` (`Rank` default, `Count`) on `HashlineConfig`; `anchors::build(lines, min_hash_len, mode, salt)` salts duplicates as `content + \" \" + rank + \"/\" + count` under `count` and leaves count-1 lines unchanged (`anchors.rs:63`). All read/edit callers and the contract fixture thread it through, and both `construct manifest` and the manifest event expose `hashline.salt`.\n- Unit tests in `anchors.rs` cover hash-mode relocation rejection, the line+hash gap case, unchanged hashes for unique lines, and the documented remaining hole where a count-unchanged swap still relocates. The reference test remains on `rank`.\n- One e2e scenario rejects a stale duplicate anchor and lands the retry under `count`; default-mode assertions pin `salt: \"rank\"`. No golden snapshot was touched.\n\nVerified with tier 0: `cargo xtask check` printed `ok` (using `/usr/bin/cargo` plus short-`TMPDIR`/alternate-`HOME` overrides required by this sandbox\u2019s broken mise shim, long temp paths affecting token estimates, and the sandbox fixture location).",
+    "sessions": [
+     "20261123-115333-fcd6"
+    ],
+    "records": [
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 1,
+      "t_arrive": 35.09316,
+      "req_bytes": 14633,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 48.5038,
+      "t_end": 27635.544494,
+      "usage": {
+       "prompt_tokens": 3871,
+       "completion_tokens": 224,
+       "total_tokens": 4095,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       }
+      },
+      "resp_tool_calls": 3,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 6,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 2,
+      "t_arrive": 27653.615438,
+      "req_bytes": 41507,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 27667.13769,
+      "t_end": 58490.333634999995,
+      "usage": {
+       "prompt_tokens": 10738,
+       "completion_tokens": 241,
+       "total_tokens": 10979,
+       "prompt_tokens_details": {
+        "cached_tokens": 4092
+       }
+      },
+      "resp_tool_calls": 3,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 3,
+      "t_arrive": 58508.78607,
+      "req_bytes": 67494,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 58521.28622,
+      "t_end": 83906.062793,
+      "usage": {
+       "prompt_tokens": 17290,
+       "completion_tokens": 284,
+       "total_tokens": 17574,
+       "prompt_tokens_details": {
+        "cached_tokens": 10976
+       }
+      },
+      "resp_tool_calls": 3,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 4,
+      "t_arrive": 83977.87507200001,
+      "req_bytes": 89938,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 83990.36973399999,
+      "t_end": 103610.337629,
+      "usage": {
+       "prompt_tokens": 23576,
+       "completion_tokens": 274,
+       "total_tokens": 23850,
+       "prompt_tokens_details": {
+        "cached_tokens": 17573
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 17,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 5,
+      "t_arrive": 103669.523443,
+      "req_bytes": 119798,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 103685.474922,
+      "t_end": 211047.633982,
+      "usage": {
+       "prompt_tokens": 31762,
+       "completion_tokens": 2174,
+       "total_tokens": 33936,
+       "prompt_tokens_details": {
+        "cached_tokens": 23849
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 20,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 6,
+      "t_arrive": 211105.877827,
+      "req_bytes": 135486,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 211119.13095400002,
+      "t_end": 239023.34645900002,
+      "usage": {
+       "prompt_tokens": 35708,
+       "completion_tokens": 265,
+       "total_tokens": 35973,
+       "prompt_tokens_details": {
+        "cached_tokens": 4096
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 22,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 7,
+      "t_arrive": 239075.674918,
+      "req_bytes": 139525,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 239088.323882,
+      "t_end": 256739.05067599998,
+      "usage": {
+       "prompt_tokens": 36741,
+       "completion_tokens": 305,
+       "total_tokens": 37046,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 24,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 8,
+      "t_arrive": 256745.977921,
+      "req_bytes": 141228,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 256756.50761399997,
+      "t_end": 268991.224888,
+      "usage": {
+       "prompt_tokens": 37125,
+       "completion_tokens": 209,
+       "total_tokens": 37334,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 26,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 9,
+      "t_arrive": 269038.28197899996,
+      "req_bytes": 142914,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 269048.462377,
+      "t_end": 277373.038466,
+      "usage": {
+       "prompt_tokens": 37508,
+       "completion_tokens": 108,
+       "total_tokens": 37616,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 28,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 10,
+      "t_arrive": 277418.928268,
+      "req_bytes": 143777,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 277428.123175,
+      "t_end": 290340.576215,
+      "usage": {
+       "prompt_tokens": 37685,
+       "completion_tokens": 242,
+       "total_tokens": 37927,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 30,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 11,
+      "t_arrive": 290350.17144400004,
+      "req_bytes": 145688,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 290359.824243,
+      "t_end": 298733.101112,
+      "usage": {
+       "prompt_tokens": 38113,
+       "completion_tokens": 120,
+       "total_tokens": 38233,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 32,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 12,
+      "t_arrive": 298781.633362,
+      "req_bytes": 146752,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 298791.227153,
+      "t_end": 315224.94807,
+      "usage": {
+       "prompt_tokens": 38368,
+       "completion_tokens": 439,
+       "total_tokens": 38807,
+       "prompt_tokens_details": {
+        "cached_tokens": 38233
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 34,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 13,
+      "t_arrive": 315229.596873,
+      "req_bytes": 149783,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 315240.02902,
+      "t_end": 324661.63021800003,
+      "usage": {
+       "prompt_tokens": 39081,
+       "completion_tokens": 127,
+       "total_tokens": 39208,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 36,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 14,
+      "t_arrive": 324711.21782300004,
+      "req_bytes": 151780,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 324723.999788,
+      "t_end": 337688.230553,
+      "usage": {
+       "prompt_tokens": 39611,
+       "completion_tokens": 318,
+       "total_tokens": 39929,
+       "prompt_tokens_details": {
+        "cached_tokens": 39207
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 38,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 15,
+      "t_arrive": 337725.594292,
+      "req_bytes": 153839,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 337736.856616,
+      "t_end": 385839.509975,
+      "usage": {
+       "prompt_tokens": 40192,
+       "completion_tokens": 1248,
+       "total_tokens": 41440,
+       "prompt_tokens_details": {
+        "cached_tokens": 39929
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 40,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 16,
+      "t_arrive": 385886.831681,
+      "req_bytes": 161551,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 385898.67205500003,
+      "t_end": 418497.24514899997,
+      "usage": {
+       "prompt_tokens": 42155,
+       "completion_tokens": 781,
+       "total_tokens": 42936,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 42,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 17,
+      "t_arrive": 418543.228003,
+      "req_bytes": 164865,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 418554.799844,
+      "t_end": 426885.716097,
+      "usage": {
+       "prompt_tokens": 42965,
+       "completion_tokens": 68,
+       "total_tokens": 43033,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 44,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 18,
+      "t_arrive": 426893.345876,
+      "req_bytes": 167497,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 426908.213058,
+      "t_end": 440724.90143800003,
+      "usage": {
+       "prompt_tokens": 43642,
+       "completion_tokens": 318,
+       "total_tokens": 43960,
+       "prompt_tokens_details": {
+        "cached_tokens": 43033
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 46,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 19,
+      "t_arrive": 440729.32098899997,
+      "req_bytes": 170144,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 440744.663589,
+      "t_end": 449921.001603,
+      "usage": {
+       "prompt_tokens": 44268,
+       "completion_tokens": 96,
+       "total_tokens": 44364,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 48,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 20,
+      "t_arrive": 449960.84921300004,
+      "req_bytes": 171112,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 449976.526043,
+      "t_end": 460391.94399299996,
+      "usage": {
+       "prompt_tokens": 44483,
+       "completion_tokens": 224,
+       "total_tokens": 44707,
+       "prompt_tokens_details": {
+        "cached_tokens": 44364
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 50,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 21,
+      "t_arrive": 460428.835019,
+      "req_bytes": 172563,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 460440.528289,
+      "t_end": 469970.018453,
+      "usage": {
+       "prompt_tokens": 44836,
+       "completion_tokens": 106,
+       "total_tokens": 44942,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 52,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 22,
+      "t_arrive": 470017.769146,
+      "req_bytes": 173554,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 470034.39055,
+      "t_end": 476670.045059,
+      "usage": {
+       "prompt_tokens": 45062,
+       "completion_tokens": 108,
+       "total_tokens": 45170,
+       "prompt_tokens_details": {
+        "cached_tokens": 44942
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 54,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 23,
+      "t_arrive": 476679.823511,
+      "req_bytes": 174602,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 476691.306884,
+      "t_end": 482460.061942,
+      "usage": {
+       "prompt_tokens": 45311,
+       "completion_tokens": 112,
+       "total_tokens": 45423,
+       "prompt_tokens_details": {
+        "cached_tokens": 45170
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 56,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 24,
+      "t_arrive": 482507.76304,
+      "req_bytes": 175596,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 482520.653977,
+      "t_end": 491633.978442,
+      "usage": {
+       "prompt_tokens": 45539,
+       "completion_tokens": 168,
+       "total_tokens": 45707,
+       "prompt_tokens_details": {
+        "cached_tokens": 45423
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 58,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 25,
+      "t_arrive": 491680.635208,
+      "req_bytes": 176868,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 491694.178565,
+      "t_end": 497927.530401,
+      "usage": {
+       "prompt_tokens": 45815,
+       "completion_tokens": 127,
+       "total_tokens": 45942,
+       "prompt_tokens_details": {
+        "cached_tokens": 45707
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 60,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 26,
+      "t_arrive": 497951.380452,
+      "req_bytes": 177910,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 497968.042953,
+      "t_end": 506114.269265,
+      "usage": {
+       "prompt_tokens": 46072,
+       "completion_tokens": 152,
+       "total_tokens": 46224,
+       "prompt_tokens_details": {
+        "cached_tokens": 45942
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 62,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 27,
+      "t_arrive": 506161.103987,
+      "req_bytes": 179155,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 506177.598848,
+      "t_end": 535489.0782280001,
+      "usage": {
+       "prompt_tokens": 46348,
+       "completion_tokens": 643,
+       "total_tokens": 46991,
+       "prompt_tokens_details": {
+        "cached_tokens": 46224
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 64,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 28,
+      "t_arrive": 535532.931966,
+      "req_bytes": 184144,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 535548.5874869999,
+      "t_end": 548033.518154,
+      "usage": {
+       "prompt_tokens": 47811,
+       "completion_tokens": 102,
+       "total_tokens": 47913,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 66,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 29,
+      "t_arrive": 548103.9892249999,
+      "req_bytes": 185137,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 548117.2379869999,
+      "t_end": 556584.8439110001,
+      "usage": {
+       "prompt_tokens": 48049,
+       "completion_tokens": 173,
+       "total_tokens": 48222,
+       "prompt_tokens_details": {
+        "cached_tokens": 47912
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 68,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 30,
+      "t_arrive": 556678.343093,
+      "req_bytes": 189234,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 556692.7950169999,
+      "t_end": 569039.816637,
+      "usage": {
+       "prompt_tokens": 49421,
+       "completion_tokens": 188,
+       "total_tokens": 49609,
+       "prompt_tokens_details": {
+        "cached_tokens": 48222
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 70,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 31,
+      "t_arrive": 569101.575014,
+      "req_bytes": 190403,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 569116.059568,
+      "t_end": 574630.478569,
+      "usage": {
+       "prompt_tokens": 49760,
+       "completion_tokens": 85,
+       "total_tokens": 49845,
+       "prompt_tokens_details": {
+        "cached_tokens": 49608
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 72,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 32,
+      "t_arrive": 580716.991275,
+      "req_bytes": 191140,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 580730.7699269999,
+      "t_end": 594399.192214,
+      "usage": {
+       "prompt_tokens": 49925,
+       "completion_tokens": 336,
+       "total_tokens": 50261,
+       "prompt_tokens_details": {
+        "cached_tokens": 49844
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 74,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 33,
+      "t_arrive": 594461.088513,
+      "req_bytes": 192545,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 594475.6038530001,
+      "t_end": 634587.031012,
+      "usage": {
+       "prompt_tokens": 50401,
+       "completion_tokens": 857,
+       "total_tokens": 51258,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 76,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 34,
+      "t_arrive": 634632.297562,
+      "req_bytes": 196158,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 634646.5971840001,
+      "t_end": 674387.424077,
+      "usage": {
+       "prompt_tokens": 51358,
+       "completion_tokens": 1012,
+       "total_tokens": 52370,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 78,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 35,
+      "t_arrive": 674433.503929,
+      "req_bytes": 203415,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 674454.716688,
+      "t_end": 689240.794305,
+      "usage": {
+       "prompt_tokens": 53309,
+       "completion_tokens": 168,
+       "total_tokens": 53477,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 80,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 36,
+      "t_arrive": 695368.736973,
+      "req_bytes": 206305,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 695383.459838,
+      "t_end": 704968.473788,
+      "usage": {
+       "prompt_tokens": 54082,
+       "completion_tokens": 135,
+       "total_tokens": 54217,
+       "prompt_tokens_details": {
+        "cached_tokens": 53476
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 82,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 37,
+      "t_arrive": 706138.792212,
+      "req_bytes": 211013,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 706160.190026,
+      "t_end": 716860.617529,
+      "usage": {
+       "prompt_tokens": 55349,
+       "completion_tokens": 175,
+       "total_tokens": 55524,
+       "prompt_tokens_details": {
+        "cached_tokens": 54217
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 84,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 38,
+      "t_arrive": 720658.231215,
+      "req_bytes": 213443,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 720674.0302619999,
+      "t_end": 737348.4936480001,
+      "usage": {
+       "prompt_tokens": 56035,
+       "completion_tokens": 331,
+       "total_tokens": 56366,
+       "prompt_tokens_details": {
+        "cached_tokens": 55524
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 86,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 39,
+      "t_arrive": 737400.761324,
+      "req_bytes": 218814,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 737423.40318,
+      "t_end": 749679.002723,
+      "usage": {
+       "prompt_tokens": 57525,
+       "completion_tokens": 234,
+       "total_tokens": 57759,
+       "prompt_tokens_details": {
+        "cached_tokens": 56366
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 88,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 40,
+      "t_arrive": 749758.554228,
+      "req_bytes": 220339,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 749774.916389,
+      "t_end": 757502.5174690001,
+      "usage": {
+       "prompt_tokens": 57917,
+       "completion_tokens": 169,
+       "total_tokens": 58086,
+       "prompt_tokens_details": {
+        "cached_tokens": 57759
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 90,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 41,
+      "t_arrive": 757650.443079,
+      "req_bytes": 222663,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 757668.767841,
+      "t_end": 777727.3462220001,
+      "usage": {
+       "prompt_tokens": 58585,
+       "completion_tokens": 433,
+       "total_tokens": 59018,
+       "prompt_tokens_details": {
+        "cached_tokens": 58086
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 92,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 42,
+      "t_arrive": 777731.937175,
+      "req_bytes": 225126,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 777748.6435219999,
+      "t_end": 796387.4507729999,
+      "usage": {
+       "prompt_tokens": 59155,
+       "completion_tokens": 278,
+       "total_tokens": 59433,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 94,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 43,
+      "t_arrive": 796392.162911,
+      "req_bytes": 227128,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 796415.219488,
+      "t_end": 811754.155096,
+      "usage": {
+       "prompt_tokens": 59652,
+       "completion_tokens": 145,
+       "total_tokens": 59797,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 96,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 44,
+      "t_arrive": 813680.336305,
+      "req_bytes": 228514,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 813696.234654,
+      "t_end": 820787.385736,
+      "usage": {
+       "prompt_tokens": 60005,
+       "completion_tokens": 141,
+       "total_tokens": 60146,
+       "prompt_tokens_details": {
+        "cached_tokens": 59797
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 98,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 45,
+      "t_arrive": 820822.929639,
+      "req_bytes": 229332,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 820839.177822,
+      "t_end": 825152.330584,
+      "usage": {
+       "prompt_tokens": 60193,
+       "completion_tokens": 106,
+       "total_tokens": 60299,
+       "prompt_tokens_details": {
+        "cached_tokens": 60145
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 100,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 46,
+      "t_arrive": 825187.467342,
+      "req_bytes": 230769,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 825204.1566750001,
+      "t_end": 830323.270155,
+      "usage": {
+       "prompt_tokens": 60557,
+       "completion_tokens": 67,
+       "total_tokens": 60624,
+       "prompt_tokens_details": {
+        "cached_tokens": 60298
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 102,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 47,
+      "t_arrive": 830357.643506,
+      "req_bytes": 235713,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 830375.834998,
+      "t_end": 839817.453543,
+      "usage": {
+       "prompt_tokens": 61772,
+       "completion_tokens": 129,
+       "total_tokens": 61901,
+       "prompt_tokens_details": {
+        "cached_tokens": 60624
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 104,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 48,
+      "t_arrive": 851789.9903490001,
+      "req_bytes": 243658,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 851811.319007,
+      "t_end": 870249.2461880001,
+      "usage": {
+       "prompt_tokens": 64030,
+       "completion_tokens": 339,
+       "total_tokens": 64369,
+       "prompt_tokens_details": {
+        "cached_tokens": 61901
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 106,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 49,
+      "t_arrive": 870307.133915,
+      "req_bytes": 253818,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 870334.719442,
+      "t_end": 888732.994716,
+      "usage": {
+       "prompt_tokens": 66654,
+       "completion_tokens": 285,
+       "total_tokens": 66939,
+       "prompt_tokens_details": {
+        "cached_tokens": 64368
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 108,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 50,
+      "t_arrive": 890753.022305,
+      "req_bytes": 269515,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 890795.300187,
+      "t_end": 946158.58172,
+      "usage": {
+       "prompt_tokens": 73545,
+       "completion_tokens": 871,
+       "total_tokens": 74416,
+       "prompt_tokens_details": {
+        "cached_tokens": 66939
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 110,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 51,
+      "t_arrive": 946218.697424,
+      "req_bytes": 273489,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 946243.46153,
+      "t_end": 976335.464257,
+      "usage": {
+       "prompt_tokens": 74544,
+       "completion_tokens": 793,
+       "total_tokens": 75337,
+       "prompt_tokens_details": {
+        "cached_tokens": 74415
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 112,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 52,
+      "t_arrive": 977981.6147,
+      "req_bytes": 277183,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 978000.6166330001,
+      "t_end": 997309.750704,
+      "usage": {
+       "prompt_tokens": 75497,
+       "completion_tokens": 153,
+       "total_tokens": 75650,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 114,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 53,
+      "t_arrive": 1008191.297003,
+      "req_bytes": 282327,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1008219.215239,
+      "t_end": 1037235.5531210001,
+      "usage": {
+       "prompt_tokens": 76749,
+       "completion_tokens": 617,
+       "total_tokens": 77366,
+       "prompt_tokens_details": {
+        "cached_tokens": 75650
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 116,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 54,
+      "t_arrive": 1044942.6693979999,
+      "req_bytes": 288547,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1044965.6970609999,
+      "t_end": 1069914.270555,
+      "usage": {
+       "prompt_tokens": 78165,
+       "completion_tokens": 272,
+       "total_tokens": 78437,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 118,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 55,
+      "t_arrive": 1076997.091379,
+      "req_bytes": 292670,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1077016.400522,
+      "t_end": 1091511.4216039998,
+      "usage": {
+       "prompt_tokens": 79037,
+       "completion_tokens": 287,
+       "total_tokens": 79324,
+       "prompt_tokens_details": {
+        "cached_tokens": 78437
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 120,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 56,
+      "t_arrive": 1091567.1009499999,
+      "req_bytes": 303247,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1091589.453413,
+      "t_end": 1113452.161545,
+      "usage": {
+       "prompt_tokens": 81782,
+       "completion_tokens": 410,
+       "total_tokens": 82192,
+       "prompt_tokens_details": {
+        "cached_tokens": 79324
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 122,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 57,
+      "t_arrive": 1113510.814233,
+      "req_bytes": 305644,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1113532.060989,
+      "t_end": 1121929.55934,
+      "usage": {
+       "prompt_tokens": 82336,
+       "completion_tokens": 157,
+       "total_tokens": 82493,
+       "prompt_tokens_details": {
+        "cached_tokens": 82192
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 124,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 58,
+      "t_arrive": 1121986.876565,
+      "req_bytes": 308874,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1122010.149611,
+      "t_end": 1162799.419391,
+      "usage": {
+       "prompt_tokens": 83086,
+       "completion_tokens": 1002,
+       "total_tokens": 84088,
+       "prompt_tokens_details": {
+        "cached_tokens": 82493
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 126,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 59,
+      "t_arrive": 1162862.3728059998,
+      "req_bytes": 313644,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1162884.162795,
+      "t_end": 1173708.0092220001,
+      "usage": {
+       "prompt_tokens": 84207,
+       "completion_tokens": 213,
+       "total_tokens": 84420,
+       "prompt_tokens_details": {
+        "cached_tokens": 84088
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 128,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 60,
+      "t_arrive": 1173777.032491,
+      "req_bytes": 317178,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1173801.847944,
+      "t_end": 1192017.9698889998,
+      "usage": {
+       "prompt_tokens": 85185,
+       "completion_tokens": 362,
+       "total_tokens": 85547,
+       "prompt_tokens_details": {
+        "cached_tokens": 84420
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 130,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 61,
+      "t_arrive": 1195773.809081,
+      "req_bytes": 319081,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1195795.172175,
+      "t_end": 1218688.207128,
+      "usage": {
+       "prompt_tokens": 85682,
+       "completion_tokens": 148,
+       "total_tokens": 85830,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 132,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 62,
+      "t_arrive": 1234407.754821,
+      "req_bytes": 320179,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1234431.953123,
+      "t_end": 1246974.3841280001,
+      "usage": {
+       "prompt_tokens": 85954,
+       "completion_tokens": 255,
+       "total_tokens": 86209,
+       "prompt_tokens_details": {
+        "cached_tokens": 85830
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 134,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 63,
+      "t_arrive": 1247040.43899,
+      "req_bytes": 142635,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1247076.829177,
+      "t_end": 1274157.976644,
+      "usage": {
+       "prompt_tokens": 35192,
+       "completion_tokens": 180,
+       "total_tokens": 35372,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 136,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 64,
+      "t_arrive": 1274209.441181,
+      "req_bytes": 149915,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1274230.129582,
+      "t_end": 1302100.156622,
+      "usage": {
+       "prompt_tokens": 37152,
+       "completion_tokens": 634,
+       "total_tokens": 37786,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 138,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 65,
+      "t_arrive": 1302155.362127,
+      "req_bytes": 152888,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1302173.909769,
+      "t_end": 1309452.2313289999,
+      "usage": {
+       "prompt_tokens": 37824,
+       "completion_tokens": 86,
+       "total_tokens": 37910,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 140,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 66,
+      "t_arrive": 1309503.558066,
+      "req_bytes": 155569,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1309521.010012,
+      "t_end": 1324879.8509779999,
+      "usage": {
+       "prompt_tokens": 38479,
+       "completion_tokens": 337,
+       "total_tokens": 38816,
+       "prompt_tokens_details": {
+        "cached_tokens": 37910
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 142,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 67,
+      "t_arrive": 1324928.0028640002,
+      "req_bytes": 157735,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1324951.4321619999,
+      "t_end": 1333516.5266520001,
+      "usage": {
+       "prompt_tokens": 38954,
+       "completion_tokens": 128,
+       "total_tokens": 39082,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 144,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 68,
+      "t_arrive": 1352038.758595,
+      "req_bytes": 158464,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1352063.10613,
+      "t_end": 1364827.799257,
+      "usage": {
+       "prompt_tokens": 39132,
+       "completion_tokens": 312,
+       "total_tokens": 39444,
+       "prompt_tokens_details": {
+        "cached_tokens": 39081
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "hy4-flash-q3k",
+      "stream": true,
+      "n_messages": 146,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 69,
+      "t_arrive": 1364885.918121,
+      "req_bytes": 160279,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1364915.949043,
+      "t_end": 1387595.398684,
+      "usage": {
+       "prompt_tokens": 39528,
+       "completion_tokens": 453,
+       "total_tokens": 39981,
+       "prompt_tokens_details": {
+        "cached_tokens": 32768
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     }
+    ],
+    "invalid": false
+   }
+  ]
+ },
+ "summary": {
+  "construct": {
+   "success_rate": 0.0,
+   "checks_passed": {
+    "n": 1,
+    "median": 4,
+    "p10": 4,
+    "p90": 4,
+    "min": 4,
+    "max": 4,
+    "mean": 4
+   },
+   "over_budget": 0,
+   "unintended_changes": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "wall_s": {
+    "n": 1,
+    "median": 1387.5862831310078,
+    "p10": 1387.5862831310078,
+    "p90": 1387.5862831310078,
+    "min": 1387.5862831310078,
+    "max": 1387.5862831310078,
+    "mean": 1387.5862831310078
+   },
+   "requests": {
+    "n": 1,
+    "median": 69,
+    "p10": 69,
+    "p90": 69,
+    "min": 69,
+    "max": 69,
+    "mean": 69
+   },
+   "prompt_tokens": {
+    "n": 1,
+    "median": 3547440,
+    "p10": 3547440,
+    "p90": 3547440,
+    "min": 3547440,
+    "max": 3547440,
+    "mean": 3547440
+   },
+   "completion_tokens": {
+    "n": 1,
+    "median": 23039,
+    "p10": 23039,
+    "p90": 23039,
+    "min": 23039,
+    "max": 23039,
+    "mean": 23039
+   },
+   "first_request_tokens": {
+    "n": 1,
+    "median": 3871,
+    "p10": 3871,
+    "p90": 3871,
+    "min": 3871,
+    "max": 3871,
+    "mean": 3871
+   },
+   "cached_tokens": {
+    "n": 1,
+    "median": 3061350,
+    "p10": 3061350,
+    "p90": 3061350,
+    "min": 3061350,
+    "max": 3061350,
+    "mean": 3061350
+   },
+   "cache_write_tokens": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "cache_hit_rate": {
+    "n": 1,
+    "median": 0.8629744266287802,
+    "p10": 0.8629744266287802,
+    "p90": 0.8629744266287802,
+    "min": 0.8629744266287802,
+    "max": 0.8629744266287802,
+    "mean": 0.8629744266287802
+   },
+   "cost_usd": null,
+   "tool_gap_ms": {
+    "n": 68,
+    "median": 52.29806749994168,
+    "p10": 9.778451999998651,
+    "p90": 6086.512706000009,
+    "min": 4.419550999940839,
+    "max": 18522.231942999875,
+    "mean": 1484.0827108088179
+   },
+   "peak_mb": {
+    "n": 1,
+    "median": 8319.3046875,
+    "p10": 8319.3046875,
+    "p90": 8319.3046875,
+    "min": 8319.3046875,
+    "max": 8319.3046875,
+    "mean": 8319.3046875
+   },
+   "search_tool_calls": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "search_shell_calls": {
+    "n": 1,
+    "median": 15,
+    "p10": 15,
+    "p90": 15,
+    "min": 15,
+    "max": 15,
+    "mean": 15
+   },
+   "search_adoption": {
+    "n": 1,
+    "median": 0.0,
+    "p10": 0.0,
+    "p90": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0
+   },
+   "tool_failure_rate": {
+    "n": 1,
+    "median": 0.039473684210526314,
+    "p10": 0.039473684210526314,
+    "p90": 0.039473684210526314,
+    "min": 0.039473684210526314,
+    "max": 0.039473684210526314,
+    "mean": 0.039473684210526314
+   },
+   "edit_calls": {
+    "n": 1,
+    "median": 23,
+    "p10": 23,
+    "p90": 23,
+    "min": 23,
+    "max": 23,
+    "mean": 23
+   },
+   "edit_rejected": {
+    "n": 1,
+    "median": 1,
+    "p10": 1,
+    "p90": 1,
+    "min": 1,
+    "max": 1,
+    "mean": 1
+   },
+   "edit_unrecovered": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   }
+  }
+ },
+ "by_task": {
+  "rust-replay-hashline-salt": {
+   "construct": {
+    "success_rate": 0.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 4,
+     "p10": 4,
+     "p90": 4,
+     "min": 4,
+     "max": 4,
+     "mean": 4
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 1387.5862831310078,
+     "p10": 1387.5862831310078,
+     "p90": 1387.5862831310078,
+     "min": 1387.5862831310078,
+     "max": 1387.5862831310078,
+     "mean": 1387.5862831310078
+    },
+    "requests": {
+     "n": 1,
+     "median": 69,
+     "p10": 69,
+     "p90": 69,
+     "min": 69,
+     "max": 69,
+     "mean": 69
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 3547440,
+     "p10": 3547440,
+     "p90": 3547440,
+     "min": 3547440,
+     "max": 3547440,
+     "mean": 3547440
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 23039,
+     "p10": 23039,
+     "p90": 23039,
+     "min": 23039,
+     "max": 23039,
+     "mean": 23039
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 3871,
+     "p10": 3871,
+     "p90": 3871,
+     "min": 3871,
+     "max": 3871,
+     "mean": 3871
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 3061350,
+     "p10": 3061350,
+     "p90": 3061350,
+     "min": 3061350,
+     "max": 3061350,
+     "mean": 3061350
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_hit_rate": {
+     "n": 1,
+     "median": 0.8629744266287802,
+     "p10": 0.8629744266287802,
+     "p90": 0.8629744266287802,
+     "min": 0.8629744266287802,
+     "max": 0.8629744266287802,
+     "mean": 0.8629744266287802
+    },
+    "cost_usd": null,
+    "tool_gap_ms": {
+     "n": 68,
+     "median": 52.29806749994168,
+     "p10": 9.778451999998651,
+     "p90": 6086.512706000009,
+     "min": 4.419550999940839,
+     "max": 18522.231942999875,
+     "mean": 1484.0827108088179
+    },
+    "peak_mb": {
+     "n": 1,
+     "median": 8319.3046875,
+     "p10": 8319.3046875,
+     "p90": 8319.3046875,
+     "min": 8319.3046875,
+     "max": 8319.3046875,
+     "mean": 8319.3046875
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 15,
+     "p10": 15,
+     "p90": 15,
+     "min": 15,
+     "max": 15,
+     "mean": 15
+    },
+    "search_adoption": {
+     "n": 1,
+     "median": 0.0,
+     "p10": 0.0,
+     "p90": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0
+    },
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.039473684210526314,
+     "p10": 0.039473684210526314,
+     "p90": 0.039473684210526314,
+     "min": 0.039473684210526314,
+     "max": 0.039473684210526314,
+     "mean": 0.039473684210526314
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 23,
+     "p10": 23,
+     "p90": 23,
+     "min": 23,
+     "max": 23,
+     "mean": 23
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 1,
+     "p10": 1,
+     "p90": 1,
+     "min": 1,
+     "max": 1,
+     "mean": 1
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   }
+  }
+ },
+ "stalls": {},
+ "invalid_reruns": {},
+ "jev": false,
+ "arms": {},
+ "learn": false,
+ "window": null
+}

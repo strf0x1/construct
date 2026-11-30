@@ -47,15 +47,30 @@ limits, and the journal.
    the program at its next instruction. Core links no QuickJS; `lean` and
    bare builds have no code mode.
 2. **One `ctx.tools` contract for every role.** A call (`ctx.tools.call(name,
-   args)` or `ctx.tools.<name>(args)`) returns a promise: it resolves to the
-   tool's text, or rejects with a `ToolCallError` (`name`, `code`, `tool`,
+   args)` or `ctx.tools.<name>(args)`) returns a promise: it resolves to what
+   the tool gives a program (decision 9: its value where it declares one,
+   else its text), or rejects with a `ToolCallError` (`name`, `code`, `tool`,
    message `"<tool>: ..."`), so `Promise.allSettled` sees a failure. A
-   command that ran and exited non-zero resolves with its output, ending
-   `[exit N]`. This changes tool scripts from #417 too: a call is now
-   awaited, as `run` is already async.
-3. **Calls run one at a time.** The promise is made after the call has run.
-   Concurrency would need host futures in the runtime (rquickjs `futures`),
-   which ADR 0079 left out; revisit when a fan-out task shows the cost.
+   command that ran and exited non-zero resolves too, as `{ output, exit }`.
+   This changes tool scripts from #417 too: a call is now awaited, as `run`
+   is already async.
+3. **Calls run at the same time, as the agent's own do (#267, part 3).**
+   A call returns a pending promise at once (`tool/inflight.rs`); the
+   program's promise is driven by a loop on its own thread that runs
+   QuickJS's job queue and, only when the program has nothing left to do,
+   waits off its clock for the next answer and settles that call. No host
+   futures in the runtime (rquickjs `futures`, which ADR 0079 left out):
+   the async side (`tool/host.rs::serve`) runs the children, read-only
+   tools together and a tool that changes things alone, behind a fair lock
+   taken in the order the program asked, so a write waits for every call
+   asked before it and later calls wait for it; at most `PARALLEL_MAX` (8)
+   at once. Child ids are `<call>.<n>` in the order asked, whatever order
+   they end in. The answer is returned only after every call the program
+   made has ended, awaited or not; a resolver left pending is dropped
+   before the runtime is. This replaced "one at a time", where the promise
+   was made after the call had run: one failure no longer has to cost the
+   others their turn, and a program that starts independent calls together
+   pays for the slowest instead of the sum. Tool scripts share it.
 4. **Off by default.** `[tools.codemode] mode = "off" | "on"`
    (`CONSTRUCT_TOOLS_CODEMODE` for one run). `on` adds `codemode` to the core
    group beside the other tools (the prototype's `optional`), so the first
@@ -70,10 +85,17 @@ limits, and the journal.
 6. **Limits are host constants.** 64 MiB, 10 s of the program's own running
    (time inside tools is not counted, `sandbox::Clock`), 64 tool calls per
    program (tool scripts keep 32).
-7. **Children stay out of the UI and ACP.** They are journaled, never
-   streamed (`Call::child`); clients see only the `codemode` call. Showing
-   them nested is a `sprawlcommons-acp` change first.
-
+7. **Children are listed under their parent in the TUI, not over ACP
+   (#267, part 4).** A child is announced as it starts with
+   `Event::ChildToolStart` (live only, `durable() == false`, streamed with
+   `Call::stream` once it has its turn) and settles on its journaled
+   `Event::ChildTool`. The TUI lists children as lines under the parent's
+   row (`transcript/child.rs`), never as blocks of their own, with the
+   argument their tool's `Display` names; collapsed, the latest six under a
+   count; a resumed session rebuilds them from the `child_tool` rows alone.
+   `codemode`'s own `Display` names `code`. ACP's mapper ignores both
+   events, so clients still see only the `codemode` call: showing them
+   nested there is a `sprawlcommons-acp` change first.
 8. **`only`: code mode in front of the tools (#267, part 2).** With
    `mode = "only"` the model is shown `codemode` in place of every tool a
    program may call (`host::reachable`: not scripts, not `enable_tools`,
@@ -87,7 +109,8 @@ limits, and the journal.
    the curator still get their tools whole. Code mode writes the fronted
    tools as `interface Tools { name(args: {...}): Promise<string>; }`
    (`tool/signature.rs`), each with its whole description and each field's,
-   so hiding the tools loses nothing the model would have read. Only the
+   so hiding the tools loses nothing the model would have read; a tool that
+   declares a return type (decision 9) returns `Promise<T>`. Only the
    groups switched on are written; `enable_tools` stays a direct tool, and
    a group it switches on joins the signatures (and, like any change to the
    tool list, misses the provider's cache once, #187). Since a request now
@@ -109,8 +132,7 @@ limits, and the journal.
   apart. A build without `script` (`lean`, bare peers) ignores `mode = "on"`,
   so check `tools` before trusting an arm run on one.
 - Revisit the default after a fan-out task family and a frontier-model run
-  (#267's open questions); revisit serial calls if programs with many
-  independent slow calls show up there.
+  (#267's open questions).
 
 ## Evidence
 
@@ -125,5 +147,22 @@ limits, and the journal.
   succeeds) and e2e `only_mode_shows_codemode_alone_and_refuses_a_direct_call`
   (the requests the model got, the refused call's `fronted` code, the
   child row, and the signatures kept across a resume).
+- Parallel calls (decision 3): contract tests in
+  `crates/construct-script/tests/parallel_calls.rs` (read-only calls
+  overlap, a write runs alone in the order asked, the `PARALLEL_MAX` cap,
+  the answer waits for an unawaited call, time waiting on calls is off the
+  program's limit) and e2e `calls_started_together_all_run_and_settle_on_their_own`.
+- Children in the TUI (decision 7): recipe `codemode-children`
+  (`docs/feature-map/codemode-children.md`), unit tests in
+  `crates/construct-tui/src/transcript/child.rs` (replay, and a child left
+  running at a turn's end), and the e2e above asserting one live
+  `child_tool_start` per child and none journaled.
+- Typed returns (decision 9): unit tests in `tool/signature.rs`, contract
+  test `core_tools_give_a_program_values_where_they_declare_them`, and e2e
+  `one_program_runs_the_sessions_tools_and_only_its_answer_reaches_the_model`
+  (a command's `{ output, exit }`, `grep`'s matches, the types in `on`'s
+  description), `only_mode_shows_codemode_alone_and_refuses_a_direct_call`
+  (`Promise<string>` for `read`, an object for `grep`) and
+  `an_mcp_tools_structured_content_reaches_a_program_as_its_value`.
 - No tier-2 run of this implementation yet: the arms are
   `--arm on:'codemode={mode="on"}' --arm only:'codemode={mode="only"}'`.
