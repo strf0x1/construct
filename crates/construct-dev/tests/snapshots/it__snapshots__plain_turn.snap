@@ -3,7 +3,7 @@ source: crates/construct-dev/tests/snapshots.rs
 expression: snap
 ---
 {
-  "bytes": 5014,
+  "bytes": 5359,
   "n_tools": 7,
   "request": {
     "model": "openrouter/free",
@@ -103,12 +103,33 @@ expression: snap
         "type": "function",
         "function": {
           "name": "edit",
-          "description": "Replace exact text in a file. old_string must match once (copy it from read output without the line-number prefix) unless replace_all is set. Tolerates quote/dash and trailing-whitespace differences.",
+          "description": "Replace exact text in a file. Provide edits: [{ old_text, new_text, replace_all? }] for one call with several disjoint replacements, or the legacy old_string/new_string/replace_all pair. Each edit must match once against the original file (copy from read output without the line-number prefix) unless replace_all is set. Tolerates quote/dash and trailing-whitespace differences.",
           "parameters": {
             "type": "object",
             "properties": {
               "path": {
                 "type": "string"
+              },
+              "edits": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "old_text": {
+                      "type": "string"
+                    },
+                    "new_text": {
+                      "type": "string"
+                    },
+                    "replace_all": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "old_text",
+                    "new_text"
+                  ]
+                }
               },
               "old_string": {
                 "type": "string"
@@ -121,9 +142,7 @@ expression: snap
               }
             },
             "required": [
-              "path",
-              "old_string",
-              "new_string"
+              "path"
             ]
           }
         }

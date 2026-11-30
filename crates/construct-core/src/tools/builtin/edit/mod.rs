@@ -1,4 +1,4 @@
-//! edit: exact-text replacement through `replace::replace_once`. The
+//! edit: exact-text replacement through `replace::replace_batch`. The
 //! replacement itself is a plain function, also used to patch skills, and is
 //! the one editor (the hashline family lost the bench and was removed, ADR 0059).
 
@@ -29,15 +29,26 @@ impl Tool for Edit {
     fn definition(&self) -> Value {
         def(
             Self::NAME,
-            "Replace exact text in a file. old_string must match once (copy it from read output without the line-number prefix) unless replace_all is set. Tolerates quote/dash and trailing-whitespace differences.",
+            "Replace exact text in a file. Provide edits: [{ old_text, new_text, replace_all? }] for one call with several disjoint replacements, or the legacy old_string/new_string/replace_all pair. Each edit must match once against the original file (copy from read output without the line-number prefix) unless replace_all is set. Tolerates quote/dash and trailing-whitespace differences.",
             obj(
                 json!({
                     "path": { "type": "string" },
+                    "edits": {
+                        "type": "array",
+                        "items": obj(
+                            json!({
+                                "old_text": { "type": "string" },
+                                "new_text": { "type": "string" },
+                                "replace_all": { "type": "boolean" }
+                            }),
+                            &["old_text", "new_text"],
+                        )
+                    },
                     "old_string": { "type": "string" },
                     "new_string": { "type": "string" },
                     "replace_all": { "type": "boolean" }
                 }),
-                &["path", "old_string", "new_string"],
+                &["path"],
             ),
         )
     }
@@ -50,18 +61,44 @@ impl Tool for Edit {
     }
 }
 
-fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<String, ToolError> {
-    let path = ctx.resolve_path(arg(a, "path").ok_or("path is required")?);
+fn parse_edits<'a>(a: &'a Value) -> Result<Vec<replace::EditSpec<'a>>, ToolError> {
+    if let Some(arr) = a.get("edits").and_then(Value::as_array) {
+        if arr.is_empty() {
+            return Err(ToolError::new("no_change", "edits is empty; use write to create or overwrite a file"));
+        }
+        return arr
+            .iter()
+            .enumerate()
+            .map(|(i, e)| {
+                let old = e
+                    .get("old_text")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| ToolError::new("no_change", format!("edit {}: old_text is required", i + 1)))?;
+                let new = e
+                    .get("new_text")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| ToolError::new("no_change", format!("edit {}: new_text is required", i + 1)))?;
+                let all = e.get("replace_all").and_then(Value::as_bool).unwrap_or(false);
+                Ok(replace::EditSpec { old, new, all })
+            })
+            .collect();
+    }
     let old = arg(a, "old_string").ok_or("old_string is required")?;
     let new = arg(a, "new_string").ok_or("new_string is required")?;
     let all = a.get("replace_all").and_then(Value::as_bool).unwrap_or(false);
+    Ok(vec![replace::EditSpec { old, new, all }])
+}
+
+fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<String, ToolError> {
+    let path = ctx.resolve_path(arg(a, "path").ok_or("path is required")?);
+    let edits = parse_edits(a)?;
     let bytes = open::read_file(policy, &path)?;
     let shown = path.display().to_string();
     if is_utf16(&bytes) {
         return Err(encoding_error(&shown, true));
     }
     let text = String::from_utf8(bytes).map_err(|_| encoding_error(&shown, false))?;
-    let updated = replace::replace_once(&text, old, new, all)?;
+    let updated = replace::replace_batch(&text, &edits)?;
     open::write_file(policy, &path, updated.as_bytes())?;
     ctx.mark_read(&path);
     Ok(format!("edited {}\n{}", path.display(), diff_summary(&text, &updated)))
