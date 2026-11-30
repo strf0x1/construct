@@ -4,7 +4,8 @@
 //! signatures, and a direct call to one is refused; a program calls the session's tools
 //! through the same `ctx.tools` a tool script gets (as `tools.<name>(...)` or
 //! `tools.call(...)`), never itself or a script; a failed child throws a
-//! `ToolCallError` it can catch; `console.log` lines follow the answer; and
+//! `ToolCallError` it can catch; a tool that declares a return type gives
+//! its value, `read` its text; `console.log` lines follow the answer; and
 //! a broken or runaway program fails in prose that says what it printed.
 
 use construct_core::config::ToolsConfig;
@@ -112,6 +113,35 @@ async fn a_program_reads_files_through_the_bridge_and_prints_after_its_answer() 
     let v: serde_json::Value = serde_json::from_str(answer).unwrap_or_else(|e| panic!("{e}: {answer}"));
     assert_eq!(v, json!({ "a": true, "b": true, "self": false, "script": false, "read": true }));
     assert_eq!(printed, "read 2");
+}
+
+/// Core's tools that declare `returns` give a program values: what `write`
+/// and `edit` changed and `glob`'s paths; `read` still gives its text.
+/// (`bash`'s `{ output, exit }` needs the sandbox helper, so the e2e test
+/// `code_mode` proves it.)
+#[tokio::test(flavor = "multi_thread")]
+async fn core_tools_give_a_program_values_where_they_declare_them() {
+    let s = Scratch::new("codemode-typed");
+    let c = catalog("typed", "on");
+    let out = program(
+        &s,
+        &c,
+        r#"const w = await tools.write({ path: "n.txt", content: "one\ntwo\n" });
+           const e = await tools.edit({ path: "n.txt", old_string: "two", new_string: "three" });
+           const g = await tools.glob({ pattern: "*.txt" });
+           const r = await tools.read({ path: "n.txt" });
+           return { w, edited: [e.path, e.diff.includes("+three")], g, read: typeof r };"#,
+    )
+    .await
+    .unwrap_or_else(|e| panic!("{e:?}"));
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap_or_else(|e| panic!("{e}: {out}"));
+    let want = json!({
+        "w": { "path": "n.txt", "created": true, "lines": 2 },
+        "edited": ["n.txt", true],
+        "g": { "paths": ["n.txt"], "total": 1 },
+        "read": "string",
+    });
+    assert_eq!(v, want);
 }
 
 #[tokio::test(flavor = "multi_thread")]

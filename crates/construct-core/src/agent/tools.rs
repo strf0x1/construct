@@ -147,7 +147,9 @@ impl Agent {
                 let ms = t.elapsed().as_millis() as u64;
                 let (ok, mut out, kind, data, code) = match r {
                     Ok(o) => (true, o.text, o.kind, o.data, None),
-                    Err(e) => (false, format!("Error: {}", e.message), e.kind, e.data, Some(e.code.to_string())),
+                    Err(e) => {
+                        (false, format!("Error: {}", e.message), e.kind, e.data.map(|d| *d), Some(e.code.to_string()))
+                    }
                 };
                 deck::after_tool(boundary.as_ref(), before, &mut out).await;
                 // What scorers read back from the journal: codes and data,

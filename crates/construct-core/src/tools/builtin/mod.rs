@@ -56,3 +56,13 @@ fn blocking(ctx: &Ctx, f: impl FnOnce() -> Result<String, ToolError>) -> Result<
     let r = tokio::task::block_in_place(f)?;
     Ok(Output::plain(ctx.cap_output("out", &r)))
 }
+
+/// `blocking` for a walk that also gives the value a program gets
+/// (`Tool::returns`).
+fn blocking_value(
+    ctx: &Ctx,
+    f: impl FnOnce() -> Result<(String, serde_json::Value), ToolError>,
+) -> Result<Output, ToolError> {
+    let (text, value) = tokio::task::block_in_place(f)?;
+    Ok(Output::plain(ctx.cap_output("out", &text)).with_value(value))
+}

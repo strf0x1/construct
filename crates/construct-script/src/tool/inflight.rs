@@ -18,9 +18,16 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use tokio::sync::mpsc;
 
-/// What a tool call came back with: its text, or its error's code and
-/// message.
-pub(crate) type Answer = Result<String, (String, String)>;
+/// What a tool call came back with: what the program gets, or its error's
+/// code and message.
+pub(crate) type Answer = Result<Got, (String, String)>;
+
+/// What a program gets from a call that did not fail: the tool's text, or
+/// the value it declares (`Tool::returns`, ADR 0080).
+pub(crate) enum Got {
+    Text(String),
+    Value(serde_json::Value),
+}
 /// The code a shell call fails with when its command exits non-zero: not an
 /// error to the program, which gets the output with its `[exit N]` line.
 const EXIT: &str = "exit";
@@ -61,7 +68,8 @@ impl<'js> Inflight<'js> {
     pub(crate) fn settle(&self, ctx: &Ctx<'js>, id: u64, answer: Answer) -> rquickjs::Result<()> {
         let Some(r) = self.pending.borrow_mut().remove(&id) else { return Ok(()) };
         match answer {
-            Ok(text) => r.resolve.call((text,)),
+            Ok(Got::Text(text)) => r.resolve.call((text,)),
+            Ok(Got::Value(v)) => r.resolve.call((ctx.json_parse(v.to_string())?,)),
             Err((code, text)) if code == EXIT => r.resolve.call((text,)),
             Err((code, text)) => r.reject.call((tool_error(ctx, &r.tool, &code, &text)?,)),
         }

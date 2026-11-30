@@ -7,7 +7,7 @@
 //! `model_definitions` and `call_from_model`, what the agent uses, differ.
 
 use super::Catalog;
-use crate::tools::{Call, Ctx, Group, Output, Tool, ToolError};
+use crate::tools::{Call, Ctx, Group, Output, Tool, ToolError, program_definition};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -23,7 +23,8 @@ impl Catalog {
         let tools = self.tools();
         let shown: Vec<&Arc<dyn Tool>> =
             enabled.iter().flat_map(|g| tools.iter().filter(move |t| t.group() == **g)).collect();
-        let fronted: Vec<Value> = shown.iter().filter(|t| front.fronts(&****t)).map(|t| t.definition()).collect();
+        let fronted: Vec<Value> =
+            shown.iter().filter(|t| front.fronts(&****t)).map(|t| program_definition(&***t)).collect();
         let mut out = Vec::new();
         for t in shown {
             if Arc::ptr_eq(t, &front) {

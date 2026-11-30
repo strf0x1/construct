@@ -15,11 +15,11 @@
 //! call it asked for has ended, awaited or not.
 
 use super::bridge::{Ask, Host};
-use super::inflight::Answer;
+use super::inflight::{Answer, Got};
 use crate::sandbox::Clock;
 use construct_core::event::Event;
 use construct_core::event::payload::{ChildTool, ChildToolStart};
-use construct_core::tools::{Call, Catalog, Ctx, ENABLE_TOOLS, Group, Tool};
+use construct_core::tools::{Call, Catalog, Ctx, ENABLE_TOOLS, Group, Tool, program_definition};
 use futures::stream::{FuturesUnordered, StreamExt};
 use serde_json::Value;
 use std::cell::RefCell;
@@ -41,15 +41,16 @@ pub(crate) fn reachable(tool: &dyn Tool, caller: &str) -> bool {
     name != ENABLE_TOOLS && name != caller && tool.group() != Group::Scripts
 }
 
-/// What `ctx.tools` offers a call of `caller`. A child call carries no
-/// catalog, so nothing it runs could run tools in turn.
+/// What `ctx.tools` offers a call of `caller`, each tool with its
+/// `returns`. A child call carries no catalog, so nothing it runs could run
+/// tools in turn.
 fn callable(catalog: Option<&Catalog>, caller: &str) -> Vec<(String, Value)> {
     let Some(c) = catalog else { return Vec::new() };
     c.names()
         .into_iter()
         .filter_map(|n| c.get(&n))
         .filter(|t| reachable(t.as_ref(), caller))
-        .map(|t| (t.name().to_string(), t.definition()))
+        .map(|t| (t.name().to_string(), program_definition(t.as_ref())))
         .collect()
 }
 
@@ -123,17 +124,20 @@ async fn child(catalog: Option<&Catalog>, ctx: &Ctx, call: &Call, order: &RwLock
     (ask.id, answer)
 }
 
-/// Run one `ctx.tools.call` under the model's call, and journal it. A
-/// failure is its code and message.
+/// Run one `ctx.tools.call` under the model's call, and journal it. A tool
+/// that declares `returns` gives its value, also for a failure that carries
+/// one (a command that exited non-zero); any other failure is its code and
+/// message. The journal row is the text either way.
 async fn run(catalog: &Catalog, ctx: &Ctx, call: &Call, ask: &Ask) -> Answer {
     let id = format!("{}.{}", call.id, ask.id);
     let (parent, name, args) = (call.id.clone(), ask.name.clone(), ask.args.clone());
     call.stream(Event::ChildToolStart(ChildToolStart { parent, id: id.clone(), name, args }));
     let t = Instant::now();
+    let typed = catalog.get(&ask.name).is_some_and(|t| t.returns().is_some());
     let r = catalog.call_with(ctx, &call.child(&id), &ask.name, &ask.args).await;
-    let (ok, text, code) = match &r {
-        Ok(o) => (true, o.text.clone(), None),
-        Err(e) => (false, e.message.clone(), Some(e.code.to_string())),
+    let (ok, text, code, value) = match r {
+        Ok(o) => (true, o.text, None, o.value),
+        Err(e) => (false, e.message, Some(e.code.to_string()), e.value.map(|v| *v)),
     };
     call.emit(Event::ChildTool(ChildTool {
         parent: call.id.clone(),
@@ -145,8 +149,9 @@ async fn run(catalog: &Catalog, ctx: &Ctx, call: &Call, ask: &Ask) -> Answer {
         ms: t.elapsed().as_millis() as u64,
         code: code.clone(),
     }));
-    match code {
-        None => Ok(text),
-        Some(code) => Err((code, text)),
+    match (value.filter(|_| typed), code) {
+        (Some(v), _) => Ok(Got::Value(v)),
+        (None, None) => Ok(Got::Text(text)),
+        (None, Some(code)) => Err((code, text)),
     }
 }

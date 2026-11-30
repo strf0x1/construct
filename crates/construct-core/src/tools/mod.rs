@@ -66,8 +66,15 @@ pub trait Tool: Send + Sync {
     fn fronts(&self, _other: &dyn Tool) -> bool {
         false
     }
+    /// The JSON schema of the value a program (code mode, a tool script)
+    /// gets from this tool in place of its text (ADR 0080): `Output::value`,
+    /// or `ToolError::value` for a failure a program still gets as a value.
+    /// `None` (the default) and a program gets the text.
+    fn returns(&self) -> Option<Value> {
+        None
+    }
     /// The definition the model gets when this tool fronts others:
-    /// `fronted` are their definitions, for the groups switched on.
+    /// `fronted` are their `program_definition`s, for the groups switched on.
     fn front_definition(&self, _fronted: &[Value]) -> Value {
         self.definition()
     }
@@ -117,11 +124,14 @@ pub struct Output {
     pub kind: OutputKind,
     /// Machine-readable result for logs and scorers.
     pub data: Option<Value>,
+    /// What a program gets in place of `text`, shaped as `Tool::returns`
+    /// says; never journaled or shown to the model.
+    pub value: Option<Value>,
 }
 
 impl Output {
     pub fn plain(text: impl Into<String>) -> Self {
-        Self { text: text.into(), kind: OutputKind::Plain, data: None }
+        Self { text: text.into(), kind: OutputKind::Plain, data: None, value: None }
     }
     pub fn with_kind(mut self, kind: OutputKind) -> Self {
         self.kind = kind;
@@ -129,6 +139,10 @@ impl Output {
     }
     pub fn with_data(mut self, data: Value) -> Self {
         self.data = Some(data);
+        self
+    }
+    pub fn with_value(mut self, value: Value) -> Self {
+        self.value = Some(value);
         self
     }
     /// False when the result says the call changed nothing (a listing).
@@ -144,16 +158,24 @@ pub struct ToolError {
     /// Stable code for scorers ("not_found", "ambiguous", "sandbox", …).
     pub code: &'static str,
     pub kind: OutputKind,
-    /// Machine-readable detail for logs and scorers, as on `Output`.
-    pub data: Option<Value>,
+    /// Machine-readable detail for logs and scorers, as on `Output`. Boxed,
+    /// like `value`, so the error stays small.
+    pub data: Option<Box<Value>>,
+    /// A failure a program gets as a value rather than an error (a command
+    /// that ran and exited non-zero), shaped as `Tool::returns` says.
+    pub value: Option<Box<Value>>,
 }
 
 impl ToolError {
     pub fn new(code: &'static str, message: impl Into<String>) -> Self {
-        Self { message: message.into(), code, kind: OutputKind::Plain, data: None }
+        Self { message: message.into(), code, kind: OutputKind::Plain, data: None, value: None }
     }
     pub fn with_data(mut self, data: Value) -> Self {
-        self.data = Some(data);
+        self.data = Some(Box::new(data));
+        self
+    }
+    pub fn with_value(mut self, value: Value) -> Self {
+        self.value = Some(Box::new(value));
         self
     }
     pub fn sandbox(message: String) -> Self {
@@ -177,6 +199,17 @@ impl std::fmt::Display for ToolError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.message)
     }
+}
+
+/// A tool's definition as a program sees it (`ctx.tools.describe`, a
+/// front's signatures): its definition, with `Tool::returns` under
+/// `returns` when it has one. Never sent to a provider.
+pub fn program_definition(t: &dyn Tool) -> Value {
+    let mut d = t.definition();
+    if let (Some(r), Some(o)) = (t.returns(), d.as_object_mut()) {
+        o.insert("returns".into(), r);
+    }
+    d
 }
 
 /// The OpenAI function definition around a tool's parameters.
