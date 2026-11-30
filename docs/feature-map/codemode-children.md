@@ -3,8 +3,8 @@ id: codemode-children
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/transcript, crates/construct-tui/src/app/events.rs, crates/construct-script/src/tool/host.rs, crates/construct-script/src/tool/code.rs, crates/construct-core/src/event.rs, crates/construct-core/src/event/projection.rs]
-verified_at: c69fdd6
-verified_deps: f65ef56327d04d3a
+verified_at: 97fb925
+verified_deps: b13d1d70d4431e1d
 ---
 # A program's calls under its row
 
