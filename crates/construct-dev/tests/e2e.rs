@@ -45,6 +45,57 @@ fn headless_turn_reads_edits_and_runs_tools_in_parallel() {
 }
 
 #[test]
+fn edit_batch_applies_disjoint_replacements_in_one_call() {
+    let env = Env::new(
+        "edit-batch",
+        json!({ "steps": [
+            { "call": "edit", "args": { "path": "notes.txt", "edits": [
+                { "old_text": "colour = red", "new_text": "colour = blue" },
+                { "old_text": "size = small", "new_text": "size = large" }
+            ] } },
+            { "text": "Both edits landed." }
+        ] }),
+    );
+    std::fs::write(env.work.join("notes.txt"), "colour = red\nsize = small\n").unwrap();
+    let out = env.run(&["run", "--no-learn", "change both"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(std::fs::read_to_string(env.work.join("notes.txt")).unwrap(), "colour = blue\nsize = large\n");
+}
+
+#[test]
+fn edit_batch_failure_leaves_the_file_untouched() {
+    let env = Env::new(
+        "edit-batch-fail",
+        json!({ "steps": [
+            { "call": "edit", "args": { "path": "notes.txt", "edits": [
+                { "old_text": "colour = red", "new_text": "colour = blue" },
+                { "old_text": "missing", "new_text": "x" }
+            ] } },
+            { "text": "Could not edit." }
+        ] }),
+    );
+    std::fs::write(env.work.join("notes.txt"), "colour = red\n").unwrap();
+    let out = env.run(&["run", "--no-learn", "change both"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(std::fs::read_to_string(env.work.join("notes.txt")).unwrap(), "colour = red\n");
+}
+
+#[test]
+fn edit_preserves_a_utf8_bom() {
+    let env = Env::new(
+        "edit-bom",
+        json!({ "steps": [
+            { "call": "edit", "args": { "path": "notes.txt", "old_string": "line one", "new_string": "first" } },
+            { "text": "Done." }
+        ] }),
+    );
+    std::fs::write(env.work.join("notes.txt"), "\u{feff}line one\nline two\n").unwrap();
+    let out = env.run(&["run", "--no-learn", "edit it"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(std::fs::read_to_string(env.work.join("notes.txt")).unwrap(), "\u{feff}first\nline two\n");
+}
+
+#[test]
 fn first_request_is_lean_and_router_adds_groups_on_demand() {
     let env = Env::new("router", json!({ "steps": [ { "text": "ok" }, { "text": "ok" }, { "text": "ok" } ] }));
     env.config("[router]\nmode = \"local\"\n");

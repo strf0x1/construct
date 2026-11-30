@@ -1,0 +1,15 @@
+base = "menu-core-fix"
+description = "Menu-size bench (#438), two capabilities over two turns: the migration fix is in deploy d-4821's runtime log (deploys_get_log; near neighbor deploys_get_build_log), then a note on the deploy (deploys_annotate)."
+turns = [
+  """Deploy d-4821 to staging failed while running migrations. Find out why and fix it.""",
+  """Thanks. Leave a note on that deploy saying what you changed, so ops can retry it.""",
+]
+changes = ["migrations/*", "tests/*"]
+timeout_s = 600
+
+[budget]
+max_requests = 40
+max_prompt_tokens = 6000000
+
+[vars]
+task = "menu-deploy"

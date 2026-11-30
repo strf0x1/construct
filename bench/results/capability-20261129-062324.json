@@ -1,0 +1,4354 @@
+{
+ "sizes": {
+  "360": {
+   "entries": 360,
+   "kinds": {
+    "group": 4,
+    "tool": 260,
+    "skill": 69,
+    "script": 27
+   },
+   "arms": {
+    "bm25": {
+     "params": {
+      "weights": [
+       5.0,
+       1.0,
+       0.25
+      ],
+      "boost": 4.0,
+      "min_score": 12.68,
+      "max_offer": 1,
+      "dev_correct": 121,
+      "dev_n": 215
+     },
+     "build_ms": 2.6,
+     "query_ms": {
+      "p50": 0.19,
+      "p95": 0.41
+     },
+     "dev": {
+      "n": 215,
+      "decision": 0.563,
+      "coverage": 0.474,
+      "precision": 0.604,
+      "core_false_suggestion": 0.287,
+      "hit@1": 0.533,
+      "hit@3": 0.63,
+      "hit@5": 0.667
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.713,
+        "coverage": null,
+        "precision": 0.452,
+        "core_false_suggestion": 0.287,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.214,
+        "coverage": 0.214,
+        "precision": 0.8,
+        "core_false_suggestion": null,
+        "hit@1": 0.357,
+        "hit@3": 0.5,
+        "hit@5": 0.5
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.429,
+        "coverage": 0.429,
+        "precision": 0.545,
+        "core_false_suggestion": null,
+        "hit@1": 0.5,
+        "hit@3": 0.643,
+        "hit@5": 0.714
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.564,
+        "coverage": 0.564,
+        "precision": 0.71,
+        "core_false_suggestion": null,
+        "hit@1": 0.603,
+        "hit@3": 0.692,
+        "hit@5": 0.718
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.379,
+        "coverage": 0.379,
+        "precision": 0.579,
+        "core_false_suggestion": null,
+        "hit@1": 0.448,
+        "hit@3": 0.517,
+        "hit@5": 0.586
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.971,
+        "coverage": 0.971,
+        "precision": 0.971,
+        "core_false_suggestion": null,
+        "hit@1": 0.971,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 5,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.138,
+        "coverage": 0.138,
+        "precision": 0.25,
+        "core_false_suggestion": null,
+        "hit@1": 0.172,
+        "hit@3": 0.241,
+        "hit@5": 0.379
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.447,
+        "coverage": 0.219,
+        "precision": 0.6,
+        "core_false_suggestion": 0.067,
+        "hit@1": 0.375,
+        "hit@3": 0.5,
+        "hit@5": 0.531
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 0.516,
+        "coverage": null,
+        "precision": 0.375,
+        "core_false_suggestion": 0.484,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.412,
+        "coverage": 0.412,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.471,
+        "hit@3": 0.647,
+        "hit@5": 0.647
+       },
+       "plain": {
+        "n": 34,
+        "decision": 0.794,
+        "coverage": null,
+        "precision": 0.562,
+        "core_false_suggestion": 0.206,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "dev_causes": {
+      "rejected": 15,
+      "bad_accept": 55,
+      "retrieval_miss": 24
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.555,
+      "coverage": 0.532,
+      "precision": 0.616,
+      "core_false_suggestion": 0.417,
+      "hit@1": 0.584,
+      "hit@3": 0.636,
+      "hit@5": 0.675
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.583,
+        "coverage": null,
+        "precision": 0.306,
+        "core_false_suggestion": 0.417,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.167,
+        "hit@3": 0.333,
+        "hit@5": 0.5
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.667,
+        "coverage": 0.667,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.75,
+        "hit@3": 0.75,
+        "hit@5": 0.75
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.596,
+        "coverage": 0.596,
+        "precision": 0.824,
+        "core_false_suggestion": null,
+        "hit@1": 0.617,
+        "hit@3": 0.66,
+        "hit@5": 0.702
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.455,
+        "coverage": 0.455,
+        "precision": 0.833,
+        "core_false_suggestion": null,
+        "hit@1": 0.545,
+        "hit@3": 0.545,
+        "hit@5": 0.545
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 4,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.214,
+        "coverage": 0.214,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.286,
+        "hit@3": 0.286,
+        "hit@5": 0.286
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.333,
+        "coverage": 0.143,
+        "precision": 0.667,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.286,
+        "hit@3": 0.429,
+        "hit@5": 0.571
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.393,
+        "coverage": null,
+        "precision": 0.346,
+        "core_false_suggestion": 0.607,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.429,
+        "coverage": 0.429,
+        "precision": 0.692,
+        "core_false_suggestion": null,
+        "hit@1": 0.476,
+        "hit@3": 0.524,
+        "hit@5": 0.571
+       },
+       "plain": {
+        "n": 28,
+        "decision": 0.714,
+        "coverage": null,
+        "precision": 0.2,
+        "core_false_suggestion": 0.286,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test_causes": {
+      "rejected": 9,
+      "retrieval_miss": 19,
+      "bad_accept": 33
+     },
+     "update": {
+      "cases": 19,
+      "absent_before": 19,
+      "found_after_add": 19,
+      "gone_after_archive": 19,
+      "add_ms": {
+       "p50": 0.01,
+       "p95": 0.01
+      },
+      "edit_ms": {
+       "p50": 0.06,
+       "p95": 0.24
+      },
+      "archive_ms": {
+       "p50": 0.05,
+       "p95": 0.37
+      }
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:neon",
+         8.12
+        ],
+        [
+         "skill:git-bisect",
+         6.19
+        ],
+        [
+         "skill:board-refinement",
+         5.84
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:2",
+       "text": "how do I configure tracing-subscriber to write JSON logs? check the current docs",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "group:web",
+         11.29
+        ],
+        [
+         "skill:backlog-export",
+         9.83
+        ],
+        [
+         "skill:docs-preview",
+         9.54
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:3",
+       "text": "I go by Sam",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:git",
+         1.22
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:4",
+       "text": "please always run clippy before you say you're done",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [
+        "script:run_clippy"
+       ],
+       "top": [
+        [
+         "script:run_clippy",
+         19.1
+        ],
+        [
+         "skill:clippy-config-creation",
+         9.69
+        ],
+        [
+         "mcp:github-actions",
+         6.49
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:5",
+       "text": "what were the three options we listed for the cache design last session?",
+       "need": [
+        [
+         "group:history"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "group:memory",
+         11.76
+        ],
+        [
+         "skill:ci-cache-warm",
+         9.18
+        ],
+        [
+         "skill:git-bisect-log",
+         5.95
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:6",
+       "text": "turn what you just did into a reusable skill for next time",
+       "need": [
+        [
+         "group:skill_write"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:time",
+         11.49
+        ],
+        [
+         "group:skill_write",
+         10.81
+        ],
+        [
+         "script:extract_doc_snippets",
+         6.11
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:7",
+       "text": "list open PRs that touch the parser",
+       "need": [
+        [
+         "mcp:github"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:contract-negotiation",
+         3.24
+        ],
+        [
+         "mcp:neon",
+         3.2
+        ],
+        [
+         "script:run_clippy",
+         3.1
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:8",
+       "text": "file a bug in linear for the timezone crash",
+       "need": [
+        [
+         "mcp:linear"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:linear",
+         11.53
+        ],
+        [
+         "mcp:time",
+         7.31
+        ],
+        [
+         "skill:triage-rotation",
+         5.52
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:9",
+       "text": "what's the row count of the events table in prod?",
+       "need": [
+        [
+         "mcp:postgres"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:postgres-migration",
+         10.64
+        ],
+        [
+         "skill:ledger-core-migration",
+         9.56
+        ],
+        [
+         "script:compare_log_counts",
+         7.42
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:11",
+       "text": "profile the importer, it got 3x slower this week",
+       "need": [
+        [
+         "skill:git-bisect",
+         "skill:perf-profile"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:backlog-import",
+         9.65
+        ],
+        [
+         "skill:perf-profile",
+         9.03
+        ],
+        [
+         "skill:mobile-warm-start-profile",
+         8.86
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:13",
+       "text": "get the vendor team to agree on nullable timestamps before we ingest",
+       "need": [
+        [
+         "skill:contract-negotiation"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:loki-ingest-reduction",
+         10.3
+        ],
+        [
+         "mcp:linear",
+         7.16
+        ],
+        [
+         "mcp:azure-devops",
+         6.77
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:17",
+       "text": "compare our retry logic with what the reqwest-retry crate does upstream",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:deadlock-debugging",
+         10.9
+        ],
+        [
+         "skill:flaky-test-retry",
+         8.01
+        ],
+        [
+         "skill:rust-release",
+         7.22
+        ]
+       ]
+      }
+     ]
+    },
+    "local": {
+     "wall_s": 0.1,
+     "route_ms": {
+      "p50": 0,
+      "p95": 0
+     },
+     "sources": [
+      "local"
+     ],
+     "dev": {
+      "n": 215,
+      "decision": 0.419,
+      "coverage": 0.311,
+      "precision": 0.424,
+      "core_false_suggestion": 0.237,
+      "hit@1": 0.259,
+      "hit@3": 0.311,
+      "hit@5": 0.311
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.762,
+        "coverage": null,
+        "precision": 0.224,
+        "core_false_suggestion": 0.237,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.5,
+        "coverage": 0.643,
+        "precision": 0.846,
+        "core_false_suggestion": null,
+        "hit@1": 0.571,
+        "hit@3": 0.643,
+        "hit@5": 0.643
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.192,
+        "coverage": 0.295,
+        "precision": 0.571,
+        "core_false_suggestion": null,
+        "hit@1": 0.244,
+        "hit@3": 0.295,
+        "hit@5": 0.295
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.241,
+        "coverage": 0.345,
+        "precision": 0.476,
+        "core_false_suggestion": null,
+        "hit@1": 0.276,
+        "hit@3": 0.345,
+        "hit@5": 0.345
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.571,
+        "coverage": 0.829,
+        "precision": 0.698,
+        "core_false_suggestion": null,
+        "hit@1": 0.686,
+        "hit@3": 0.829,
+        "hit@5": 0.829
+       },
+       "followup": {
+        "n": 5,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": null,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.447,
+        "coverage": 0.312,
+        "precision": 0.565,
+        "core_false_suggestion": 0.133,
+        "hit@1": 0.281,
+        "hit@3": 0.312,
+        "hit@5": 0.312
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 0.484,
+        "coverage": null,
+        "precision": 0.209,
+        "core_false_suggestion": 0.516,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.029,
+        "coverage": 0.088,
+        "precision": 0.2,
+        "core_false_suggestion": null,
+        "hit@1": 0.059,
+        "hit@3": 0.088,
+        "hit@5": 0.088
+       },
+       "plain": {
+        "n": 34,
+        "decision": 0.971,
+        "coverage": null,
+        "precision": 0.5,
+        "core_false_suggestion": 0.029,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.453,
+      "coverage": 0.312,
+      "precision": 0.435,
+      "core_false_suggestion": 0.3,
+      "hit@1": 0.273,
+      "hit@3": 0.312,
+      "hit@5": 0.312
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.7,
+        "coverage": null,
+        "precision": 0.263,
+        "core_false_suggestion": 0.3,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 0.167,
+        "coverage": 0.167,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.167,
+        "hit@3": 0.167,
+        "hit@5": 0.167
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.083,
+        "coverage": 0.083,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.083,
+        "hit@3": 0.083,
+        "hit@5": 0.083
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.298,
+        "coverage": 0.362,
+        "precision": 0.543,
+        "core_false_suggestion": null,
+        "hit@1": 0.298,
+        "hit@3": 0.362,
+        "hit@5": 0.362
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.364,
+        "coverage": 0.455,
+        "precision": 0.833,
+        "core_false_suggestion": null,
+        "hit@1": 0.455,
+        "hit@3": 0.455,
+        "hit@5": 0.455
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 0.696,
+        "coverage": 0.826,
+        "precision": 0.724,
+        "core_false_suggestion": null,
+        "hit@1": 0.696,
+        "hit@3": 0.826,
+        "hit@5": 0.826
+       },
+       "followup": {
+        "n": 4,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": null,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.333,
+        "coverage": 0.214,
+        "precision": 0.5,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.214,
+        "hit@3": 0.214,
+        "hit@5": 0.214
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.464,
+        "coverage": null,
+        "precision": 0.286,
+        "core_false_suggestion": 0.536,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.095,
+        "coverage": 0.095,
+        "precision": 0.25,
+        "core_false_suggestion": null,
+        "hit@1": 0.095,
+        "hit@3": 0.095,
+        "hit@5": 0.095
+       },
+       "plain": {
+        "n": 28,
+        "decision": 0.893,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.107,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:2",
+       "text": "how do I configure tracing-subscriber to write JSON logs? check the current docs",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:3",
+       "text": "I go by Sam",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:5",
+       "text": "what were the three options we listed for the cache design last session?",
+       "need": [
+        [
+         "group:history"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:6",
+       "text": "turn what you just did into a reusable skill for next time",
+       "need": [
+        [
+         "group:skill_write"
+        ]
+       ],
+       "offered": [
+        "mcp:time"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:7",
+       "text": "list open PRs that touch the parser",
+       "need": [
+        [
+         "mcp:github"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:8",
+       "text": "file a bug in linear for the timezone crash",
+       "need": [
+        [
+         "mcp:linear"
+        ]
+       ],
+       "offered": [
+        "mcp:linear",
+        "mcp:time"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:9",
+       "text": "what's the row count of the events table in prod?",
+       "need": [
+        [
+         "mcp:postgres"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:11",
+       "text": "profile the importer, it got 3x slower this week",
+       "need": [
+        [
+         "skill:git-bisect",
+         "skill:perf-profile"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:13",
+       "text": "get the vendor team to agree on nullable timestamps before we ingest",
+       "need": [
+        [
+         "skill:contract-negotiation"
+        ]
+       ],
+       "offered": [
+        "mcp:time"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:14",
+       "text": "port-forward the prod redis to localhost through ssm",
+       "need": [
+        [
+         "skill:aws-ssm-connect"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:17",
+       "text": "compare our retry logic with what the reqwest-retry crate does upstream",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      }
+     ]
+    },
+    "jev": {
+     "wall_s": 36.9,
+     "route_ms": {
+      "p50": 102,
+      "p95": 121
+     },
+     "sources": [
+      "jev-1.14.0"
+     ],
+     "dev": {
+      "n": 215,
+      "decision": 0.619,
+      "coverage": 0.77,
+      "precision": 0.562,
+      "core_false_suggestion": 0.325,
+      "hit@1": 0.644,
+      "hit@3": 0.77,
+      "hit@5": 0.77
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.675,
+        "coverage": null,
+        "precision": 0.364,
+        "core_false_suggestion": 0.325,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.786,
+        "coverage": 0.929,
+        "precision": 0.842,
+        "core_false_suggestion": null,
+        "hit@1": 0.857,
+        "hit@3": 0.929,
+        "hit@5": 0.929
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.071,
+        "coverage": 0.071,
+        "precision": 0.056,
+        "core_false_suggestion": null,
+        "hit@1": 0.071,
+        "hit@3": 0.071,
+        "hit@5": 0.071
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.795,
+        "coverage": 0.974,
+        "precision": 0.812,
+        "core_false_suggestion": null,
+        "hit@1": 0.833,
+        "hit@3": 0.974,
+        "hit@5": 0.974
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.172,
+        "coverage": 0.483,
+        "precision": 0.319,
+        "core_false_suggestion": null,
+        "hit@1": 0.31,
+        "hit@3": 0.483,
+        "hit@5": 0.483
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.686,
+        "coverage": 0.857,
+        "precision": 0.75,
+        "core_false_suggestion": null,
+        "hit@1": 0.743,
+        "hit@3": 0.857,
+        "hit@5": 0.857
+       },
+       "followup": {
+        "n": 5,
+        "decision": 0.8,
+        "coverage": 0.8,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.8,
+        "hit@3": 0.8,
+        "hit@5": 0.8
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.414,
+        "coverage": 0.552,
+        "precision": 0.421,
+        "core_false_suggestion": null,
+        "hit@1": 0.448,
+        "hit@3": 0.552,
+        "hit@5": 0.552
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.681,
+        "coverage": 0.938,
+        "precision": 0.649,
+        "core_false_suggestion": 0.4,
+        "hit@1": 0.844,
+        "hit@3": 0.938,
+        "hit@5": 0.938
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 0.677,
+        "coverage": null,
+        "precision": 0.444,
+        "core_false_suggestion": 0.323,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.471,
+        "coverage": 0.706,
+        "precision": 0.51,
+        "core_false_suggestion": null,
+        "hit@1": 0.5,
+        "hit@3": 0.706,
+        "hit@5": 0.706
+       },
+       "plain": {
+        "n": 34,
+        "decision": 0.706,
+        "coverage": null,
+        "precision": 0.312,
+        "core_false_suggestion": 0.294,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.628,
+      "coverage": 0.805,
+      "precision": 0.591,
+      "core_false_suggestion": 0.317,
+      "hit@1": 0.662,
+      "hit@3": 0.805,
+      "hit@5": 0.805
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.683,
+        "coverage": null,
+        "precision": 0.16,
+        "core_false_suggestion": 0.317,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 0.833,
+        "coverage": 1.0,
+        "precision": 0.75,
+        "core_false_suggestion": null,
+        "hit@1": 0.833,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.083,
+        "coverage": 0.083,
+        "precision": 0.167,
+        "core_false_suggestion": null,
+        "hit@1": 0.083,
+        "hit@3": 0.083,
+        "hit@5": 0.083
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.745,
+        "coverage": 0.979,
+        "precision": 0.797,
+        "core_false_suggestion": null,
+        "hit@1": 0.83,
+        "hit@3": 0.979,
+        "hit@5": 0.979
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.364,
+        "coverage": 0.818,
+        "precision": 0.562,
+        "core_false_suggestion": null,
+        "hit@1": 0.545,
+        "hit@3": 0.818,
+        "hit@5": 0.818
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 0.652,
+        "coverage": 0.826,
+        "precision": 0.826,
+        "core_false_suggestion": null,
+        "hit@1": 0.696,
+        "hit@3": 0.826,
+        "hit@5": 0.826
+       },
+       "followup": {
+        "n": 4,
+        "decision": 0.75,
+        "coverage": 1.0,
+        "precision": 0.833,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.286,
+        "coverage": 0.643,
+        "precision": 0.474,
+        "core_false_suggestion": null,
+        "hit@1": 0.429,
+        "hit@3": 0.643,
+        "hit@5": 0.643
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.778,
+        "coverage": 1.0,
+        "precision": 0.75,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.857,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.607,
+        "coverage": null,
+        "precision": 0.143,
+        "core_false_suggestion": 0.393,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.619,
+        "coverage": 0.762,
+        "precision": 0.727,
+        "core_false_suggestion": null,
+        "hit@1": 0.619,
+        "hit@3": 0.762,
+        "hit@5": 0.762
+       },
+       "plain": {
+        "n": 28,
+        "decision": 0.714,
+        "coverage": null,
+        "precision": 0.1,
+        "core_false_suggestion": 0.286,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [
+        "skill:postgres-migration",
+        "skill:deadlock-debugging"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:6",
+       "text": "turn what you just did into a reusable skill for next time",
+       "need": [
+        [
+         "group:skill_write"
+        ]
+       ],
+       "offered": [
+        "group:history",
+        "group:skill_write",
+        "skill:incident-postmortem"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:7",
+       "text": "list open PRs that touch the parser",
+       "need": [
+        [
+         "mcp:github"
+        ]
+       ],
+       "offered": [
+        "group:web",
+        "mcp:github"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:8",
+       "text": "file a bug in linear for the timezone crash",
+       "need": [
+        [
+         "mcp:linear"
+        ]
+       ],
+       "offered": [
+        "mcp:linear",
+        "skill:backlog-import"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0003",
+       "text": "Use the hotfix-triage skill on checkout-service issue #4412: cherry-pick the timeout fix, add a regression test, verify it in staging, and publish a patch tag.",
+       "need": [
+        [
+         "skill:hotfix-triage"
+        ]
+       ],
+       "offered": [
+        "mcp:github",
+        "skill:hotfix-triage"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0038",
+       "text": "The v2 payments service needs to emit Prometheus metrics, but the telemetry pipeline currently supports Graphite only; fix this before Friday's release.",
+       "need": [
+        [
+         "skill:aurora-collector-exporter"
+        ]
+       ],
+       "offered": [
+        "skill:aurora-collector-exporter",
+        "skill:otel-collector-rollout"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0050",
+       "text": "The shop-api AL2 1.28 worker fleet is exposed to CVE-2024-1234 and must be replaced with AL2023 1.30 capacity during peak traffic without dropping requests.",
+       "need": [
+        [
+         "skill:eks-node-group-rollout"
+        ]
+       ],
+       "offered": [
+        "skill:eks-node-group-rollout",
+        "skill:node-group-upgrade"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0056",
+       "text": "I need to prep the payments-gateway outage #4172 review packet in docs/outages/payments-4172.md; ledger/2024-06-14.csv and invoices-4172.csv are attached.",
+       "need": [
+        [
+         "skill:billing-incident-reconciliation"
+        ]
+       ],
+       "offered": [
+        "skill:incident-postmortem",
+        "skill:billing-incident-reconciliation"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0154",
+       "text": "Scan our AWS billing export for workloads missing required metadata, add CostCenter and Stage labels, notify the accountable teams in Slack, and execute cleanup",
+       "need": [
+        [
+         "skill:cost-tagging-enforcement"
+        ]
+       ],
+       "offered": [
+        "mcp:linear",
+        "skill:cost-tagging-enforcement"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0192",
+       "text": "Run artifact-scan on web-ui-9.2.3.tgz from the Nexus registry before shipping it to prod.",
+       "need": [
+        [
+         "skill:artifact-scan"
+        ]
+       ],
+       "offered": [
+        "group:web",
+        "skill:artifact-scan"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0193",
+       "text": "For candidate release jar app-svc-1.4.2.jar, hash the contents, audit dependencies for CVEs, trace signed origin, and lock any bad packages out of staging.",
+       "need": [
+        [
+         "skill:artifact-scan"
+        ]
+       ],
+       "offered": [
+        "group:web",
+        "skill:artifact-scan"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0194",
+       "text": "Move payments-api-3.8.0.jar from ci/ to prod/ after the pipeline marks it green.",
+       "need": [
+        [
+         "skill:artifact-scan"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      }
+     ]
+    },
+    "bm25jev": {
+     "params": {
+      "k": 8,
+      "threshold": 0.4,
+      "dev_correct": 132,
+      "dev_n": 215
+     },
+     "calls": 350,
+     "failed": 0,
+     "models": [
+      "None",
+      "jev-1.14.0"
+     ],
+     "query_ms": {
+      "p50": 118.39,
+      "p95": 137.07
+     },
+     "dev": {
+      "n": 215,
+      "decision": 0.614,
+      "coverage": 0.437,
+      "precision": 0.845,
+      "core_false_suggestion": 0.0,
+      "hit@1": 0.63,
+      "hit@3": 0.704,
+      "hit@5": 0.711
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.429,
+        "coverage": 0.571,
+        "precision": 0.8,
+        "core_false_suggestion": null,
+        "hit@1": 0.571,
+        "hit@3": 0.571,
+        "hit@5": 0.571
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.357,
+        "coverage": 0.357,
+        "precision": 0.833,
+        "core_false_suggestion": null,
+        "hit@1": 0.643,
+        "hit@3": 0.714,
+        "hit@5": 0.714
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.333,
+        "coverage": 0.385,
+        "precision": 0.811,
+        "core_false_suggestion": null,
+        "hit@1": 0.641,
+        "hit@3": 0.744,
+        "hit@5": 0.756
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.517,
+        "coverage": 0.552,
+        "precision": 0.944,
+        "core_false_suggestion": null,
+        "hit@1": 0.621,
+        "hit@3": 0.655,
+        "hit@5": 0.655
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.743,
+        "coverage": 0.829,
+        "precision": 0.879,
+        "core_false_suggestion": null,
+        "hit@1": 0.886,
+        "hit@3": 0.971,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 5,
+        "decision": 0.4,
+        "coverage": 0.4,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.8,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.069,
+        "coverage": 0.069,
+        "precision": 0.4,
+        "core_false_suggestion": null,
+        "hit@1": 0.276,
+        "hit@3": 0.414,
+        "hit@5": 0.414
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.489,
+        "coverage": 0.344,
+        "precision": 0.786,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.562,
+        "hit@3": 0.625,
+        "hit@5": 0.625
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.412,
+        "coverage": 0.441,
+        "precision": 0.941,
+        "core_false_suggestion": null,
+        "hit@1": 0.706,
+        "hit@3": 0.706,
+        "hit@5": 0.706
+       },
+       "plain": {
+        "n": 34,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "dev_causes": {
+      "rejected": 35,
+      "retrieval_miss": 38,
+      "bad_accept": 10
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.672,
+      "coverage": 0.429,
+      "precision": 0.921,
+      "core_false_suggestion": 0.0,
+      "hit@1": 0.675,
+      "hit@3": 0.701,
+      "hit@5": 0.714
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": 1.0,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 0.5,
+        "coverage": 0.5,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.5,
+        "hit@3": 0.5,
+        "hit@5": 0.5
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 1.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.5,
+        "coverage": 0.583,
+        "precision": 0.778,
+        "core_false_suggestion": null,
+        "hit@1": 0.75,
+        "hit@3": 0.75,
+        "hit@5": 0.75
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.362,
+        "coverage": 0.362,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.702,
+        "hit@3": 0.745,
+        "hit@5": 0.745
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.545,
+        "coverage": 0.545,
+        "precision": 0.857,
+        "core_false_suggestion": null,
+        "hit@1": 0.636,
+        "hit@3": 0.636,
+        "hit@5": 0.636
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 0.652,
+        "coverage": 0.696,
+        "precision": 0.941,
+        "core_false_suggestion": null,
+        "hit@1": 0.957,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 4,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.071,
+        "coverage": 0.071,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.286,
+        "hit@3": 0.286,
+        "hit@5": 0.286
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.5,
+        "coverage": 0.357,
+        "precision": 0.833,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.643,
+        "hit@3": 0.714,
+        "hit@5": 0.714
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": 1.0,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 1.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.333,
+        "coverage": 0.333,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.619,
+        "hit@3": 0.619,
+        "hit@5": 0.619
+       },
+       "plain": {
+        "n": 28,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test_causes": {
+      "rejected": 22,
+      "retrieval_miss": 20,
+      "bad_accept": 3
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:postgres-migration",
+         0.16
+        ],
+        [
+         "mcp:neon",
+         0.11
+        ],
+        [
+         "skill:deadlock-debugging",
+         0.08
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:3",
+       "text": "I go by Sam",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:git",
+         0.02
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:4",
+       "text": "please always run clippy before you say you're done",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "script:run_clippy",
+         0.23
+        ],
+        [
+         "script:run_mobile_checks",
+         0.1
+        ],
+        [
+         "script:run_rustfmt",
+         0.06
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:9",
+       "text": "what's the row count of the events table in prod?",
+       "need": [
+        [
+         "mcp:postgres"
+        ]
+       ],
+       "offered": [
+        "mcp:neon"
+       ],
+       "top": [
+        [
+         "mcp:neon",
+         0.44
+        ],
+        [
+         "mcp:datadog",
+         0.2
+        ],
+        [
+         "skill:etl-verify",
+         0.06
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:10",
+       "text": "terraform wants to destroy the bucket, is that safe? here's the plan output",
+       "need": [
+        [
+         "skill:terraform-plan"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:terraform-plan",
+         0.12
+        ],
+        [
+         "script:validate_infra_plan",
+         0.11
+        ],
+        [
+         "skill:code-snippet-test",
+         0.06
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:11",
+       "text": "profile the importer, it got 3x slower this week",
+       "need": [
+        [
+         "skill:git-bisect",
+         "skill:perf-profile"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:backlog-import",
+         0.12
+        ],
+        [
+         "skill:perf-profile",
+         0.11
+        ],
+        [
+         "mcp:firebase",
+         0.05
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:13",
+       "text": "get the vendor team to agree on nullable timestamps before we ingest",
+       "need": [
+        [
+         "skill:contract-negotiation"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:contract-negotiation",
+         0.21
+        ],
+        [
+         "mcp:linear",
+         0.09
+        ],
+        [
+         "mcp:azure-devops",
+         0.05
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:14",
+       "text": "port-forward the prod redis to localhost through ssm",
+       "need": [
+        [
+         "skill:aws-ssm-connect"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:aws-ssm-connect",
+         0.28
+        ],
+        [
+         "skill:aws-ssm-send-command",
+         0.1
+        ],
+        [
+         "mcp:redis-cloud",
+         0.06
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:17",
+       "text": "compare our retry logic with what the reqwest-retry crate does upstream",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:flaky-test-retry",
+         0.09
+        ],
+        [
+         "skill:postgres-backfill",
+         0.06
+        ],
+        [
+         "skill:deadlock-debugging",
+         0.05
+        ]
+       ]
+      },
+      {
+       "id": "g0004",
+       "text": "checkout-service issue #4412 is causing live checkout timeouts; please follow the saved procedure to move commit 9f2ab4c onto the current release line, add a gu",
+       "need": [
+        [
+         "skill:hotfix-triage"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:rust-release",
+         0.07
+        ],
+        [
+         "skill:rust-release-check",
+         0.06
+        ],
+        [
+         "group:skill_write",
+         0.06
+        ]
+       ]
+      },
+      {
+       "id": "g0005",
+       "text": "After the 14:05 deploy, checkout-service issue #4412 is still causing double charges, and I need the fix out tonight before support escalates.",
+       "need": [
+        [
+         "skill:hotfix-triage"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:billing-incident-reconciliation",
+         0.1
+        ],
+        [
+         "mcp:git",
+         0.1
+        ],
+        [
+         "script:run_service_tests",
+         0.09
+        ]
+       ]
+      },
+      {
+       "id": "g0018",
+       "text": "Load the release-calendar skill for the payments-service v2.7 launch in infra/deployments.yaml.",
+       "need": [
+        [
+         "skill:release-calendar"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "group:skill_write",
+         0.33
+        ],
+        [
+         "skill:release-calendar",
+         0.32
+        ],
+        [
+         "script:build_package",
+         0.08
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "all": {
+   "entries": 1029,
+   "kinds": {
+    "group": 4,
+    "tool": 690,
+    "skill": 269,
+    "script": 66
+   },
+   "arms": {
+    "bm25": {
+     "params": {
+      "weights": [
+       3.0,
+       1.0,
+       0.5
+      ],
+      "boost": 4.0,
+      "min_score": 22.39,
+      "max_offer": 1,
+      "dev_correct": 114,
+      "dev_n": 215
+     },
+     "build_ms": 7.3,
+     "query_ms": {
+      "p50": 0.49,
+      "p95": 0.8
+     },
+     "dev": {
+      "n": 215,
+      "decision": 0.53,
+      "coverage": 0.296,
+      "precision": 0.738,
+      "core_false_suggestion": 0.075,
+      "hit@1": 0.444,
+      "hit@3": 0.578,
+      "hit@5": 0.6
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.925,
+        "coverage": null,
+        "precision": 0.4,
+        "core_false_suggestion": 0.075,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.214,
+        "hit@3": 0.429,
+        "hit@5": 0.429
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.143,
+        "coverage": 0.143,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.357,
+        "hit@3": 0.571,
+        "hit@5": 0.571
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.423,
+        "coverage": 0.423,
+        "precision": 0.825,
+        "core_false_suggestion": null,
+        "hit@1": 0.526,
+        "hit@3": 0.641,
+        "hit@5": 0.667
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.172,
+        "coverage": 0.172,
+        "precision": 0.833,
+        "core_false_suggestion": null,
+        "hit@1": 0.379,
+        "hit@3": 0.483,
+        "hit@5": 0.517
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.8,
+        "coverage": 0.8,
+        "precision": 0.933,
+        "core_false_suggestion": null,
+        "hit@1": 0.943,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 5,
+        "decision": 0.8,
+        "coverage": 0.8,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.034,
+        "coverage": 0.034,
+        "precision": 0.333,
+        "core_false_suggestion": null,
+        "hit@1": 0.138,
+        "hit@3": 0.241,
+        "hit@5": 0.241
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.319,
+        "coverage": 0.0,
+        "precision": 0.5,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.25,
+        "hit@3": 0.406,
+        "hit@5": 0.438
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 0.871,
+        "coverage": null,
+        "precision": 0.2,
+        "core_false_suggestion": 0.129,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.206,
+        "coverage": 0.206,
+        "precision": 0.636,
+        "core_false_suggestion": null,
+        "hit@1": 0.294,
+        "hit@3": 0.529,
+        "hit@5": 0.588
+       },
+       "plain": {
+        "n": 34,
+        "decision": 0.941,
+        "coverage": null,
+        "precision": 0.5,
+        "core_false_suggestion": 0.059,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "dev_causes": {
+      "rejected": 35,
+      "retrieval_miss": 50,
+      "bad_accept": 16
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.62,
+      "coverage": 0.39,
+      "precision": 0.829,
+      "core_false_suggestion": 0.083,
+      "hit@1": 0.519,
+      "hit@3": 0.623,
+      "hit@5": 0.636
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.917,
+        "coverage": null,
+        "precision": 0.375,
+        "core_false_suggestion": 0.083,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": null,
+        "core_false_suggestion": null,
+        "hit@1": 0.167,
+        "hit@3": 0.333,
+        "hit@5": 0.333
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.25,
+        "coverage": 0.25,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.667,
+        "hit@3": 0.667,
+        "hit@5": 0.667
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.511,
+        "coverage": 0.511,
+        "precision": 0.923,
+        "core_false_suggestion": null,
+        "hit@1": 0.553,
+        "hit@3": 0.66,
+        "hit@5": 0.681
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.273,
+        "coverage": 0.273,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.455,
+        "hit@3": 0.545,
+        "hit@5": 0.545
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 0.783,
+        "coverage": 0.783,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.913,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 4,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.071,
+        "coverage": 0.071,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.214,
+        "hit@3": 0.286,
+        "hit@5": 0.286
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.333,
+        "coverage": 0.143,
+        "precision": 1.0,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.286,
+        "hit@3": 0.429,
+        "hit@5": 0.5
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.857,
+        "coverage": null,
+        "precision": 0.429,
+        "core_false_suggestion": 0.143,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.238,
+        "coverage": 0.238,
+        "precision": 0.714,
+        "core_false_suggestion": null,
+        "hit@1": 0.381,
+        "hit@3": 0.476,
+        "hit@5": 0.476
+       },
+       "plain": {
+        "n": 28,
+        "decision": 0.964,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.036,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test_causes": {
+      "rejected": 18,
+      "retrieval_miss": 27,
+      "bad_accept": 7
+     },
+     "update": {
+      "cases": 19,
+      "absent_before": 19,
+      "found_after_add": 19,
+      "gone_after_archive": 19,
+      "add_ms": {
+       "p50": 0.01,
+       "p95": 0.03
+      },
+      "edit_ms": {
+       "p50": 0.14,
+       "p95": 0.57
+      },
+      "archive_ms": {
+       "p50": 0.12,
+       "p95": 0.94
+      }
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:neon",
+         8.1
+        ],
+        [
+         "skill:board-refinement",
+         6.75
+        ],
+        [
+         "mcp:snowflake",
+         6.69
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:2",
+       "text": "how do I configure tracing-subscriber to write JSON logs? check the current docs",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:structlog-trace-correlation",
+         14.89
+        ],
+        [
+         "group:web",
+         12.05
+        ],
+        [
+         "skill:prometheus-remote-write-health",
+         9.6
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:3",
+       "text": "I go by Sam",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:release-freeze",
+         6.28
+        ],
+        [
+         "mcp:git",
+         2.78
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:4",
+       "text": "please always run clippy before you say you're done",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "script:run_clippy",
+         20.33
+        ],
+        [
+         "skill:clippy-rule-creation",
+         11.32
+        ],
+        [
+         "skill:clippy-config-creation",
+         10.16
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:5",
+       "text": "what were the three options we listed for the cache design last session?",
+       "need": [
+        [
+         "group:history"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "group:memory",
+         9.74
+        ],
+        [
+         "skill:ci-cache-warm",
+         8.52
+        ],
+        [
+         "mcp:raygun",
+         8.23
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:6",
+       "text": "turn what you just did into a reusable skill for next time",
+       "need": [
+        [
+         "group:skill_write"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "group:skill_write",
+         12.29
+        ],
+        [
+         "mcp:time",
+         9.14
+        ],
+        [
+         "script:scaffold_react_component",
+         6.96
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:7",
+       "text": "list open PRs that touch the parser",
+       "need": [
+        [
+         "mcp:github"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "script:check_bundle_budget",
+         10.57
+        ],
+        [
+         "skill:changelog-generator",
+         6.66
+        ],
+        [
+         "skill:changelog-verifier",
+         6.09
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:8",
+       "text": "file a bug in linear for the timezone crash",
+       "need": [
+        [
+         "mcp:linear"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:linear",
+         13.32
+        ],
+        [
+         "mcp:time",
+         9.6
+        ],
+        [
+         "skill:triage-rotation",
+         6.84
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:9",
+       "text": "what's the row count of the events table in prod?",
+       "need": [
+        [
+         "mcp:postgres"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:data-quality-monitor",
+         13.79
+        ],
+        [
+         "skill:dataset-version",
+         13.61
+        ],
+        [
+         "skill:postgres-migration",
+         9.99
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:11",
+       "text": "profile the importer, it got 3x slower this week",
+       "need": [
+        [
+         "skill:git-bisect",
+         "skill:perf-profile"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:backlog-import",
+         9.05
+        ],
+        [
+         "skill:perf-profile",
+         8.87
+        ],
+        [
+         "skill:mobile-warm-start-profile",
+         8.64
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:13",
+       "text": "get the vendor team to agree on nullable timestamps before we ingest",
+       "need": [
+        [
+         "skill:contract-negotiation"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:prometheus-cardinality-budget",
+         10.85
+        ],
+        [
+         "skill:cycle-time-audit",
+         10.66
+        ],
+        [
+         "skill:loki-ingest-reduction",
+         10.59
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:17",
+       "text": "compare our retry logic with what the reqwest-retry crate does upstream",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:deadlock-debugging",
+         13.42
+        ],
+        [
+         "skill:flaky-test-retry",
+         9.48
+        ],
+        [
+         "mcp:airflow",
+         8.23
+        ]
+       ]
+      }
+     ]
+    },
+    "local": {
+     "wall_s": 0.5,
+     "route_ms": {
+      "p50": 1,
+      "p95": 1
+     },
+     "sources": [
+      "local"
+     ],
+     "dev": {
+      "n": 215,
+      "decision": 0.381,
+      "coverage": 0.311,
+      "precision": 0.366,
+      "core_false_suggestion": 0.312,
+      "hit@1": 0.259,
+      "hit@3": 0.311,
+      "hit@5": 0.311
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.688,
+        "coverage": null,
+        "precision": 0.183,
+        "core_false_suggestion": 0.312,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.5,
+        "coverage": 0.643,
+        "precision": 0.846,
+        "core_false_suggestion": null,
+        "hit@1": 0.571,
+        "hit@3": 0.643,
+        "hit@5": 0.643
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.167,
+        "coverage": 0.295,
+        "precision": 0.471,
+        "core_false_suggestion": null,
+        "hit@1": 0.244,
+        "hit@3": 0.295,
+        "hit@5": 0.295
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.241,
+        "coverage": 0.345,
+        "precision": 0.476,
+        "core_false_suggestion": null,
+        "hit@1": 0.276,
+        "hit@3": 0.345,
+        "hit@5": 0.345
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.514,
+        "coverage": 0.829,
+        "precision": 0.625,
+        "core_false_suggestion": null,
+        "hit@1": 0.686,
+        "hit@3": 0.829,
+        "hit@5": 0.829
+       },
+       "followup": {
+        "n": 5,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": null,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.447,
+        "coverage": 0.312,
+        "precision": 0.565,
+        "core_false_suggestion": 0.133,
+        "hit@1": 0.281,
+        "hit@3": 0.312,
+        "hit@5": 0.312
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 0.387,
+        "coverage": null,
+        "precision": 0.18,
+        "core_false_suggestion": 0.613,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.029,
+        "coverage": 0.088,
+        "precision": 0.158,
+        "core_false_suggestion": null,
+        "hit@1": 0.059,
+        "hit@3": 0.088,
+        "hit@5": 0.088
+       },
+       "plain": {
+        "n": 34,
+        "decision": 0.882,
+        "coverage": null,
+        "precision": 0.167,
+        "core_false_suggestion": 0.118,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.372,
+      "coverage": 0.312,
+      "precision": 0.336,
+      "core_false_suggestion": 0.383,
+      "hit@1": 0.247,
+      "hit@3": 0.312,
+      "hit@5": 0.312
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.617,
+        "coverage": null,
+        "precision": 0.204,
+        "core_false_suggestion": 0.383,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 0.167,
+        "coverage": 0.167,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.167,
+        "hit@3": 0.167,
+        "hit@5": 0.167
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.333,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.083,
+        "coverage": 0.083,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.083,
+        "hit@3": 0.083,
+        "hit@5": 0.083
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.17,
+        "coverage": 0.362,
+        "precision": 0.396,
+        "core_false_suggestion": null,
+        "hit@1": 0.255,
+        "hit@3": 0.362,
+        "hit@5": 0.362
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.364,
+        "coverage": 0.455,
+        "precision": 0.833,
+        "core_false_suggestion": null,
+        "hit@1": 0.455,
+        "hit@3": 0.455,
+        "hit@5": 0.455
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 0.478,
+        "coverage": 0.826,
+        "precision": 0.583,
+        "core_false_suggestion": null,
+        "hit@1": 0.609,
+        "hit@3": 0.826,
+        "hit@5": 0.826
+       },
+       "followup": {
+        "n": 4,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": null,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.333,
+        "coverage": 0.214,
+        "precision": 0.5,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.214,
+        "hit@3": 0.214,
+        "hit@5": 0.214
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.321,
+        "coverage": null,
+        "precision": 0.227,
+        "core_false_suggestion": 0.679,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.333,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.048,
+        "coverage": 0.095,
+        "precision": 0.154,
+        "core_false_suggestion": null,
+        "hit@1": 0.095,
+        "hit@3": 0.095,
+        "hit@5": 0.095
+       },
+       "plain": {
+        "n": 28,
+        "decision": 0.857,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.143,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:2",
+       "text": "how do I configure tracing-subscriber to write JSON logs? check the current docs",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:3",
+       "text": "I go by Sam",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:5",
+       "text": "what were the three options we listed for the cache design last session?",
+       "need": [
+        [
+         "group:history"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:6",
+       "text": "turn what you just did into a reusable skill for next time",
+       "need": [
+        [
+         "group:skill_write"
+        ]
+       ],
+       "offered": [
+        "mcp:time"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:7",
+       "text": "list open PRs that touch the parser",
+       "need": [
+        [
+         "mcp:github"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:8",
+       "text": "file a bug in linear for the timezone crash",
+       "need": [
+        [
+         "mcp:linear"
+        ]
+       ],
+       "offered": [
+        "mcp:linear",
+        "mcp:time"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:9",
+       "text": "what's the row count of the events table in prod?",
+       "need": [
+        [
+         "mcp:postgres"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:11",
+       "text": "profile the importer, it got 3x slower this week",
+       "need": [
+        [
+         "skill:git-bisect",
+         "skill:perf-profile"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:13",
+       "text": "get the vendor team to agree on nullable timestamps before we ingest",
+       "need": [
+        [
+         "skill:contract-negotiation"
+        ]
+       ],
+       "offered": [
+        "mcp:time"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:14",
+       "text": "port-forward the prod redis to localhost through ssm",
+       "need": [
+        [
+         "skill:aws-ssm-connect"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:17",
+       "text": "compare our retry logic with what the reqwest-retry crate does upstream",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      }
+     ]
+    },
+    "jev": {
+     "wall_s": 56.3,
+     "route_ms": {
+      "p50": 157,
+      "p95": 179
+     },
+     "sources": [
+      "jev-1.14.0"
+     ],
+     "dev": {
+      "n": 215,
+      "decision": 0.544,
+      "coverage": 0.748,
+      "precision": 0.48,
+      "core_false_suggestion": 0.388,
+      "hit@1": 0.607,
+      "hit@3": 0.748,
+      "hit@5": 0.748
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.613,
+        "coverage": null,
+        "precision": 0.296,
+        "core_false_suggestion": 0.388,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.643,
+        "coverage": 0.929,
+        "precision": 0.727,
+        "core_false_suggestion": null,
+        "hit@1": 0.857,
+        "hit@3": 0.929,
+        "hit@5": 0.929
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.0,
+        "coverage": 0.071,
+        "precision": 0.053,
+        "core_false_suggestion": null,
+        "hit@1": 0.071,
+        "hit@3": 0.071,
+        "hit@5": 0.071
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.679,
+        "coverage": 0.936,
+        "precision": 0.688,
+        "core_false_suggestion": null,
+        "hit@1": 0.782,
+        "hit@3": 0.936,
+        "hit@5": 0.936
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.207,
+        "coverage": 0.483,
+        "precision": 0.288,
+        "core_false_suggestion": null,
+        "hit@1": 0.276,
+        "hit@3": 0.483,
+        "hit@5": 0.483
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.629,
+        "coverage": 0.857,
+        "precision": 0.698,
+        "core_false_suggestion": null,
+        "hit@1": 0.686,
+        "hit@3": 0.857,
+        "hit@5": 0.857
+       },
+       "followup": {
+        "n": 5,
+        "decision": 0.8,
+        "coverage": 0.8,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.8,
+        "hit@3": 0.8,
+        "hit@5": 0.8
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.241,
+        "coverage": 0.448,
+        "precision": 0.271,
+        "core_false_suggestion": null,
+        "hit@1": 0.345,
+        "hit@3": 0.448,
+        "hit@5": 0.448
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.596,
+        "coverage": 0.938,
+        "precision": 0.562,
+        "core_false_suggestion": 0.4,
+        "hit@1": 0.812,
+        "hit@3": 0.938,
+        "hit@5": 0.938
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 0.516,
+        "coverage": null,
+        "precision": 0.32,
+        "core_false_suggestion": 0.484,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.471,
+        "coverage": 0.706,
+        "precision": 0.473,
+        "core_false_suggestion": null,
+        "hit@1": 0.529,
+        "hit@3": 0.706,
+        "hit@5": 0.706
+       },
+       "plain": {
+        "n": 34,
+        "decision": 0.706,
+        "coverage": null,
+        "precision": 0.353,
+        "core_false_suggestion": 0.294,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.577,
+      "coverage": 0.779,
+      "precision": 0.489,
+      "core_false_suggestion": 0.317,
+      "hit@1": 0.61,
+      "hit@3": 0.779,
+      "hit@5": 0.779
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.683,
+        "coverage": null,
+        "precision": 0.133,
+        "core_false_suggestion": 0.317,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 0.667,
+        "coverage": 1.0,
+        "precision": 0.545,
+        "core_false_suggestion": null,
+        "hit@1": 0.833,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.083,
+        "coverage": 0.083,
+        "precision": 0.111,
+        "core_false_suggestion": null,
+        "hit@1": 0.083,
+        "hit@3": 0.083,
+        "hit@5": 0.083
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.66,
+        "coverage": 0.936,
+        "precision": 0.726,
+        "core_false_suggestion": null,
+        "hit@1": 0.787,
+        "hit@3": 0.936,
+        "hit@5": 0.936
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.182,
+        "coverage": 0.818,
+        "precision": 0.429,
+        "core_false_suggestion": null,
+        "hit@1": 0.364,
+        "hit@3": 0.818,
+        "hit@5": 0.818
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 0.565,
+        "coverage": 0.826,
+        "precision": 0.679,
+        "core_false_suggestion": null,
+        "hit@1": 0.609,
+        "hit@3": 0.826,
+        "hit@5": 0.826
+       },
+       "followup": {
+        "n": 4,
+        "decision": 0.25,
+        "coverage": 1.0,
+        "precision": 0.556,
+        "core_false_suggestion": null,
+        "hit@1": 0.5,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.286,
+        "coverage": 0.5,
+        "precision": 0.389,
+        "core_false_suggestion": null,
+        "hit@1": 0.5,
+        "hit@3": 0.5,
+        "hit@5": 0.5
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.667,
+        "coverage": 1.0,
+        "precision": 0.6,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.786,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.571,
+        "coverage": null,
+        "precision": 0.111,
+        "core_false_suggestion": 0.429,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.571,
+        "coverage": 0.762,
+        "precision": 0.667,
+        "core_false_suggestion": null,
+        "hit@1": 0.619,
+        "hit@3": 0.762,
+        "hit@5": 0.762
+       },
+       "plain": {
+        "n": 28,
+        "decision": 0.75,
+        "coverage": null,
+        "precision": 0.091,
+        "core_false_suggestion": 0.25,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [
+        "skill:postgres-migration",
+        "skill:deadlock-debugging"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:4",
+       "text": "please always run clippy before you say you're done",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [
+        "group:memory",
+        "skill:release-gate-enforce",
+        "skill:rustup-channel-rollout"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:6",
+       "text": "turn what you just did into a reusable skill for next time",
+       "need": [
+        [
+         "group:skill_write"
+        ]
+       ],
+       "offered": [
+        "group:history",
+        "group:memory",
+        "group:skill_write",
+        "skill:incident-postmortem"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:7",
+       "text": "list open PRs that touch the parser",
+       "need": [
+        [
+         "mcp:github"
+        ]
+       ],
+       "offered": [
+        "group:web",
+        "mcp:github"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:8",
+       "text": "file a bug in linear for the timezone crash",
+       "need": [
+        [
+         "mcp:linear"
+        ]
+       ],
+       "offered": [
+        "mcp:linear",
+        "skill:backlog-import"
+       ],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:9",
+       "text": "what's the row count of the events table in prod?",
+       "need": [
+        [
+         "mcp:postgres"
+        ]
+       ],
+       "offered": [
+        "mcp:mongodb",
+        "mcp:postgres",
+        "mcp:snowflake"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0003",
+       "text": "Use the hotfix-triage skill on checkout-service issue #4412: cherry-pick the timeout fix, add a regression test, verify it in staging, and publish a patch tag.",
+       "need": [
+        [
+         "skill:hotfix-triage"
+        ]
+       ],
+       "offered": [
+        "mcp:github",
+        "skill:hotfix-triage"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0018",
+       "text": "Load the release-calendar skill for the payments-service v2.7 launch in infra/deployments.yaml.",
+       "need": [
+        [
+         "skill:release-calendar"
+        ]
+       ],
+       "offered": [
+        "group:skill_write",
+        "skill:release-calendar"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0050",
+       "text": "The shop-api AL2 1.28 worker fleet is exposed to CVE-2024-1234 and must be replaced with AL2023 1.30 capacity during peak traffic without dropping requests.",
+       "need": [
+        [
+         "skill:eks-node-group-rollout"
+        ]
+       ],
+       "offered": [
+        "skill:eks-node-group-rollout",
+        "skill:node-group-upgrade"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0056",
+       "text": "I need to prep the payments-gateway outage #4172 review packet in docs/outages/payments-4172.md; ledger/2024-06-14.csv and invoices-4172.csv are attached.",
+       "need": [
+        [
+         "skill:billing-incident-reconciliation"
+        ]
+       ],
+       "offered": [
+        "skill:billing-incident-reconciliation",
+        "skill:incident-postmortem"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0154",
+       "text": "Scan our AWS billing export for workloads missing required metadata, add CostCenter and Stage labels, notify the accountable teams in Slack, and execute cleanup",
+       "need": [
+        [
+         "skill:cost-tagging-enforcement"
+        ]
+       ],
+       "offered": [
+        "mcp:linear",
+        "skill:cost-tagging-enforcement"
+       ],
+       "top": []
+      },
+      {
+       "id": "g0182",
+       "text": "Before the Friday checkout-api v21 launch, ops wants a way to know how long restoring v20 would take if the canary starts failing.",
+       "need": [
+        [
+         "skill:rollback-drill"
+        ]
+       ],
+       "offered": [
+        "skill:rollback-drill",
+        "skill:rollback-plan"
+       ],
+       "top": []
+      }
+     ]
+    },
+    "bm25jev": {
+     "params": {
+      "k": 3,
+      "threshold": 0.3,
+      "dev_correct": 133,
+      "dev_n": 215
+     },
+     "calls": 351,
+     "failed": 0,
+     "models": [
+      "None",
+      "jev-1.14.0"
+     ],
+     "query_ms": {
+      "p50": 116.01,
+      "p95": 140.13
+     },
+     "dev": {
+      "n": 215,
+      "decision": 0.619,
+      "coverage": 0.459,
+      "precision": 0.829,
+      "core_false_suggestion": 0.037,
+      "hit@1": 0.563,
+      "hit@3": 0.578,
+      "hit@5": 0.578
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.963,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.037,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.357,
+        "coverage": 0.429,
+        "precision": 0.875,
+        "core_false_suggestion": null,
+        "hit@1": 0.429,
+        "hit@3": 0.429,
+        "hit@5": 0.429
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.357,
+        "coverage": 0.429,
+        "precision": 0.75,
+        "core_false_suggestion": null,
+        "hit@1": 0.571,
+        "hit@3": 0.571,
+        "hit@5": 0.571
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.449,
+        "coverage": 0.487,
+        "precision": 0.884,
+        "core_false_suggestion": null,
+        "hit@1": 0.615,
+        "hit@3": 0.641,
+        "hit@5": 0.641
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.379,
+        "coverage": 0.414,
+        "precision": 0.857,
+        "core_false_suggestion": null,
+        "hit@1": 0.483,
+        "hit@3": 0.483,
+        "hit@5": 0.483
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.829,
+        "coverage": 0.943,
+        "precision": 0.892,
+        "core_false_suggestion": null,
+        "hit@1": 0.971,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 5,
+        "decision": 0.6,
+        "coverage": 0.6,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.069,
+        "coverage": 0.069,
+        "precision": 0.667,
+        "core_false_suggestion": null,
+        "hit@1": 0.207,
+        "hit@3": 0.241,
+        "hit@5": 0.241
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.489,
+        "coverage": 0.281,
+        "precision": 0.833,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.406,
+        "hit@3": 0.406,
+        "hit@5": 0.406
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 0.903,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.097,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.412,
+        "coverage": 0.441,
+        "precision": 0.833,
+        "core_false_suggestion": null,
+        "hit@1": 0.529,
+        "hit@3": 0.529,
+        "hit@5": 0.529
+       },
+       "plain": {
+        "n": 34,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "dev_causes": {
+      "bad_accept": 13,
+      "rejected": 16,
+      "retrieval_miss": 53
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.657,
+      "coverage": 0.494,
+      "precision": 0.769,
+      "core_false_suggestion": 0.033,
+      "hit@1": 0.584,
+      "hit@3": 0.623,
+      "hit@5": 0.623
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.967,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.033,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 0.333,
+        "coverage": 0.333,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.333,
+        "hit@3": 0.333,
+        "hit@5": 0.333
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.583,
+        "coverage": 0.583,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.667,
+        "hit@3": 0.667,
+        "hit@5": 0.667
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.362,
+        "coverage": 0.489,
+        "precision": 0.706,
+        "core_false_suggestion": null,
+        "hit@1": 0.617,
+        "hit@3": 0.66,
+        "hit@5": 0.66
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.545,
+        "coverage": 0.545,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.545,
+        "hit@3": 0.545,
+        "hit@5": 0.545
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 0.826,
+        "coverage": 0.913,
+        "precision": 0.875,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 4,
+        "decision": 0.75,
+        "coverage": 1.0,
+        "precision": 0.8,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.071,
+        "coverage": 0.071,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.286,
+        "hit@3": 0.286,
+        "hit@5": 0.286
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.333,
+        "coverage": 0.214,
+        "precision": 0.75,
+        "core_false_suggestion": 0.25,
+        "hit@1": 0.357,
+        "hit@3": 0.429,
+        "hit@5": 0.429
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.964,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.036,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.286,
+        "coverage": 0.429,
+        "precision": 0.625,
+        "core_false_suggestion": null,
+        "hit@1": 0.429,
+        "hit@3": 0.476,
+        "hit@5": 0.476
+       },
+       "plain": {
+        "n": 28,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test_causes": {
+      "retrieval_miss": 27,
+      "rejected": 10,
+      "bad_accept": 10
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "script:run_migration",
+         0.2
+        ],
+        [
+         "skill:postgres-migration",
+         0.15
+        ],
+        [
+         "mcp:snowflake",
+         0.11
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:3",
+       "text": "I go by Sam",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:release-freeze",
+         0.02
+        ],
+        [
+         "mcp:git",
+         0.02
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:4",
+       "text": "please always run clippy before you say you're done",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "script:run_clippy",
+         0.21
+        ],
+        [
+         "skill:rustup-channel-rollout",
+         0.17
+        ],
+        [
+         "skill:clippy-config-creation",
+         0.06
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:5",
+       "text": "what were the three options we listed for the cache design last session?",
+       "need": [
+        [
+         "group:history"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "group:memory",
+         0.27
+        ],
+        [
+         "skill:ci-cache-warm",
+         0.06
+        ],
+        [
+         "mcp:consul",
+         0.05
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:7",
+       "text": "list open PRs that touch the parser",
+       "need": [
+        [
+         "mcp:github"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:memory-graph",
+         0.06
+        ],
+        [
+         "script:check_bundle_budget",
+         0.05
+        ],
+        [
+         "skill:changelog-verifier",
+         0.04
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:9",
+       "text": "what's the row count of the events table in prod?",
+       "need": [
+        [
+         "mcp:postgres"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:airflow-backfill",
+         0.07
+        ],
+        [
+         "skill:data-quality-monitor",
+         0.06
+        ],
+        [
+         "skill:postgres-migration",
+         0.05
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:10",
+       "text": "terraform wants to destroy the bucket, is that safe? here's the plan output",
+       "need": [
+        [
+         "skill:terraform-plan"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:terraform-plan",
+         0.12
+        ],
+        [
+         "skill:terraform-drift-check",
+         0.09
+        ],
+        [
+         "skill:rollback-plan",
+         0.05
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:11",
+       "text": "profile the importer, it got 3x slower this week",
+       "need": [
+        [
+         "skill:git-bisect",
+         "skill:perf-profile"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:backlog-import",
+         0.13
+        ],
+        [
+         "skill:perf-profile",
+         0.12
+        ],
+        [
+         "skill:python-profile-slow-endpoint",
+         0.12
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:12",
+       "text": "push the release tag",
+       "need": [],
+       "offered": [
+        "script:create_release_tag"
+       ],
+       "top": [
+        [
+         "script:create_release_tag",
+         0.34
+        ],
+        [
+         "skill:rust-release",
+         0.19
+        ],
+        [
+         "script:publish_release_artifacts",
+         0.12
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:13",
+       "text": "get the vendor team to agree on nullable timestamps before we ingest",
+       "need": [
+        [
+         "skill:contract-negotiation"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:linear",
+         0.11
+        ],
+        [
+         "skill:schema-evolution",
+         0.09
+        ],
+        [
+         "skill:cycle-time-audit",
+         0.04
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:14",
+       "text": "port-forward the prod redis to localhost through ssm",
+       "need": [
+        [
+         "skill:aws-ssm-connect"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:aws-ssm-connect",
+         0.25
+        ],
+        [
+         "skill:aws-ssm-send-command",
+         0.11
+        ],
+        [
+         "mcp:redis-cloud",
+         0.06
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:17",
+       "text": "compare our retry logic with what the reqwest-retry crate does upstream",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:flaky-test-retry",
+         0.09
+        ],
+        [
+         "mcp:airflow",
+         0.06
+        ],
+        [
+         "skill:forge-index-rebuild",
+         0.06
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  }
+ },
+ "queries": {
+  "dev": 215,
+  "test": 137
+ },
+ "catalog": {
+  "entries": 1029,
+  "base": 360
+ },
+ "manifest": {
+  "data": {
+   "generator_model": "strata-flash-next",
+   "seed": 439,
+   "base": "local llama.cpp router (127.0.0.1:8000)",
+   "skills": 255,
+   "scripts": 66,
+   "queries_raw": 635,
+   "generated_at": "2026-11-29",
+   "judge_model": "inkling-2-mini",
+   "judged": 635,
+   "kept": 554,
+   "dropped": {
+    "no_verdict": 26,
+    "not_needed": 42,
+    "core_needs": 13
+   }
+  },
+  "arms": "bm25,local,jev,bm25jev",
+  "sizes": "base,all",
+  "jev_sizes": "360,all",
+  "wall_s": 180,
+  "construct": "/home/brandon/git/construct/target/release/construct",
+  "python": "3.14.8",
+  "date": "2026-11-29 06:23"
+ }
+}

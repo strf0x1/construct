@@ -1,0 +1,17 @@
+{
+ "generator_model": "strata-flash-next",
+ "seed": 439,
+ "base": "local llama.cpp router (127.0.0.1:8000)",
+ "skills": 255,
+ "scripts": 66,
+ "queries_raw": 635,
+ "generated_at": "2026-11-29",
+ "judge_model": "inkling-2-mini",
+ "judged": 635,
+ "kept": 554,
+ "dropped": {
+  "no_verdict": 26,
+  "not_needed": 42,
+  "core_needs": 13
+ }
+}

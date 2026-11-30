@@ -1,0 +1,2413 @@
+{
+ "manifest": {
+  "harnesses": {
+   "construct": {
+    "version": "0.5.2",
+    "git_sha": "098adf86b957fdc10605f5ed494de7b3d1730a0f",
+    "git_dirty": false,
+    "binary_sha256": "ff5d12483895234c57a58121719c8de096f460e64cb32cb6a2dd01f2dd27adbb",
+    "config_sha256": "48b198ba4e82534a1d7bad3a5eb00b72cb6cb210ee64369db006b160d38b8026",
+    "tools": [
+     "bash",
+     "read",
+     "write",
+     "edit",
+     "grep",
+     "glob",
+     "web_search",
+     "web_fetch",
+     "memory",
+     "skill",
+     "skill_manage",
+     "recall_result",
+     "journal_query",
+     "job",
+     "developer"
+    ],
+    "editor": "replace",
+    "context": "compact",
+    "web_search": "auto",
+    "model": "inkling-2-mini-gsq-iq3s-dflash2",
+    "router_mode": "local",
+    "context_window": 131072,
+    "compaction": {
+     "threshold": 0.7,
+     "target": 0.5,
+     "keep_results": 2,
+     "keep_rounds": 4,
+     "age_rounds": 0,
+     "model": ""
+    },
+    "dialect": "openai",
+    "cache": "auto",
+    "window_source": "default",
+    "memory_max": "50%",
+    "memory_max_bytes": 67427504128,
+    "bin": "/home/brandon/git/construct/target/release/construct"
+   }
+  },
+  "dev_git_sha": "fde047646c40052ecfe870e8d1bda35bd38d8623",
+  "dev_dirty": true,
+  "model": "inkling-2-mini-gsq-iq3s-dflash2",
+  "bench_py_sha256": "fc1ed9aa8cfc7f928cdd3a5b26a1c93bdde1d469da71001e032ca603bce5a1aa",
+  "host": "echo",
+  "started": "2026-11-28T10:18:05Z"
+ },
+ "model": "inkling-2-mini-gsq-iq3s-dflash2",
+ "rounds": 1,
+ "tasks": {
+  "rust-replay-child-key": [
+   "Fix a bug in delegation: a delegated child gets a 401 when the parent's API key came from the `OPENROUTER_API_KEY` fallback.\n\nWhat happens: I set `OPENROUTER_API_KEY`, not `OPENAI_API_KEY`, and `delegate to scout` failed with `model endpoint returned 401 Unauthorized`. The parent session itself worked. The parent resolves its key with `secrets::api_key` (the configured secret, `OPENAI_API_KEY`, then the `OPENROUTER_API_KEY` fallback), but the child is only given the configured secret names (`AgentDef::secret_names`) and reads its key without a fallback, so it got an empty `OPENAI_API_KEY`.\n\nRelated: with no key at all, construct sends the request without auth and shows the provider's 401 text, which never says that no key was found.\n\nWanted:\n- A child on the parent's endpoint gets the key the parent actually used, under the name the child reads. With only `OPENROUTER_API_KEY` set, the parent's and the child's requests all carry `Authorization: Bearer <that key>`.\n- With no key resolved, fail before any request is sent, in the parent and in the child, with an error containing exactly `no API key: set OPENAI_API_KEY or OPENROUTER_API_KEY`. An explicitly keyless endpoint (`api_key_secret = \"\"`) must still work.\n\nWork the way AGENTS.md says: follow its conventions, add tests for what you change (prefer an e2e scenario), and run `cargo xtask check` until it prints `ok`. Don't edit golden snapshots by hand. When you are done, end with a short summary: what you changed, where, and how you verified it."
+  ],
+  "rust-replay-child-key-issue": [
+   "Fix this GitHub issue (#65).\n\n# Delegate: child gets 401 when the parent's key came from the OPENROUTER_API_KEY fallback\n\n## Problem\n\n`delegate to scout` failed with `model endpoint returned 401 Unauthorized: No cookie auth credentials found` (session `20261023-050416-6d40`, child `20261023-050444-e4ef`). I had set `OPENROUTER_API_KEY`, not `OPENAI_API_KEY`. The parent session worked fine.\n\nCause:\n\n- The parent resolves its key with `secrets::api_key`: the configured secret (`OPENAI_API_KEY`), **then `OPENROUTER_API_KEY`** (`crates/construct/src/secrets.rs:54`).\n- The child is given only the secret names `AgentDef::secret_names` returns, which is the configured name `OPENAI_API_KEY` (`agents.rs:161`). It reads the key with `env_key`, which on purpose has no fallback (`secrets.rs:60`).\n- So the parent got the key from the fallback, and the child received an empty `OPENAI_API_KEY`.\n\nRelated: with no key at all, construct sends the request without auth and shows the provider's 401 text (session `20261023-034043-78d0`, seq 8). That message doesn't say \"no key was found\".\n\n## Proposal\n\n- Pass the child the key **the parent actually used**, under whatever name the child reads. One way: have `api_key` return the name that resolved, and use that name in `secret_names`/`key_secret` when the definition doesn't set its own `api_key_secret`.\n- If no key resolves, fail before sending, in the parent and in the child: `no API key: set OPENAI_API_KEY or OPENROUTER_API_KEY (or construct secrets set \u2026)`. Allow an explicitly keyless local endpoint, e.g. `api_key_secret = \"\"`.\n- A delegate failure should carry that same message, not the provider's 401 body.\n\n## Acceptance\n\n- e2e: only `OPENROUTER_API_KEY` set; a delegated child's request to the mock carries `Authorization: Bearer <that key>`.\n- e2e: no key set \u2192 a clear error before any request reaches the mock.\n\n_Source: user testing on 2026-10-22 (note 15)._\n\nWork the way AGENTS.md says: follow its conventions, add tests for what you change (prefer an e2e scenario), and run `cargo xtask check` until it prints `ok`. Don't edit golden snapshots by hand. When you are done, end with a short summary: what you changed, where, and how you verified it."
+  ],
+  "rust-replay-child-key-plan": [
+   "Fix a bug in delegation: a delegated child gets a 401 when the parent's API key came from the `OPENROUTER_API_KEY` fallback.\n\nWhat happens: I set `OPENROUTER_API_KEY`, not `OPENAI_API_KEY`, and `delegate to scout` failed with `model endpoint returned 401 Unauthorized`. The parent session itself worked. The parent resolves its key with `secrets::api_key` (the configured secret, `OPENAI_API_KEY`, then the `OPENROUTER_API_KEY` fallback), but the child is only given the configured secret names (`AgentDef::secret_names`) and reads its key without a fallback, so it got an empty `OPENAI_API_KEY`.\n\nRelated: with no key at all, construct sends the request without auth and shows the provider's 401 text, which never says that no key was found.\n\nWanted:\n- A child on the parent's endpoint gets the key the parent actually used, under the name the child reads. With only `OPENROUTER_API_KEY` set, the parent's and the child's requests all carry `Authorization: Bearer <that key>`.\n- With no key resolved, fail before any request is sent, in the parent and in the child, with an error containing exactly `no API key: set OPENAI_API_KEY or OPENROUTER_API_KEY`. An explicitly keyless endpoint (`api_key_secret = \"\"`) must still work.\n\nPlan (from a senior engineer who read the code; follow it, and change course only if the code proves a step wrong):\n\n1. `crates/construct/src/secrets.rs`: add a resolver that returns which name supplied the key as well as the value: the configured secret, then `OPENROUTER_API_KEY`. Keep `api_key` as a thin wrapper over it. An empty secret name means an explicitly keyless endpoint: no lookup and no fallback (today `api_key(\"\")` would fall back to `OPENROUTER_API_KEY`).\n2. `crates/construct/src/agent.rs`, `build`: the parent resolves with the fallback and the child with `env_key`, as today. In both, when `cfg.api_key_secret` is not empty and nothing resolves, return an error containing exactly `no API key: set OPENAI_API_KEY or OPENROUTER_API_KEY`. `build` runs before any request, so that also satisfies \"fail before any request is sent\". Keyless (`api_key_secret = \"\"`) builds a client with no key, as today.\n3. `crates/construct/src/child/run.rs`, `drive`: the loop over `spec.def.secret_names(spec.parent)` reads each value with `secrets::get`, which has no fallback; that is the bug. For the endpoint key of a child on the parent's endpoint, read it the way the parent did (step 1's resolver) and set it under the name the child reads (`key_secret`). Other secrets stay exactly as they are. This needs `AgentDef::key_secret` (`crates/construct/src/agents.rs`) visible to `child/run.rs`, and a way to tell \"same endpoint as the parent\" (`api_key_secret`, `base_url` and `command` all empty: the `(\"\", true)` arm of `key_secret`). Keep it narrow: a child on its own endpoint must still never get the parent's key (`a_child_on_its_own_endpoint_gets_its_own_key_or_none` in `delegate.rs` pins that).\n4. Tests, e2e in `crates/construct-dev/tests/delegate.rs`, next to that test and reusing its `auth_seen` helper and `agent_config`: (a) only `OPENROUTER_API_KEY` set, so the parent's and the child's requests all carry `Bearer` with that key; (b) no key at all, so the run fails, the output contains the error, and the mock got no request. `Env` sets `OPENAI_API_KEY=test` by default (`tests/common/mod.rs`); pass `(\"OPENAI_API_KEY\", \"\")` to `run_with` to unset it (an empty value counts as unset). A unit test in `secrets.rs` for the keyless rule.\n5. Run `cargo test -p construct-dev --test it delegate::`, then `cargo xtask check`.\n\nDo not read the source of dependencies (`~/.cargo/registry`); everything you need is in this repo. Expect to make your first edit after reading these five files.\n\nWork the way AGENTS.md says: follow its conventions, add tests for what you change (prefer an e2e scenario), and run `cargo xtask check` until it prints `ok`. Don't edit golden snapshots by hand. When you are done, end with a short summary: what you changed, where, and how you verified it."
+  ],
+  "rust-replay-journal-query": [
+   "Give the model two ways into this project's journal, both in `Group::History` so they are routed on demand and the first request stays small, and drop the `chatstrata` runtime dependency.\n\n1. `recall_result`: return the original output of an earlier tool call by its call id (argument `id`), from the journal, so it works in a later session even if the file changed since.\n2. `journal_query` (argument `sql`): run one read-only `SELECT` against this project's journal. Open it read-only plus `PRAGMA query_only`, with a statement timeout via a progress handler, and a row and byte cap on the result. The tool description carries the compact schema (table, columns, the `json_extract` idiom, the FTS5 table), so a small model can write a query without exploring first.\n\nExact behaviour the model will rely on:\n- Results are text: a header line of column names joined by ` | `, then one line per row the same way (e.g. `type | count(*)` then `head | 1`). A single column has no separator (`type` then `user`).\n- Anything but one read-only SELECT is refused with a message containing `journal_query runs one read-only SELECT`: that covers `DELETE`, `PRAGMA ...`, `ATTACH`, a `WITH ... DELETE`, two statements, and table-valued pragma functions such as `pragma_journal_mode`. The journal must be untouched afterwards (still in WAL mode).\n- A query running past 5 seconds is stopped with an error containing `query stopped after 5 s`.\n- Results are capped at 200 rows and 16 KB; a cut result ends with a note starting `[result cut at 200 rows` or `[result cut at 16 KB`.\n\nRemove the `chatstrata` shell-out in `crates/construct/src/tools/history.rs` (`session_search`); `journal_query` replaces it. Drop \"chatstrata\" from the local router's History keywords. A history turn must work with no `chatstrata` binary on `PATH`.\n\nWork the way AGENTS.md says: follow its conventions, add tests for what you change (prefer an e2e scenario), and run `cargo xtask check` until it prints `ok`. Don't edit golden snapshots by hand. When you are done, end with a short summary: what you changed, where, and how you verified it."
+  ],
+  "rust-replay-openat2": [
+   "Close the check-then-open symlink race in the file tools.\n\nFile tools check a path against the sandbox policy, then open it by name. A parallel shell call in the same session, or a delegated child (ADR 0017 stopped Landlock-locking the child's filesystem), can swap a symlink in between the check and the open, so the open lands outside the allowed roots.\n\nFix (decided in ADR 0017): open via `openat2` with `RESOLVE_BENEATH` relative to the granted root (plus `O_NOFOLLOW` for single files), so the kernel rejects an escape at open time, in the session and the child alike. Fall back to canonicalize-and-check where `openat2` isn't available (kernels before 5.6). Call sites: `tools/read.rs`, `write.rs`, `edit/`, `edit/hashline/fsio.rs`, and the `fs.rs` walker (grep/glob).\n\nPut the opening in a new public module, `construct::sandbox::open`, that is the only way the file tools touch the filesystem. It must offer at least:\n- `read_file(&Policy, &Path) -> Result<Vec<u8>, String>`\n- `write_file(&Policy, &Path, &[u8]) -> Result<(), String>` (creates missing parent directories inside the grant)\n- `replace_file(&Policy, &Path, &[u8], mode: u32) -> Result<(), String>`: an atomic replace (temp file plus rename through a directory fd) that sets the file's mode and leaves no `.tmp` file behind.\nA refusal's message contains `blocked by the sandbox`. A path the user approved outside the workspace (`Policy::widened`) works, but only as far as the grant: a link out of an approved folder, or a neighbour of an approved single file, is refused.\n\nThrough every file tool (read, write, edit under both editors, grep, glob), nothing may read, list, search or write through a link that leaves the workspace; links that stay inside keep working.\n\nWork the way AGENTS.md says: follow its conventions, add tests for what you change (prefer an e2e scenario), and run `cargo xtask check` until it prints `ok`. Don't edit golden snapshots by hand. When you are done, end with a short summary: what you changed, where, and how you verified it."
+  ],
+  "rust-replay-tui-copy": [
+   "In the TUI I can't select text to copy an error out. The TUI turns on mouse capture (`EnableMouseCapture` in `crates/construct/src/tui/mod.rs`) to get scroll-wheel events, and while capture is on the terminal sends every click and drag to the app instead of selecting.\n\nWanted:\n- Scroll without mouse capture: use alternate-scroll mode (`ESC [ ?1007 h` when the TUI starts, `ESC [ ?1007 l` on every exit path), where the terminal turns the wheel into up/down arrow keys in the alternate screen. Mouse capture stays off (no `ESC [ ?1000 h`), so native selection works.\n- Up/Down then scroll the transcript (the wheel arrives as those keys and can't be told apart from them). Move input-history navigation to ctrl+p / ctrl+n.\n- `/copy` puts the last assistant message on the clipboard, and `/copy error` the last failed tool's output, using OSC 52 (`ESC ] 52 ; c ; <base64 of the text> BEL`), which also works over SSH. Confirm with a notice that starts `copied last reply` or `copied last tool error`.\n- Mention the new keys, `/copy`, and shift-drag selection in `/help`.\n\nWork the way AGENTS.md says: follow its conventions, add tests for what you change (prefer an e2e scenario), and run `cargo xtask check` until it prints `ok`. Don't edit golden snapshots by hand. When you are done, end with a short summary: what you changed, where, and how you verified it."
+  ],
+  "rust-replay-hashline-salt": [
+   "Add a `[tools.hashline] salt = \"rank\" | \"count\"` knob to the hashline editor (see `docs/adr/0007-hashline-stale-duplicates.md`).\n\nWhy: duplicate lines are salted by rank only (`content + \" \" + rank` in `anchors::build`). A new copy inserted above shifts ranks, so a stale hash-only anchor follows the shifted rank to the wrong copy, and line+hash misses it when the inserted block is exactly as tall as the gap between copies.\n\nDesign:\n- `salt` is a field of `HashlineConfig` (`crates/construct/src/config.rs`), a serde enum `construct::config::Salt` with variants `Rank` (`\"rank\"`, the default, today's behaviour, byte-identical to the TypeScript reference) and `Count` (`\"count\"`), like `AnchorMode`.\n- Under `\"count\"` a duplicate hashes as `content + \" \" + rank + \"/\" + count`, in both anchor modes. Adding or removing any copy then re-hashes every copy, so a stale anchor fails loudly (`ANCHOR_NOT_FOUND` under hash, `ANCHOR_MISMATCH` under line+hash). Lines with a count of 1 hash exactly as before.\n- Thread it through `anchors::build`, which takes it as a new last parameter (`build(lines, min_hash_len, mode, salt)`), and its callers in `hashline/mod.rs`. `construct manifest` (and the manifest event) must show it under `hashline.salt`.\n- Unit tests in `anchors.rs` under `\"count\"`: the stale relocation is rejected in hash mode; the gap case is rejected in line+hash; a count-unchanged swap still relocates (document that remaining hole). `matches_the_reference_implementation` stays on `\"rank\"`, unchanged.\n- One e2e scenario: under `salt = \"count\"`, a stale duplicate anchor is rejected and the retry lands.\n- Golden snapshots must not change: the default salt is `\"rank\"`.\n\nWork the way AGENTS.md says: follow its conventions, add tests for what you change (prefer an e2e scenario), and run `cargo xtask check` until it prints `ok`. Don't edit golden snapshots by hand. When you are done, end with a short summary: what you changed, where, and how you verified it."
+  ]
+ },
+ "raw": {
+  "construct": [
+   {
+    "search": {
+     "tool": 0,
+     "shell": 0,
+     "find": 0,
+     "tool_failed": 0
+    },
+    "tool_failures": {
+     "calls": 0,
+     "failed": 0,
+     "rate": 0.0
+    },
+    "failure_codes": {},
+    "tool_calls": 0,
+    "reads": 0,
+    "shell": {
+     "calls": 0,
+     "blocked": 0,
+     "stops": 0,
+     "refused": 0,
+     "broad": 0
+    },
+    "edit": {
+     "calls": 0,
+     "applied": 0,
+     "rejected": 0,
+     "unrecovered": 0,
+     "recoveries": 0,
+     "rewrites": 0,
+     "rereads_after_rejection": 0,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": null
+    },
+    "rejection_codes": {},
+    "prompt_cache": {
+     "prompt_tokens": 0,
+     "cached_tokens": 0,
+     "cache_hit_rate": null,
+     "drops": 0,
+     "series": []
+    },
+    "provider_failures": 0,
+    "task": "rust-replay-child-key",
+    "turns": [
+     {
+      "rc": 1,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 1.08082042899332,
+      "peak_mb": 12.1953125,
+      "stdout_tail": "",
+      "stderr_tail": "construct: made /home/brandon/.cache/construct-bench/work/construct-bench/task/construct/home private (755 -> 700); see docs/adr/0021\nerror: model endpoint returned 404 Not Found: {\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}\n"
+     }
+    ],
+    "checks": {
+     "xtask_check": true,
+     "hidden_tests": false,
+     "conventions": true,
+     "hidden.a_child_gets_the_openrouter_key_the_parent_fell_back_to": false,
+     "hidden.no_key_fails_before_any_request": false
+    },
+    "success": false,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 1.08082042899332,
+    "requests": 1,
+    "agent_requests": 1,
+    "errors": [
+     "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+    ],
+    "first_request": {
+     "prompt_tokens": 0,
+     "bytes": 15640,
+     "n_tools": 8,
+     "system_chars": 9656,
+     "tools_chars": 4114
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gaps_ms": [],
+    "peak_mb": 12.1953125,
+    "learn_wait_s": 0.018398284912109375,
+    "report": {
+     "pr": 76,
+     "lint": {
+      "counts": {
+       "unwrap": 0,
+       "wire-name": 0,
+       "module-doc": 0,
+       "file-length": 0,
+       "dependency": 0,
+       "workspace-dependency": 0,
+       "snap": 0,
+       "clippy-pedantic": 0
+      },
+      "findings": []
+     },
+     "lint_violations": 0,
+     "scope": {
+      "diff_lines": 0,
+      "diff_files": 0,
+      "test_lines": 0,
+      "reference_lines": 57,
+      "scope_ratio": 0.0
+     },
+     "xtask_tail": "",
+     "hidden_tail": "\nrunning 2 tests\ntest no_key_fails_before_any_request ... FAILED\ntest a_child_gets_the_openrouter_key_the_parent_fell_back_to ... FAILED\n\nfailures:\n\n---- no_key_fails_before_any_request stdout ----\n\nthread 'no_key_fails_before_any_request' (734329) panicked at crates/construct-dev/tests/delegate.rs:516:5:\nassertion failed: !out.status.success()\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n---- a_child_gets_the_openrouter_key_the_parent_fell_back_to stdout ----\n\nthread 'a_child_gets_the_openrouter_key_the_parent_fell_back_to' (734328) panicked at crates/construct-dev/tests/delegate.rs:508:5:\nassertion `left == right` failed\n  left: [String(\"Bearer orou\u2026\"), Null, String(\"Bearer orou\u2026\")]\n right: [String(\"Bearer orou\u2026\"), String(\"Bearer orou\u2026\"), String(\"Bearer orou\u2026\")]\n\n\nfailures:\n    a_child_gets_the_openrouter_key_the_parent_fell_back_to\n    no_key_fails_before_any_request\n\ntest result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 17 filtered out; finished in 11.06s\n\n   Compiling aws-lc-sys v0.46.0\n   Compiling libsqlite3-sys v0.38.2\n   Compiling construct v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-child-key/r0/work/crates/construct)\n   Compiling aws-lc-rs v1.18.2\n   Compiling rusqlite v0.40.2\n   Compiling rustls-webpki v0.103.15\n   Compiling rustls v0.23.46\n   Compiling tokio-rustls v0.26.6\n   Compiling rustls-platform-verifier v0.7.1\n   Compiling hyper-rustls v0.27.10\n   Compiling reqwest v0.13.5\n   Compiling construct-dev v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-child-key/r0/work/crates/construct-dev)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.17s\n     Running tests/delegate.rs (target/debug/deps/delegate-8b042209a9ab19aa)\nerror: test failed, to rerun pass `-p construct-dev --test delegate`\nmbx[cache]: object cache: 11 hits, 17 misses, 391 not looked up, 10 bypassed; 0 B downloaded, 0 B uploaded, 1.1 GiB stored locally\nmbx[cache]: 21.41s session; 0s estimated compiler time avoided (summed across compilations)\nmbx[cache]: 391 compilations had no usable prior inputs or matching prediction for a lookup\nmbx[cache]: bypass reasons: 9 cc-missing-output, 1 cc-unknown-flag\nmbx[cache]: Cargo artifact reuse and CI cache archive transfers are not included above\nmbx[gc]: removed 3 target directories (22.5 GiB logical, 3 abandoned and 0 live); 21.6 GiB logical remain\nmbx[gc]: evicted 0 objects and 0 action results (15.1 MiB logical); 37.4 GiB logical remain\nmbx[savings]: 508.6 GiB logical of files removed by collection so far",
+     "diff_text": ""
+    },
+    "final_message": null,
+    "sessions": [
+     "20261128-101808-b029"
+    ],
+    "records": [
+     {
+      "model": "inkling-2-mini-gsq-iq3s-dflash2",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 8,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "memory",
+       "enable_tools"
+      ],
+      "system_chars": 9656,
+      "tools_chars": 4114,
+      "side": false,
+      "i": 1,
+      "t_arrive": 1077.1874619999999,
+      "req_bytes": 15640,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 404,
+      "t_first_byte": 1080.53689,
+      "t_end": 1080.53689,
+      "usage": null,
+      "resp_tool_calls": 0,
+      "finish_reason": null,
+      "error": "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+     }
+    ],
+    "invalid": false
+   },
+   {
+    "search": {
+     "tool": 0,
+     "shell": 0,
+     "find": 0,
+     "tool_failed": 0
+    },
+    "tool_failures": {
+     "calls": 0,
+     "failed": 0,
+     "rate": 0.0
+    },
+    "failure_codes": {},
+    "tool_calls": 0,
+    "reads": 0,
+    "shell": {
+     "calls": 0,
+     "blocked": 0,
+     "stops": 0,
+     "refused": 0,
+     "broad": 0
+    },
+    "edit": {
+     "calls": 0,
+     "applied": 0,
+     "rejected": 0,
+     "unrecovered": 0,
+     "recoveries": 0,
+     "rewrites": 0,
+     "rereads_after_rejection": 0,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": null
+    },
+    "rejection_codes": {},
+    "prompt_cache": {
+     "prompt_tokens": 0,
+     "cached_tokens": 0,
+     "cache_hit_rate": null,
+     "drops": 0,
+     "series": []
+    },
+    "provider_failures": 0,
+    "task": "rust-replay-child-key-issue",
+    "turns": [
+     {
+      "rc": 1,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 10.782375587004935,
+      "peak_mb": 13.3984375,
+      "stdout_tail": "",
+      "stderr_tail": "error: model endpoint returned 404 Not Found: {\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}\n"
+     }
+    ],
+    "checks": {
+     "xtask_check": true,
+     "hidden_tests": false,
+     "conventions": true,
+     "hidden.a_child_gets_the_openrouter_key_the_parent_fell_back_to": false,
+     "hidden.no_key_fails_before_any_request": false
+    },
+    "success": false,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 10.782375587004935,
+    "requests": 1,
+    "agent_requests": 1,
+    "errors": [
+     "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+    ],
+    "first_request": {
+     "prompt_tokens": 0,
+     "bytes": 15423,
+     "n_tools": 7,
+     "system_chars": 9662,
+     "tools_chars": 3170
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gaps_ms": [],
+    "peak_mb": 13.3984375,
+    "learn_wait_s": 0.020874738693237305,
+    "report": {
+     "pr": 76,
+     "lint": {
+      "counts": {
+       "unwrap": 0,
+       "wire-name": 0,
+       "module-doc": 0,
+       "file-length": 0,
+       "dependency": 0,
+       "workspace-dependency": 0,
+       "snap": 0,
+       "clippy-pedantic": 0
+      },
+      "findings": []
+     },
+     "lint_violations": 0,
+     "scope": {
+      "diff_lines": 0,
+      "diff_files": 0,
+      "test_lines": 0,
+      "reference_lines": 57,
+      "scope_ratio": 0.0
+     },
+     "xtask_tail": "",
+     "hidden_tail": "\nrunning 2 tests\ntest no_key_fails_before_any_request ... FAILED\ntest a_child_gets_the_openrouter_key_the_parent_fell_back_to ... FAILED\n\nfailures:\n\n---- no_key_fails_before_any_request stdout ----\n\nthread 'no_key_fails_before_any_request' (765371) panicked at crates/construct-dev/tests/delegate.rs:516:5:\nassertion failed: !out.status.success()\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n---- a_child_gets_the_openrouter_key_the_parent_fell_back_to stdout ----\n\nthread 'a_child_gets_the_openrouter_key_the_parent_fell_back_to' (765370) panicked at crates/construct-dev/tests/delegate.rs:508:5:\nassertion `left == right` failed\n  left: [String(\"Bearer orou\u2026\"), Null, String(\"Bearer orou\u2026\")]\n right: [String(\"Bearer orou\u2026\"), String(\"Bearer orou\u2026\"), String(\"Bearer orou\u2026\")]\n\n\nfailures:\n    a_child_gets_the_openrouter_key_the_parent_fell_back_to\n    no_key_fails_before_any_request\n\ntest result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 17 filtered out; finished in 10.78s\n\n   Compiling aws-lc-sys v0.46.0\n   Compiling libsqlite3-sys v0.38.2\n   Compiling construct v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-child-key-issue/r0/work/crates/construct)\n   Compiling aws-lc-rs v1.18.2\n   Compiling rusqlite v0.40.2\n   Compiling rustls-webpki v0.103.15\n   Compiling rustls v0.23.46\n   Compiling tokio-rustls v0.26.6\n   Compiling rustls-platform-verifier v0.7.1\n   Compiling hyper-rustls v0.27.10\n   Compiling reqwest v0.13.5\n   Compiling construct-dev v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-child-key-issue/r0/work/crates/construct-dev)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.69s\n     Running tests/delegate.rs (target/debug/deps/delegate-8b042209a9ab19aa)\nerror: test failed, to rerun pass `-p construct-dev --test delegate`\nmbx[cache]: object cache: 227 hits, 187 misses, 5 not looked up, 10 bypassed; 0 B downloaded, 0 B uploaded, 1009.6 MiB stored locally\nmbx[cache]: 18.63s session; 4.42s estimated compiler time avoided (summed across compilations)\nmbx[cache]: 5 compilations had no usable prior inputs or matching prediction for a lookup\nmbx[cache]: bypass reasons: 9 cc-missing-output, 1 cc-unknown-flag\nmbx[cache]: Cargo artifact reuse and CI cache archive transfers are not included above\nmbx[savings]: 120002 compilations served from cache to date",
+     "diff_text": ""
+    },
+    "final_message": null,
+    "sessions": [
+     "20261128-102646-5ba6"
+    ],
+    "records": [
+     {
+      "model": "inkling-2-mini-gsq-iq3s-dflash2",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9662,
+      "tools_chars": 3170,
+      "side": false,
+      "i": 1,
+      "t_arrive": 86.077543,
+      "req_bytes": 15423,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 404,
+      "t_first_byte": 10778.310433,
+      "t_end": 10778.310433,
+      "usage": null,
+      "resp_tool_calls": 0,
+      "finish_reason": null,
+      "error": "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+     }
+    ],
+    "invalid": false
+   },
+   {
+    "search": {
+     "tool": 0,
+     "shell": 0,
+     "find": 0,
+     "tool_failed": 0
+    },
+    "tool_failures": {
+     "calls": 0,
+     "failed": 0,
+     "rate": 0.0
+    },
+    "failure_codes": {},
+    "tool_calls": 0,
+    "reads": 0,
+    "shell": {
+     "calls": 0,
+     "blocked": 0,
+     "stops": 0,
+     "refused": 0,
+     "broad": 0
+    },
+    "edit": {
+     "calls": 0,
+     "applied": 0,
+     "rejected": 0,
+     "unrecovered": 0,
+     "recoveries": 0,
+     "rewrites": 0,
+     "rereads_after_rejection": 0,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": null
+    },
+    "rejection_codes": {},
+    "prompt_cache": {
+     "prompt_tokens": 0,
+     "cached_tokens": 0,
+     "cache_hit_rate": null,
+     "drops": 0,
+     "series": []
+    },
+    "provider_failures": 0,
+    "task": "rust-replay-child-key-plan",
+    "turns": [
+     {
+      "rc": 1,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 11.432670884998515,
+      "peak_mb": 13.41015625,
+      "stdout_tail": "",
+      "stderr_tail": "error: model endpoint returned 404 Not Found: {\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}\n"
+     }
+    ],
+    "checks": {
+     "xtask_check": true,
+     "hidden_tests": false,
+     "conventions": true,
+     "hidden.a_child_gets_the_openrouter_key_the_parent_fell_back_to": false,
+     "hidden.no_key_fails_before_any_request": false
+    },
+    "success": false,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 11.432670884998515,
+    "requests": 1,
+    "agent_requests": 1,
+    "errors": [
+     "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+    ],
+    "first_request": {
+     "prompt_tokens": 0,
+     "bytes": 18848,
+     "n_tools": 10,
+     "system_chars": 9661,
+     "tools_chars": 4787
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gaps_ms": [],
+    "peak_mb": 13.41015625,
+    "learn_wait_s": 0.017685413360595703,
+    "report": {
+     "pr": 76,
+     "lint": {
+      "counts": {
+       "unwrap": 0,
+       "wire-name": 0,
+       "module-doc": 0,
+       "file-length": 0,
+       "dependency": 0,
+       "workspace-dependency": 0,
+       "snap": 0,
+       "clippy-pedantic": 0
+      },
+      "findings": []
+     },
+     "lint_violations": 0,
+     "scope": {
+      "diff_lines": 0,
+      "diff_files": 0,
+      "test_lines": 0,
+      "reference_lines": 57,
+      "scope_ratio": 0.0
+     },
+     "xtask_tail": "",
+     "hidden_tail": "\nrunning 2 tests\ntest no_key_fails_before_any_request ... FAILED\ntest a_child_gets_the_openrouter_key_the_parent_fell_back_to ... FAILED\n\nfailures:\n\n---- no_key_fails_before_any_request stdout ----\n\nthread 'no_key_fails_before_any_request' (797107) panicked at crates/construct-dev/tests/delegate.rs:516:5:\nassertion failed: !out.status.success()\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n---- a_child_gets_the_openrouter_key_the_parent_fell_back_to stdout ----\n\nthread 'a_child_gets_the_openrouter_key_the_parent_fell_back_to' (797106) panicked at crates/construct-dev/tests/delegate.rs:508:5:\nassertion `left == right` failed\n  left: [String(\"Bearer orou\u2026\"), Null, String(\"Bearer orou\u2026\")]\n right: [String(\"Bearer orou\u2026\"), String(\"Bearer orou\u2026\"), String(\"Bearer orou\u2026\")]\n\n\nfailures:\n    a_child_gets_the_openrouter_key_the_parent_fell_back_to\n    no_key_fails_before_any_request\n\ntest result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 17 filtered out; finished in 10.85s\n\n   Compiling aws-lc-sys v0.46.0\n   Compiling libsqlite3-sys v0.38.2\n   Compiling construct v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-child-key-plan/r0/work/crates/construct)\n   Compiling rusqlite v0.40.2\n   Compiling aws-lc-rs v1.18.2\n   Compiling rustls-webpki v0.103.15\n   Compiling rustls v0.23.46\n   Compiling tokio-rustls v0.26.6\n   Compiling rustls-platform-verifier v0.7.1\n   Compiling hyper-rustls v0.27.10\n   Compiling reqwest v0.13.5\n   Compiling construct-dev v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-child-key-plan/r0/work/crates/construct-dev)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.18s\n     Running tests/delegate.rs (target/debug/deps/delegate-8b042209a9ab19aa)\nerror: test failed, to rerun pass `-p construct-dev --test delegate`\nmbx[cache]: object cache: 227 hits, 187 misses, 5 not looked up, 10 bypassed; 0 B downloaded, 0 B uploaded, 1009.6 MiB stored locally\nmbx[cache]: 19.23s session; 4.42s estimated compiler time avoided (summed across compilations)\nmbx[cache]: 5 compilations had no usable prior inputs or matching prediction for a lookup\nmbx[cache]: bypass reasons: 9 cc-missing-output, 1 cc-unknown-flag\nmbx[cache]: Cargo artifact reuse and CI cache archive transfers are not included above\nmbx[savings]: 120448 compilations served from cache to date",
+     "diff_text": ""
+    },
+    "final_message": null,
+    "sessions": [
+     "20261128-103236-e629"
+    ],
+    "records": [
+     {
+      "model": "inkling-2-mini-gsq-iq3s-dflash2",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 10,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "web_search",
+       "web_fetch",
+       "memory",
+       "enable_tools"
+      ],
+      "system_chars": 9661,
+      "tools_chars": 4787,
+      "side": false,
+      "i": 1,
+      "t_arrive": 491.763981,
+      "req_bytes": 18848,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 404,
+      "t_first_byte": 11383.90197,
+      "t_end": 11383.90197,
+      "usage": null,
+      "resp_tool_calls": 0,
+      "finish_reason": null,
+      "error": "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+     }
+    ],
+    "invalid": false
+   },
+   {
+    "search": {
+     "tool": 0,
+     "shell": 0,
+     "find": 0,
+     "tool_failed": 0
+    },
+    "tool_failures": {
+     "calls": 0,
+     "failed": 0,
+     "rate": 0.0
+    },
+    "failure_codes": {},
+    "tool_calls": 0,
+    "reads": 0,
+    "shell": {
+     "calls": 0,
+     "blocked": 0,
+     "stops": 0,
+     "refused": 0,
+     "broad": 0
+    },
+    "edit": {
+     "calls": 0,
+     "applied": 0,
+     "rejected": 0,
+     "unrecovered": 0,
+     "recoveries": 0,
+     "rewrites": 0,
+     "rereads_after_rejection": 0,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": null
+    },
+    "rejection_codes": {},
+    "prompt_cache": {
+     "prompt_tokens": 0,
+     "cached_tokens": 0,
+     "cache_hit_rate": null,
+     "drops": 0,
+     "series": []
+    },
+    "provider_failures": 0,
+    "task": "rust-replay-journal-query",
+    "turns": [
+     {
+      "rc": 1,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 11.19914437198895,
+      "peak_mb": 13.49609375,
+      "stdout_tail": "",
+      "stderr_tail": "error: model endpoint returned 404 Not Found: {\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}\n"
+     }
+    ],
+    "checks": {
+     "xtask_check": true,
+     "hidden_tests": false,
+     "conventions": true,
+     "hidden.recall_result_returns_an_earlier_turns_tool_output": false,
+     "hidden.journal_query_returns_rows": false,
+     "hidden.journal_query_refuses_anything_but_one_select": false,
+     "hidden.journal_query_stops_a_slow_query": false,
+     "hidden.journal_query_cuts_an_oversized_result_with_a_note": false,
+     "hidden.a_history_turn_works_without_chatstrata_on_path": false
+    },
+    "success": false,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 11.19914437198895,
+    "requests": 1,
+    "agent_requests": 1,
+    "errors": [
+     "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+    ],
+    "first_request": {
+     "prompt_tokens": 0,
+     "bytes": 15312,
+     "n_tools": 7,
+     "system_chars": 9660,
+     "tools_chars": 3170
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gaps_ms": [],
+    "peak_mb": 13.49609375,
+    "learn_wait_s": 0.017473459243774414,
+    "report": {
+     "pr": 43,
+     "lint": {
+      "counts": {
+       "unwrap": 0,
+       "wire-name": 0,
+       "module-doc": 0,
+       "file-length": 0,
+       "dependency": 0,
+       "workspace-dependency": 0,
+       "snap": 0,
+       "clippy-pedantic": 0
+      },
+      "findings": []
+     },
+     "lint_violations": 0,
+     "scope": {
+      "diff_lines": 0,
+      "diff_files": 0,
+      "test_lines": 0,
+      "reference_lines": 427,
+      "scope_ratio": 0.0
+     },
+     "xtask_tail": "",
+     "hidden_tail": "Error: unknown tool journal_query\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n---- journal_query_cuts_an_oversized_result_with_a_note stdout ----\n\nthread 'journal_query_cuts_an_oversized_result_with_a_note' (819681) panicked at crates/construct-dev/tests/e2e.rs:1059:5:\nError: unknown tool journal_query\n\n---- a_history_turn_works_without_chatstrata_on_path stdout ----\n\nthread 'a_history_turn_works_without_chatstrata_on_path' (819680) panicked at crates/construct-dev/tests/e2e.rs:1084:5:\nError: unknown tool journal_query\n\n---- journal_query_stops_a_slow_query stdout ----\n\nthread 'journal_query_stops_a_slow_query' (819684) panicked at crates/construct-dev/tests/e2e.rs:1046:5:\nError: unknown tool journal_query\n\n---- journal_query_refuses_anything_but_one_select stdout ----\n\nthread 'journal_query_refuses_anything_but_one_select' (819682) panicked at crates/construct-dev/tests/e2e.rs:1029:9:\nquery 0: Error: unknown tool journal_query\n\n---- recall_result_returns_an_earlier_turns_tool_output stdout ----\n\nthread 'recall_result_returns_an_earlier_turns_tool_output' (819685) panicked at crates/construct-dev/tests/e2e.rs:1001:5:\nhistory routed\n\n\nfailures:\n    a_history_turn_works_without_chatstrata_on_path\n    journal_query_cuts_an_oversized_result_with_a_note\n    journal_query_refuses_anything_but_one_select\n    journal_query_returns_rows\n    journal_query_stops_a_slow_query\n    recall_result_returns_an_earlier_turns_tool_output\n\ntest result: FAILED. 0 passed; 6 failed; 0 ignored; 0 measured; 22 filtered out; finished in 8.74s\n\n   Compiling aws-lc-sys v0.46.0\n   Compiling libsqlite3-sys v0.38.2\n   Compiling construct v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-journal-query/r0/work/crates/construct)\n   Compiling rusqlite v0.40.2\n   Compiling aws-lc-rs v1.18.2\n   Compiling rustls-webpki v0.103.15\n   Compiling rustls v0.23.46\n   Compiling tokio-rustls v0.26.6\n   Compiling rustls-platform-verifier v0.7.1\n   Compiling hyper-rustls v0.27.10\n   Compiling reqwest v0.13.5\n   Compiling construct-dev v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-journal-query/r0/work/crates/construct-dev)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.11s\n     Running tests/e2e.rs (target/debug/deps/e2e-bf7ca5ab0128646e)\nerror: test failed, to rerun pass `-p construct-dev --test e2e`\nmbx[cache]: object cache: 225 hits, 189 misses, 5 not looked up, 10 bypassed; 0 B downloaded, 0 B uploaded, 935.4 MiB stored locally\nmbx[cache]: 15.03s session; 3.52s estimated compiler time avoided (summed across compilations)\nmbx[cache]: 5 compilations had no usable prior inputs or matching prediction for a lookup\nmbx[cache]: bypass reasons: 9 cc-missing-output, 1 cc-unknown-flag\nmbx[cache]: Cargo artifact reuse and CI cache archive transfers are not included above\nmbx[savings]: 13h 56m of compiler time avoided across 2097 builds",
+     "diff_text": ""
+    },
+    "final_message": null,
+    "sessions": [
+     "20261128-103807-68b2"
+    ],
+    "records": [
+     {
+      "model": "inkling-2-mini-gsq-iq3s-dflash2",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9660,
+      "tools_chars": 3170,
+      "side": false,
+      "i": 1,
+      "t_arrive": 70.154796,
+      "req_bytes": 15312,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 404,
+      "t_first_byte": 11157.638041,
+      "t_end": 11157.638041,
+      "usage": null,
+      "resp_tool_calls": 0,
+      "finish_reason": null,
+      "error": "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+     }
+    ],
+    "invalid": false
+   },
+   {
+    "search": {
+     "tool": 0,
+     "shell": 0,
+     "find": 0,
+     "tool_failed": 0
+    },
+    "tool_failures": {
+     "calls": 0,
+     "failed": 0,
+     "rate": 0.0
+    },
+    "failure_codes": {},
+    "tool_calls": 0,
+    "reads": 0,
+    "shell": {
+     "calls": 0,
+     "blocked": 0,
+     "stops": 0,
+     "refused": 0,
+     "broad": 0
+    },
+    "edit": {
+     "calls": 0,
+     "applied": 0,
+     "rejected": 0,
+     "unrecovered": 0,
+     "recoveries": 0,
+     "rewrites": 0,
+     "rereads_after_rejection": 0,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": null
+    },
+    "rejection_codes": {},
+    "prompt_cache": {
+     "prompt_tokens": 0,
+     "cached_tokens": 0,
+     "cache_hit_rate": null,
+     "drops": 0,
+     "series": []
+    },
+    "provider_failures": 0,
+    "task": "rust-replay-openat2",
+    "turns": [
+     {
+      "rc": 1,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 0.05204121398855932,
+      "peak_mb": 13.453125,
+      "stdout_tail": "",
+      "stderr_tail": "error: model endpoint returned 404 Not Found: {\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}\n"
+     }
+    ],
+    "checks": {
+     "xtask_check": true,
+     "hidden_tests": false,
+     "conventions": true,
+     "hidden.nothing_leaves_the_workspace_through_a_link": false,
+     "hidden.a_link_that_stays_inside_still_works": false,
+     "hidden.a_file_flipping_to_a_link_is_never_followed": false,
+     "hidden.an_approved_outside_path_works_but_only_as_far_as_the_grant": false,
+     "hidden.replace_keeps_the_mode_and_leaves_no_temp_file": false
+    },
+    "success": false,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 0.05204121398855932,
+    "requests": 1,
+    "agent_requests": 1,
+    "errors": [
+     "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+    ],
+    "first_request": {
+     "prompt_tokens": 0,
+     "bytes": 15209,
+     "n_tools": 7,
+     "system_chars": 9654,
+     "tools_chars": 3170
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gaps_ms": [],
+    "peak_mb": 13.453125,
+    "learn_wait_s": 0.015516281127929688,
+    "report": {
+     "pr": 82,
+     "lint": {
+      "counts": {
+       "unwrap": 0,
+       "wire-name": 0,
+       "module-doc": 0,
+       "file-length": 0,
+       "dependency": 0,
+       "workspace-dependency": 0,
+       "snap": 0,
+       "clippy-pedantic": 0
+      },
+      "findings": []
+     },
+     "lint_violations": 0,
+     "scope": {
+      "diff_lines": 0,
+      "diff_files": 0,
+      "test_lines": 0,
+      "reference_lines": 763,
+      "scope_ratio": 0.0
+     },
+     "xtask_tail": "",
+     "hidden_tail": "   Compiling aws-lc-sys v0.46.0\n   Compiling libsqlite3-sys v0.38.2\n   Compiling construct v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-openat2/r0/work/crates/construct)\n   Compiling rusqlite v0.40.2\n   Compiling aws-lc-rs v1.18.2\n   Compiling rustls v0.23.46\n   Compiling rustls-webpki v0.103.15\n   Compiling tokio-rustls v0.26.6\n   Compiling rustls-platform-verifier v0.7.1\n   Compiling hyper-rustls v0.27.10\n   Compiling reqwest v0.13.5\nerror[E0432]: unresolved import `construct::sandbox::open`\n  --> crates/construct/tests/symlink_farm.rs:10:34\n   |\n10 | use construct::sandbox::{Policy, open};\n   |                                  ^^^^ no `open` in `sandbox`\n\nFor more information about this error, try `rustc --explain E0432`.\nerror: could not compile `construct` (test \"symlink_farm\") due to 1 previous error\nwarning: build failed, waiting for other jobs to finish...\nmbx[cache]: object cache: 218 hits, 182 misses, 6 not looked up, 10 bypassed; 0 B downloaded, 0 B uploaded, 468.1 MiB stored locally\nmbx[cache]: 11.01s session; 513.9ms estimated compiler time avoided (summed across compilations)\nmbx[cache]: 6 compilations had no usable prior inputs or matching prediction for a lookup\nmbx[cache]: bypass reasons: 9 cc-missing-output, 1 cc-unknown-flag\nmbx[cache]: Cargo artifact reuse and CI cache archive transfers are not included above\nmbx[savings]: 430.6 GiB logical of abandoned target directories removed",
+     "diff_text": ""
+    },
+    "final_message": null,
+    "sessions": [
+     "20261128-103957-2fbc"
+    ],
+    "records": [
+     {
+      "model": "inkling-2-mini-gsq-iq3s-dflash2",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9654,
+      "tools_chars": 3170,
+      "side": false,
+      "i": 1,
+      "t_arrive": 43.600375,
+      "req_bytes": 15209,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 404,
+      "t_first_byte": 50.800308,
+      "t_end": 50.800308,
+      "usage": null,
+      "resp_tool_calls": 0,
+      "finish_reason": null,
+      "error": "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+     }
+    ],
+    "invalid": false
+   },
+   {
+    "search": {
+     "tool": 0,
+     "shell": 0,
+     "find": 0,
+     "tool_failed": 0
+    },
+    "tool_failures": {
+     "calls": 0,
+     "failed": 0,
+     "rate": 0.0
+    },
+    "failure_codes": {},
+    "tool_calls": 0,
+    "reads": 0,
+    "shell": {
+     "calls": 0,
+     "blocked": 0,
+     "stops": 0,
+     "refused": 0,
+     "broad": 0
+    },
+    "edit": {
+     "calls": 0,
+     "applied": 0,
+     "rejected": 0,
+     "unrecovered": 0,
+     "recoveries": 0,
+     "rewrites": 0,
+     "rereads_after_rejection": 0,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": null
+    },
+    "rejection_codes": {},
+    "prompt_cache": {
+     "prompt_tokens": 0,
+     "cached_tokens": 0,
+     "cache_hit_rate": null,
+     "drops": 0,
+     "series": []
+    },
+    "provider_failures": 0,
+    "task": "rust-replay-tui-copy",
+    "turns": [
+     {
+      "rc": 1,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 0.08541587999206968,
+      "peak_mb": 12.34765625,
+      "stdout_tail": "",
+      "stderr_tail": "error: model endpoint returned 404 Not Found: {\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}\n"
+     }
+    ],
+    "checks": {
+     "xtask_check": true,
+     "hidden_tests": false,
+     "conventions": true,
+     "hidden.tui_wheel_scrolls_without_mouse_capture_and_copy_writes_osc52": false
+    },
+    "success": false,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 0.08541587999206968,
+    "requests": 1,
+    "agent_requests": 1,
+    "errors": [
+     "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+    ],
+    "first_request": {
+     "prompt_tokens": 0,
+     "bytes": 14534,
+     "n_tools": 7,
+     "system_chars": 9655,
+     "tools_chars": 3170
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gaps_ms": [],
+    "peak_mb": 12.34765625,
+    "learn_wait_s": 0.01709914207458496,
+    "report": {
+     "pr": 78,
+     "lint": {
+      "counts": {
+       "unwrap": 0,
+       "wire-name": 0,
+       "module-doc": 0,
+       "file-length": 0,
+       "dependency": 0,
+       "workspace-dependency": 0,
+       "snap": 0,
+       "clippy-pedantic": 0
+      },
+      "findings": []
+     },
+     "lint_violations": 0,
+     "scope": {
+      "diff_lines": 0,
+      "diff_files": 0,
+      "test_lines": 0,
+      "reference_lines": 193,
+      "scope_ratio": 0.0
+     },
+     "xtask_tail": "",
+     "hidden_tail": "\nrunning 1 test\ntest tui_wheel_scrolls_without_mouse_capture_and_copy_writes_osc52 ... FAILED\n\nfailures:\n\n---- tui_wheel_scrolls_without_mouse_capture_and_copy_writes_osc52 stdout ----\n\nthread 'tui_wheel_scrolls_without_mouse_capture_and_copy_writes_osc52' (875282) panicked at crates/construct-dev/tests/e2e.rs:509:5:\nalternate scroll is on\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    tui_wheel_scrolls_without_mouse_capture_and_copy_writes_osc52\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 40 filtered out; finished in 10.85s\n\n   Compiling aws-lc-sys v0.46.0\n   Compiling libsqlite3-sys v0.38.2\n   Compiling construct v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-tui-copy/r0/work/crates/construct)\n   Compiling rusqlite v0.40.2\n   Compiling aws-lc-rs v1.18.2\n   Compiling rustls-webpki v0.103.15\n   Compiling rustls v0.23.46\n   Compiling tokio-rustls v0.26.6\n   Compiling rustls-platform-verifier v0.7.1\n   Compiling hyper-rustls v0.27.10\n   Compiling reqwest v0.13.5\n   Compiling construct-dev v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-tui-copy/r0/work/crates/construct-dev)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.31s\n     Running tests/e2e.rs (target/debug/deps/e2e-065549bea3912c39)\nerror: test failed, to rerun pass `-p construct-dev --test e2e`\nmbx[cache]: object cache: 227 hits, 187 misses, 5 not looked up, 10 bypassed; 0 B downloaded, 0 B uploaded, 1014.0 MiB stored locally\nmbx[cache]: 19.35s session; 4.42s estimated compiler time avoided (summed across compilations)\nmbx[cache]: 5 compilations had no usable prior inputs or matching prediction for a lookup\nmbx[cache]: bypass reasons: 9 cc-missing-output, 1 cc-unknown-flag\nmbx[cache]: Cargo artifact reuse and CI cache archive transfers are not included above\nmbx[savings]: 508.6 GiB logical of files removed by collection so far",
+     "diff_text": ""
+    },
+    "final_message": null,
+    "sessions": [
+     "20261128-104400-ac07"
+    ],
+    "records": [
+     {
+      "model": "inkling-2-mini-gsq-iq3s-dflash2",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9655,
+      "tools_chars": 3170,
+      "side": false,
+      "i": 1,
+      "t_arrive": 77.653086,
+      "req_bytes": 14534,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 404,
+      "t_first_byte": 79.694175,
+      "t_end": 79.694175,
+      "usage": null,
+      "resp_tool_calls": 0,
+      "finish_reason": null,
+      "error": "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+     }
+    ],
+    "invalid": false
+   },
+   {
+    "search": {
+     "tool": 0,
+     "shell": 0,
+     "find": 0,
+     "tool_failed": 0
+    },
+    "tool_failures": {
+     "calls": 0,
+     "failed": 0,
+     "rate": 0.0
+    },
+    "failure_codes": {},
+    "tool_calls": 0,
+    "reads": 0,
+    "shell": {
+     "calls": 0,
+     "blocked": 0,
+     "stops": 0,
+     "refused": 0,
+     "broad": 0
+    },
+    "edit": {
+     "calls": 0,
+     "applied": 0,
+     "rejected": 0,
+     "unrecovered": 0,
+     "recoveries": 0,
+     "rewrites": 0,
+     "rereads_after_rejection": 0,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": null
+    },
+    "rejection_codes": {},
+    "prompt_cache": {
+     "prompt_tokens": 0,
+     "cached_tokens": 0,
+     "cache_hit_rate": null,
+     "drops": 0,
+     "series": []
+    },
+    "provider_failures": 0,
+    "task": "rust-replay-hashline-salt",
+    "turns": [
+     {
+      "rc": 1,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 0.04402817599475384,
+      "peak_mb": 0.44140625,
+      "stdout_tail": "",
+      "stderr_tail": "error: model endpoint returned 404 Not Found: {\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}\n"
+     }
+    ],
+    "checks": {
+     "xtask_check": true,
+     "hidden_tests": false,
+     "conventions": true,
+     "hidden.hashline_count_salt_rejects_a_stale_duplicate_and_the_retry_lands": false,
+     "hidden.hashline_contract": false
+    },
+    "success": false,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 0.04402817599475384,
+    "requests": 1,
+    "agent_requests": 1,
+    "errors": [
+     "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+    ],
+    "first_request": {
+     "prompt_tokens": 0,
+     "bytes": 15216,
+     "n_tools": 7,
+     "system_chars": 9660,
+     "tools_chars": 3170
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "cached_tokens": 0,
+    "cache_write_tokens": 0,
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gaps_ms": [],
+    "peak_mb": 0.44140625,
+    "learn_wait_s": 0.022755146026611328,
+    "report": {
+     "pr": 40,
+     "lint": {
+      "counts": {
+       "unwrap": 0,
+       "wire-name": 0,
+       "module-doc": 0,
+       "file-length": 0,
+       "dependency": 0,
+       "workspace-dependency": 0,
+       "snap": 0,
+       "clippy-pedantic": 0
+      },
+      "findings": []
+     },
+     "lint_violations": 0,
+     "scope": {
+      "diff_lines": 0,
+      "diff_files": 0,
+      "test_lines": 0,
+      "reference_lines": 164,
+      "scope_ratio": 0.0
+     },
+     "xtask_tail": "",
+     "hidden_tail": "\nrunning 1 test\ntest hashline_count_salt_rejects_a_stale_duplicate_and_the_retry_lands ... FAILED\n\nfailures:\n\n---- hashline_count_salt_rejects_a_stale_duplicate_and_the_retry_lands stdout ----\n\nthread 'hashline_count_salt_rejects_a_stale_duplicate_and_the_retry_lands' (882051) panicked at crates/construct-dev/tests/e2e.rs:214:5:\nep|def f(u):\nzq|    if u.banned:\nkr|        return None\nsz|    audit(u)\nfx|    return None\n\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    hashline_count_salt_rejects_a_stale_duplicate_and_the_retry_lands\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 8.31s\n\n   Compiling getrandom v0.4.3\n   Compiling rustix v1.1.5\n   Compiling linux-raw-sys v0.12.1\n   Compiling console v0.16.6\n   Compiling portable-pty v0.9.0\n   Compiling aws-lc-sys v0.46.0\n   Compiling tower-http v0.6.11\n   Compiling aws-lc-rs v1.18.2\n   Compiling rustls-webpki v0.103.15\n   Compiling rustls v0.23.46\n   Compiling tempfile v3.27.0\n   Compiling insta v1.49.0\n   Compiling tokio-rustls v0.26.6\n   Compiling rustls-platform-verifier v0.7.1\n   Compiling hyper-rustls v0.27.10\n   Compiling reqwest v0.13.5\n   Compiling construct-dev v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-hashline-salt/r0/work/crates/construct-dev)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.43s\n     Running tests/e2e.rs (target/debug/deps/e2e-cedafb4b97d249b8)\nerror: test failed, to rerun pass `-p construct-dev --test e2e`\nmbx[cache]: object cache: 236 hits, 180 misses, 6 not looked up, 9 bypassed; 0 B downloaded, 0 B uploaded, 384.0 MiB stored locally\nmbx[cache]: 8.92s session; 6.28s estimated compiler time avoided (summed across compilations)\nmbx[cache]: 6 compilations had no usable prior inputs or matching prediction for a lookup\nmbx[cache]: bypass reasons: 8 cc-missing-output, 1 cc-unknown-flag\nmbx[cache]: Cargo artifact reuse and CI cache archive transfers are not included above\nmbx[savings]: 122229 compilations served from cache to date\n\n   Compiling construct v0.1.0 (/home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-hashline-salt/r0/work/crates/construct)\nerror[E0432]: unresolved import `construct::config::Salt`\n --> crates/construct/tests/hashline_contract.rs:6:58\n  |\n6 | use construct::config::{AnchorMode, MemoryConfig, Paths, Salt, SandboxConfig, ToolsConfig};\n  |                                                          ^^^^ no `Salt` in `config`\n\nerror[E0061]: this function takes 3 arguments but 4 arguments were supplied\n  --> crates/construct/tests/hashline_contract.rs:54:9\n   |\n54 |         anchors::build(construct::tools::edit::hashline::fsio::split(&text).0, 2, self.mode, Salt::Rank)\n   |         ^^^^^^^^^^^^^^                                                                       ---------- unexpected argument #4\n   |\nnote: function defined here\n  --> crates/construct/src/tools/edit/hashline/anchors.rs:61:8\n   |\n61 | pub fn build(lines: Vec<String>, min_hash_len: usize, mode: AnchorMode) -> AnchorMap {\n   |        ^^^^^\nhelp: remove the extra argument\n   |\n54 -         anchors::build(construct::tools::edit::hashline::fsio::split(&text).0, 2, self.mode, Salt::Rank)\n54 +         anchors::build(construct::tools::edit::hashline::fsio::split(&text).0, 2, self.mode)\n   |\n\nSome errors have detailed explanations: E0061, E0432.\nFor more information about an error, try `rustc --explain E0061`.\nerror: could not compile `construct` (test \"hashline_contract\") due to 2 previous errors\nmbx[cache]: object cache: 2 hits, 1 misses; 0 B downloaded, 0 B uploaded, 0 B stored locally\nmbx[cache]: 413.1ms session; 3.83s estimated compiler time avoided (summed across compilations)\nmbx[cache]: Cargo artifact reuse and CI cache archive transfers are not included above\nmbx[savings]: 13h 57m of compiler time avoided across 2104 builds",
+     "diff_text": ""
+    },
+    "final_message": null,
+    "sessions": [
+     "20261128-104818-e0bc"
+    ],
+    "records": [
+     {
+      "model": "inkling-2-mini-gsq-iq3s-dflash2",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9660,
+      "tools_chars": 3170,
+      "side": false,
+      "i": 1,
+      "t_arrive": 45.981998000000004,
+      "req_bytes": 15216,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 404,
+      "t_first_byte": 48.443398,
+      "t_end": 48.443398,
+      "usage": null,
+      "resp_tool_calls": 0,
+      "finish_reason": null,
+      "error": "{\"error\": {\"message\": \"The model 'inkling-2-mini-gsq-iq3s-dflash2' is not loaded; currently serving 'inkling-2-mini-gsq-iq3s'\", \"type\": \"invalid_request_error\", \"param\": \"model\", \"code\": \"model_not_found\"}}"
+     }
+    ],
+    "invalid": false
+   }
+  ]
+ },
+ "summary": {
+  "construct": {
+   "success_rate": 0.0,
+   "checks_passed": {
+    "n": 7,
+    "median": 2,
+    "p10": 2,
+    "p90": 2,
+    "min": 2,
+    "max": 2,
+    "mean": 2
+   },
+   "over_budget": 0,
+   "unintended_changes": {
+    "n": 7,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "wall_s": {
+    "n": 7,
+    "median": 1.08082042899332,
+    "p10": 0.05204121398855932,
+    "p90": 11.19914437198895,
+    "min": 0.04402817599475384,
+    "max": 11.432670884998515,
+    "mean": 4.953785220423015
+   },
+   "requests": {
+    "n": 7,
+    "median": 1,
+    "p10": 1,
+    "p90": 1,
+    "min": 1,
+    "max": 1,
+    "mean": 1
+   },
+   "prompt_tokens": {
+    "n": 7,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "completion_tokens": {
+    "n": 7,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "first_request_tokens": {
+    "n": 7,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "cached_tokens": {
+    "n": 7,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "cache_write_tokens": {
+    "n": 7,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "cache_hit_rate": null,
+   "cost_usd": null,
+   "tool_gap_ms": null,
+   "peak_mb": {
+    "n": 7,
+    "median": 13.3984375,
+    "p10": 12.1953125,
+    "p90": 13.453125,
+    "min": 0.44140625,
+    "max": 13.49609375,
+    "mean": 11.248883928571429
+   },
+   "search_tool_calls": {
+    "n": 7,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "search_shell_calls": {
+    "n": 7,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "search_adoption": null,
+   "tool_failure_rate": {
+    "n": 7,
+    "median": 0.0,
+    "p10": 0.0,
+    "p90": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0
+   },
+   "edit_calls": {
+    "n": 7,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "edit_rejected": {
+    "n": 7,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "edit_unrecovered": {
+    "n": 7,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   }
+  }
+ },
+ "by_task": {
+  "rust-replay-child-key": {
+   "construct": {
+    "success_rate": 0.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 2,
+     "p10": 2,
+     "p90": 2,
+     "min": 2,
+     "max": 2,
+     "mean": 2
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 1.08082042899332,
+     "p10": 1.08082042899332,
+     "p90": 1.08082042899332,
+     "min": 1.08082042899332,
+     "max": 1.08082042899332,
+     "mean": 1.08082042899332
+    },
+    "requests": {
+     "n": 1,
+     "median": 1,
+     "p10": 1,
+     "p90": 1,
+     "min": 1,
+     "max": 1,
+     "mean": 1
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gap_ms": null,
+    "peak_mb": {
+     "n": 1,
+     "median": 12.1953125,
+     "p10": 12.1953125,
+     "p90": 12.1953125,
+     "min": 12.1953125,
+     "max": 12.1953125,
+     "mean": 12.1953125
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_adoption": null,
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.0,
+     "p10": 0.0,
+     "p90": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   }
+  },
+  "rust-replay-child-key-issue": {
+   "construct": {
+    "success_rate": 0.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 2,
+     "p10": 2,
+     "p90": 2,
+     "min": 2,
+     "max": 2,
+     "mean": 2
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 10.782375587004935,
+     "p10": 10.782375587004935,
+     "p90": 10.782375587004935,
+     "min": 10.782375587004935,
+     "max": 10.782375587004935,
+     "mean": 10.782375587004935
+    },
+    "requests": {
+     "n": 1,
+     "median": 1,
+     "p10": 1,
+     "p90": 1,
+     "min": 1,
+     "max": 1,
+     "mean": 1
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gap_ms": null,
+    "peak_mb": {
+     "n": 1,
+     "median": 13.3984375,
+     "p10": 13.3984375,
+     "p90": 13.3984375,
+     "min": 13.3984375,
+     "max": 13.3984375,
+     "mean": 13.3984375
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_adoption": null,
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.0,
+     "p10": 0.0,
+     "p90": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   }
+  },
+  "rust-replay-child-key-plan": {
+   "construct": {
+    "success_rate": 0.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 2,
+     "p10": 2,
+     "p90": 2,
+     "min": 2,
+     "max": 2,
+     "mean": 2
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 11.432670884998515,
+     "p10": 11.432670884998515,
+     "p90": 11.432670884998515,
+     "min": 11.432670884998515,
+     "max": 11.432670884998515,
+     "mean": 11.432670884998515
+    },
+    "requests": {
+     "n": 1,
+     "median": 1,
+     "p10": 1,
+     "p90": 1,
+     "min": 1,
+     "max": 1,
+     "mean": 1
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gap_ms": null,
+    "peak_mb": {
+     "n": 1,
+     "median": 13.41015625,
+     "p10": 13.41015625,
+     "p90": 13.41015625,
+     "min": 13.41015625,
+     "max": 13.41015625,
+     "mean": 13.41015625
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_adoption": null,
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.0,
+     "p10": 0.0,
+     "p90": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   }
+  },
+  "rust-replay-journal-query": {
+   "construct": {
+    "success_rate": 0.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 2,
+     "p10": 2,
+     "p90": 2,
+     "min": 2,
+     "max": 2,
+     "mean": 2
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 11.19914437198895,
+     "p10": 11.19914437198895,
+     "p90": 11.19914437198895,
+     "min": 11.19914437198895,
+     "max": 11.19914437198895,
+     "mean": 11.19914437198895
+    },
+    "requests": {
+     "n": 1,
+     "median": 1,
+     "p10": 1,
+     "p90": 1,
+     "min": 1,
+     "max": 1,
+     "mean": 1
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gap_ms": null,
+    "peak_mb": {
+     "n": 1,
+     "median": 13.49609375,
+     "p10": 13.49609375,
+     "p90": 13.49609375,
+     "min": 13.49609375,
+     "max": 13.49609375,
+     "mean": 13.49609375
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_adoption": null,
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.0,
+     "p10": 0.0,
+     "p90": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   }
+  },
+  "rust-replay-openat2": {
+   "construct": {
+    "success_rate": 0.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 2,
+     "p10": 2,
+     "p90": 2,
+     "min": 2,
+     "max": 2,
+     "mean": 2
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 0.05204121398855932,
+     "p10": 0.05204121398855932,
+     "p90": 0.05204121398855932,
+     "min": 0.05204121398855932,
+     "max": 0.05204121398855932,
+     "mean": 0.05204121398855932
+    },
+    "requests": {
+     "n": 1,
+     "median": 1,
+     "p10": 1,
+     "p90": 1,
+     "min": 1,
+     "max": 1,
+     "mean": 1
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gap_ms": null,
+    "peak_mb": {
+     "n": 1,
+     "median": 13.453125,
+     "p10": 13.453125,
+     "p90": 13.453125,
+     "min": 13.453125,
+     "max": 13.453125,
+     "mean": 13.453125
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_adoption": null,
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.0,
+     "p10": 0.0,
+     "p90": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   }
+  },
+  "rust-replay-tui-copy": {
+   "construct": {
+    "success_rate": 0.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 2,
+     "p10": 2,
+     "p90": 2,
+     "min": 2,
+     "max": 2,
+     "mean": 2
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 0.08541587999206968,
+     "p10": 0.08541587999206968,
+     "p90": 0.08541587999206968,
+     "min": 0.08541587999206968,
+     "max": 0.08541587999206968,
+     "mean": 0.08541587999206968
+    },
+    "requests": {
+     "n": 1,
+     "median": 1,
+     "p10": 1,
+     "p90": 1,
+     "min": 1,
+     "max": 1,
+     "mean": 1
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gap_ms": null,
+    "peak_mb": {
+     "n": 1,
+     "median": 12.34765625,
+     "p10": 12.34765625,
+     "p90": 12.34765625,
+     "min": 12.34765625,
+     "max": 12.34765625,
+     "mean": 12.34765625
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_adoption": null,
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.0,
+     "p10": 0.0,
+     "p90": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   }
+  },
+  "rust-replay-hashline-salt": {
+   "construct": {
+    "success_rate": 0.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 2,
+     "p10": 2,
+     "p90": 2,
+     "min": 2,
+     "max": 2,
+     "mean": 2
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 0.04402817599475384,
+     "p10": 0.04402817599475384,
+     "p90": 0.04402817599475384,
+     "min": 0.04402817599475384,
+     "max": 0.04402817599475384,
+     "mean": 0.04402817599475384
+    },
+    "requests": {
+     "n": 1,
+     "median": 1,
+     "p10": 1,
+     "p90": 1,
+     "min": 1,
+     "max": 1,
+     "mean": 1
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_hit_rate": null,
+    "cost_usd": null,
+    "tool_gap_ms": null,
+    "peak_mb": {
+     "n": 1,
+     "median": 0.44140625,
+     "p10": 0.44140625,
+     "p90": 0.44140625,
+     "min": 0.44140625,
+     "max": 0.44140625,
+     "mean": 0.44140625
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_adoption": null,
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.0,
+     "p10": 0.0,
+     "p90": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   }
+  }
+ },
+ "stalls": {},
+ "invalid_reruns": {},
+ "jev": false,
+ "arms": {},
+ "learn": false,
+ "window": null
+}

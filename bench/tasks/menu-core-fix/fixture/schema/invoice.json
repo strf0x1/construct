@@ -1,0 +1,10 @@
+{
+  "name": "Invoice",
+  "module": "invoice",
+  "fields": [
+    {"name": "number", "type": "string", "required": true},
+    {"name": "customer_id", "type": "string", "required": true},
+    {"name": "net", "type": "decimal", "required": true},
+    {"name": "tax", "type": "decimal", "required": true}
+  ]
+}

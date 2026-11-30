@@ -723,6 +723,11 @@ class Compaction(unittest.TestCase):
         # Hitting max_steps is the harness's limit, not a provider failure.
         steps = {"timed_out": False, "stderr_tail": "error: stopped after 200 steps (max_steps)\n"}
         self.assertEqual(bench.run_provider_failures([ok], [steps]), 0)
+        # A run that ended on a rate limit was stopped by the provider; one
+        # the harness retried past was not.
+        limited = {"status": 429}
+        self.assertEqual(bench.run_provider_failures([ok, limited], [quiet]), 1)
+        self.assertEqual(bench.run_provider_failures([limited, ok], [quiet]), 0)
 
 
     def test_an_error_row_is_not_a_message(self):

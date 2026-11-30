@@ -92,42 +92,102 @@ fn locate(view: &str, search: &str) -> Vec<Span> {
     find_lines(view, search)
 }
 
+/// One replacement in a batch: `old` must match the original text.
+pub struct EditSpec<'a> {
+    pub old: &'a str,
+    pub new: &'a str,
+    pub all: bool,
+}
+
+/// Replace several edits in one pass over the original text. Every edit is
+/// located against the original file, never against earlier edits; ranges
+/// that overlap (including duplicates and nesting) are rejected before any
+/// write. A failure in any edit aborts the whole batch.
+pub fn replace_batch(text: &str, edits: &[EditSpec]) -> Result<String, ToolError> {
+    if edits.is_empty() {
+        return Err(ToolError::new("no_change", "no edits given"));
+    }
+    // A leading BOM is excluded from matching and reattached byte-for-byte
+    // after the write; files without one never gain one.
+    let bom = text.strip_prefix('\u{feff}').is_some();
+    let body = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let crlf = body.contains("\r\n");
+    let view = if crlf { body.replace("\r\n", "\n") } else { body.to_string() };
+    let mut located: Vec<(usize, Vec<Span>, &str)> = Vec::new();
+    for (i, e) in edits.iter().enumerate() {
+        if e.old.is_empty() {
+            return Err(ToolError::new(
+                "no_change",
+                format!("edit {}: old_text is empty; use write to create or overwrite a file", i + 1),
+            ));
+        }
+        if e.old == e.new {
+            return Err(ToolError::new(
+                "no_change",
+                format!("edit {}: old_text and new_text are identical; nothing to change", i + 1),
+            ));
+        }
+        let search = e.old.replace("\r\n", "\n");
+        let spans = locate(&view, &search);
+        match spans.len() {
+            0 => {
+                return Err(ToolError::new(
+                    "not_found",
+                    format!(
+                        "edit {}: old_text not found. It must match the file exactly, including indentation; re-read the file and copy the text",
+                        i + 1
+                    ),
+                ));
+            }
+            1 => {}
+            n if !e.all => {
+                return Err(ToolError::new(
+                    "ambiguous",
+                    format!(
+                        "edit {}: old_text matches {n} places; add surrounding lines to make it unique, or set replace_all",
+                        i + 1
+                    ),
+                ));
+            }
+            _ => {}
+        }
+        located.push((i, spans, e.new));
+    }
+    // Overlap check across all edits' spans.
+    let mut all_spans: Vec<(usize, usize, usize)> = Vec::new();
+    for (i, spans, _) in &located {
+        for s in spans {
+            all_spans.push((s.start, s.end, *i));
+        }
+    }
+    all_spans.sort_by_key(|(st, _, _)| *st);
+    for w in all_spans.windows(2) {
+        if w[1].0 < w[0].1 {
+            return Err(ToolError::new(
+                "overlap",
+                format!("edits {} and {} overlap or nest; make them disjoint", w[0].2 + 1, w[1].2 + 1),
+            ));
+        }
+    }
+    let mut out = view.clone();
+    let mut order: Vec<usize> = (0..located.len()).collect();
+    order.sort_by_key(|&i| std::cmp::Reverse(located[i].1.iter().map(|s| s.start).max().unwrap_or(0)));
+    for i in order {
+        let (_, spans, new) = &located[i];
+        let replacement = new.replace("\r\n", "\n");
+        for s in spans.iter().rev() {
+            out.replace_range(s.start..s.end, &replacement);
+        }
+    }
+    let out = if crlf { out.replace('\n', "\r\n") } else { out };
+    Ok(if bom { format!("\u{feff}{out}") } else { out })
+}
+
 /// Replace `old` with `new` in `text`. Unless `all`, `old` must match exactly
 /// once. Error messages are written for the model to act on; codes are
 /// `no_change`, `not_found` and `ambiguous`.
 pub fn replace_once(text: &str, old: &str, new: &str, all: bool) -> Result<String, ToolError> {
-    if old.is_empty() {
-        return Err(ToolError::new("no_change", "old_string is empty; use write to create or overwrite a file"));
-    }
-    if old == new {
-        return Err(ToolError::new("no_change", "old_string and new_string are identical; nothing to change"));
-    }
-    let crlf = text.contains("\r\n");
-    let view = if crlf { text.replace("\r\n", "\n") } else { text.to_string() };
-    let search = old.replace("\r\n", "\n");
-    let replacement = new.replace("\r\n", "\n");
-    let spans = locate(&view, &search);
-    match spans.len() {
-        0 => {
-            return Err(ToolError::new(
-                "not_found",
-                "old_string not found. It must match the file exactly, including indentation; re-read the file and copy the text",
-            ));
-        }
-        1 => {}
-        n if !all => {
-            return Err(ToolError::new(
-                "ambiguous",
-                format!("old_string matches {n} places; add surrounding lines to make it unique, or set replace_all"),
-            ));
-        }
-        _ => {}
-    }
-    let mut out = view.clone();
-    for s in spans.iter().rev() {
-        out.replace_range(s.start..s.end, &replacement);
-    }
-    Ok(if crlf { out.replace('\n', "\r\n") } else { out })
+    replace_batch(text, &[EditSpec { old, new, all }])
 }
 
 #[cfg(test)]

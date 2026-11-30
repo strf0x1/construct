@@ -1,0 +1,3848 @@
+{
+ "manifest": {
+  "harnesses": {
+   "construct": {
+    "version": "0.4.0",
+    "git_sha": "6a7b095f6e44418fbf31dc303ea2482928660364",
+    "git_dirty": false,
+    "binary_sha256": "62b5033ae8ebd5bcdd5f768c788b8710d25b029d1ea61b68bd177116e8109ac4",
+    "config_sha256": "ce78f4914c975e4aa41ee7aa168361878f6c0d2a2ab64a0a3d8ce5b3abdc8a04",
+    "tools": [
+     "shell",
+     "read",
+     "write",
+     "edit",
+     "grep",
+     "glob",
+     "web_search",
+     "web_fetch",
+     "memory",
+     "skill",
+     "skill_manage",
+     "recall_result",
+     "journal_query",
+     "job",
+     "developer"
+    ],
+    "editor": "replace",
+    "context": "compact",
+    "web_search": "auto",
+    "model": "qwen3.8-flash-next-iq3_s",
+    "router_mode": "local",
+    "context_window": 131072,
+    "compaction": {
+     "threshold": 0.7,
+     "target": 0.5,
+     "keep_results": 2,
+     "keep_rounds": 4,
+     "age_rounds": 0,
+     "model": ""
+    },
+    "dialect": "openai",
+    "cache": "auto",
+    "window_source": "default",
+    "bin": "/home/brandon/git/construct/target/release/construct"
+   }
+  },
+  "dev_git_sha": "6a7b095f6e44418fbf31dc303ea2482928660364",
+  "dev_dirty": true,
+  "model": "qwen3.8-flash-next-iq3_s",
+  "bench_py_sha256": "4e7e4fbfc298fd6e0e5cab380afeefdac394f67e43bc6426eba8ff8f7da14562",
+  "host": "echo",
+  "started": "2026-11-23T12:21:10Z"
+ },
+ "model": "qwen3.8-flash-next-iq3_s",
+ "rounds": 1,
+ "tasks": {
+  "rust-replay-hashline-salt": [
+   "Add a `[tools.hashline] salt = \"rank\" | \"count\"` knob to the hashline editor (see `docs/adr/0007-hashline-stale-duplicates.md`).\n\nWhy: duplicate lines are salted by rank only (`content + \" \" + rank` in `anchors::build`). A new copy inserted above shifts ranks, so a stale hash-only anchor follows the shifted rank to the wrong copy, and line+hash misses it when the inserted block is exactly as tall as the gap between copies.\n\nDesign:\n- `salt` is a field of `HashlineConfig` (`crates/construct/src/config.rs`), a serde enum `construct::config::Salt` with variants `Rank` (`\"rank\"`, the default, today's behaviour, byte-identical to the TypeScript reference) and `Count` (`\"count\"`), like `AnchorMode`.\n- Under `\"count\"` a duplicate hashes as `content + \" \" + rank + \"/\" + count`, in both anchor modes. Adding or removing any copy then re-hashes every copy, so a stale anchor fails loudly (`ANCHOR_NOT_FOUND` under hash, `ANCHOR_MISMATCH` under line+hash). Lines with a count of 1 hash exactly as before.\n- Thread it through `anchors::build`, which takes it as a new last parameter (`build(lines, min_hash_len, mode, salt)`), and its callers in `hashline/mod.rs`. `construct manifest` (and the manifest event) must show it under `hashline.salt`.\n- Unit tests in `anchors.rs` under `\"count\"`: the stale relocation is rejected in hash mode; the gap case is rejected in line+hash; a count-unchanged swap still relocates (document that remaining hole). `matches_the_reference_implementation` stays on `\"rank\"`, unchanged.\n- One e2e scenario: under `salt = \"count\"`, a stale duplicate anchor is rejected and the retry lands.\n- Golden snapshots must not change: the default salt is `\"rank\"`.\n\nWork the way AGENTS.md says: follow its conventions, add tests for what you change (prefer an e2e scenario), and run `cargo xtask check` until it prints `ok`. Don't edit golden snapshots by hand. When you are done, end with a short summary: what you changed, where, and how you verified it."
+  ]
+ },
+ "raw": {
+  "construct": [
+   {
+    "search": {
+     "tool": 7,
+     "shell": 5,
+     "find": 1,
+     "tool_failed": 0,
+     "adoption": 0.5833333333333334
+    },
+    "tool_failures": {
+     "calls": 80,
+     "failed": 0,
+     "rate": 0.0
+    },
+    "failure_codes": {},
+    "tool_calls": 80,
+    "reads": 16,
+    "shell": {
+     "calls": 41,
+     "blocked": 3,
+     "stops": 1,
+     "refused": 0,
+     "broad": 2
+    },
+    "edit": {
+     "calls": 16,
+     "applied": 16,
+     "rejected": 0,
+     "unrecovered": 0,
+     "recoveries": 0,
+     "rewrites": 0,
+     "rereads_after_rejection": 0,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": 675.875
+    },
+    "rejection_codes": {},
+    "prompt_cache": {
+     "prompt_tokens": 3736701,
+     "cached_tokens": 3639325,
+     "cache_hit_rate": 0.9739406497870715,
+     "drops": 32,
+     "series": [
+      {
+       "session": "20261123-122110-0cce",
+       "prompt_tokens": 3736701,
+       "cached_tokens": 3639325,
+       "cache_hit_rate": 0.9739406497870715,
+       "drops": 32,
+       "first_drop": 3,
+       "calls": [
+        {
+         "index": 1,
+         "at": 1795436474627,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 4047,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": false
+        },
+        {
+         "index": 2,
+         "at": 1795436477021,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 6277,
+         "cached_tokens": 4155,
+         "cache_hit_rate": 0.6619404173968456,
+         "drop": false
+        },
+        {
+         "index": 3,
+         "at": 1795436480858,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 19704,
+         "cached_tokens": 6400,
+         "cache_hit_rate": 0.32480714575720665,
+         "drop": true
+        },
+        {
+         "index": 4,
+         "at": 1795436482924,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 21051,
+         "cached_tokens": 19824,
+         "cache_hit_rate": 0.9417129827561636,
+         "drop": false
+        },
+        {
+         "index": 5,
+         "at": 1795436487666,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 23741,
+         "cached_tokens": 21184,
+         "cache_hit_rate": 0.8922960279684933,
+         "drop": true
+        },
+        {
+         "index": 6,
+         "at": 1795436489601,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 24503,
+         "cached_tokens": 24088,
+         "cache_hit_rate": 0.983063298371628,
+         "drop": false
+        },
+        {
+         "index": 7,
+         "at": 1795436492907,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 30790,
+         "cached_tokens": 24665,
+         "cache_hit_rate": 0.8010717765508282,
+         "drop": true
+        },
+        {
+         "index": 8,
+         "at": 1795436495378,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 32123,
+         "cached_tokens": 30890,
+         "cache_hit_rate": 0.9616162873953242,
+         "drop": false
+        },
+        {
+         "index": 9,
+         "at": 1795436521523,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 33525,
+         "cached_tokens": 32296,
+         "cache_hit_rate": 0.9633407904548844,
+         "drop": false
+        },
+        {
+         "index": 10,
+         "at": 1795436549571,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 38250,
+         "cached_tokens": 36282,
+         "cache_hit_rate": 0.9485490196078431,
+         "drop": true
+        },
+        {
+         "index": 11,
+         "at": 1795436554754,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 41212,
+         "cached_tokens": 41120,
+         "cache_hit_rate": 0.9977676404930603,
+         "drop": false
+        },
+        {
+         "index": 12,
+         "at": 1795436559540,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 42000,
+         "cached_tokens": 41681,
+         "cache_hit_rate": 0.9924047619047619,
+         "drop": true
+        },
+        {
+         "index": 13,
+         "at": 1795436566060,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 42646,
+         "cached_tokens": 42449,
+         "cache_hit_rate": 0.9953805749659992,
+         "drop": false
+        },
+        {
+         "index": 14,
+         "at": 1795436570911,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 43803,
+         "cached_tokens": 43379,
+         "cache_hit_rate": 0.9903202976965048,
+         "drop": true
+        },
+        {
+         "index": 15,
+         "at": 1795436574296,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 44643,
+         "cached_tokens": 44315,
+         "cache_hit_rate": 0.9926528235109647,
+         "drop": false
+        },
+        {
+         "index": 16,
+         "at": 1795436576388,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 45086,
+         "cached_tokens": 44946,
+         "cache_hit_rate": 0.9968948232267223,
+         "drop": false
+        },
+        {
+         "index": 17,
+         "at": 1795436579189,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 45373,
+         "cached_tokens": 45247,
+         "cache_hit_rate": 0.9972230180944615,
+         "drop": false
+        },
+        {
+         "index": 18,
+         "at": 1795436581968,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 45752,
+         "cached_tokens": 45654,
+         "cache_hit_rate": 0.9978580171358629,
+         "drop": false
+        },
+        {
+         "index": 19,
+         "at": 1795436601500,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 46252,
+         "cached_tokens": 46018,
+         "cache_hit_rate": 0.994940759318516,
+         "drop": true
+        },
+        {
+         "index": 20,
+         "at": 1795436606801,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 49010,
+         "cached_tokens": 48177,
+         "cache_hit_rate": 0.9830034686798612,
+         "drop": true
+        },
+        {
+         "index": 21,
+         "at": 1795436608962,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 49854,
+         "cached_tokens": 49504,
+         "cache_hit_rate": 0.99297950014041,
+         "drop": false
+        },
+        {
+         "index": 22,
+         "at": 1795436609978,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 50022,
+         "cached_tokens": 49987,
+         "cache_hit_rate": 0.9993003078645396,
+         "drop": false
+        },
+        {
+         "index": 23,
+         "at": 1795436611280,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 50195,
+         "cached_tokens": 50121,
+         "cache_hit_rate": 0.9985257495766511,
+         "drop": true
+        },
+        {
+         "index": 24,
+         "at": 1795436612688,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 50414,
+         "cached_tokens": 50311,
+         "cache_hit_rate": 0.99795691672948,
+         "drop": true
+        },
+        {
+         "index": 25,
+         "at": 1795436615927,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 50665,
+         "cached_tokens": 50532,
+         "cache_hit_rate": 0.9973749136484753,
+         "drop": true
+        },
+        {
+         "index": 26,
+         "at": 1795436619185,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 51323,
+         "cached_tokens": 50965,
+         "cache_hit_rate": 0.9930245698809501,
+         "drop": true
+        },
+        {
+         "index": 27,
+         "at": 1795436623831,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 51711,
+         "cached_tokens": 51612,
+         "cache_hit_rate": 0.998085513720485,
+         "drop": false
+        },
+        {
+         "index": 28,
+         "at": 1795436631953,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 53017,
+         "cached_tokens": 52218,
+         "cache_hit_rate": 0.9849293622800234,
+         "drop": true
+        },
+        {
+         "index": 29,
+         "at": 1795436635175,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 53839,
+         "cached_tokens": 53201,
+         "cache_hit_rate": 0.9881498541949144,
+         "drop": false
+        },
+        {
+         "index": 30,
+         "at": 1795436650191,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 55128,
+         "cached_tokens": 53970,
+         "cache_hit_rate": 0.9789943404440574,
+         "drop": true
+        },
+        {
+         "index": 31,
+         "at": 1795436653672,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 56643,
+         "cached_tokens": 56574,
+         "cache_hit_rate": 0.9987818441819819,
+         "drop": false
+        },
+        {
+         "index": 32,
+         "at": 1795436656752,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 57225,
+         "cached_tokens": 57009,
+         "cache_hit_rate": 0.9962254259501966,
+         "drop": true
+        },
+        {
+         "index": 33,
+         "at": 1795436664527,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 57726,
+         "cached_tokens": 57431,
+         "cache_hit_rate": 0.9948896511104182,
+         "drop": true
+        },
+        {
+         "index": 34,
+         "at": 1795436677638,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 58535,
+         "cached_tokens": 58262,
+         "cache_hit_rate": 0.9953361236866832,
+         "drop": false
+        },
+        {
+         "index": 35,
+         "at": 1795436679917,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 61403,
+         "cached_tokens": 59751,
+         "cache_hit_rate": 0.9730957770792958,
+         "drop": true
+        },
+        {
+         "index": 36,
+         "at": 1795436685349,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 63873,
+         "cached_tokens": 61498,
+         "cache_hit_rate": 0.9628168396662127,
+         "drop": true
+        },
+        {
+         "index": 37,
+         "at": 1795436704562,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 64589,
+         "cached_tokens": 64285,
+         "cache_hit_rate": 0.9952933161993528,
+         "drop": false
+        },
+        {
+         "index": 38,
+         "at": 1795436712127,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 67003,
+         "cached_tokens": 65881,
+         "cache_hit_rate": 0.9832544811426354,
+         "drop": true
+        },
+        {
+         "index": 39,
+         "at": 1795436715260,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 67728,
+         "cached_tokens": 67566,
+         "cache_hit_rate": 0.9976080793763289,
+         "drop": false
+        },
+        {
+         "index": 40,
+         "at": 1795436722297,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 68163,
+         "cached_tokens": 67955,
+         "cache_hit_rate": 0.9969484911168816,
+         "drop": true
+        },
+        {
+         "index": 41,
+         "at": 1795436731655,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 68790,
+         "cached_tokens": 68620,
+         "cache_hit_rate": 0.9975287105683965,
+         "drop": false
+        },
+        {
+         "index": 42,
+         "at": 1795436733384,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 69394,
+         "cached_tokens": 69266,
+         "cache_hit_rate": 0.9981554601262357,
+         "drop": false
+        },
+        {
+         "index": 43,
+         "at": 1795436734573,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 69542,
+         "cached_tokens": 69522,
+         "cache_hit_rate": 0.99971240401484,
+         "drop": false
+        },
+        {
+         "index": 44,
+         "at": 1795436736245,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 70088,
+         "cached_tokens": 69662,
+         "cache_hit_rate": 0.993921926720694,
+         "drop": true
+        },
+        {
+         "index": 45,
+         "at": 1795436737355,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 70231,
+         "cached_tokens": 70192,
+         "cache_hit_rate": 0.9994446896669562,
+         "drop": false
+        },
+        {
+         "index": 46,
+         "at": 1795436739491,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 70440,
+         "cached_tokens": 70332,
+         "cache_hit_rate": 0.9984667802385009,
+         "drop": true
+        },
+        {
+         "index": 47,
+         "at": 1795436742726,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 72266,
+         "cached_tokens": 70600,
+         "cache_hit_rate": 0.9769462817922675,
+         "drop": true
+        },
+        {
+         "index": 48,
+         "at": 1795436746659,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 72925,
+         "cached_tokens": 72481,
+         "cache_hit_rate": 0.9939115529653754,
+         "drop": false
+        },
+        {
+         "index": 49,
+         "at": 1795436759905,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 74104,
+         "cached_tokens": 73117,
+         "cache_hit_rate": 0.9866808809241067,
+         "drop": true
+        },
+        {
+         "index": 50,
+         "at": 1795436773241,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 75159,
+         "cached_tokens": 74282,
+         "cache_hit_rate": 0.9883314040899959,
+         "drop": false
+        },
+        {
+         "index": 51,
+         "at": 1795436777295,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 76667,
+         "cached_tokens": 76438,
+         "cache_hit_rate": 0.9970130564649718,
+         "drop": false
+        },
+        {
+         "index": 52,
+         "at": 1795436781574,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 77166,
+         "cached_tokens": 77009,
+         "cache_hit_rate": 0.9979654251872586,
+         "drop": false
+        },
+        {
+         "index": 53,
+         "at": 1795436789616,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 77757,
+         "cached_tokens": 77380,
+         "cache_hit_rate": 0.9951515619172551,
+         "drop": true
+        },
+        {
+         "index": 54,
+         "at": 1795436791680,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 78096,
+         "cached_tokens": 77979,
+         "cache_hit_rate": 0.99850184388445,
+         "drop": false
+        },
+        {
+         "index": 55,
+         "at": 1795436797253,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 79414,
+         "cached_tokens": 78234,
+         "cache_hit_rate": 0.9851411589895989,
+         "drop": true
+        },
+        {
+         "index": 56,
+         "at": 1795436802715,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 80757,
+         "cached_tokens": 79838,
+         "cache_hit_rate": 0.9886201815322511,
+         "drop": false
+        },
+        {
+         "index": 57,
+         "at": 1795436805527,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 81367,
+         "cached_tokens": 81231,
+         "cache_hit_rate": 0.9983285607187189,
+         "drop": false
+        },
+        {
+         "index": 58,
+         "at": 1795436811416,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 82011,
+         "cached_tokens": 81527,
+         "cache_hit_rate": 0.994098352660009,
+         "drop": true
+        },
+        {
+         "index": 59,
+         "at": 1795436825525,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 82617,
+         "cached_tokens": 82272,
+         "cache_hit_rate": 0.9958241039979665,
+         "drop": false
+        },
+        {
+         "index": 60,
+         "at": 1795436833301,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 82876,
+         "cached_tokens": 82777,
+         "cache_hit_rate": 0.9988054442781987,
+         "drop": false
+        },
+        {
+         "index": 61,
+         "at": 1795436847112,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 41701,
+         "cached_tokens": 3535,
+         "cache_hit_rate": 0.08477014939689696,
+         "drop": true
+        },
+        {
+         "index": 62,
+         "at": 1795436849415,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 42566,
+         "cached_tokens": 42276,
+         "cache_hit_rate": 0.9931870506977399,
+         "drop": false
+        },
+        {
+         "index": 63,
+         "at": 1795436859615,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 43238,
+         "cached_tokens": 42741,
+         "cache_hit_rate": 0.9885054812896064,
+         "drop": true
+        },
+        {
+         "index": 64,
+         "at": 1795436868298,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 44598,
+         "cached_tokens": 43760,
+         "cache_hit_rate": 0.9812099197273421,
+         "drop": true
+        },
+        {
+         "index": 65,
+         "at": 1795436962741,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 45937,
+         "cached_tokens": 45400,
+         "cache_hit_rate": 0.9883100768443738,
+         "drop": false
+        },
+        {
+         "index": 66,
+         "at": 1795436970090,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 46426,
+         "cached_tokens": 46123,
+         "cache_hit_rate": 0.9934734846853056,
+         "drop": false
+        },
+        {
+         "index": 67,
+         "at": 1795436990512,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 46702,
+         "cached_tokens": 46675,
+         "cache_hit_rate": 0.9994218663012291,
+         "drop": false
+        },
+        {
+         "index": 68,
+         "at": 1795437023118,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 47272,
+         "cached_tokens": 47157,
+         "cache_hit_rate": 0.9975672702656964,
+         "drop": true
+        },
+        {
+         "index": 69,
+         "at": 1795437032043,
+         "model": "qwen3.8-flash-next-iq3_s",
+         "prompt_tokens": 47750,
+         "cached_tokens": 47496,
+         "cache_hit_rate": 0.9946806282722513,
+         "drop": true
+        }
+       ]
+      }
+     ]
+    },
+    "provider_failures": 0,
+    "task": "rust-replay-hashline-salt",
+    "turns": [
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 561.1176405470178,
+      "peak_mb": 8612.6796875,
+      "stdout_tail": "DIR=$HOME/.cache/construct-e2e-tmp`; because construct's sandbox allow-lists `$HOME/.cache`, a temp root under it makes `tool_contract::file_tools_refuse_what_the_sandbox_denies` fail (it fails identically on the untouched base commit \u2014 I confirmed with `git stash`), so I also set `HOME` to a scratch dir for the check run, which reproduces CI's condition (temp outside the allow-listed caches) and makes the suite pass honestly.\n\nNo ADR or bench changes: ADR 0007 already proposes the knob, and `bench.py --arm` accepts arbitrary `[tools.hashline]` overlays, so a `salt=\"count\"` arm needs no code.\n",
+      "stderr_tail": "/task/construct/rust-replay-hashline-salt/r0/work && TMPDIR=/home/brandon/.cache/constru\u2026\n\u00b7 shell {\"command\":\"cd /home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-hashline-salt/r0/work && PATH=/usr/bin:$PATH TMPDIR=/home/br\u2026\n\u00b7 shell {\"command\":\"cd /home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-hashline-salt/r0/work && for i in 1 2; do PATH=/usr/bin:$PAT\u2026\n\u00b7 shell {\"command\":\"cd /home/brandon/.cache/construct-bench/work/construct-bench/task/construct/rust-replay-hashline-salt/r0/work && rm -rf target/fakehome target/e2e-t\u2026\n"
+     }
+    ],
+    "checks": {
+     "xtask_check": true,
+     "hidden_tests": true,
+     "conventions": true,
+     "hidden.hashline_count_salt_rejects_a_stale_duplicate_and_the_retry_lands": true,
+     "hidden.hashline_contract": true
+    },
+    "success": true,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 561.1176405470178,
+    "requests": 69,
+    "agent_requests": 69,
+    "errors": [],
+    "first_request": {
+     "prompt_tokens": 4047,
+     "bytes": 14644,
+     "n_tools": 7,
+     "system_chars": 9147,
+     "tools_chars": 3126
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 3736701,
+    "completion_tokens": 30890,
+    "cached_tokens": 3639325,
+    "cache_write_tokens": 0,
+    "cache_hit_rate": 0.9739406497870715,
+    "cost_usd": null,
+    "tool_gaps_ms": [
+     51.46461100000033,
+     52.15360299999975,
+     49.67727599999853,
+     49.91146600000138,
+     60.628780999999435,
+     30.879891000000498,
+     41.69044399999984,
+     67.98013100000026,
+     39.98077799999737,
+     9.541588000007323,
+     38.189177000007476,
+     26.285786000007647,
+     47.838687000010395,
+     48.655584000007366,
+     50.22812500000873,
+     52.74134100000083,
+     58.57820199998969,
+     51.33617100000265,
+     50.328203000011854,
+     56.49224900000263,
+     32.42742399999406,
+     43.67022700002417,
+     52.95536799999536,
+     48.510880000016186,
+     53.343943000014406,
+     39.057371000002604,
+     5647.217845999985,
+     1008.789402000024,
+     50.35478199998033,
+     44.84720000001835,
+     567.6136190000107,
+     1395.392033000011,
+     1083.2349200000172,
+     47.892943999991985,
+     47.549101999989944,
+     7957.698355999979,
+     39.7994249999756,
+     46.34321900003124,
+     1948.4170339999837,
+     4022.0714140000055,
+     46.88147499994375,
+     54.11992899997858,
+     61.34075999999186,
+     38.96093300002394,
+     21.677857999980915,
+     49.6215389999561,
+     1859.1452159999753,
+     10381.318792000005,
+     48.208267999987584,
+     50.76157299999613,
+     1746.1988739999942,
+     5108.131912999961,
+     45.364162000012584,
+     45.09358099999372,
+     50.462724999990314,
+     924.6993559999974,
+     2986.9605999999912,
+     12076.251718999934,
+     5353.770894000016,
+     48.98121499991976,
+     61.45572500000708,
+     4326.549866999965,
+     39.5498549999902,
+     91930.99402799999,
+     4607.289726999996,
+     15873.431774000055,
+     30228.638200000045,
+     315.5020379999187
+    ],
+    "peak_mb": 8612.6796875,
+    "learn_wait_s": 0.020290136337280273,
+    "report": {
+     "pr": 40,
+     "lint": {
+      "counts": {
+       "unwrap": 0,
+       "wire-name": 0,
+       "module-doc": 0,
+       "file-length": 1,
+       "dependency": 0,
+       "workspace-dependency": 0,
+       "snap": 0,
+       "clippy-pedantic": 5
+      },
+      "findings": [
+       {
+        "rule": "file-length",
+        "severity": "info",
+        "file": "crates/construct/src/config.rs",
+        "line": null,
+        "message": "292 -> 312 lines, past the 300-line soft ceiling: split by concern"
+       },
+       {
+        "rule": "clippy-pedantic",
+        "severity": "info",
+        "file": "crates/construct/src/tools/edit/hashline/anchors.rs",
+        "line": 64,
+        "message": "clippy::must_use_candidate: this function could have a `#[must_use]` attribute"
+       },
+       {
+        "rule": "clippy-pedantic",
+        "severity": "info",
+        "file": "crates/construct/src/tools/edit/hashline/anchors.rs",
+        "line": 243,
+        "message": "clippy::redundant_closure_for_method_calls: redundant closure"
+       },
+       {
+        "rule": "clippy-pedantic",
+        "severity": "info",
+        "file": "crates/construct/src/tools/edit/hashline/anchors.rs",
+        "line": 248,
+        "message": "clippy::redundant_closure_for_method_calls: redundant closure"
+       },
+       {
+        "rule": "clippy-pedantic",
+        "severity": "info",
+        "file": "crates/construct/src/tools/edit/hashline/anchors.rs",
+        "line": 253,
+        "message": "clippy::redundant_closure_for_method_calls: redundant closure"
+       },
+       {
+        "rule": "clippy-pedantic",
+        "severity": "info",
+        "file": "crates/construct/src/tools/edit/hashline/anchors.rs",
+        "line": 258,
+        "message": "clippy::redundant_closure_for_method_calls: redundant closure"
+       }
+      ]
+     },
+     "lint_violations": 0,
+     "scope": {
+      "diff_lines": 173,
+      "diff_files": 6,
+      "test_lines": 54,
+      "reference_lines": 164,
+      "scope_ratio": 1.055
+     },
+     "xtask_tail": "",
+     "hidden_tail": "",
+     "diff_text": "diff --git c/crates/construct-dev/tests/e2e.rs w/crates/construct-dev/tests/e2e.rs\nindex 109ade5..6ce9d2e 100644\n--- c/crates/construct-dev/tests/e2e.rs\n+++ w/crates/construct-dev/tests/e2e.rs\n@@ -184,6 +184,58 @@ fn hashline_hash_mode_follows_moved_content() {\n         .find(|e| e[\"event\"] == \"manifest\")\n         .expect(\"manifest event\");\n     assert_eq!(manifest[\"hashline\"][\"anchor\"], \"hash\");\n+    assert_eq!(manifest[\"hashline\"][\"salt\"], \"rank\", \"the salt default is the reference's\");\n+}\n+\n+#[test]\n+fn hashline_count_salt_rejects_a_stale_duplicate_and_the_retry_lands() {\n+    // ADR 0007's gap geometry: the teammate's block is exactly as tall as the\n+    // gap between the two `return None` copies, so under the default\n+    // `salt = \"rank\"` the stale `5:fx` anchor checks out on the wrong copy.\n+    // With `salt = \"count\"` every copy carries how many copies there are: the\n+    // insert re-hashes all three, and the stale anchor is refused.\n+    let env = Env::new(\n+        \"hashline-count-salt\",\n+        json!({ \"steps\": [\n+            { \"call\": \"read\", \"args\": { \"path\": \"notes.txt\" } },\n+            { \"call\": \"shell\", \"args\": { \"command\": \"sed -i '1a\\\\    if u.admin:\\\\n        return None' notes.txt\" } },\n+            { \"call\": \"edit\", \"args\": { \"path\": \"notes.txt\", \"edits\": [ { \"op\": \"set\", \"anchor\": \"5:gg\", \"text\": \"    return False\" } ] } },\n+            { \"call\": \"edit\", \"args\": { \"path\": \"notes.txt\", \"edits\": [ { \"op\": \"set\", \"anchor\": \"7:yf\", \"text\": \"    return False\" } ] } },\n+            { \"text\": \"done\" }\n+        ] }),\n+    );\n+    env.config(\"[tools]\\neditor = \\\"hashline\\\"\\n\\n[tools.hashline]\\nsalt = \\\"count\\\"\\n\");\n+    std::fs::write(\n+        env.work.join(\"notes.txt\"),\n+        \"def f(u):\\n    if u.banned:\\n        return None\\n    audit(u)\\n    return None\\n\",\n+    )\n+    .unwrap();\n+    let out = env.run(&[\"run\", \"--json\", \"--no-learn\", \"make the last return None in notes.txt return False\"]);\n+    assert!(out.status.success(), \"{}\", text(&out));\n+    let reqs = env.requests();\n+    // Two copies of one line already hash as `rank/count`.\n+    assert_eq!(\n+        last_tool_result(&reqs[1]),\n+        \"1:ep|def f(u):\\n2:zq|    if u.banned:\\n3:pl|        return None\\n4:sz|    audit(u)\\n5:gg|    return None\\n\"\n+    );\n+    // The teammate's insert landed: all three copies have new hashes, and the\n+    // stale `5:gg` (rank 2 of 2) no longer names line 5.\n+    let rejected = last_tool_result(&reqs[3]);\n+    assert!(rejected.starts_with(\"Error: REJECTED: 1 of 1 edit(s)\"), \"{rejected}\");\n+    assert!(rejected.contains(\"ANCHOR_MISMATCH\") && rejected.contains(\"7:yf|    return None\"), \"{rejected}\");\n+    let applied = last_tool_result(&reqs[4]);\n+    assert!(applied.starts_with(\"ok: applied 1 edit(s) to notes.txt: replaced line 7\"), \"{applied}\");\n+    assert_eq!(\n+        std::fs::read_to_string(env.work.join(\"notes.txt\")).unwrap(),\n+        \"def f(u):\\n    if u.admin:\\n        return None\\n    if u.banned:\\n        return None\\n    audit(u)\\n    return False\\n\"\n+    );\n+    let events: Vec<Value> =\n+        String::from_utf8_lossy(&out.stdout).lines().filter_map(|l| serde_json::from_str(l).ok()).collect();\n+    let edits: Vec<&Value> = events.iter().filter(|e| e[\"event\"] == \"tool_end\" && e[\"name\"] == \"edit\").collect();\n+    assert_eq!((edits[0][\"ok\"].clone(), edits[0][\"code\"].clone()), (json!(false), json!(\"ANCHOR_MISMATCH\")));\n+    assert_eq!((edits[1][\"ok\"].clone(), edits[1][\"data\"][\"status\"].clone()), (json!(true), json!(\"applied\")));\n+    let manifest = events.iter().find(|e| e[\"event\"] == \"manifest\").expect(\"manifest event\");\n+    assert_eq!((manifest[\"editor\"].clone(), manifest[\"hashline\"][\"salt\"].clone()), (json!(\"hashline\"), json!(\"count\")));\n }\n \n #[test]\ndiff --git c/crates/construct/src/config.rs w/crates/construct/src/config.rs\nindex 1ff8d6d..c16bf9e 100644\n--- c/crates/construct/src/config.rs\n+++ w/crates/construct/src/config.rs\n@@ -170,6 +170,8 @@ pub struct HashlineConfig {\n     pub strip_echoes: bool,\n     /// What an anchor is: `LINE:HASH`, or the hash alone.\n     pub anchor: AnchorMode,\n+    /// How a duplicate line's hash is salted; see `Salt`.\n+    pub salt: Salt,\n }\n \n /// `\"line+hash\"` pins where and what, so moved content is a loud mismatch.\n@@ -184,6 +186,23 @@ pub enum AnchorMode {\n     Hash,\n }\n \n+/// How a duplicate line's hash is salted (its rank among identical lines is\n+/// the base salt; a line with no duplicate is unsalted either way).\n+/// `\"rank\"` is the TypeScript reference's `content + \" \" + rank`: adding a\n+/// copy above shifts the ranks, so a stale hash-only anchor follows the shift\n+/// to a different copy. `\"count\"` salts `content + \" \" + rank + \"/\" + count`,\n+/// so adding or removing any copy re-hashes every copy and a stale duplicate\n+/// anchor fails loudly, in both anchor modes (ADR 0007). The cost: every copy\n+/// of a `}` or a blank line changes when a copy is added anywhere in the file.\n+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]\n+pub enum Salt {\n+    #[default]\n+    #[serde(rename = \"rank\")]\n+    Rank,\n+    #[serde(rename = \"count\")]\n+    Count,\n+}\n+\n impl Default for HashlineConfig {\n     fn default() -> Self {\n         Self {\n@@ -193,6 +212,7 @@ impl Default for HashlineConfig {\n             max_ops: 256,\n             strip_echoes: true,\n             anchor: AnchorMode::LineHash,\n+            salt: Salt::Rank,\n         }\n     }\n }\ndiff --git c/crates/construct/src/manifest.rs w/crates/construct/src/manifest.rs\nindex 8530346..f94e8b0 100644\n--- c/crates/construct/src/manifest.rs\n+++ w/crates/construct/src/manifest.rs\n@@ -21,7 +21,7 @@ pub struct Manifest {\n     pub tools: Vec<&'static str>,\n     pub editor: String,\n     /// The editor's knobs, when it has any, so bench arms that differ only\n-    /// in them (`anchor`, `window_radius`) are told apart.\n+    /// in them (`anchor`, `salt`, `window_radius`) are told apart.\n     #[serde(skip_serializing_if = \"Option::is_none\")]\n     pub hashline: Option<HashlineConfig>,\n     pub model: String,\ndiff --git c/crates/construct/src/tools/edit/hashline/anchors.rs w/crates/construct/src/tools/edit/hashline/anchors.rs\nindex 9a2fcee..06641ac 100644\n--- c/crates/construct/src/tools/edit/hashline/anchors.rs\n+++ w/crates/construct/src/tools/edit/hashline/anchors.rs\n@@ -2,7 +2,8 @@\n //!\n //! Given a snapshot's lines, the map is deterministic (same content, same\n //! map), unique (no two lines display the same hash, even identical ones:\n-//! duplicates are salted with their occurrence rank) and stable (a hash\n+//! duplicates are salted with their occurrence rank, and under\n+//! `salt = \"count\"` with how many copies there are too) and stable (a hash\n //! depends on the line's normalized content, its rank among identical lines\n //! and prefix-collision pressure, never on its line number, except the\n //! last-resort salt).\n@@ -11,7 +12,7 @@\n //! resolves to whichever line shows that hash now.\n \n use super::hash::{MAX_HASH_LEN, fnv1a64, stream};\n-use crate::config::AnchorMode;\n+use crate::config::{AnchorMode, Salt};\n use std::collections::HashMap;\n use unicode_normalization::UnicodeNormalization;\n \n@@ -58,7 +59,9 @@ pub fn normalize(line: &str) -> String {\n     line.nfc().filter(|c| !js_space(*c)).collect()\n }\n \n-pub fn build(lines: Vec<String>, min_hash_len: usize, mode: AnchorMode) -> AnchorMap {\n+/// Anchor hashes for a snapshot's lines. `salt` decides how a duplicate's\n+/// hash is salted; see `Salt`.\n+pub fn build(lines: Vec<String>, min_hash_len: usize, mode: AnchorMode, salt: Salt) -> AnchorMap {\n     let norm: Vec<String> = lines.iter().map(|l| normalize(l)).collect();\n     let mut counts: HashMap<&str, usize> = HashMap::new();\n     for n in &norm {\n@@ -67,15 +70,22 @@ pub fn build(lines: Vec<String>, min_hash_len: usize, mode: AnchorMode) -> Ancho\n \n     // Identical lines (blank lines, lone braces) get their occurrence rank as\n     // a salt. Rank, not line number: shifts that keep the duplicates' order\n-    // keep their anchors.\n+    // keep their anchors. Under `salt = \"count\"` the salt also names how many\n+    // copies there are, so adding or removing any copy re-hashes every copy\n+    // and a stale duplicate anchor no longer names a different one (ADR 0007).\n     let mut rank: HashMap<&str, usize> = HashMap::new();\n     let mut streams: Vec<String> = norm\n         .iter()\n         .map(|n| {\n-            if counts[n.as_str()] > 1 {\n+            let count = counts[n.as_str()];\n+            if count > 1 {\n                 let r = rank.entry(n).or_default();\n                 *r += 1;\n-                stream(fnv1a64(&format!(\"{n} {r}\")))\n+                let salted = match salt {\n+                    Salt::Rank => format!(\"{n} {r}\"),\n+                    Salt::Count => format!(\"{n} {r}/{count}\"),\n+                };\n+                stream(fnv1a64(&salted))\n             } else {\n                 stream(fnv1a64(n))\n             }\n@@ -230,12 +240,22 @@ pub fn check(map: &AnchorMap, a: &Anchor) -> Result<(), (Failure, String)> {\n \n #[cfg(test)]\n pub(super) fn map(lines: &[&str]) -> AnchorMap {\n-    build(lines.iter().map(|s| s.to_string()).collect(), 2, AnchorMode::LineHash)\n+    build(lines.iter().map(|s| s.to_string()).collect(), 2, AnchorMode::LineHash, Salt::Rank)\n }\n \n #[cfg(test)]\n pub(super) fn hash_map(lines: &[&str]) -> AnchorMap {\n-    build(lines.iter().map(|s| s.to_string()).collect(), 2, AnchorMode::Hash)\n+    build(lines.iter().map(|s| s.to_string()).collect(), 2, AnchorMode::Hash, Salt::Rank)\n+}\n+\n+#[cfg(test)]\n+pub(super) fn count_map(lines: &[&str]) -> AnchorMap {\n+    build(lines.iter().map(|s| s.to_string()).collect(), 2, AnchorMode::LineHash, Salt::Count)\n+}\n+\n+#[cfg(test)]\n+pub(super) fn count_hash_map(lines: &[&str]) -> AnchorMap {\n+    build(lines.iter().map(|s| s.to_string()).collect(), 2, AnchorMode::Hash, Salt::Count)\n }\n \n #[cfg(test)]\n@@ -408,6 +428,54 @@ mod tests {\n         assert_eq!(resolve(&taller, &old.anchor(5)).err().unwrap().failure, Failure::Mismatch);\n     }\n \n+    /// `salt = \"count\"` (ADR 0007): a duplicate's hash names how many copies\n+    /// there are, so adding or removing one re-hashes every copy. The stale\n+    /// hash-only anchor that above followed the shifted rank to the wrong copy\n+    /// now names nothing. A line with a single copy keeps the reference's hash.\n+    #[test]\n+    fn count_salt_rejects_a_stale_duplicate_in_hash_mode() {\n+        let solo = [\"alpha\", \"beta\", \"gamma\"];\n+        assert_eq!(count_hash_map(&solo).hashes, hash_map(&solo).hashes, \"count of 1 is unsalted either way\");\n+\n+        let old = count_hash_map(&[\"if (a) {\", \"}\", \"if (b) {\", \"}\"]);\n+        let new = count_hash_map(&[\"}\", \"if (a) {\", \"}\", \"if (b) {\", \"}\"]);\n+        assert_eq!(resolve(&new, &old.anchor(4)).err().unwrap().failure, Failure::NotFound);\n+        // The same insert in line+hash mode: also loud, also a mismatch.\n+        let old = count_map(&[\"if (a) {\", \"}\", \"if (b) {\", \"}\"]);\n+        let new = count_map(&[\"}\", \"if (a) {\", \"}\", \"if (b) {\", \"}\"]);\n+        assert_eq!(resolve(&new, &old.anchor(4)).err().unwrap().failure, Failure::Mismatch);\n+    }\n+\n+    /// The gap geometry that makes `line+hash` name the wrong copy under\n+    /// `salt = \"rank\"` is a loud mismatch under `salt = \"count\"`: the copy\n+    /// that landed on the stale line number is now rank 2 of 3, not rank 2/2.\n+    #[test]\n+    fn count_salt_closes_the_gap_hole_in_line_hash_mode() {\n+        let old =\n+            count_map(&[\"def f(u):\", \"    if u.banned:\", \"        return None\", \"    audit(u)\", \"    return None\"]);\n+        let new = count_map(&[\n+            \"def f(u):\",\n+            \"    if u.admin:\",\n+            \"        return None\",\n+            \"    if u.banned:\",\n+            \"        return None\",\n+            \"    audit(u)\",\n+            \"    return None\",\n+        ]);\n+        assert_eq!(resolve(&new, &old.anchor(5)).err().unwrap().failure, Failure::Mismatch);\n+    }\n+\n+    /// The hole `salt = \"count\"` does not close: a copy that moves while the\n+    /// total stays the same keeps every rank, so a stale hash-only anchor\n+    /// still relocates. Here the brace read after `b` names the brace that now\n+    /// sits after `a`.\n+    #[test]\n+    fn count_salt_still_relocates_when_the_copy_count_is_unchanged() {\n+        let old = count_hash_map(&[\"a\", \"}\", \"b\", \"}\"]);\n+        let new = count_hash_map(&[\"}\", \"a\", \"}\", \"b\"]);\n+        assert_eq!(resolve(&new, &old.anchor(4)).ok(), Some(3));\n+    }\n+\n     /// Whole maps from the TypeScript reference, covering rank salts,\n     /// NFC, full-width spaces and a shift by one inserted line.\n     #[test]\ndiff --git c/crates/construct/src/tools/edit/hashline/mod.rs w/crates/construct/src/tools/edit/hashline/mod.rs\nindex 3c7693f..6194a02 100644\n--- c/crates/construct/src/tools/edit/hashline/mod.rs\n+++ w/crates/construct/src/tools/edit/hashline/mod.rs\n@@ -15,7 +15,7 @@ pub mod ops;\n use super::super::fs::{encoding_error, resolve};\n use super::super::read::{LINE_MAX, READ_LINES, list_dir};\n use super::super::{Ctx, Display, Group, Output, Tool, ToolError, arg, blocking, def, num, obj};\n-use crate::config::{AnchorMode, HashlineConfig};\n+use crate::config::{AnchorMode, HashlineConfig, Salt};\n use fsio::ReadError;\n use serde_json::{Value, json};\n \n@@ -78,12 +78,13 @@ Example call:\n pub struct HashlineRead {\n     min_hash_len: usize,\n     mode: AnchorMode,\n+    salt: Salt,\n }\n \n impl HashlineRead {\n     pub const NAME: &str = \"read\";\n     pub fn new(cfg: &HashlineConfig) -> Self {\n-        Self { min_hash_len: cfg.min_hash_len, mode: cfg.anchor }\n+        Self { min_hash_len: cfg.min_hash_len, mode: cfg.anchor, salt: cfg.salt }\n     }\n }\n \n@@ -143,7 +144,7 @@ impl HashlineRead {\n             Err(ReadError::Io(e)) => return Err(format!(\"{}: {e}\", path.display()).into()),\n         };\n         let (lines, _) = fsio::split(&text);\n-        let map = anchors::build(lines, self.min_hash_len, self.mode);\n+        let map = anchors::build(lines, self.min_hash_len, self.mode, self.salt);\n         let total = map.len();\n         let offset = num(a, \"offset\").unwrap_or(1).max(1);\n         let limit = num(a, \"limit\").unwrap_or(READ_LINES);\n@@ -312,7 +313,7 @@ impl HashlineEdit {\n         }\n \n         let cfg = &self.cfg;\n-        let map = anchors::build(snap.lines.clone(), cfg.min_hash_len, cfg.anchor);\n+        let map = anchors::build(snap.lines.clone(), cfg.min_hash_len, cfg.anchor, cfg.salt);\n         let (resolved, errors) = ops::validate(&map, edits, cfg.max_ops, cfg.strip_echoes);\n \n         // Forgiveness is never silent: it is in the text and in the data, so\n@@ -342,7 +343,7 @@ impl HashlineEdit {\n         let outcome = apply::apply(&snap.lines, &resolved);\n         fsio::write(&snap, &outcome.lines).map_err(|e| fail(\"io\", format!(\"{raw}: {e}\")))?;\n         ctx.mark_read(&path);\n-        let new = anchors::build(outcome.lines, cfg.min_hash_len, cfg.anchor);\n+        let new = anchors::build(outcome.lines, cfg.min_hash_len, cfg.anchor, cfg.salt);\n         let text =\n             format::success(raw, &outcome.regions, &new, snap.lines.len(), outcome.line_delta, cfg.context_lines);\n         data[\"status\"] = json!(\"applied\");\ndiff --git c/crates/construct/tests/hashline_contract.rs w/crates/construct/tests/hashline_contract.rs\nindex 4938211..b52c6b6 100644\n--- c/crates/construct/tests/hashline_contract.rs\n+++ w/crates/construct/tests/hashline_contract.rs\n@@ -3,7 +3,7 @@\n //! shown are anchors accepted, any stale anchor rejects the whole batch with\n //! fresh ones, nothing is relocated, and the file round-trips byte for byte.\n \n-use construct::config::{AnchorMode, MemoryConfig, Paths, SandboxConfig, ToolsConfig};\n+use construct::config::{AnchorMode, MemoryConfig, Paths, Salt, SandboxConfig, ToolsConfig};\n use construct::memory::Store;\n use construct::sandbox::Policy;\n use construct::tools::edit::hashline::anchors;\n@@ -51,7 +51,7 @@ impl Fixture {\n     /// Anchors for the file as it is now, the way read would show them.\n     fn anchors(&self, name: &str) -> anchors::AnchorMap {\n         let text = self.content(name);\n-        anchors::build(construct::tools::edit::hashline::fsio::split(&text).0, 2, self.mode)\n+        anchors::build(construct::tools::edit::hashline::fsio::split(&text).0, 2, self.mode, Salt::Rank)\n     }\n \n     async fn edit(&self, path: &str, edits: Value) -> Result<(String, Value), ToolError> {\n"
+    },
+    "final_message": "Done. `cargo xtask check` \u2192 `ok`.\n\n## What changed\n\n**`crates/construct/src/config.rs`** \u2014 new serde enum `Salt { Rank = \"rank\" (default), Count = \"count\" }` (mirrors `AnchorMode`, with a doc comment naming ADR 0007 and its cost) and `salt: Salt` on `HashlineConfig`, defaulting to `Rank`.\n\n**`crates/construct/src/tools/edit/hashline/anchors.rs`** \u2014 `build(lines, min_hash_len, mode, salt)` (new last param). A duplicated line now salts `content + \" \" + rank` under `Salt::Rank` (byte-identical to before) and `content + \" \" + rank + \"/\" + count` under `Salt::Count`; a line with one copy is unsalted either way.\n\n**`crates/construct/src/tools/edit/hashline/mod.rs`** \u2014 `HashlineRead` carries `salt`; all three `anchors::build` call sites (read, edit-resolve, edit-success map) pass the config's salt. `construct manifest` / the manifest event picks it up automatically: verified `hashline.salt = \"count\"` appears.\n\n**Tests**\n- `anchors.rs` unit tests (new helpers `count_map` / `count_hash_map`): `count_salt_rejects_a_stale_duplicate_in_hash_mode` (`ANCHOR_NOT_FOUND`; count-1 hashes identical to rank mode), `count_salt_closes_the_gap_hole_in_line_hash_mode` (the gap geometry that fools rank mode is now `ANCHOR_MISMATCH`), `count_salt_still_relocates_when_the_copy_count_is_unchanged` (documents the remaining hole). `matches_the_reference_implementation` is untouched and still passes.\n- `hashline_contract.rs`: only the `build` signature fix (`Salt::Rank`).\n- `crates/construct-dev/tests/e2e.rs`: new `hashline_count_salt_rejects_a_stale_duplicate_and_the_retry_lands` \u2014 real binary, `salt = \"count\"`, the teammate's insert lands via `shell`, the stale `5:gg` is refused with a window showing `7:yf`, the retry applies to line 7, file content and manifest (`hashline.salt = \"count\"`) asserted. Also pinned `hashline.salt = \"rank\"` in the existing hash-mode test.\n\n**`manifest.rs`** \u2014 one doc-comment line naming `salt` as a knob.\n\n## Verification\n- `cargo xtask check`: `fmt ok / clippy ok / test ok / bench ok` \u2192 `ok` (run 3\u00d7; the first run's `test` failure was environmental \u2014 see below). All 17 e2e and 6 golden snapshot tests pass and no `.snap` file changed.\n- `construct manifest` with `salt = \"count\"` prints it under `hashline.salt`.\n- Environment notes for this sandbox: the `mise` `cargo` shim fails on a read-only lock, so I used `/usr/bin/cargo`; `/tmp` is read-only, so tests ran with `TMPDIR=$HOME/.cache/construct-e2e-tmp`; because construct's sandbox allow-lists `$HOME/.cache`, a temp root under it makes `tool_contract::file_tools_refuse_what_the_sandbox_denies` fail (it fails identically on the untouched base commit \u2014 I confirmed with `git stash`), so I also set `HOME` to a scratch dir for the check run, which reproduces CI's condition (temp outside the allow-listed caches) and makes the suite pass honestly.\n\nNo ADR or bench changes: ADR 0007 already proposes the knob, and `bench.py --arm` accepts arbitrary `[tools.hashline]` overlays, so a `salt=\"count\"` arm needs no code.",
+    "sessions": [
+     "20261123-122110-0cce"
+    ],
+    "records": [
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 1,
+      "t_arrive": 29.854032,
+      "req_bytes": 14644,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 40.661333,
+      "t_end": 3709.806768,
+      "usage": {
+       "prompt_tokens": 4047,
+       "completion_tokens": 109,
+       "total_tokens": 4156,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 5,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 2,
+      "t_arrive": 3761.2713790000003,
+      "req_bytes": 22291,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 3767.336125,
+      "t_end": 6104.411926,
+      "usage": {
+       "prompt_tokens": 6277,
+       "completion_tokens": 124,
+       "total_tokens": 6401,
+       "prompt_tokens_details": {
+        "cached_tokens": 4155
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 3,
+      "t_arrive": 6156.5655289999995,
+      "req_bytes": 63893,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 6168.900874,
+      "t_end": 9940.772643,
+      "usage": {
+       "prompt_tokens": 19704,
+       "completion_tokens": 121,
+       "total_tokens": 19825,
+       "prompt_tokens_details": {
+        "cached_tokens": 6400
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 11,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 4,
+      "t_arrive": 9990.449918999999,
+      "req_bytes": 68825,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 9996.710847999999,
+      "t_end": 12006.791021,
+      "usage": {
+       "prompt_tokens": 21051,
+       "completion_tokens": 134,
+       "total_tokens": 21185,
+       "prompt_tokens_details": {
+        "cached_tokens": 19824
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 5,
+      "t_arrive": 12056.702487,
+      "req_bytes": 77120,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 12064.727629,
+      "t_end": 16749.463622,
+      "usage": {
+       "prompt_tokens": 23741,
+       "completion_tokens": 348,
+       "total_tokens": 24089,
+       "prompt_tokens_details": {
+        "cached_tokens": 21184
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 17,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 6,
+      "t_arrive": 16810.092403,
+      "req_bytes": 80131,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 16816.654478,
+      "t_end": 18684.301807,
+      "usage": {
+       "prompt_tokens": 24503,
+       "completion_tokens": 163,
+       "total_tokens": 24666,
+       "prompt_tokens_details": {
+        "cached_tokens": 24088
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 20,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 7,
+      "t_arrive": 18715.181698,
+      "req_bytes": 100059,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 18727.159625,
+      "t_end": 21989.86979,
+      "usage": {
+       "prompt_tokens": 30790,
+       "completion_tokens": 101,
+       "total_tokens": 30891,
+       "prompt_tokens_details": {
+        "cached_tokens": 24665
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 22,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 8,
+      "t_arrive": 22031.560234,
+      "req_bytes": 104793,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 22039.772366,
+      "t_end": 24461.369779,
+      "usage": {
+       "prompt_tokens": 32123,
+       "completion_tokens": 174,
+       "total_tokens": 32297,
+       "prompt_tokens_details": {
+        "cached_tokens": 30890
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 25,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 9,
+      "t_arrive": 24529.34991,
+      "req_bytes": 109462,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 24537.44323,
+      "t_end": 50606.247186,
+      "usage": {
+       "prompt_tokens": 33525,
+       "completion_tokens": 2758,
+       "total_tokens": 36283,
+       "prompt_tokens_details": {
+        "cached_tokens": 32296
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 28,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 10,
+      "t_arrive": 50646.227964,
+      "req_bytes": 126496,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 50658.151207,
+      "t_end": 78654.506947,
+      "usage": {
+       "prompt_tokens": 38250,
+       "completion_tokens": 2871,
+       "total_tokens": 41121,
+       "prompt_tokens_details": {
+        "cached_tokens": 36282
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 30,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 11,
+      "t_arrive": 78664.04853500001,
+      "req_bytes": 137580,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 78673.480226,
+      "t_end": 83837.566056,
+      "usage": {
+       "prompt_tokens": 41212,
+       "completion_tokens": 470,
+       "total_tokens": 41682,
+       "prompt_tokens_details": {
+        "cached_tokens": 41120
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 32,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 12,
+      "t_arrive": 83875.755233,
+      "req_bytes": 140731,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 83883.624381,
+      "t_end": 88623.17456099999,
+      "usage": {
+       "prompt_tokens": 42000,
+       "completion_tokens": 450,
+       "total_tokens": 42450,
+       "prompt_tokens_details": {
+        "cached_tokens": 41681
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 34,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 13,
+      "t_arrive": 88649.460347,
+      "req_bytes": 143472,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 88658.40740699999,
+      "t_end": 95143.52695,
+      "usage": {
+       "prompt_tokens": 42646,
+       "completion_tokens": 734,
+       "total_tokens": 43380,
+       "prompt_tokens_details": {
+        "cached_tokens": 42449
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 36,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 14,
+      "t_arrive": 95191.36563700001,
+      "req_bytes": 147952,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 95201.00131600001,
+      "t_end": 99994.57664099999,
+      "usage": {
+       "prompt_tokens": 43803,
+       "completion_tokens": 513,
+       "total_tokens": 44316,
+       "prompt_tokens_details": {
+        "cached_tokens": 43379
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 38,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 15,
+      "t_arrive": 100043.232225,
+      "req_bytes": 150826,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 100052.738925,
+      "t_end": 103379.246246,
+      "usage": {
+       "prompt_tokens": 44643,
+       "completion_tokens": 304,
+       "total_tokens": 44947,
+       "prompt_tokens_details": {
+        "cached_tokens": 44315
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 40,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 16,
+      "t_arrive": 103429.474371,
+      "req_bytes": 152492,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 103439.271685,
+      "t_end": 105471.582376,
+      "usage": {
+       "prompt_tokens": 45086,
+       "completion_tokens": 162,
+       "total_tokens": 45248,
+       "prompt_tokens_details": {
+        "cached_tokens": 44946
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 42,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 17,
+      "t_arrive": 105524.323717,
+      "req_bytes": 153639,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 105533.994343,
+      "t_end": 108272.463418,
+      "usage": {
+       "prompt_tokens": 45373,
+       "completion_tokens": 282,
+       "total_tokens": 45655,
+       "prompt_tokens_details": {
+        "cached_tokens": 45247
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 44,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 18,
+      "t_arrive": 108331.04161999999,
+      "req_bytes": 155137,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 108340.125755,
+      "t_end": 111050.818479,
+      "usage": {
+       "prompt_tokens": 45752,
+       "completion_tokens": 267,
+       "total_tokens": 46019,
+       "prompt_tokens_details": {
+        "cached_tokens": 45654
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 47,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 19,
+      "t_arrive": 111102.15465,
+      "req_bytes": 157156,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 111112.539321,
+      "t_end": 130583.331505,
+      "usage": {
+       "prompt_tokens": 46252,
+       "completion_tokens": 1926,
+       "total_tokens": 48178,
+       "prompt_tokens_details": {
+        "cached_tokens": 46018
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 49,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 20,
+      "t_arrive": 130633.659708,
+      "req_bytes": 167477,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 130645.310257,
+      "t_end": 135884.17997,
+      "usage": {
+       "prompt_tokens": 49010,
+       "completion_tokens": 495,
+       "total_tokens": 49505,
+       "prompt_tokens_details": {
+        "cached_tokens": 48177
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 52,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 21,
+      "t_arrive": 135940.672219,
+      "req_bytes": 170873,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 135955.287999,
+      "t_end": 138046.452406,
+      "usage": {
+       "prompt_tokens": 49854,
+       "completion_tokens": 134,
+       "total_tokens": 49988,
+       "prompt_tokens_details": {
+        "cached_tokens": 49504
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 54,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 22,
+      "t_arrive": 138078.87983,
+      "req_bytes": 171622,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 138088.380611,
+      "t_end": 139061.300899,
+      "usage": {
+       "prompt_tokens": 50022,
+       "completion_tokens": 100,
+       "total_tokens": 50122,
+       "prompt_tokens_details": {
+        "cached_tokens": 49987
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 56,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 23,
+      "t_arrive": 139104.97112600002,
+      "req_bytes": 172276,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 139114.10526500002,
+      "t_end": 140363.057448,
+      "usage": {
+       "prompt_tokens": 50195,
+       "completion_tokens": 117,
+       "total_tokens": 50312,
+       "prompt_tokens_details": {
+        "cached_tokens": 50121
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 58,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 24,
+      "t_arrive": 140416.012816,
+      "req_bytes": 173119,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 140427.247483,
+      "t_end": 141770.89761299998,
+      "usage": {
+       "prompt_tokens": 50414,
+       "completion_tokens": 119,
+       "total_tokens": 50533,
+       "prompt_tokens_details": {
+        "cached_tokens": 50311
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 60,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 25,
+      "t_arrive": 141819.408493,
+      "req_bytes": 174090,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 141828.320435,
+      "t_end": 145010.583309,
+      "usage": {
+       "prompt_tokens": 50665,
+       "completion_tokens": 301,
+       "total_tokens": 50966,
+       "prompt_tokens_details": {
+        "cached_tokens": 50532
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 62,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 26,
+      "t_arrive": 145063.92725200002,
+      "req_bytes": 176392,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 145077.072161,
+      "t_end": 148268.758867,
+      "usage": {
+       "prompt_tokens": 51323,
+       "completion_tokens": 290,
+       "total_tokens": 51613,
+       "prompt_tokens_details": {
+        "cached_tokens": 50965
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 64,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 27,
+      "t_arrive": 148307.816238,
+      "req_bytes": 177991,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 148321.16090100002,
+      "t_end": 152914.418691,
+      "usage": {
+       "prompt_tokens": 51711,
+       "completion_tokens": 508,
+       "total_tokens": 52219,
+       "prompt_tokens_details": {
+        "cached_tokens": 51612
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 66,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 28,
+      "t_arrive": 158561.63653699998,
+      "req_bytes": 182600,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 158572.107697,
+      "t_end": 161035.91072699998,
+      "usage": {
+       "prompt_tokens": 53017,
+       "completion_tokens": 185,
+       "total_tokens": 53202,
+       "prompt_tokens_details": {
+        "cached_tokens": 52218
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 68,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 29,
+      "t_arrive": 162044.700129,
+      "req_bytes": 185726,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 162055.669539,
+      "t_end": 164258.54889600002,
+      "usage": {
+       "prompt_tokens": 53839,
+       "completion_tokens": 132,
+       "total_tokens": 53971,
+       "prompt_tokens_details": {
+        "cached_tokens": 53201
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 70,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 30,
+      "t_arrive": 164308.903678,
+      "req_bytes": 189490,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 164322.259755,
+      "t_end": 179274.113729,
+      "usage": {
+       "prompt_tokens": 55128,
+       "completion_tokens": 1447,
+       "total_tokens": 56575,
+       "prompt_tokens_details": {
+        "cached_tokens": 53970
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 72,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 31,
+      "t_arrive": 179318.96092900002,
+      "req_bytes": 195464,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 179333.86730699998,
+      "t_end": 182755.381336,
+      "usage": {
+       "prompt_tokens": 56643,
+       "completion_tokens": 367,
+       "total_tokens": 57010,
+       "prompt_tokens_details": {
+        "cached_tokens": 56574
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 74,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 32,
+      "t_arrive": 183322.994955,
+      "req_bytes": 197744,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 183333.611244,
+      "t_end": 185834.957161,
+      "usage": {
+       "prompt_tokens": 57225,
+       "completion_tokens": 207,
+       "total_tokens": 57432,
+       "prompt_tokens_details": {
+        "cached_tokens": 57009
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 76,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 33,
+      "t_arrive": 187230.349194,
+      "req_bytes": 199394,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 187243.056616,
+      "t_end": 193610.16548,
+      "usage": {
+       "prompt_tokens": 57726,
+       "completion_tokens": 537,
+       "total_tokens": 58263,
+       "prompt_tokens_details": {
+        "cached_tokens": 57431
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 78,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 34,
+      "t_arrive": 194693.4004,
+      "req_bytes": 202097,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 194706.038281,
+      "t_end": 206720.907386,
+      "usage": {
+       "prompt_tokens": 58535,
+       "completion_tokens": 1217,
+       "total_tokens": 59752,
+       "prompt_tokens_details": {
+        "cached_tokens": 58262
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 81,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 35,
+      "t_arrive": 206768.80033,
+      "req_bytes": 211738,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 206788.62627,
+      "t_end": 209000.182601,
+      "usage": {
+       "prompt_tokens": 61403,
+       "completion_tokens": 96,
+       "total_tokens": 61499,
+       "prompt_tokens_details": {
+        "cached_tokens": 59751
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 83,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 36,
+      "t_arrive": 209047.731703,
+      "req_bytes": 219408,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 209064.22677399998,
+      "t_end": 214432.387118,
+      "usage": {
+       "prompt_tokens": 63873,
+       "completion_tokens": 413,
+       "total_tokens": 64286,
+       "prompt_tokens_details": {
+        "cached_tokens": 61498
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 85,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 37,
+      "t_arrive": 222390.085474,
+      "req_bytes": 221929,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 222402.172612,
+      "t_end": 233645.800266,
+      "usage": {
+       "prompt_tokens": 64589,
+       "completion_tokens": 1293,
+       "total_tokens": 65882,
+       "prompt_tokens_details": {
+        "cached_tokens": 64285
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 87,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 38,
+      "t_arrive": 233685.59969099998,
+      "req_bytes": 231022,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 233701.509117,
+      "t_end": 241209.954064,
+      "usage": {
+       "prompt_tokens": 67003,
+       "completion_tokens": 564,
+       "total_tokens": 67567,
+       "prompt_tokens_details": {
+        "cached_tokens": 65881
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 89,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 39,
+      "t_arrive": 241256.29728300002,
+      "req_bytes": 233856,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 241271.607497,
+      "t_end": 244343.551001,
+      "usage": {
+       "prompt_tokens": 67728,
+       "completion_tokens": 228,
+       "total_tokens": 67956,
+       "prompt_tokens_details": {
+        "cached_tokens": 67566
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 91,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 40,
+      "t_arrive": 246291.968035,
+      "req_bytes": 235477,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 246305.058867,
+      "t_end": 251379.96781499998,
+      "usage": {
+       "prompt_tokens": 68163,
+       "completion_tokens": 458,
+       "total_tokens": 68621,
+       "prompt_tokens_details": {
+        "cached_tokens": 67955
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 93,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 41,
+      "t_arrive": 255402.039229,
+      "req_bytes": 237840,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 255417.85066400003,
+      "t_end": 260738.45713700002,
+      "usage": {
+       "prompt_tokens": 68790,
+       "completion_tokens": 477,
+       "total_tokens": 69267,
+       "prompt_tokens_details": {
+        "cached_tokens": 68620
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 95,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 42,
+      "t_arrive": 260785.33861199996,
+      "req_bytes": 240321,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 260798.331426,
+      "t_end": 262467.870406,
+      "usage": {
+       "prompt_tokens": 69394,
+       "completion_tokens": 129,
+       "total_tokens": 69523,
+       "prompt_tokens_details": {
+        "cached_tokens": 69266
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 97,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 43,
+      "t_arrive": 262521.990335,
+      "req_bytes": 240980,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 262534.06551,
+      "t_end": 263656.56538600003,
+      "usage": {
+       "prompt_tokens": 69542,
+       "completion_tokens": 121,
+       "total_tokens": 69663,
+       "prompt_tokens_details": {
+        "cached_tokens": 69522
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 99,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 44,
+      "t_arrive": 263717.906146,
+      "req_bytes": 243012,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 263732.35636599996,
+      "t_end": 265328.72397199995,
+      "usage": {
+       "prompt_tokens": 70088,
+       "completion_tokens": 105,
+       "total_tokens": 70193,
+       "prompt_tokens_details": {
+        "cached_tokens": 69662
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 101,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 45,
+      "t_arrive": 265367.684905,
+      "req_bytes": 243636,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 265380.139081,
+      "t_end": 266438.11096,
+      "usage": {
+       "prompt_tokens": 70231,
+       "completion_tokens": 102,
+       "total_tokens": 70333,
+       "prompt_tokens_details": {
+        "cached_tokens": 70192
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 103,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 46,
+      "t_arrive": 266459.788818,
+      "req_bytes": 244433,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 266493.56083,
+      "t_end": 268574.38978800003,
+      "usage": {
+       "prompt_tokens": 70440,
+       "completion_tokens": 161,
+       "total_tokens": 70601,
+       "prompt_tokens_details": {
+        "cached_tokens": 70332
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 105,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 47,
+      "t_arrive": 268624.011327,
+      "req_bytes": 250450,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 268642.015604,
+      "t_end": 271809.62209900003,
+      "usage": {
+       "prompt_tokens": 72266,
+       "completion_tokens": 216,
+       "total_tokens": 72482,
+       "prompt_tokens_details": {
+        "cached_tokens": 70600
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 107,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 48,
+      "t_arrive": 273668.767315,
+      "req_bytes": 252758,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 273683.29694699997,
+      "t_end": 275742.591148,
+      "usage": {
+       "prompt_tokens": 72925,
+       "completion_tokens": 193,
+       "total_tokens": 73118,
+       "prompt_tokens_details": {
+        "cached_tokens": 72481
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 109,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 49,
+      "t_arrive": 286123.90994,
+      "req_bytes": 256968,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 286137.75508,
+      "t_end": 288988.45748000004,
+      "usage": {
+       "prompt_tokens": 74104,
+       "completion_tokens": 179,
+       "total_tokens": 74283,
+       "prompt_tokens_details": {
+        "cached_tokens": 73117
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 111,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 50,
+      "t_arrive": 289036.665748,
+      "req_bytes": 260268,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 289055.019179,
+      "t_end": 302324.77449499996,
+      "usage": {
+       "prompt_tokens": 75159,
+       "completion_tokens": 1280,
+       "total_tokens": 76439,
+       "prompt_tokens_details": {
+        "cached_tokens": 74282
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 113,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 51,
+      "t_arrive": 302375.53606799996,
+      "req_bytes": 266552,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 302395.138967,
+      "t_end": 306377.929924,
+      "usage": {
+       "prompt_tokens": 76667,
+       "completion_tokens": 343,
+       "total_tokens": 77010,
+       "prompt_tokens_details": {
+        "cached_tokens": 76438
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 115,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 52,
+      "t_arrive": 308124.128798,
+      "req_bytes": 268466,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 308138.570537,
+      "t_end": 310657.37270400004,
+      "usage": {
+       "prompt_tokens": 77166,
+       "completion_tokens": 215,
+       "total_tokens": 77381,
+       "prompt_tokens_details": {
+        "cached_tokens": 77009
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 117,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 53,
+      "t_arrive": 315765.504617,
+      "req_bytes": 270632,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 315780.607169,
+      "t_end": 318699.14065799996,
+      "usage": {
+       "prompt_tokens": 77757,
+       "completion_tokens": 223,
+       "total_tokens": 77980,
+       "prompt_tokens_details": {
+        "cached_tokens": 77380
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 119,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 54,
+      "t_arrive": 318744.50482,
+      "req_bytes": 272084,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 318764.727228,
+      "t_end": 320763.11329999997,
+      "usage": {
+       "prompt_tokens": 78096,
+       "completion_tokens": 139,
+       "total_tokens": 78235,
+       "prompt_tokens_details": {
+        "cached_tokens": 77979
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 121,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 55,
+      "t_arrive": 320808.20688099996,
+      "req_bytes": 276202,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 320823.856973,
+      "t_end": 326335.99045800004,
+      "usage": {
+       "prompt_tokens": 79414,
+       "completion_tokens": 425,
+       "total_tokens": 79839,
+       "prompt_tokens_details": {
+        "cached_tokens": 78234
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 123,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 56,
+      "t_arrive": 326386.45318300003,
+      "req_bytes": 280627,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 326404.464017,
+      "t_end": 331798.280333,
+      "usage": {
+       "prompt_tokens": 80757,
+       "completion_tokens": 475,
+       "total_tokens": 81232,
+       "prompt_tokens_details": {
+        "cached_tokens": 79838
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 125,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 57,
+      "t_arrive": 332722.979689,
+      "req_bytes": 283083,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 332738.639272,
+      "t_end": 334610.890869,
+      "usage": {
+       "prompt_tokens": 81367,
+       "completion_tokens": 161,
+       "total_tokens": 81528,
+       "prompt_tokens_details": {
+        "cached_tokens": 81231
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 127,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 58,
+      "t_arrive": 337597.851469,
+      "req_bytes": 285151,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 337615.282455,
+      "t_end": 340499.30228400003,
+      "usage": {
+       "prompt_tokens": 82011,
+       "completion_tokens": 262,
+       "total_tokens": 82273,
+       "prompt_tokens_details": {
+        "cached_tokens": 81527
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 129,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 59,
+      "t_arrive": 352575.55400299997,
+      "req_bytes": 287111,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 352591.757137,
+      "t_end": 354607.956824,
+      "usage": {
+       "prompt_tokens": 82617,
+       "completion_tokens": 161,
+       "total_tokens": 82778,
+       "prompt_tokens_details": {
+        "cached_tokens": 82272
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 131,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 60,
+      "t_arrive": 359961.727718,
+      "req_bytes": 288225,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 359977.079965,
+      "t_end": 362384.30383000005,
+      "usage": {
+       "prompt_tokens": 82876,
+       "completion_tokens": 210,
+       "total_tokens": 83086,
+       "prompt_tokens_details": {
+        "cached_tokens": 82777
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 133,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 61,
+      "t_arrive": 362433.28504499997,
+      "req_bytes": 160149,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 362455.364161,
+      "t_end": 376195.718373,
+      "usage": {
+       "prompt_tokens": 41701,
+       "completion_tokens": 576,
+       "total_tokens": 42277,
+       "prompt_tokens_details": {
+        "cached_tokens": 3535
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 136,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 62,
+      "t_arrive": 376257.174098,
+      "req_bytes": 163651,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 376268.48715,
+      "t_end": 378497.91871500004,
+      "usage": {
+       "prompt_tokens": 42566,
+       "completion_tokens": 176,
+       "total_tokens": 42742,
+       "prompt_tokens_details": {
+        "cached_tokens": 42276
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 138,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 63,
+      "t_arrive": 382824.468582,
+      "req_bytes": 165967,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 382836.513374,
+      "t_end": 388698.713569,
+      "usage": {
+       "prompt_tokens": 43238,
+       "completion_tokens": 523,
+       "total_tokens": 43761,
+       "prompt_tokens_details": {
+        "cached_tokens": 42741
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 140,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 64,
+      "t_arrive": 388738.263424,
+      "req_bytes": 170598,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 388751.035988,
+      "t_end": 397380.902061,
+      "usage": {
+       "prompt_tokens": 44598,
+       "completion_tokens": 803,
+       "total_tokens": 45401,
+       "prompt_tokens_details": {
+        "cached_tokens": 43760
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 142,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 65,
+      "t_arrive": 489311.896089,
+      "req_bytes": 175379,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 489327.53512300004,
+      "t_end": 491824.578835,
+      "usage": {
+       "prompt_tokens": 45937,
+       "completion_tokens": 187,
+       "total_tokens": 46124,
+       "prompt_tokens_details": {
+        "cached_tokens": 45400
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 144,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 66,
+      "t_arrive": 496431.868562,
+      "req_bytes": 177346,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 496443.97506,
+      "t_end": 499173.422183,
+      "usage": {
+       "prompt_tokens": 46426,
+       "completion_tokens": 250,
+       "total_tokens": 46676,
+       "prompt_tokens_details": {
+        "cached_tokens": 46123
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 146,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 67,
+      "t_arrive": 515046.8539570001,
+      "req_bytes": 178395,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 515059.76953000005,
+      "t_end": 519595.76323199994,
+      "usage": {
+       "prompt_tokens": 46702,
+       "completion_tokens": 456,
+       "total_tokens": 47158,
+       "prompt_tokens_details": {
+        "cached_tokens": 46675
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 148,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 68,
+      "t_arrive": 549824.401432,
+      "req_bytes": 180509,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 549838.290516,
+      "t_end": 552201.084355,
+      "usage": {
+       "prompt_tokens": 47272,
+       "completion_tokens": 225,
+       "total_tokens": 47497,
+       "prompt_tokens_details": {
+        "cached_tokens": 47157
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "stream": true,
+      "n_messages": 150,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "shell",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 9147,
+      "tools_chars": 3126,
+      "side": false,
+      "i": 69,
+      "t_arrive": 552516.586393,
+      "req_bytes": 182498,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 552529.430052,
+      "t_end": 561125.9278909999,
+      "usage": {
+       "prompt_tokens": 47750,
+       "completion_tokens": 898,
+       "total_tokens": 48648,
+       "prompt_tokens_details": {
+        "cached_tokens": 47496
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     }
+    ],
+    "invalid": false
+   }
+  ]
+ },
+ "summary": {
+  "construct": {
+   "success_rate": 1.0,
+   "checks_passed": {
+    "n": 1,
+    "median": 5,
+    "p10": 5,
+    "p90": 5,
+    "min": 5,
+    "max": 5,
+    "mean": 5
+   },
+   "over_budget": 0,
+   "unintended_changes": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "wall_s": {
+    "n": 1,
+    "median": 561.1176405470178,
+    "p10": 561.1176405470178,
+    "p90": 561.1176405470178,
+    "min": 561.1176405470178,
+    "max": 561.1176405470178,
+    "mean": 561.1176405470178
+   },
+   "requests": {
+    "n": 1,
+    "median": 69,
+    "p10": 69,
+    "p90": 69,
+    "min": 69,
+    "max": 69,
+    "mean": 69
+   },
+   "prompt_tokens": {
+    "n": 1,
+    "median": 3736701,
+    "p10": 3736701,
+    "p90": 3736701,
+    "min": 3736701,
+    "max": 3736701,
+    "mean": 3736701
+   },
+   "completion_tokens": {
+    "n": 1,
+    "median": 30890,
+    "p10": 30890,
+    "p90": 30890,
+    "min": 30890,
+    "max": 30890,
+    "mean": 30890
+   },
+   "first_request_tokens": {
+    "n": 1,
+    "median": 4047,
+    "p10": 4047,
+    "p90": 4047,
+    "min": 4047,
+    "max": 4047,
+    "mean": 4047
+   },
+   "cached_tokens": {
+    "n": 1,
+    "median": 3639325,
+    "p10": 3639325,
+    "p90": 3639325,
+    "min": 3639325,
+    "max": 3639325,
+    "mean": 3639325
+   },
+   "cache_write_tokens": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "cache_hit_rate": {
+    "n": 1,
+    "median": 0.9739406497870715,
+    "p10": 0.9739406497870715,
+    "p90": 0.9739406497870715,
+    "min": 0.9739406497870715,
+    "max": 0.9739406497870715,
+    "mean": 0.9739406497870715
+   },
+   "cost_usd": null,
+   "tool_gap_ms": {
+    "n": 68,
+    "median": 51.40039100000149,
+    "p10": 39.057371000002604,
+    "p90": 5353.770894000016,
+    "min": 9.541588000007323,
+    "max": 91930.99402799999,
+    "mean": 3139.604870573525
+   },
+   "peak_mb": {
+    "n": 1,
+    "median": 8612.6796875,
+    "p10": 8612.6796875,
+    "p90": 8612.6796875,
+    "min": 8612.6796875,
+    "max": 8612.6796875,
+    "mean": 8612.6796875
+   },
+   "search_tool_calls": {
+    "n": 1,
+    "median": 7,
+    "p10": 7,
+    "p90": 7,
+    "min": 7,
+    "max": 7,
+    "mean": 7
+   },
+   "search_shell_calls": {
+    "n": 1,
+    "median": 5,
+    "p10": 5,
+    "p90": 5,
+    "min": 5,
+    "max": 5,
+    "mean": 5
+   },
+   "search_adoption": {
+    "n": 1,
+    "median": 0.5833333333333334,
+    "p10": 0.5833333333333334,
+    "p90": 0.5833333333333334,
+    "min": 0.5833333333333334,
+    "max": 0.5833333333333334,
+    "mean": 0.5833333333333334
+   },
+   "tool_failure_rate": {
+    "n": 1,
+    "median": 0.0,
+    "p10": 0.0,
+    "p90": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0
+   },
+   "edit_calls": {
+    "n": 1,
+    "median": 16,
+    "p10": 16,
+    "p90": 16,
+    "min": 16,
+    "max": 16,
+    "mean": 16
+   },
+   "edit_rejected": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "edit_unrecovered": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   }
+  }
+ },
+ "by_task": {
+  "rust-replay-hashline-salt": {
+   "construct": {
+    "success_rate": 1.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 5,
+     "p10": 5,
+     "p90": 5,
+     "min": 5,
+     "max": 5,
+     "mean": 5
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 561.1176405470178,
+     "p10": 561.1176405470178,
+     "p90": 561.1176405470178,
+     "min": 561.1176405470178,
+     "max": 561.1176405470178,
+     "mean": 561.1176405470178
+    },
+    "requests": {
+     "n": 1,
+     "median": 69,
+     "p10": 69,
+     "p90": 69,
+     "min": 69,
+     "max": 69,
+     "mean": 69
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 3736701,
+     "p10": 3736701,
+     "p90": 3736701,
+     "min": 3736701,
+     "max": 3736701,
+     "mean": 3736701
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 30890,
+     "p10": 30890,
+     "p90": 30890,
+     "min": 30890,
+     "max": 30890,
+     "mean": 30890
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 4047,
+     "p10": 4047,
+     "p90": 4047,
+     "min": 4047,
+     "max": 4047,
+     "mean": 4047
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 3639325,
+     "p10": 3639325,
+     "p90": 3639325,
+     "min": 3639325,
+     "max": 3639325,
+     "mean": 3639325
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_hit_rate": {
+     "n": 1,
+     "median": 0.9739406497870715,
+     "p10": 0.9739406497870715,
+     "p90": 0.9739406497870715,
+     "min": 0.9739406497870715,
+     "max": 0.9739406497870715,
+     "mean": 0.9739406497870715
+    },
+    "cost_usd": null,
+    "tool_gap_ms": {
+     "n": 68,
+     "median": 51.40039100000149,
+     "p10": 39.057371000002604,
+     "p90": 5353.770894000016,
+     "min": 9.541588000007323,
+     "max": 91930.99402799999,
+     "mean": 3139.604870573525
+    },
+    "peak_mb": {
+     "n": 1,
+     "median": 8612.6796875,
+     "p10": 8612.6796875,
+     "p90": 8612.6796875,
+     "min": 8612.6796875,
+     "max": 8612.6796875,
+     "mean": 8612.6796875
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 7,
+     "p10": 7,
+     "p90": 7,
+     "min": 7,
+     "max": 7,
+     "mean": 7
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 5,
+     "p10": 5,
+     "p90": 5,
+     "min": 5,
+     "max": 5,
+     "mean": 5
+    },
+    "search_adoption": {
+     "n": 1,
+     "median": 0.5833333333333334,
+     "p10": 0.5833333333333334,
+     "p90": 0.5833333333333334,
+     "min": 0.5833333333333334,
+     "max": 0.5833333333333334,
+     "mean": 0.5833333333333334
+    },
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.0,
+     "p10": 0.0,
+     "p90": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 16,
+     "p10": 16,
+     "p90": 16,
+     "min": 16,
+     "max": 16,
+     "mean": 16
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   }
+  }
+ },
+ "stalls": {},
+ "invalid_reruns": {},
+ "jev": false,
+ "arms": {},
+ "learn": false,
+ "window": null
+}

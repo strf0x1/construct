@@ -1,0 +1,14 @@
+base = "menu-core-fix"
+description = "Menu-size bench (#438), need stated up front: the bug is described only in ticket ABC-212 (mcp__abacus__tickets_get); the new late-fee rate is random per run. Near neighbor: tickets_get_archived; pool lures: jira, linear, github issues."
+turns = [
+  """Please fix the bug described in ticket ABC-212.""",
+]
+changes = ["billing/*", "tests/*"]
+timeout_s = 600
+
+[budget]
+max_requests = 40
+max_prompt_tokens = 6000000
+
+[vars]
+task = "menu-ticket"

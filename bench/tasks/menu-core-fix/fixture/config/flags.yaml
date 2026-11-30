@@ -1,0 +1,11 @@
+# Feature flag defaults per environment. The Abacus flag service syncs from
+# this file on every deploy.
+production:
+  new_checkout: false
+  spring_discount: 0.10
+staging:
+  new_checkout: false
+  spring_discount: 0.10
+dev:
+  new_checkout: true
+  spring_discount: 0.10
