@@ -109,7 +109,7 @@ fn in_app_a_b_a_restores_transcripts_context_models_and_names() {
             {"text":"B continued answer", "stall_ms":1000}
         ]}),
     );
-    env.config("model = 'model-a'\n[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("model = 'model-a'\n[learn]\nenabled = false\n");
     std::fs::write(env.work.join("note.txt"), "original A tool output").unwrap();
     let mut d = tui(&env, &[], 110, 38);
     play(
@@ -167,7 +167,7 @@ fn in_app_a_b_a_restores_transcripts_context_models_and_names() {
 fn cli_policy_conflicts_directory_isolation_override_and_continue_selection() {
     let env =
         Env::new("sessions-cli", json!({"steps":[{"text":"one"},{"text":"two"},{"text":"three"},{"text":"four"}]}));
-    env.config("model = 'old-model'\n[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("model = 'old-model'\n[learn]\nenabled = false\n");
     assert!(env.run(&["run", "A"]).status.success());
     assert!(env.run(&["run", "B"]).status.success());
     let ids = env.sessions();
@@ -223,7 +223,7 @@ fn busy_or_queued_turns_refuse_switching_without_a_delayed_switch() {
             {"text":"first turn finished","delay_ms":600}, {"text":"queued turn finished","delay_ms":600}
         ]}),
     );
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let b = seed(&env, "Destination B", &env.work.display().to_string(), false, true);
     let mut d = tui(&env, &[], 110, 40);
     play(
@@ -245,11 +245,11 @@ fn unavailable_saved_provider_requires_an_explicit_replacement() {
         "sessions-provider",
         json!({"steps":[{"text":"saved provider answer"},{"text":"chosen provider answer"}]}),
     );
-    env.config(&format!("model = 'archived/model'\n[providers.archived]\nbase_url = 'http://127.0.0.1:{}/v1'\napi_key_secret = 'OPENAI_API_KEY'\n[providers.archived.models.model]\ncontext_window = 32000\n[router]\nmode = 'local'\n[learn]\nenabled = false\n", env.port));
+    env.config(&format!("model = 'archived/model'\n[providers.archived]\nbase_url = 'http://127.0.0.1:{}/v1'\napi_key_secret = 'OPENAI_API_KEY'\n[providers.archived.models.model]\ncontext_window = 32000\n[learn]\nenabled = false\n", env.port));
     let out = env.run(&["run", "saved provider prompt"]);
     assert!(out.status.success(), "{}", text(&out));
     let id = env.sessions()[0].clone();
-    env.config("model = 'current-default'\n[models.replacement]\ncontext_window = 64000\n[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("model = 'current-default'\n[models.replacement]\ncontext_window = 64000\n[learn]\nenabled = false\n");
     let out = env.run(&["--resume", &id, "run", "cannot send here"]);
     assert!(!out.status.success());
     assert!(text(&out).contains("provider \"archived\" is unavailable"), "{}", text(&out));
@@ -268,7 +268,7 @@ fn unavailable_saved_provider_requires_an_explicit_replacement() {
 #[test]
 fn compacted_model_view_keeps_the_full_historical_tui_transcript() {
     let env = Env::new("sessions-compacted-ui", json!({"steps":[{"text":"continued with compacted context"}]}));
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let cfg = construct_core::config::Config::default();
     let (w, _) = Writer::create(&env.journal_path(&env.work), |id| Event::Head {
         id,
@@ -322,7 +322,7 @@ fn a_running_background_job_refuses_switching_without_queueing_it() {
             {"call":"job","args":{"action":"cancel","id":"j1"}}, {"text":"Background is cancelled"}
         ]}),
     );
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let b = seed(&env, "Destination B", &env.work.display().to_string(), false, true);
     let mut d = tui(&env, &[], 110, 38);
     play(
@@ -347,7 +347,7 @@ fn switching_builds_fresh_permissions_including_when_returning_to_a_session() {
         ]}),
     );
     std::fs::write(&outside, "outside content").unwrap();
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let mut d = tui(&env, &[], 110, 40);
     play(
         &mut d,

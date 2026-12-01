@@ -81,7 +81,7 @@ fn a_peer_killed_mid_turn_rejoins_without_a_token_and_the_hub_sees_the_turn_cut_
             { "text": "never sent" }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let hub = hub_on(&env, free_port());
     let (inv, first) = first_join(&env);
     let key = std::fs::read(env.home.join("peer.key")).unwrap();

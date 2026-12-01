@@ -1,8 +1,9 @@
-//! The system prompt. Kept short on purpose: no skill index (the router puts
-//! at most three suggestions on the user turn instead) and no tool essays.
-//! The one exception is the sandbox: its limits are stated up front, from the
-//! config in force, so the model works within them instead of finding them
-//! one failed call at a time.
+//! The system prompt. Kept short on purpose: no tool essays. Two things are
+//! stated up front. The sandbox's limits, from the config in force, so the
+//! model works within them instead of finding them one failed call at a time.
+//! And the skill index, one line per skill, because nothing else puts a skill
+//! in front of the model (there is no per-turn router, ADR 0081). The prompt is
+//! built once per session, so the index does not move the cached prefix.
 
 use crate::config::SandboxConfig;
 use crate::memory;
@@ -93,6 +94,25 @@ pub fn build(
             }
         }
     }
+    if let Some(view) = names.skill_view {
+        s.push_str(&skill_index(skills, view));
+    }
+    s
+}
+
+/// Every reachable skill a project kit doesn't already list above, one line
+/// each: name and description, which is all the model sees of a skill until
+/// it loads one. Empty with no skills.
+fn skill_index(skills: &crate::skills::Stack, view: &str) -> String {
+    let kit: Vec<String> = skills.kit().map(|k| k.list().into_iter().map(|s| s.name).collect()).unwrap_or_default();
+    let rest: Vec<_> = skills.all().into_iter().filter(|s| !kit.contains(&s.name)).collect();
+    if rest.is_empty() {
+        return String::new();
+    }
+    let mut s = format!("\n# Skills — load with the {view} tool when one applies\n");
+    for k in rest {
+        s.push_str(&format!("- {}: {}\n", k.name, crate::text::truncate(&k.description, 200)));
+    }
     s
 }
 
@@ -142,7 +162,6 @@ fn today() -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-/// The reminder appended to a user turn when the router suggests skills.
 /// The user message for `/<skill> text`: the skill the user picked, then
 /// what they asked. With no `text` the skill itself is the request.
 pub fn invoked_skill(name: &str, body: &str, text: &str) -> String {
@@ -155,25 +174,6 @@ pub fn invoked_skill(name: &str, body: &str, text: &str) -> String {
 }
 
 /// `None` too in a build with no skill tool (`view`) to load one with.
-pub fn skill_reminder(skills: &[(String, f32)], all: &[crate::skills::Skill], view: Option<&str>) -> Option<String> {
-    let view = view?;
-    if skills.is_empty() {
-        return None;
-    }
-    let lines: Vec<String> = skills
-        .iter()
-        .filter_map(|(n, _)| all.iter().find(|s| &s.name == n))
-        .map(|s| format!("- {}: {}", s.name, s.description))
-        .collect();
-    if lines.is_empty() {
-        return None;
-    }
-    Some(format!(
-        "<system-reminder>\nSkills that may fit this request (load with the {view} tool if one does; ignore if not):\n{}\n</system-reminder>",
-        lines.join("\n")
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     const NAMES: ToolNames = ToolNames {
@@ -226,9 +226,5 @@ mod tests {
         assert!(base(NAMES, Some("grep")).contains(rule));
         let bare = ToolNames { skill_view: None, skill_manage: None, ..NAMES };
         assert!(!base(bare, Some("grep")).contains("skill"), "{}", base(bare, Some("grep")));
-        let all = [crate::skills::Skill { name: "x".into(), description: "d".into(), dir: Default::default() }];
-        let picked = [("x".to_string(), 0.9)];
-        assert!(skill_reminder(&picked, &all, Some("skill")).unwrap().contains("load with the skill tool"));
-        assert!(skill_reminder(&picked, &all, None).is_none());
     }
 }

@@ -39,8 +39,8 @@ pub async fn curate(cfg: &Config, paths: &Paths, sources: &ToolSources) -> Resul
         };
         let _ = writeln!(
             listing,
-            "- {} (suggested {}, views {}, patches {}, last used {idle}): {}",
-            s.name, u.suggested, u.views, u.patches, s.description
+            "- {} (views {}, patches {}, last used {idle}): {}",
+            s.name, u.views, u.patches, s.description
         );
     }
     if n < 3 {

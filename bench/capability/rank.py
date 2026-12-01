@@ -7,23 +7,18 @@ one or several), and how long it took.
   per-column weights, a boost when the request names an entry outright, and
   an offer threshold tuned on the dev split. An entry can be added, edited
   or archived between queries and counts on the next one.
-- `Route`: construct's own router through the hidden `construct route`
-  command, in `local` or `jev` mode. It only knows groups, MCP servers and
-  skills, and it offers rather than ranks.
 - `Bm25Jev`: the same BM25 shortlist, judged by Jev as one independent
   yes/no question per candidate (every candidate may be rejected).
 
 The design choice a reader must know: a ranker's output is in units (what
-construct switches on), never entries, so all three are scored on the same
-thing (see catalog.py).
+construct switches on), never entries, so every arm is scored on the same
+thing (see catalog.py). construct's own per-turn router, once an arm here
+(`local`, `jev`), is gone (ADR 0081); its results stay in bench/results.
 """
 
 import json
-import os
 import re
 import sqlite3
-import subprocess
-import tempfile
 import time
 import urllib.request
 from dataclasses import dataclass, field
@@ -31,8 +26,6 @@ from pathlib import Path
 
 import catalog
 
-ROOT = Path(__file__).resolve().parents[2]
-BIN = ROOT / "target" / "release" / "construct"
 JEV_KEY = Path.home() / ".config" / "construct-bench-jev.key"
 JEV_URL = "https://api.typesafe.ai/v1/systemone"
 
@@ -110,48 +103,6 @@ class Bm25:
         ranked = sorted(s.items(), key=lambda kv: (-kv[1], kv[0]))
         offered = [u for u, v in ranked[: self.max_offer] if v >= self.min_score]
         return Pick(ranked, offered, (time.perf_counter() - t0) * 1000)
-
-
-class Route:
-    """construct's router via `construct route`, one batch per call."""
-
-    def __init__(self, entries: list, mode: str, bin: Path = BIN):
-        self.mode, self.bin = mode, bin
-        t0 = time.perf_counter()
-        self.home = Path(tempfile.mkdtemp(prefix=f"capability-{mode}-"))
-        units = catalog.units(entries)
-        cfg = []
-        for u, es in units.items():
-            kind, _, name = u.partition(":")
-            if kind == "skill":
-                d = self.home / "skills" / name
-                d.mkdir(parents=True)
-                desc = es[0].description.replace("\n", " ")
-                d.joinpath("SKILL.md").write_text(f"---\nname: {name}\ndescription: {desc}\n---\n\n# {name}\n\n1. ...\n")
-            elif kind == "mcp":
-                summary = es[0].context.split(": ", 1)[-1]
-                cfg.append(f"[mcp.{json.dumps(name)}]\ncommand = \"false\"\ndescription = {json.dumps(summary)}\n")
-        (self.home / "config.toml").write_text("\n".join(cfg))
-        self.build_ms = (time.perf_counter() - t0) * 1000
-
-    def batch(self, cases: list) -> list:
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("TYPESAFE", "CONSTRUCT", "OPENAI"))}
-        env.update(CONSTRUCT_HOME=str(self.home), CONSTRUCT_ROUTER=self.mode)
-        if self.mode == "jev":
-            env["TYPESAFE_API_KEY"] = JEV_KEY.read_text().strip()
-        inp = "".join(json.dumps({"request": c["text"], "previous": c.get("previous", "")}) + "\n" for c in cases)
-        out = subprocess.run([str(self.bin), "route"], input=inp, capture_output=True, text=True, env=env, timeout=3600)
-        if out.returncode:
-            raise RuntimeError(f"construct route failed: {out.stderr[-500:]}")
-        picks = []
-        for line in out.stdout.splitlines():
-            if not line.strip():
-                continue
-            r = json.loads(line)
-            offered = [catalog.ROUTE_GROUPS.get(g, g) for g in r["groups"] if g != "skills"]
-            offered += [f"skill:{n}" for n, _ in r["skills"]]
-            picks.append(Pick([(u, 1.0) for u in offered], offered, r.get("ms", 0), r.get("note", ""), {"source": r.get("source")}))
-        return picks
 
 
 def jev_ask(state: dict, questions: dict, timeout: float = 10.0) -> dict:

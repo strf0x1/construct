@@ -150,7 +150,7 @@ pub fn apply(bullets: &mut Vec<Bullet>, d: &Delta, prefix: &str, scope: &str, ca
             log.push(why);
             continue;
         }
-        if text.is_empty() || bullets.iter().any(|b| crate::router::overlap(&text, &b.text) >= 0.8) {
+        if text.is_empty() || bullets.iter().any(|b| super::overlap::overlap(&text, &b.text) >= 0.8) {
             continue;
         }
         next += 1;

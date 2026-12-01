@@ -34,7 +34,7 @@ A permission panel rises out of the status line over about a third of a second, 
 
 Preconditions:
 
-- Baseline state, motion on. Recipe: `.agents/skills/verify-construct/recipes/panel-motion`; its `drive.env` sets `CONSTRUCT_MOTION=on`, its `setup.sh` writes `outside/a.txt` and a local-router config. The scripted model reads `{outside}/a.txt` (which asks), then runs a shell command that sleeps a second and exits 3, then replies.
+- Baseline state, motion on. Recipe: `.agents/skills/verify-construct/recipes/panel-motion`; its `drive.env` sets `CONSTRUCT_MOTION=on`, its `setup.sh` writes `outside/a.txt` and a config. The scripted model reads `{outside}/a.txt` (which asks), then runs a shell command that sleeps a second and exits 3, then replies.
 
 - **Arrival.** Drive: `type read it`, `key enter`, `wait "PERMISSION"`, `snap --style arrive-1` … `arrive-3`. Expect: a gap (`─ +─`) in the top edge in one snap, and one snap with fewer rows from `PERMISSION` to the status line than `settled`; `snap --style settled` after 600 ms has no gap.
 - **Selection.** Drive: `key down`, `snap --style sel-1`, `sel-2`. Expect: `fg=#ebeeff` on the `Allow for this session` row.

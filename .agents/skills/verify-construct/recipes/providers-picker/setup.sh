@@ -5,8 +5,6 @@
 cat > "$CHOME/config.toml" <<'TOML'
 model = "anthropic/claude-haiku-5.5"
 context_window = 131072
-[router]
-mode = "local"
 [learn]
 enabled = false
 

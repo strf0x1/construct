@@ -8,7 +8,7 @@ verified_deps: 14c2474052d97536
 ---
 # Activity line
 
-While a turn runs, the line above the prompt says what it is doing — `starting`, `routing`, `waiting for model`, `thinking`, `writing`, `preparing <tool>` or `running <tool>` — with a spinner, the turn's elapsed time, and, while writing, chars/s. Between Enter and the turn's first event the line reads `starting` with no timer; when no turn runs the line is empty.
+While a turn runs, the line above the prompt says what it is doing — `starting`, `waiting for model`, `thinking`, `writing`, `preparing <tool>` or `running <tool>` — with a spinner, the turn's elapsed time, and, while writing, chars/s. Between Enter and the turn's first event the line reads `starting` with no timer; when no turn runs the line is empty.
 
 ## Sub-features
 
@@ -40,5 +40,5 @@ Preconditions:
 ## Gotchas
 
 - The `starting` frame lasts only until the first event (~20 ms at startup), so the recipe snaps several times; a single snap races it.
-- `routing` and `waiting for model` last well under a millisecond with the local router and a loopback mock; the recipe does not assert them.
+- `waiting for model` lasts well under a millisecond with a loopback mock; the recipe does not assert it. (A `routing` phase existed until ADR 0081 removed the per-turn router.)
 - The `no output for Ns` warning after six quiet seconds is not driven here.

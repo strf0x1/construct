@@ -78,7 +78,6 @@ impl Motion {
 /// line's highlight, so the two always agree.
 pub(crate) fn hue(phase: Option<&Phase>) -> (Color, u32) {
     match phase {
-        Some(Phase::Routing) => (theme::CYAN, 1600),
         Some(Phase::Waiting) => (theme::ACCENT, 1900),
         Some(Phase::Thinking) => (theme::ACCENT2, 1900),
         Some(Phase::Writing) => (theme::ACCENT, 1600),

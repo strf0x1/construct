@@ -20,7 +20,7 @@
 //! When the platform store is empty and no extra root was configured,
 //! `build()` replaces `builder error` with a message naming both knobs.
 //!
-//! `builder()` deliberately sets no user agent: the router evals, the dev
+//! `builder()` deliberately sets no user agent: the dev
 //! proxy and the learning gate send none today, and this module centralizes
 //! policy byte-for-byte rather than changing it. `engine()` and `loopback()`
 //! add the construct UA for the sites that already send it.

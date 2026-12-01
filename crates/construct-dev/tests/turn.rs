@@ -30,7 +30,7 @@ fn a_message_typed_during_a_turn_waits_for_it_and_leaves_the_tui_idle() {
             {"text":"answer two"}
         ]}),
     );
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let mut d = tui(&env, 100, 30);
     play(
         &mut d,
@@ -68,7 +68,7 @@ fn a_skill_that_vanishes_before_it_runs_ends_the_turn() {
             {"text":"done removing"}
         ]}),
     );
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     // The global library is `$CONSTRUCT_HOME/skills` and the shell may write
     // only the work dir, so the library is a link the running turn can delete
     // through: no polling thread, no timing bet.
@@ -111,7 +111,7 @@ fn a_skill_that_vanishes_before_it_runs_ends_the_turn() {
 #[test]
 fn a_quit_pressed_as_the_reply_ends_arms_instead_of_interrupting() {
     let env = Env::new("turn-quit-gap", json!({"steps":[{"text":"done"}]}));
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let mut d = tui(&env, 100, 30);
     play(
         &mut d,

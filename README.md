@@ -138,10 +138,11 @@ old tool results first and only then summarizes older rounds. It recovers
 from provider overflow errors, and a resumed session replays exactly the
 same cuts.
 
-**Routing.** The first request stays small, with just the core tools.
-Additional tool groups (web, MCP, history) and skill suggestions are added
-per turn by a router: Jev when a `TYPESAFE_API_KEY` is set, a local one
-otherwise.
+**Tool groups and skills.** The first request stays small: the core tools,
+`enable_tools` and a one-line index of your skills. The model switches on
+whatever else it needs (web, MCP servers, history, memory) with
+`enable_tools`, and loads a skill from the index when one applies. Nothing
+routes a turn in between (ADR 0081).
 
 **Tools.** shell, read, write, edit (search/replace or hash-anchored lines),
 grep, glob, web fetch and search (Exa, Brave or Tavily), memory, skills,

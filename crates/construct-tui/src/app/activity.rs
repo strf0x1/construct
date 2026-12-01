@@ -18,7 +18,6 @@ impl App {
         let running = self.turn.running();
         let phase_now = running.map(|r| &r.phase);
         let mut label = match phase_now {
-            Some(Phase::Routing) => "routing".to_string(),
             Some(Phase::Waiting) => "waiting for model".to_string(),
             Some(Phase::Thinking) => "thinking".to_string(),
             Some(Phase::Writing) => "writing".to_string(),

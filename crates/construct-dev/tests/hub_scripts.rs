@@ -16,7 +16,7 @@ use crate::peer_acp::{free_port, hub_on, join, ok, stop};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
-const CONFIG: &str = "[router]\nmode = \"local\"\n[learn]\nenabled = false\n\
+const CONFIG: &str = "[learn]\nenabled = false\n\
     [[wakes]]\nname = \"disk\"\nkind = \"cli\"\nsession = \"dedicated\"\n";
 
 const GATE: &str = r#"

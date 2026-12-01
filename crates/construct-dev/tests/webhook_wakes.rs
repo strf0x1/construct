@@ -26,7 +26,7 @@ const N: [(&str, &str); 3] = [
     (r#"{"n":3}"#, "sha256=16dfe6182b2a7894f848a6679045c8b3ed9ca8d5e11c9998eaab7c689c36f1c0"),
 ];
 
-const QUIET: &str = "[router]\nmode = \"local\"\n[learn]\nenabled = false\n";
+const QUIET: &str = "[learn]\nenabled = false\n";
 
 /// The hub's side: a route `ci` to `old-pc`'s trigger `ci`, and `extra`.
 fn hub_config(extra: &str) -> String {

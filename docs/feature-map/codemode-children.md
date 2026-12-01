@@ -31,7 +31,7 @@ With code mode on (`[tools.codemode] mode = "on"` or `"only"`), the calls a `cod
 
 Preconditions:
 
-- Code mode on. Recipe: `.agents/skills/verify-construct/recipes/codemode-children`; its `setup.sh` writes a local-router config with `[tools.codemode] mode = "on"` and the files `a`, `c` to `g` `.txt`. The scripted model calls `codemode` once with a program that reads `a.txt` and `missing.txt` and runs `sleep 1.5; echo slow-done` in one `Promise.allSettled`, then reads five more files, then replies.
+- Code mode on. Recipe: `.agents/skills/verify-construct/recipes/codemode-children`; its `setup.sh` writes a config with `[tools.codemode] mode = "on"` and the files `a`, `c` to `g` `.txt`. The scripted model calls `codemode` once with a program that reads `a.txt` and `missing.txt` and runs `sleep 1.5; echo slow-done` in one `Promise.allSettled`, then reads five more files, then replies.
 
 - **Running.** Drive: `type run the program`, `key enter`, `wait "sleep 1.5"`, `snap --style running`. Expect: two settled reads (✓ and ✗) and the spinning `bash` as the last child.
 - **Settled.** Drive: `wait "summarised the eight calls"`, `wait "ask construct anything… (/help)"`, `snap settled`. Expect: `┆ 2 earlier calls (ctrl+o)` and six children ending in `└ ✓ read g.txt`.

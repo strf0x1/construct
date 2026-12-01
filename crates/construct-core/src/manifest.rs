@@ -35,7 +35,13 @@ pub struct Manifest {
     #[serde(default)]
     pub web_search: String,
     pub model: String,
+    /// The per-turn router's mode, in manifests from before ADR 0081. Never
+    /// written now; kept so old journals read.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub router_mode: String,
+    /// `[jev] mode`: whether the learning pass may ask Jev.
+    #[serde(default)]
+    pub jev_mode: String,
     /// The window compaction plans against, and its policy, so compaction
     /// arms are told apart. Absent in manifests from before the planner.
     #[serde(default)]
@@ -84,6 +90,7 @@ impl Manifest {
             web_search: String::new(),
             model: String::new(),
             router_mode: String::new(),
+            jev_mode: String::new(),
             context_window: 0,
             max_tokens: None,
             compaction: Default::default(),
@@ -110,7 +117,8 @@ impl Manifest {
             context: cfg.context.strategy.clone(),
             web_search: cfg.tools.web.search.clone(),
             model: cfg.model.clone(),
-            router_mode: cfg.router.mode.clone(),
+            router_mode: String::new(),
+            jev_mode: cfg.jev.mode.clone(),
             context_window: cfg.context_window,
             max_tokens: cfg.max_tokens,
             compaction: cfg.compaction.clone(),

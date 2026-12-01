@@ -102,10 +102,6 @@ enum Cmd {
     /// Print what this build and config would run as JSON: git sha, binary
     /// and config hashes, tools. Benchmarks record it with every result.
     Manifest,
-    /// Route requests read as JSON lines from stdin ({"request","previous"})
-    /// and print each route as a JSON line. For router evals.
-    #[command(hide = true)]
-    Route,
     /// Run the learning gate on JSON lines from stdin
     /// ({"users","errors","loaded"}). For gate evals.
     #[command(hide = true)]
@@ -259,7 +255,6 @@ pub fn run() -> Result<()> {
             println!("{}", if block.is_empty() { "memory is empty".into() } else { block });
             Ok(())
         }
-        Some(Cmd::Route) => rt.block_on(evals::route(cfg, paths)),
         Some(Cmd::Gate) => rt.block_on(evals::gate(cfg)),
         Some(Cmd::Config) => config_view::show(&cfg, &paths, &std::env::current_dir()?),
         Some(Cmd::Manifest) => {

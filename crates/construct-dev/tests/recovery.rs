@@ -85,7 +85,7 @@ fn kill_after_known_outcome_recovers_it_and_marks_unknown_effects_without_retry(
             {"text":"Explicit continuation"}
         ]}),
     );
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let mut process = start(&env, &["run", "perform the two operations"], &[]);
     until(|| {
         env.journal().iter().filter(|r| r.ty == "tool_start").count() == 2
@@ -129,7 +129,7 @@ fn kill_during_streaming_preserves_prompt_but_does_not_claim_uncommitted_tokens(
             {"text":"partially-streamed ".repeat(2000)}, {"text":"resumed explicitly"}
         ]}),
     );
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let mut d = drive::Driver::spawn(
         &[construct().display().to_string()],
         &env.env(),
@@ -160,42 +160,43 @@ fn kill_during_streaming_preserves_prompt_but_does_not_claim_uncommitted_tokens(
     assert!(reqs.last().unwrap().to_string().contains("Original streaming prompt"));
 }
 
+/// A process that died after journaling what the user submitted but before
+/// the model-facing user message (once the routing window, ADR 0081; any
+/// crash in `begin_user_turn` now) leaves a `submitted` row and no `user`
+/// row. The next process recovers the original prompt, once.
 #[test]
-fn kill_while_routing_recovers_original_prompt_before_model_facing_user_exists() {
-    let env = Env::new("recovery-route", json!({"steps":[{"text":"route recovery answer"}]}));
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.set_nonblocking(true).unwrap();
-    let url = format!("http://{}/route", listener.local_addr().unwrap());
-    env.config(&format!("[router]\nmode = 'jev'\njev_url = '{url}'\ntimeout_ms = 30000\n[learn]\nenabled = false\n"));
-    let mut process = start(&env, &["run", "Raw prompt before routing"], &[("TYPESAFE_API_KEY", "test")]);
-    let mut connection = None;
-    until(|| match listener.accept() {
-        Ok((stream, _)) => {
-            connection = Some(stream);
-            true
-        }
-        Err(_) => false,
-    });
-    until(|| env.journal().iter().any(|r| r.ty == "submitted"));
-    process.0.kill().unwrap();
-    process.0.wait().unwrap();
-    let rows = env.journal();
-    assert!(!rows.iter().any(|r| r.ty == "user"));
-    assert_eq!(rows.iter().find(|r| r.ty == "submitted").unwrap().payload["text"], "Raw prompt before routing");
-    let id = env.sessions()[0].clone();
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+fn a_submitted_prompt_with_no_user_row_is_recovered() {
+    let env = Env::new("recovery-submitted", json!({"steps":[{"text":"submitted recovery answer"}]}));
+    env.config("[learn]\nenabled = false\n");
+    let cfg = construct_core::config::Config::default();
+    let (w, _) = Writer::create(&env.journal_path(&env.work), |id| Event::Head {
+        id,
+        harness: "construct".into(),
+        version: "test".into(),
+        cwd: env.work.display().to_string(),
+        model: cfg.model.clone(),
+        manifest: construct_core::manifest::Manifest::foreign(&cfg),
+        parent_session: None,
+        parent_call_id: None,
+        origin: None,
+    })
+    .unwrap();
+    w.record(&Event::TurnStart);
+    w.record(&Event::submitted("Raw prompt before the user row"));
+    let id = w.session.clone();
+    drop(w);
     let out = env.run(&["--resume", &id, "run", "continue"]);
     assert!(out.status.success(), "{}", text(&out));
     let reqs = env.requests();
     assert_eq!(reqs.len(), 1);
-    assert!(reqs[0].to_string().contains("Raw prompt before routing"));
+    assert_eq!(reqs[0].to_string().matches("Raw prompt before the user row").count(), 1, "recovered once");
     paired(&reqs[0]);
 }
 
 #[test]
 fn recovered_jobs_wait_for_user_and_completed_results_are_delivered_once() {
     let env = Env::new("recovery-jobs", json!({"steps":[{"text":"delivered once"},{"text":"still once"}]}));
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     // Seed a process's committed boundary: one ended job awaiting delivery,
     // and one running job whose process no longer exists.
     let cfg = construct_core::config::Config::default();
@@ -249,7 +250,7 @@ fn recovered_jobs_wait_for_user_and_completed_results_are_delivered_once() {
 fn unreadable_history_keeps_the_current_session_usable() {
     let env =
         Env::new("recovery-invalid", json!({"steps":[{"text":"healthy answer"},{"text":"healthy continuation"}]}));
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let mut d = drive::Driver::spawn(
         &[construct().display().to_string()],
         &env.env(),
@@ -283,7 +284,7 @@ fn unreadable_history_keeps_the_current_session_usable() {
 #[test]
 fn journal_write_failure_is_visible_and_marks_recovery_degraded() {
     let env = Env::new("recovery-write-failure", json!({"steps":[{"text":"initial answer"},{"text":"second answer"}]}));
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     assert!(env.run(&["run", "initial prompt"]).status.success());
     let id = env.sessions()[0].clone();
     let db = rusqlite::Connection::open(env.journal_path(&env.work)).unwrap();

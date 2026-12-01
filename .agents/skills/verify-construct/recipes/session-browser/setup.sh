@@ -2,8 +2,6 @@
 set -euo pipefail
 cat > "$CHOME/config.toml" <<'TOML'
 model = "model-a"
-[router]
-mode = "local"
 [learn]
 enabled = false
 TOML

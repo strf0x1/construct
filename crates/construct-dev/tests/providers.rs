@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 /// `a` and `b` both serve `x`, each on its own scripted endpoint with its own key.
 fn two(a: &Env, b: &Env) -> String {
     format!(
-        "model = \"a/x\"\n[router]\nmode = \"local\"\n[learn]\nenabled = false\n\
+        "model = \"a/x\"\n[learn]\nenabled = false\n\
          [providers.a]\nbase_url = \"http://127.0.0.1:{}/v1\"\napi_key_secret = \"A_KEY\"\n\
          [providers.a.models.x]\ncontext_window = 64000\n\
          [providers.b]\nbase_url = \"http://127.0.0.1:{}/v1\"\napi_key_secret = \"B_KEY\"\n\
@@ -215,7 +215,7 @@ fn a_named_providers_model_list_sets_the_window_at_startup_and_is_cached() {
 #[test]
 fn providers_add_probes_writes_one_table_in_place_and_refuses_what_would_break() {
     let a = Env::new("providers-add", json!({ "steps": [{ "text": "ok" }] }));
-    let mine = "# mine\nmodel = \"openrouter/free\" # keep\n\n[router]\nmode = \"local\"\n";
+    let mine = "# mine\nmodel = \"openrouter/free\" # keep\n\n[learn]\nenabled = false\n";
     a.config(mine);
     let url = format!("http://127.0.0.1:{}/v1", a.port);
     let out = a.run(&["providers", "add", "box", "--url", &format!("{url}/")]);
@@ -260,7 +260,7 @@ fn providers_add_probes_writes_one_table_in_place_and_refuses_what_would_break()
 fn a_list_that_lands_after_the_picker_opened_appears_in_it() {
     let a = Env::new("providers-late-list", json!({ "steps": [{ "text": "ok" }], "models_ms": 2000 }));
     a.config(&format!(
-        "model = \"a/x\"\n[router]\nmode = \"local\"\n[learn]\nenabled = false\n\
+        "model = \"a/x\"\n[learn]\nenabled = false\n\
          [providers.a]\nbase_url = \"http://127.0.0.1:{}/v1\"\n[providers.a.models.x]\nlabel = \"X\"\n",
         a.port
     ));
@@ -309,7 +309,7 @@ fn picker_driver(env: &Env) -> drive::Driver {
 fn an_unreachable_provider_is_marked_in_the_picker_with_the_cause() {
     let a = Env::new("providers-reach", json!({ "steps": [{ "text": "ok" }] }));
     a.config(&format!(
-        "model = \"up/x\"\n[router]\nmode = \"local\"\n[learn]\nenabled = false\n\
+        "model = \"up/x\"\n[learn]\nenabled = false\n\
          [providers.up]\nbase_url = \"http://127.0.0.1:{}/v1\"\n[providers.up.models.x]\n\
          [providers.down]\nbase_url = \"http://127.0.0.1:{}/v1\"\n[providers.down.models.y]\n",
         a.port,
@@ -349,7 +349,7 @@ fn a_background_list_that_lands_after_startup_reaches_the_open_picker() {
     let a = Env::new("providers-landed-a", json!({ "steps": [{ "text": "ok" }] }));
     let b = Env::new("providers-landed-b", json!({ "steps": [], "models_ms": 2500 }));
     a.config(&format!(
-        "model = \"a/x\"\n[router]\nmode = \"local\"\n[learn]\nenabled = false\n\
+        "model = \"a/x\"\n[learn]\nenabled = false\n\
          [providers.a]\nbase_url = \"http://127.0.0.1:{}/v1\"\ndiscover = \"off\"\n[providers.a.models.x]\n\
          [providers.b]\nbase_url = \"http://127.0.0.1:{}/v1\"\n[providers.b.models.y]\n",
         a.port, b.port

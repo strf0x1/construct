@@ -83,7 +83,7 @@ def run_one(window: int, overlay: str, steps: dict, tmp: Path) -> dict:
                 break
             time.sleep(0.02)
         env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
-        env |= {"CONSTRUCT_HOME": str(home), "CONSTRUCT_ROUTER": "local", "OPENAI_API_KEY": "x",
+        env |= {"CONSTRUCT_HOME": str(home), "CONSTRUCT_JEV": "off", "OPENAI_API_KEY": "x",
                 "CONSTRUCT_BASE_URL": f"http://127.0.0.1:{port_file.read_text().strip()}/v1"}
         t0 = time.time()
         p = subprocess.run([str(ROOT / "target/debug/construct"), "run", "--json", PROMPT],

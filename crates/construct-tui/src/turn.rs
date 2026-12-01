@@ -9,7 +9,6 @@ use std::time::Instant;
 /// What a running turn is doing, for the activity line.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Phase {
-    Routing,
     Waiting,
     Thinking,
     Writing,
@@ -61,7 +60,7 @@ impl Turn {
             Turn::Busy { queued, .. } => *queued,
             Turn::Idle | Turn::Switching => 0,
         };
-        let running = Running { phase: Phase::Routing, started: now, chars: 0, user: false };
+        let running = Running { phase: Phase::Waiting, started: now, chars: 0, user: false };
         *self = Turn::Busy { queued, running: Some(running) };
     }
 
@@ -117,7 +116,7 @@ impl Turn {
     /// The stream opened: thinking, unless it already got further.
     pub(super) fn opened(&mut self) {
         if let Some(r) = self.running_mut()
-            && matches!(r.phase, Phase::Routing | Phase::Waiting)
+            && r.phase == Phase::Waiting
         {
             r.phase = Phase::Thinking;
         }

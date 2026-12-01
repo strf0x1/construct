@@ -98,9 +98,7 @@ pub(super) async fn recurrences(
         if others.is_empty() {
             continue;
         }
-        let jev = match crate::secrets::optional("TYPESAFE_API_KEY")
-            .filter(|_| cfg.router.mode != "local" && cfg.router.mode != "off")
-        {
+        let jev = match crate::jev::key(&cfg.jev) {
             Some(key) => same_problem_jev(cfg, &key, o, &others).await.ok(),
             None => None,
         };
@@ -110,7 +108,7 @@ pub(super) async fn recurrences(
                 .iter()
                 .filter(|p| {
                     p.problem_class.eq_ignore_ascii_case(&o.problem_class)
-                        || crate::router::overlap(&o.problem_class, &p.problem_class) >= 0.5
+                        || super::overlap::overlap(&o.problem_class, &p.problem_class) >= 0.5
                 })
                 .map(|p| (*p).clone())
                 .collect(),
@@ -129,7 +127,7 @@ async fn same_problem_jev(
     others: &[&Observation],
 ) -> Result<Vec<usize>, String> {
     let mut criteria = serde_json::Map::new();
-    // "none" first: Jev favours the first option (see src/router.rs).
+    // "none" first: Jev favours the first option (ADR 0003).
     criteria.insert("none".into(), json!("none of these is the same kind of problem"));
     for (i, p) in others.iter().enumerate() {
         criteria
@@ -142,7 +140,7 @@ async fn same_problem_jev(
     );
     let state = json!({ "new": format!("{}: {}", o.problem_class, o.summary) });
     let http = crate::http::build(crate::http::builder()).map_err(|e| e.to_string())?;
-    let v = crate::jev::ask(&cfg.router, &http, key, "recurrence", state, q, std::time::Duration::from_secs(5)).await?;
+    let v = crate::jev::ask(&cfg.jev, &http, key, "recurrence", state, q, std::time::Duration::from_secs(5)).await?;
     let probs = v["answers"]["same"]["probabilities"].as_object().cloned().unwrap_or_default();
     Ok(probs
         .iter()

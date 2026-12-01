@@ -13,6 +13,7 @@ mod evidence;
 mod gate;
 mod hybrid;
 mod ledger;
+mod overlap;
 pub mod playbook;
 mod prompts;
 mod review;

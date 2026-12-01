@@ -1,6 +1,6 @@
 //! The named sets tools are switched on in. The core group is always present;
-//! the others are turned on per turn by the router, or by the model, and stay
-//! on once on (`tools::Catalog`).
+//! the model turns the others on (`enable_tools`), or `[tools] initial` does,
+//! and they stay on once on (`tools::Catalog`).
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Group {
@@ -23,10 +23,10 @@ pub enum Group {
     /// present only while there is one.
     Scripts,
     /// Deck's boundary tools; present only when the VM runtime set an
-    /// endpoint, so it is never offered by the router.
+    /// endpoint, so it is never offered in `enable_tools`.
     Boundary,
     /// The coordinator's `deck` tool; present only when Deck set a control
-    /// gateway, always on there, and never offered by the router.
+    /// gateway, always on there, and never offered in `enable_tools`.
     Coordinator,
     Mcp(String),
 }
@@ -73,16 +73,21 @@ impl Group {
     }
 
     /// The groups `[tools] initial` turns on from the first request (#187):
-    /// built-in ones the model could be given later, plus `jobs`. A label that
-    /// is not one is an error, so a mistyped experiment arm fails instead of
-    /// measuring nothing.
-    pub fn initial(labels: &[String]) -> Result<Vec<Group>, String> {
+    /// built-in ones the model could be given later, plus `jobs`, plus
+    /// `mcp:<server>` for a configured server (started at the first user
+    /// turn), which is how a bench shows every tool from the first request
+    /// now that no router does (ADR 0081). A label that is not one is an
+    /// error, so a mistyped experiment arm fails instead of measuring nothing.
+    pub fn initial(labels: &[String], servers: &[&str]) -> Result<Vec<Group>, String> {
         labels
             .iter()
             .map(|l| match l.as_str() {
                 "jobs" => Ok(Group::Jobs),
                 l => Group::parse(l)
-                    .filter(|g| !matches!(g, Group::Mcp(_)))
+                    .filter(|g| match g {
+                        Group::Mcp(name) => servers.contains(&name.as_str()),
+                        _ => true,
+                    })
                     .ok_or_else(|| format!("[tools] initial: unknown group {l:?}")),
             })
             .collect()
@@ -96,9 +101,13 @@ mod tests {
     #[test]
     fn initial_takes_built_in_labels_and_rejects_the_rest() {
         let l = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(Group::initial(&l(&["web", "memory", "jobs"])), Ok(vec![Group::Web, Group::Memory, Group::Jobs]));
-        assert!(Group::initial(&l(&["wbe"])).unwrap_err().contains("\"wbe\""));
-        assert!(Group::initial(&l(&["mcp:x"])).is_err());
-        assert!(Group::initial(&l(&["core"])).is_err());
+        assert_eq!(
+            Group::initial(&l(&["web", "memory", "jobs"]), &[]),
+            Ok(vec![Group::Web, Group::Memory, Group::Jobs])
+        );
+        assert!(Group::initial(&l(&["wbe"]), &[]).unwrap_err().contains("\"wbe\""));
+        assert!(Group::initial(&l(&["mcp:x"]), &["y"]).is_err(), "only a configured server");
+        assert_eq!(Group::initial(&l(&["mcp:x"]), &["x"]), Ok(vec![Group::Mcp("x".into())]));
+        assert!(Group::initial(&l(&["core"]), &[]).is_err());
     }
 }

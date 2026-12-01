@@ -50,7 +50,6 @@ async fn a_cancel_read_before_the_turn_starts_stops_it() {
     let cfg = Config {
         base_url: format!("http://{}/v1", model.local_addr().unwrap()),
         api_key_secret: String::new(),
-        router: construct_core::config::RouterConfig { mode: "off".into(), ..Default::default() },
         learn: construct_core::config::LearnConfig { enabled: false, ..Default::default() },
         ..Default::default()
     };

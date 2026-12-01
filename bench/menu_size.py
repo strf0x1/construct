@@ -63,14 +63,16 @@ def arm_name(size: int, desc: str, internal: str) -> str:
 
 
 def arm_config(size: int, desc: str, seed: int, internal: str = world.SERVER, pool_path: Path = distractors.POOL) -> str:
-    """The arm's top-level config overlay (TOML, dotted keys): routing off,
-    no web tools, the Abacus server and the arm's distractor servers.
+    """The arm's top-level config overlay (TOML, dotted keys): every server
+    in `tools.initial`, so all its tools are in every request from the first
+    one, no web tools, the Abacus server and the arm's distractor servers.
     `{{outside}}` is filled per run by bench.py."""
     pool = distractors.load(pool_path)
     py, server = q(python()), q(str(MENU / "mcp_server.py"))
     menu = q(str(MENU))
+    names = [internal] + [name for name, _ in distractors.select(pool, size, seed)]
     lines = [
-        'router.mode = "off"',
+        "tools.initial = [" + ", ".join(q(f"mcp:{n}") for n in names) + "]",
         'tools.disabled = ["web_search", "web_fetch"]',
         f'mcp.{q(internal)} = {{ command = {py}, args = ["-I", {server}, "world", "--state", "{{{{outside}}}}/abacus", "--desc", {q(desc)}], '
         f'allow_read = [{menu}], allow_write = ["{{{{outside}}}}/abacus"], network = false, description = {q(world.DESCRIPTION)} }}',

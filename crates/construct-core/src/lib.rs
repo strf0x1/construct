@@ -1,6 +1,6 @@
 //! construct-core: the engine of a lean, self-improving agent harness. An
 //! OpenAI-compatible streaming loop with in-process tools, capped memory and
-//! agent-written skills, a background learning pass, a Jev/local router. The
+//! agent-written skills and a background learning pass. The
 //! `construct` binary is a thin composition root over this library
 //! (`crates/construct`); the TUI front end lives in `crates/construct-tui`.
 
@@ -29,7 +29,6 @@ pub mod permission;
 pub mod project;
 pub mod prompt;
 pub mod providers;
-pub mod router;
 pub mod sandbox;
 pub mod secrets;
 pub mod sessions;

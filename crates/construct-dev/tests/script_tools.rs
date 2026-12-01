@@ -9,7 +9,7 @@ use crate::common::*;
 use construct_dev::drive;
 use serde_json::{Value, json};
 
-const CONFIG: &str = "[router]\nmode = \"local\"\n[learn]\nenabled = false\n[tools]\ninitial = [\"scripts\"]\n";
+const CONFIG: &str = "[learn]\nenabled = false\n[tools]\ninitial = [\"scripts\"]\n";
 
 const LINES: &str = r#"
 export const meta = {

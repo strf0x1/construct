@@ -110,7 +110,7 @@ fn proxy_keeps_orca_affinity_and_cost_without_forwarding_unrelated_headers() {
         construct_dev::serve::serve(cfg, 0).await.unwrap().0
     });
     env.config(
-        "[learn]\nenabled = false\n[router]\nmode = \"local\"\n\
+        "[learn]\nenabled = false\n\
          [headers]\nX-OrcaRouter-Session-Id = \"conversation-1\"\nX-OrcaRouter-Include-Cost = \"true\"\n\
          Cookie = \"must-not-forward\"\nX-Unrelated = \"must-not-forward\"\n",
     );

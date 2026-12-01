@@ -8,7 +8,7 @@ use crate::common::*;
 use serde_json::{Value, json};
 use std::path::Path;
 
-const WINDOW: &str = "context_window = 16384\n[router]\nmode = 'local'\n[learn]\nenabled = false\n";
+const WINDOW: &str = "context_window = 16384\n[learn]\nenabled = false\n";
 
 /// Parallel calls with an outside effect, reads until the window compacts, a
 /// background job whose completion wakes a turn, then a second turn's call.

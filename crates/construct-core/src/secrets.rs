@@ -4,7 +4,7 @@
 //! In a Deck-managed guest (`DECK_MANAGED`) the host owns every credential: the
 //! environment holds placeholders the host gateway replaces, the keyring is
 //! never consulted or written, and status says which values are placeholders.
-//! An optional feature (web search, the Jev router, an MCP secret) resolves
+//! An optional feature (web search, Jev for the learning pass, an MCP secret) resolves
 //! nothing there even if the guest environment holds a value (ADR 0039).
 //!
 //! Without the `keyring` feature (ADR 0051) the secretspec subtree is not
@@ -39,7 +39,7 @@ pub const ENV_ONLY: &str = "this build has no keyring (env-only secrets); export
 pub const KNOWN: &[(&str, &str)] = &[
     ("OPENAI_API_KEY", "Key for the OpenAI-compatible model endpoint"),
     ("OPENROUTER_API_KEY", "OpenRouter key, if you keep it under that name"),
-    ("TYPESAFE_API_KEY", "TypeSafe key for the Jev router"),
+    ("TYPESAFE_API_KEY", "TypeSafe key for Jev (the learning gate)"),
     (EXA_API_KEY, "Exa key for web_search (optional)"),
     (BRAVE_API_KEY, "Brave Search key for web_search (optional)"),
     (TAVILY_API_KEY, "Tavily key for web_search (optional)"),
@@ -99,8 +99,8 @@ pub fn get(name: &str) -> Option<String> {
     keyring(name)
 }
 
-/// Resolve a secret an optional feature asked for: a web search backend, the
-/// Jev router, or an MCP server's declared secret. A Deck guest resolves
+/// Resolve a secret an optional feature asked for: a web search backend, Jev
+/// for the learning pass, or an MCP server's declared secret. A Deck guest resolves
 /// none: the host owns every credential, and a key that happens to be in the
 /// guest environment is not a grant (Deck ADR 0004 §10). The endpoint key is
 /// not optional and goes through `get`.

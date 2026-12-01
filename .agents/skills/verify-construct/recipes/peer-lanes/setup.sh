@@ -22,8 +22,6 @@ printf '{"steps":[{"status":401,"body":"{\\"error\\":{\\"message\\":\\"nightly: 
   "$OUTSIDE/log.txt" >"$scratch/peer-model.json"
 pport=$("$root/scripts/mock.sh" "$scratch/peer-mock" "$scratch/peer-model.json")
 cat >"$ph/config.toml" <<TOML
-[router]
-mode = "local"
 [learn]
 enabled = false
 [[wakes]]

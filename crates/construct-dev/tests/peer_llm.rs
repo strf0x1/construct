@@ -103,7 +103,7 @@ fn wait_exit(child: &mut Child) -> std::process::ExitStatus {
     }
 }
 
-const QUIET: &str = "[router]\nmode = \"local\"\n[learn]\nenabled = false\n";
+const QUIET: &str = "[learn]\nenabled = false\n";
 
 #[test]
 fn a_peer_without_a_key_runs_a_tool_turn_through_the_hub_and_revoking_it_ends_its_model_access() {

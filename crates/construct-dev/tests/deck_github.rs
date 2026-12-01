@@ -145,7 +145,7 @@ fn git(work: &Path, args: &[&str]) -> String {
 /// A checkout like the one Deck prepares in the guest: `main`, then the task
 /// branch with one more commit. Returns (base, task tip).
 fn checkout(env: &Env) -> (String, String) {
-    env.config("[learn]\nenabled = false\n[router]\nmode = \"local\"\n");
+    env.config("[learn]\nenabled = false\n");
     git(&env.work, &["init", "-b", "main"]);
     git(&env.work, &["config", "user.name", "Deck User"]);
     git(&env.work, &["config", "user.email", "user@example.invalid"]);

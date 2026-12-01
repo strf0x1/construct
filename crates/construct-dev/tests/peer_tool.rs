@@ -16,7 +16,7 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-const QUIET: &str = "[router]\nmode = \"local\"\n[learn]\nenabled = false\n";
+const QUIET: &str = "[learn]\nenabled = false\n";
 
 /// `old-pc`, invited at `hub`'s hub and started in `peer`'s home, work dir
 /// and model; returns once it joined.
