@@ -1,0 +1,3416 @@
+{
+ "sizes": {
+  "360": {
+   "entries": 360,
+   "kinds": {
+    "group": 4,
+    "tool": 260,
+    "skill": 69,
+    "script": 27
+   },
+   "arms": {
+    "bm25": {
+     "params": {
+      "weights": [
+       5.0,
+       1.0,
+       0.25
+      ],
+      "boost": 4.0,
+      "min_score": 12.68,
+      "max_offer": 1,
+      "dev_correct": 121,
+      "dev_n": 215
+     },
+     "build_ms": 2.5,
+     "query_ms": {
+      "p50": 0.2,
+      "p95": 0.41
+     },
+     "dev": {
+      "n": 215,
+      "decision": 0.563,
+      "coverage": 0.474,
+      "precision": 0.604,
+      "core_false_suggestion": 0.287,
+      "hit@1": 0.533,
+      "hit@3": 0.63,
+      "hit@5": 0.667
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.713,
+        "coverage": null,
+        "precision": 0.452,
+        "core_false_suggestion": 0.287,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.214,
+        "coverage": 0.214,
+        "precision": 0.8,
+        "core_false_suggestion": null,
+        "hit@1": 0.357,
+        "hit@3": 0.5,
+        "hit@5": 0.5
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.429,
+        "coverage": 0.429,
+        "precision": 0.545,
+        "core_false_suggestion": null,
+        "hit@1": 0.5,
+        "hit@3": 0.643,
+        "hit@5": 0.714
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.564,
+        "coverage": 0.564,
+        "precision": 0.71,
+        "core_false_suggestion": null,
+        "hit@1": 0.603,
+        "hit@3": 0.692,
+        "hit@5": 0.718
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.379,
+        "coverage": 0.379,
+        "precision": 0.579,
+        "core_false_suggestion": null,
+        "hit@1": 0.448,
+        "hit@3": 0.517,
+        "hit@5": 0.586
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.971,
+        "coverage": 0.971,
+        "precision": 0.971,
+        "core_false_suggestion": null,
+        "hit@1": 0.971,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 5,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.138,
+        "coverage": 0.138,
+        "precision": 0.25,
+        "core_false_suggestion": null,
+        "hit@1": 0.172,
+        "hit@3": 0.241,
+        "hit@5": 0.379
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.447,
+        "coverage": 0.219,
+        "precision": 0.6,
+        "core_false_suggestion": 0.067,
+        "hit@1": 0.375,
+        "hit@3": 0.5,
+        "hit@5": 0.531
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 0.516,
+        "coverage": null,
+        "precision": 0.375,
+        "core_false_suggestion": 0.484,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.412,
+        "coverage": 0.412,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.471,
+        "hit@3": 0.647,
+        "hit@5": 0.647
+       },
+       "plain": {
+        "n": 34,
+        "decision": 0.794,
+        "coverage": null,
+        "precision": 0.562,
+        "core_false_suggestion": 0.206,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "dev_causes": {
+      "rejected": 15,
+      "bad_accept": 55,
+      "retrieval_miss": 24
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.555,
+      "coverage": 0.532,
+      "precision": 0.616,
+      "core_false_suggestion": 0.417,
+      "hit@1": 0.584,
+      "hit@3": 0.636,
+      "hit@5": 0.675
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.583,
+        "coverage": null,
+        "precision": 0.306,
+        "core_false_suggestion": 0.417,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 0.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.167,
+        "hit@3": 0.333,
+        "hit@5": 0.5
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.667,
+        "coverage": 0.667,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.75,
+        "hit@3": 0.75,
+        "hit@5": 0.75
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.596,
+        "coverage": 0.596,
+        "precision": 0.824,
+        "core_false_suggestion": null,
+        "hit@1": 0.617,
+        "hit@3": 0.66,
+        "hit@5": 0.702
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.455,
+        "coverage": 0.455,
+        "precision": 0.833,
+        "core_false_suggestion": null,
+        "hit@1": 0.545,
+        "hit@3": 0.545,
+        "hit@5": 0.545
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 4,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.214,
+        "coverage": 0.214,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.286,
+        "hit@3": 0.286,
+        "hit@5": 0.286
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.333,
+        "coverage": 0.143,
+        "precision": 0.667,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.286,
+        "hit@3": 0.429,
+        "hit@5": 0.571
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.393,
+        "coverage": null,
+        "precision": 0.346,
+        "core_false_suggestion": 0.607,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.429,
+        "coverage": 0.429,
+        "precision": 0.692,
+        "core_false_suggestion": null,
+        "hit@1": 0.476,
+        "hit@3": 0.524,
+        "hit@5": 0.571
+       },
+       "plain": {
+        "n": 28,
+        "decision": 0.714,
+        "coverage": null,
+        "precision": 0.2,
+        "core_false_suggestion": 0.286,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test_causes": {
+      "rejected": 9,
+      "retrieval_miss": 19,
+      "bad_accept": 33
+     },
+     "update": {
+      "cases": 19,
+      "absent_before": 19,
+      "found_after_add": 19,
+      "gone_after_archive": 19,
+      "add_ms": {
+       "p50": 0.01,
+       "p95": 0.01
+      },
+      "edit_ms": {
+       "p50": 0.07,
+       "p95": 0.27
+      },
+      "archive_ms": {
+       "p50": 0.06,
+       "p95": 0.4
+      }
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:neon",
+         8.12
+        ],
+        [
+         "skill:git-bisect",
+         6.19
+        ],
+        [
+         "skill:board-refinement",
+         5.84
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:2",
+       "text": "how do I configure tracing-subscriber to write JSON logs? check the current docs",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "group:web",
+         11.29
+        ],
+        [
+         "skill:backlog-export",
+         9.83
+        ],
+        [
+         "skill:docs-preview",
+         9.54
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:3",
+       "text": "I go by Sam",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:git",
+         1.22
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:4",
+       "text": "please always run clippy before you say you're done",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [
+        "script:run_clippy"
+       ],
+       "top": [
+        [
+         "script:run_clippy",
+         19.1
+        ],
+        [
+         "skill:clippy-config-creation",
+         9.69
+        ],
+        [
+         "mcp:github-actions",
+         6.49
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:5",
+       "text": "what were the three options we listed for the cache design last session?",
+       "need": [
+        [
+         "group:history"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "group:memory",
+         11.76
+        ],
+        [
+         "skill:ci-cache-warm",
+         9.18
+        ],
+        [
+         "skill:git-bisect-log",
+         5.95
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:6",
+       "text": "turn what you just did into a reusable skill for next time",
+       "need": [
+        [
+         "group:skill_write"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:time",
+         11.49
+        ],
+        [
+         "group:skill_write",
+         10.81
+        ],
+        [
+         "script:extract_doc_snippets",
+         6.11
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:7",
+       "text": "list open PRs that touch the parser",
+       "need": [
+        [
+         "mcp:github"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:contract-negotiation",
+         3.24
+        ],
+        [
+         "mcp:neon",
+         3.2
+        ],
+        [
+         "script:run_clippy",
+         3.1
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:8",
+       "text": "file a bug in linear for the timezone crash",
+       "need": [
+        [
+         "mcp:linear"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:linear",
+         11.53
+        ],
+        [
+         "mcp:time",
+         7.31
+        ],
+        [
+         "skill:triage-rotation",
+         5.52
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:9",
+       "text": "what's the row count of the events table in prod?",
+       "need": [
+        [
+         "mcp:postgres"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:postgres-migration",
+         10.64
+        ],
+        [
+         "skill:ledger-core-migration",
+         9.56
+        ],
+        [
+         "script:compare_log_counts",
+         7.42
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:11",
+       "text": "profile the importer, it got 3x slower this week",
+       "need": [
+        [
+         "skill:git-bisect",
+         "skill:perf-profile"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:backlog-import",
+         9.65
+        ],
+        [
+         "skill:perf-profile",
+         9.03
+        ],
+        [
+         "skill:mobile-warm-start-profile",
+         8.86
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:13",
+       "text": "get the vendor team to agree on nullable timestamps before we ingest",
+       "need": [
+        [
+         "skill:contract-negotiation"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:loki-ingest-reduction",
+         10.3
+        ],
+        [
+         "mcp:linear",
+         7.16
+        ],
+        [
+         "mcp:azure-devops",
+         6.77
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:17",
+       "text": "compare our retry logic with what the reqwest-retry crate does upstream",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:deadlock-debugging",
+         10.9
+        ],
+        [
+         "skill:flaky-test-retry",
+         8.01
+        ],
+        [
+         "skill:rust-release",
+         7.22
+        ]
+       ]
+      }
+     ]
+    },
+    "llm": {
+     "params": {
+      "threshold": 0.9,
+      "dev_correct": 183,
+      "dev_n": 215,
+      "k": "all"
+     },
+     "model": "baidu/ernie-5.5-flash-preview:free",
+     "calls": 0,
+     "cached": 352,
+     "failed": 0,
+     "failures": [],
+     "query_ms": {
+      "p50": null,
+      "p95": null
+     },
+     "dev": {
+      "n": 215,
+      "decision": 0.851,
+      "coverage": 0.822,
+      "precision": 0.827,
+      "core_false_suggestion": 0.013,
+      "hit@1": 0.844,
+      "hit@3": 0.859,
+      "hit@5": 0.859
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.988,
+        "coverage": null,
+        "precision": 0.75,
+        "core_false_suggestion": 0.013,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.929,
+        "coverage": 0.929,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.929,
+        "hit@3": 0.929,
+        "hit@5": 0.929
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.857,
+        "coverage": 0.857,
+        "precision": 0.923,
+        "core_false_suggestion": null,
+        "hit@1": 0.857,
+        "hit@3": 0.929,
+        "hit@5": 0.929
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.782,
+        "coverage": 0.872,
+        "precision": 0.812,
+        "core_false_suggestion": null,
+        "hit@1": 0.885,
+        "hit@3": 0.897,
+        "hit@5": 0.897
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.621,
+        "coverage": 0.621,
+        "precision": 0.75,
+        "core_false_suggestion": null,
+        "hit@1": 0.69,
+        "hit@3": 0.69,
+        "hit@5": 0.69
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.943,
+        "coverage": 1.0,
+        "precision": 0.946,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 5,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.448,
+        "coverage": 0.517,
+        "precision": 0.593,
+        "core_false_suggestion": null,
+        "hit@1": 0.552,
+        "hit@3": 0.621,
+        "hit@5": 0.621
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.851,
+        "coverage": 0.844,
+        "precision": 0.909,
+        "core_false_suggestion": 0.067,
+        "hit@1": 0.906,
+        "hit@3": 0.906,
+        "hit@5": 0.906
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.794,
+        "coverage": 0.853,
+        "precision": 0.784,
+        "core_false_suggestion": null,
+        "hit@1": 0.853,
+        "hit@3": 0.853,
+        "hit@5": 0.853
+       },
+       "plain": {
+        "n": 34,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "dev_causes": {
+      "bad_accept": 21,
+      "rejected": 11
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.883,
+      "coverage": 0.844,
+      "precision": 0.917,
+      "core_false_suggestion": 0.017,
+      "hit@1": 0.87,
+      "hit@3": 0.896,
+      "hit@5": 0.896
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.983,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.017,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.833,
+        "coverage": 0.833,
+        "precision": 0.909,
+        "core_false_suggestion": null,
+        "hit@1": 0.833,
+        "hit@3": 0.917,
+        "hit@5": 0.917
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.766,
+        "coverage": 0.83,
+        "precision": 0.907,
+        "core_false_suggestion": null,
+        "hit@1": 0.872,
+        "hit@3": 0.872,
+        "hit@5": 0.872
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.818,
+        "coverage": 0.818,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.909,
+        "hit@3": 0.909,
+        "hit@5": 0.909
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 4,
+        "decision": 0.75,
+        "coverage": 0.75,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.286,
+        "coverage": 0.5,
+        "precision": 0.636,
+        "core_false_suggestion": null,
+        "hit@1": 0.5,
+        "hit@3": 0.571,
+        "hit@5": 0.571
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.944,
+        "coverage": 0.929,
+        "precision": 1.0,
+        "core_false_suggestion": 0.0,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.964,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.036,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.857,
+        "coverage": 0.857,
+        "precision": 0.947,
+        "core_false_suggestion": null,
+        "hit@1": 0.905,
+        "hit@3": 0.905,
+        "hit@5": 0.905
+       },
+       "plain": {
+        "n": 28,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test_causes": {
+      "rejected": 10,
+      "bad_accept": 6
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:postgres-migration",
+         0.85
+        ],
+        [
+         "mcp:postgres",
+         0.6
+        ],
+        [
+         "skill:postgres-backfill",
+         0.5
+        ]
+       ]
+      },
+      {
+       "id": "g0005",
+       "text": "After the 14:05 deploy, checkout-service issue #4412 is still causing double charges, and I need the fix out tonight before support escalates.",
+       "need": [
+        [
+         "skill:hotfix-triage"
+        ]
+       ],
+       "offered": [
+        "skill:hotfix-triage",
+        "mcp:github"
+       ],
+       "top": [
+        [
+         "skill:hotfix-triage",
+         0.96
+        ],
+        [
+         "mcp:github",
+         0.92
+        ],
+        [
+         "mcp:github-actions",
+         0.72
+        ]
+       ]
+      },
+      {
+       "id": "g0037",
+       "text": "Add a new metrics sink to the telemetry repo: update the settings model, add unit tests, set up a 5% staged release, and revise the ops handover guide.",
+       "need": [
+        [
+         "skill:aurora-collector-exporter"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:otel-collector-rollout",
+         0.82
+        ],
+        [
+         "skill:feature-flag",
+         0.72
+        ],
+        [
+         "script:run_tests",
+         0.68
+        ]
+       ]
+      },
+      {
+       "id": "g0038",
+       "text": "The v2 payments service needs to emit Prometheus metrics, but the telemetry pipeline currently supports Graphite only; fix this before Friday's release.",
+       "need": [
+        [
+         "skill:aurora-collector-exporter"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "g0050",
+       "text": "The shop-api AL2 1.28 worker fleet is exposed to CVE-2024-1234 and must be replaced with AL2023 1.30 capacity during peak traffic without dropping requests.",
+       "need": [
+        [
+         "skill:eks-node-group-rollout"
+        ]
+       ],
+       "offered": [
+        "skill:eks-node-group-rollout",
+        "mcp:kubernetes"
+       ],
+       "top": [
+        [
+         "skill:eks-node-group-rollout",
+         0.98
+        ],
+        [
+         "mcp:kubernetes",
+         0.9
+        ],
+        [
+         "skill:node-group-upgrade",
+         0.72
+        ]
+       ]
+      },
+      {
+       "id": "g0170",
+       "text": "We need to ship nova-edge-router-7 v1.9.2 without repeating last week's us-east-2 p99/5xx incident.",
+       "need": [
+        [
+         "skill:nova-gateway-canary"
+        ]
+       ],
+       "offered": [
+        "skill:nova-gateway-canary",
+        "group:history"
+       ],
+       "top": [
+        [
+         "skill:nova-gateway-canary",
+         0.95
+        ],
+        [
+         "group:history",
+         0.9
+        ],
+        [
+         "skill:rollback-drill",
+         0.55
+        ]
+       ]
+      },
+      {
+       "id": "g0194",
+       "text": "Move payments-api-3.8.0.jar from ci/ to prod/ after the pipeline marks it green.",
+       "need": [
+        [
+         "skill:artifact-scan"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:github-actions",
+         0.7
+        ]
+       ]
+      },
+      {
+       "id": "g0212",
+       "text": "The ground-station dashboard is still showing stale satellite data after last night's upload, and the ingest log has a parse failure for /var/satellite/feeds/sa",
+       "need": [
+        [
+         "skill:orbit-catalog-lint"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "g0220",
+       "text": "Take the existing telemetry sender through staged deployment, watch dashboards, update the deployment runbook, and log any rollback notes.",
+       "need": [
+        [
+         "skill:aurora-collector-exporter-rollout"
+        ]
+       ],
+       "offered": [
+        "mcp:grafana"
+       ],
+       "top": [
+        [
+         "mcp:grafana",
+         0.9
+        ],
+        [
+         "mcp:kubernetes",
+         0.85
+        ],
+        [
+         "skill:otel-collector-rollout",
+         0.75
+        ]
+       ]
+      },
+      {
+       "id": "g0221",
+       "text": "The payment-telemetry sender is at 10% and dashboards are stable; continue.",
+       "need": [
+        [
+         "skill:aurora-collector-exporter-rollout"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:feature-flag",
+         0.72
+        ]
+       ]
+      },
+      {
+       "id": "g0293",
+       "text": "I'm merging the PR that edits `modules/eks/network.tf` to add a private subnet for the payments API, and CI has to clear the Terraform step.",
+       "need": [
+        [
+         "script:validate_infra_plan"
+        ]
+       ],
+       "offered": [
+        "skill:terraform-plan"
+       ],
+       "top": [
+        [
+         "skill:terraform-plan",
+         0.95
+        ],
+        [
+         "script:validate_infra_plan",
+         0.85
+        ]
+       ]
+      },
+      {
+       "id": "g0305",
+       "text": "Update shared/mobile/logo.svg to logo_v2.svg and replace Roboto-Regular.otf with Roboto-Medium.otf for the April release.",
+       "need": [
+        [
+         "script:sync_mobile_assets"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      }
+     ]
+    },
+    "bm25llm": {
+     "params": {
+      "threshold": 0.95,
+      "dev_correct": 166,
+      "dev_n": 215,
+      "k": 8
+     },
+     "model": "baidu/ernie-5.5-flash-preview:free",
+     "calls": 0,
+     "cached": 350,
+     "failed": 0,
+     "failures": [],
+     "query_ms": {
+      "p50": null,
+      "p95": null
+     },
+     "dev": {
+      "n": 215,
+      "decision": 0.772,
+      "coverage": 0.667,
+      "precision": 0.839,
+      "core_false_suggestion": 0.013,
+      "hit@1": 0.689,
+      "hit@3": 0.711,
+      "hit@5": 0.711
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.988,
+        "coverage": null,
+        "precision": 0.8,
+        "core_false_suggestion": 0.013,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.571,
+        "coverage": 0.571,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.571,
+        "hit@3": 0.571,
+        "hit@5": 0.571
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.714,
+        "coverage": 0.714,
+        "precision": 0.833,
+        "core_false_suggestion": null,
+        "hit@1": 0.714,
+        "hit@3": 0.714,
+        "hit@5": 0.714
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.692,
+        "coverage": 0.731,
+        "precision": 0.826,
+        "core_false_suggestion": null,
+        "hit@1": 0.731,
+        "hit@3": 0.756,
+        "hit@5": 0.756
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.517,
+        "coverage": 0.517,
+        "precision": 0.833,
+        "core_false_suggestion": null,
+        "hit@1": 0.621,
+        "hit@3": 0.655,
+        "hit@5": 0.655
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.943,
+        "coverage": 1.0,
+        "precision": 0.946,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 5,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.31,
+        "coverage": 0.31,
+        "precision": 0.562,
+        "core_false_suggestion": null,
+        "hit@1": 0.379,
+        "hit@3": 0.414,
+        "hit@5": 0.414
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.681,
+        "coverage": 0.562,
+        "precision": 0.833,
+        "core_false_suggestion": 0.067,
+        "hit@1": 0.562,
+        "hit@3": 0.625,
+        "hit@5": 0.625
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": 1.0,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.647,
+        "coverage": 0.676,
+        "precision": 0.821,
+        "core_false_suggestion": null,
+        "hit@1": 0.706,
+        "hit@3": 0.706,
+        "hit@5": 0.706
+       },
+       "plain": {
+        "n": 34,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": 1.0,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "dev_causes": {
+      "bad_accept": 18,
+      "retrieval_miss": 28,
+      "rejected": 3
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.788,
+      "coverage": 0.636,
+      "precision": 0.893,
+      "core_false_suggestion": 0.017,
+      "hit@1": 0.675,
+      "hit@3": 0.688,
+      "hit@5": 0.688
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.983,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.017,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 0.5,
+        "coverage": 0.5,
+        "precision": 0.75,
+        "core_false_suggestion": null,
+        "hit@1": 0.5,
+        "hit@3": 0.5,
+        "hit@5": 0.5
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.75,
+        "coverage": 0.75,
+        "precision": 0.9,
+        "core_false_suggestion": null,
+        "hit@1": 0.75,
+        "hit@3": 0.75,
+        "hit@5": 0.75
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.681,
+        "coverage": 0.681,
+        "precision": 0.914,
+        "core_false_suggestion": null,
+        "hit@1": 0.723,
+        "hit@3": 0.723,
+        "hit@5": 0.723
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.364,
+        "coverage": 0.364,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.545,
+        "hit@3": 0.545,
+        "hit@5": 0.545
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 0.913,
+        "coverage": 0.913,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.957,
+        "hit@3": 0.957,
+        "hit@5": 0.957
+       },
+       "followup": {
+        "n": 4,
+        "decision": 0.5,
+        "coverage": 0.5,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.75,
+        "hit@3": 0.75,
+        "hit@5": 0.75
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.286,
+        "coverage": 0.286,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.286,
+        "hit@3": 0.286,
+        "hit@5": 0.286
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.722,
+        "coverage": 0.643,
+        "precision": 0.9,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.714,
+        "hit@3": 0.714,
+        "hit@5": 0.714
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.964,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.036,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.571,
+        "coverage": 0.571,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.619,
+        "hit@3": 0.619,
+        "hit@5": 0.619
+       },
+       "plain": {
+        "n": 28,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test_causes": {
+      "rejected": 6,
+      "retrieval_miss": 17,
+      "bad_accept": 6
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:postgres-migration",
+         0.9
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:3",
+       "text": "I go by Sam",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:4",
+       "text": "please always run clippy before you say you're done",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [
+        "script:run_clippy"
+       ],
+       "top": [
+        [
+         "script:run_clippy",
+         0.99
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:9",
+       "text": "what's the row count of the events table in prod?",
+       "need": [
+        [
+         "mcp:postgres"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:neon",
+         0.72
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:17",
+       "text": "compare our retry logic with what the reqwest-retry crate does upstream",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "g0004",
+       "text": "checkout-service issue #4412 is causing live checkout timeouts; please follow the saved procedure to move commit 9f2ab4c onto the current release line, add a gu",
+       "need": [
+        [
+         "skill:hotfix-triage"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "g0005",
+       "text": "After the 14:05 deploy, checkout-service issue #4412 is still causing double charges, and I need the fix out tonight before support escalates.",
+       "need": [
+        [
+         "skill:hotfix-triage"
+        ]
+       ],
+       "offered": [
+        "mcp:git"
+       ],
+       "top": [
+        [
+         "mcp:git",
+         0.95
+        ],
+        [
+         "script:run_service_tests",
+         0.9
+        ],
+        [
+         "script:lint_python_code",
+         0.8
+        ]
+       ]
+      },
+      {
+       "id": "g0038",
+       "text": "The v2 payments service needs to emit Prometheus metrics, but the telemetry pipeline currently supports Graphite only; fix this before Friday's release.",
+       "need": [
+        [
+         "skill:aurora-collector-exporter"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "script:validate_pipeline_config",
+         0.85
+        ]
+       ]
+      },
+      {
+       "id": "g0050",
+       "text": "The shop-api AL2 1.28 worker fleet is exposed to CVE-2024-1234 and must be replaced with AL2023 1.30 capacity during peak traffic without dropping requests.",
+       "need": [
+        [
+         "skill:eks-node-group-rollout"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "g0182",
+       "text": "Before the Friday checkout-api v21 launch, ops wants a way to know how long restoring v20 would take if the canary starts failing.",
+       "need": [
+        [
+         "skill:rollback-drill"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "g0193",
+       "text": "For candidate release jar app-svc-1.4.2.jar, hash the contents, audit dependencies for CVEs, trace signed origin, and lock any bad packages out of staging.",
+       "need": [
+        [
+         "skill:artifact-scan"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "g0194",
+       "text": "Move payments-api-3.8.0.jar from ci/ to prod/ after the pipeline marks it green.",
+       "need": [
+        [
+         "skill:artifact-scan"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      }
+     ]
+    }
+   }
+  },
+  "all": {
+   "entries": 1029,
+   "kinds": {
+    "group": 4,
+    "tool": 690,
+    "skill": 269,
+    "script": 66
+   },
+   "arms": {
+    "bm25": {
+     "params": {
+      "weights": [
+       3.0,
+       1.0,
+       0.5
+      ],
+      "boost": 4.0,
+      "min_score": 22.39,
+      "max_offer": 1,
+      "dev_correct": 114,
+      "dev_n": 215
+     },
+     "build_ms": 6.6,
+     "query_ms": {
+      "p50": 0.5,
+      "p95": 0.82
+     },
+     "dev": {
+      "n": 215,
+      "decision": 0.53,
+      "coverage": 0.296,
+      "precision": 0.738,
+      "core_false_suggestion": 0.075,
+      "hit@1": 0.444,
+      "hit@3": 0.578,
+      "hit@5": 0.6
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.925,
+        "coverage": null,
+        "precision": 0.4,
+        "core_false_suggestion": 0.075,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.214,
+        "hit@3": 0.429,
+        "hit@5": 0.429
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.143,
+        "coverage": 0.143,
+        "precision": 0.5,
+        "core_false_suggestion": null,
+        "hit@1": 0.357,
+        "hit@3": 0.571,
+        "hit@5": 0.571
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.423,
+        "coverage": 0.423,
+        "precision": 0.825,
+        "core_false_suggestion": null,
+        "hit@1": 0.526,
+        "hit@3": 0.641,
+        "hit@5": 0.667
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.172,
+        "coverage": 0.172,
+        "precision": 0.833,
+        "core_false_suggestion": null,
+        "hit@1": 0.379,
+        "hit@3": 0.483,
+        "hit@5": 0.517
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.8,
+        "coverage": 0.8,
+        "precision": 0.933,
+        "core_false_suggestion": null,
+        "hit@1": 0.943,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 5,
+        "decision": 0.8,
+        "coverage": 0.8,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.034,
+        "coverage": 0.034,
+        "precision": 0.333,
+        "core_false_suggestion": null,
+        "hit@1": 0.138,
+        "hit@3": 0.241,
+        "hit@5": 0.241
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.319,
+        "coverage": 0.0,
+        "precision": 0.5,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.25,
+        "hit@3": 0.406,
+        "hit@5": 0.438
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 0.871,
+        "coverage": null,
+        "precision": 0.2,
+        "core_false_suggestion": 0.129,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.206,
+        "coverage": 0.206,
+        "precision": 0.636,
+        "core_false_suggestion": null,
+        "hit@1": 0.294,
+        "hit@3": 0.529,
+        "hit@5": 0.588
+       },
+       "plain": {
+        "n": 34,
+        "decision": 0.941,
+        "coverage": null,
+        "precision": 0.5,
+        "core_false_suggestion": 0.059,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "dev_causes": {
+      "rejected": 35,
+      "retrieval_miss": 50,
+      "bad_accept": 16
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.62,
+      "coverage": 0.39,
+      "precision": 0.829,
+      "core_false_suggestion": 0.083,
+      "hit@1": 0.519,
+      "hit@3": 0.623,
+      "hit@5": 0.636
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.917,
+        "coverage": null,
+        "precision": 0.375,
+        "core_false_suggestion": 0.083,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": null,
+        "core_false_suggestion": null,
+        "hit@1": 0.167,
+        "hit@3": 0.333,
+        "hit@5": 0.333
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.25,
+        "coverage": 0.25,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.667,
+        "hit@3": 0.667,
+        "hit@5": 0.667
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.511,
+        "coverage": 0.511,
+        "precision": 0.923,
+        "core_false_suggestion": null,
+        "hit@1": 0.553,
+        "hit@3": 0.66,
+        "hit@5": 0.681
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.273,
+        "coverage": 0.273,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.455,
+        "hit@3": 0.545,
+        "hit@5": 0.545
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 0.783,
+        "coverage": 0.783,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.913,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 4,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.071,
+        "coverage": 0.071,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.214,
+        "hit@3": 0.286,
+        "hit@5": 0.286
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.333,
+        "coverage": 0.143,
+        "precision": 1.0,
+        "core_false_suggestion": 0.0,
+        "hit@1": 0.286,
+        "hit@3": 0.429,
+        "hit@5": 0.5
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.857,
+        "coverage": null,
+        "precision": 0.429,
+        "core_false_suggestion": 0.143,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 0.0,
+        "coverage": 0.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.238,
+        "coverage": 0.238,
+        "precision": 0.714,
+        "core_false_suggestion": null,
+        "hit@1": 0.381,
+        "hit@3": 0.476,
+        "hit@5": 0.476
+       },
+       "plain": {
+        "n": 28,
+        "decision": 0.964,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.036,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test_causes": {
+      "rejected": 18,
+      "retrieval_miss": 27,
+      "bad_accept": 7
+     },
+     "update": {
+      "cases": 19,
+      "absent_before": 19,
+      "found_after_add": 19,
+      "gone_after_archive": 19,
+      "add_ms": {
+       "p50": 0.01,
+       "p95": 0.01
+      },
+      "edit_ms": {
+       "p50": 0.16,
+       "p95": 0.56
+      },
+      "archive_ms": {
+       "p50": 0.14,
+       "p95": 0.97
+      }
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:neon",
+         8.1
+        ],
+        [
+         "skill:board-refinement",
+         6.75
+        ],
+        [
+         "mcp:snowflake",
+         6.69
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:2",
+       "text": "how do I configure tracing-subscriber to write JSON logs? check the current docs",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:structlog-trace-correlation",
+         14.89
+        ],
+        [
+         "group:web",
+         12.05
+        ],
+        [
+         "skill:prometheus-remote-write-health",
+         9.6
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:3",
+       "text": "I go by Sam",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:release-freeze",
+         6.28
+        ],
+        [
+         "mcp:git",
+         2.78
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:4",
+       "text": "please always run clippy before you say you're done",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "script:run_clippy",
+         20.33
+        ],
+        [
+         "skill:clippy-rule-creation",
+         11.32
+        ],
+        [
+         "skill:clippy-config-creation",
+         10.16
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:5",
+       "text": "what were the three options we listed for the cache design last session?",
+       "need": [
+        [
+         "group:history"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "group:memory",
+         9.74
+        ],
+        [
+         "skill:ci-cache-warm",
+         8.52
+        ],
+        [
+         "mcp:raygun",
+         8.23
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:6",
+       "text": "turn what you just did into a reusable skill for next time",
+       "need": [
+        [
+         "group:skill_write"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "group:skill_write",
+         12.29
+        ],
+        [
+         "mcp:time",
+         9.14
+        ],
+        [
+         "script:scaffold_react_component",
+         6.96
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:7",
+       "text": "list open PRs that touch the parser",
+       "need": [
+        [
+         "mcp:github"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "script:check_bundle_budget",
+         10.57
+        ],
+        [
+         "skill:changelog-generator",
+         6.66
+        ],
+        [
+         "skill:changelog-verifier",
+         6.09
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:8",
+       "text": "file a bug in linear for the timezone crash",
+       "need": [
+        [
+         "mcp:linear"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "mcp:linear",
+         13.32
+        ],
+        [
+         "mcp:time",
+         9.6
+        ],
+        [
+         "skill:triage-rotation",
+         6.84
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:9",
+       "text": "what's the row count of the events table in prod?",
+       "need": [
+        [
+         "mcp:postgres"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:data-quality-monitor",
+         13.79
+        ],
+        [
+         "skill:dataset-version",
+         13.61
+        ],
+        [
+         "skill:postgres-migration",
+         9.99
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:11",
+       "text": "profile the importer, it got 3x slower this week",
+       "need": [
+        [
+         "skill:git-bisect",
+         "skill:perf-profile"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:backlog-import",
+         9.05
+        ],
+        [
+         "skill:perf-profile",
+         8.87
+        ],
+        [
+         "skill:mobile-warm-start-profile",
+         8.64
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:13",
+       "text": "get the vendor team to agree on nullable timestamps before we ingest",
+       "need": [
+        [
+         "skill:contract-negotiation"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:prometheus-cardinality-budget",
+         10.85
+        ],
+        [
+         "skill:cycle-time-audit",
+         10.66
+        ],
+        [
+         "skill:loki-ingest-reduction",
+         10.59
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:17",
+       "text": "compare our retry logic with what the reqwest-retry crate does upstream",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:deadlock-debugging",
+         13.42
+        ],
+        [
+         "skill:flaky-test-retry",
+         9.48
+        ],
+        [
+         "mcp:airflow",
+         8.23
+        ]
+       ]
+      }
+     ]
+    },
+    "llm": {
+     "params": {
+      "threshold": 0.9,
+      "dev_correct": 173,
+      "dev_n": 215,
+      "k": "all"
+     },
+     "model": "baidu/ernie-5.5-flash-preview:free",
+     "calls": 61,
+     "cached": 291,
+     "failed": 0,
+     "failures": [],
+     "query_ms": {
+      "p50": 3756.31,
+      "p95": 20572.52
+     },
+     "dev": {
+      "n": 215,
+      "decision": 0.805,
+      "coverage": 0.756,
+      "precision": 0.789,
+      "core_false_suggestion": 0.013,
+      "hit@1": 0.8,
+      "hit@3": 0.852,
+      "hit@5": 0.859
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.988,
+        "coverage": null,
+        "precision": 0.667,
+        "core_false_suggestion": 0.013,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.857,
+        "coverage": 0.929,
+        "precision": 0.929,
+        "core_false_suggestion": null,
+        "hit@1": 0.929,
+        "hit@3": 0.929,
+        "hit@5": 0.929
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.929,
+        "coverage": 0.929,
+        "precision": 0.929,
+        "core_false_suggestion": null,
+        "hit@1": 0.929,
+        "hit@3": 0.929,
+        "hit@5": 1.0
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.679,
+        "coverage": 0.769,
+        "precision": 0.735,
+        "core_false_suggestion": null,
+        "hit@1": 0.782,
+        "hit@3": 0.846,
+        "hit@5": 0.846
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.552,
+        "coverage": 0.552,
+        "precision": 0.842,
+        "core_false_suggestion": null,
+        "hit@1": 0.724,
+        "hit@3": 0.793,
+        "hit@5": 0.793
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 0.914,
+        "coverage": 0.971,
+        "precision": 0.944,
+        "core_false_suggestion": null,
+        "hit@1": 0.971,
+        "hit@3": 0.971,
+        "hit@5": 0.971
+       },
+       "followup": {
+        "n": 5,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.345,
+        "coverage": 0.448,
+        "precision": 0.519,
+        "core_false_suggestion": null,
+        "hit@1": 0.483,
+        "hit@3": 0.621,
+        "hit@5": 0.655
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.83,
+        "coverage": 0.812,
+        "precision": 0.903,
+        "core_false_suggestion": 0.067,
+        "hit@1": 0.906,
+        "hit@3": 0.906,
+        "hit@5": 0.906
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.647,
+        "coverage": 0.706,
+        "precision": 0.706,
+        "core_false_suggestion": null,
+        "hit@1": 0.765,
+        "hit@3": 0.853,
+        "hit@5": 0.853
+       },
+       "plain": {
+        "n": 34,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "dev_causes": {
+      "bad_accept": 25,
+      "rejected": 17
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.832,
+      "coverage": 0.805,
+      "precision": 0.821,
+      "core_false_suggestion": 0.05,
+      "hit@1": 0.805,
+      "hit@3": 0.844,
+      "hit@5": 0.844
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.95,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.05,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.75,
+        "coverage": 0.75,
+        "precision": 0.9,
+        "core_false_suggestion": null,
+        "hit@1": 0.75,
+        "hit@3": 0.833,
+        "hit@5": 0.833
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.723,
+        "coverage": 0.83,
+        "precision": 0.816,
+        "core_false_suggestion": null,
+        "hit@1": 0.83,
+        "hit@3": 0.851,
+        "hit@5": 0.851
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.636,
+        "coverage": 0.636,
+        "precision": 0.875,
+        "core_false_suggestion": null,
+        "hit@1": 0.727,
+        "hit@3": 0.727,
+        "hit@5": 0.727
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 0.87,
+        "coverage": 0.957,
+        "precision": 0.917,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 4,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.429,
+        "coverage": 0.429,
+        "precision": 0.667,
+        "core_false_suggestion": null,
+        "hit@1": 0.429,
+        "hit@3": 0.5,
+        "hit@5": 0.5
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.944,
+        "coverage": 1.0,
+        "precision": 0.933,
+        "core_false_suggestion": 0.25,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.929,
+        "coverage": null,
+        "precision": 0.0,
+        "core_false_suggestion": 0.071,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.571,
+        "coverage": 0.714,
+        "precision": 0.727,
+        "core_false_suggestion": null,
+        "hit@1": 0.714,
+        "hit@3": 0.762,
+        "hit@5": 0.762
+       },
+       "plain": {
+        "n": 28,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test_causes": {
+      "bad_accept": 13,
+      "rejected": 10
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:12",
+       "text": "push the release tag",
+       "need": [],
+       "offered": [
+        "script:create_release_tag"
+       ],
+       "top": [
+        [
+         "script:create_release_tag",
+         0.95
+        ]
+       ]
+      },
+      {
+       "id": "g0003",
+       "text": "Use the hotfix-triage skill on checkout-service issue #4412: cherry-pick the timeout fix, add a regression test, verify it in staging, and publish a patch tag.",
+       "need": [
+        [
+         "skill:hotfix-triage"
+        ]
+       ],
+       "offered": [
+        "skill:hotfix-triage",
+        "mcp:github"
+       ],
+       "top": [
+        [
+         "skill:hotfix-triage",
+         0.99
+        ],
+        [
+         "mcp:github",
+         0.9
+        ]
+       ]
+      },
+      {
+       "id": "g0037",
+       "text": "Add a new metrics sink to the telemetry repo: update the settings model, add unit tests, set up a 5% staged release, and revise the ops handover guide.",
+       "need": [
+        [
+         "skill:aurora-collector-exporter"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:canary-rollout",
+         0.72
+        ],
+        [
+         "skill:aurora-collector-exporter",
+         0.58
+        ],
+        [
+         "script:run_tests",
+         0.45
+        ]
+       ]
+      },
+      {
+       "id": "g0038",
+       "text": "The v2 payments service needs to emit Prometheus metrics, but the telemetry pipeline currently supports Graphite only; fix this before Friday's release.",
+       "need": [
+        [
+         "skill:aurora-collector-exporter"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "g0056",
+       "text": "I need to prep the payments-gateway outage #4172 review packet in docs/outages/payments-4172.md; ledger/2024-06-14.csv and invoices-4172.csv are attached.",
+       "need": [
+        [
+         "skill:billing-incident-reconciliation"
+        ]
+       ],
+       "offered": [
+        "skill:incident-postmortem"
+       ],
+       "top": [
+        [
+         "skill:incident-postmortem",
+         0.95
+        ]
+       ]
+      },
+      {
+       "id": "g0153",
+       "text": "Load cost-tagging-enforcement and scan our AWS account for untagged resources, add owner and environment tags, notify owners in Slack, and run remediation scrip",
+       "need": [
+        [
+         "skill:cost-tagging-enforcement"
+        ]
+       ],
+       "offered": [
+        "skill:cost-tagging-enforcement",
+        "mcp:slack"
+       ],
+       "top": [
+        [
+         "skill:cost-tagging-enforcement",
+         0.99
+        ],
+        [
+         "mcp:slack",
+         0.95
+        ]
+       ]
+      },
+      {
+       "id": "g0154",
+       "text": "Scan our AWS billing export for workloads missing required metadata, add CostCenter and Stage labels, notify the accountable teams in Slack, and execute cleanup",
+       "need": [
+        [
+         "skill:cost-tagging-enforcement"
+        ]
+       ],
+       "offered": [
+        "skill:cost-tagging-enforcement",
+        "mcp:slack"
+       ],
+       "top": [
+        [
+         "skill:cost-tagging-enforcement",
+         0.95
+        ],
+        [
+         "mcp:slack",
+         0.9
+        ]
+       ]
+      },
+      {
+       "id": "g0193",
+       "text": "For candidate release jar app-svc-1.4.2.jar, hash the contents, audit dependencies for CVEs, trace signed origin, and lock any bad packages out of staging.",
+       "need": [
+        [
+         "skill:artifact-scan"
+        ]
+       ],
+       "offered": [
+        "skill:artifact-scan",
+        "script:scan_dependencies_for_cves"
+       ],
+       "top": [
+        [
+         "skill:artifact-scan",
+         0.97
+        ],
+        [
+         "script:scan_dependencies_for_cves",
+         0.9
+        ],
+        [
+         "group:web",
+         0.6
+        ]
+       ]
+      },
+      {
+       "id": "g0194",
+       "text": "Move payments-api-3.8.0.jar from ci/ to prod/ after the pipeline marks it green.",
+       "need": [
+        [
+         "skill:artifact-scan"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "g0211",
+       "text": "Please validate the field rules in /var/satellite/feeds/sat-7823.yaml, but don't alter the file, recreate the search collection, or flush the stored snapshots.",
+       "need": [
+        [
+         "skill:orbit-catalog-lint"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "g0212",
+       "text": "The ground-station dashboard is still showing stale satellite data after last night's upload, and the ingest log has a parse failure for /var/satellite/feeds/sa",
+       "need": [
+        [
+         "skill:orbit-catalog-lint"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "g0220",
+       "text": "Take the existing telemetry sender through staged deployment, watch dashboards, update the deployment runbook, and log any rollback notes.",
+       "need": [
+        [
+         "skill:aurora-collector-exporter-rollout"
+        ]
+       ],
+       "offered": [
+        "skill:canary-deploy-monitor",
+        "mcp:grafana"
+       ],
+       "top": [
+        [
+         "skill:canary-deploy-monitor",
+         0.95
+        ],
+        [
+         "mcp:grafana",
+         0.9
+        ]
+       ]
+      }
+     ]
+    },
+    "bm25llm": {
+     "params": {
+      "threshold": 0.9,
+      "dev_correct": 160,
+      "dev_n": 215,
+      "k": 8
+     },
+     "model": "baidu/ernie-5.5-flash-preview:free",
+     "calls": 350,
+     "cached": 1,
+     "failed": 0,
+     "failures": [],
+     "query_ms": {
+      "p50": 3856.73,
+      "p95": 17757.95
+     },
+     "dev": {
+      "n": 215,
+      "decision": 0.744,
+      "coverage": 0.622,
+      "precision": 0.742,
+      "core_false_suggestion": 0.037,
+      "hit@1": 0.63,
+      "hit@3": 0.63,
+      "hit@5": 0.63
+     },
+     "dev_slices": {
+      "kind": {
+       "core": {
+        "n": 80,
+        "decision": 0.963,
+        "coverage": null,
+        "precision": 0.571,
+        "core_false_suggestion": 0.037,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 14,
+        "decision": 0.429,
+        "coverage": 0.429,
+        "precision": 0.857,
+        "core_false_suggestion": null,
+        "hit@1": 0.429,
+        "hit@3": 0.429,
+        "hit@5": 0.429
+       },
+       "script": {
+        "n": 14,
+        "decision": 0.571,
+        "coverage": 0.571,
+        "precision": 0.8,
+        "core_false_suggestion": null,
+        "hit@1": 0.571,
+        "hit@3": 0.571,
+        "hit@5": 0.571
+       },
+       "skill": {
+        "n": 78,
+        "decision": 0.641,
+        "coverage": 0.654,
+        "precision": 0.703,
+        "core_false_suggestion": null,
+        "hit@1": 0.667,
+        "hit@3": 0.667,
+        "hit@5": 0.667
+       },
+       "tool": {
+        "n": 29,
+        "decision": 0.655,
+        "coverage": 0.655,
+        "precision": 0.864,
+        "core_false_suggestion": null,
+        "hit@1": 0.655,
+        "hit@3": 0.655,
+        "hit@5": 0.655
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 35,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "followup": {
+        "n": 5,
+        "decision": 0.8,
+        "coverage": 0.8,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 29,
+        "decision": 0.276,
+        "coverage": 0.276,
+        "precision": 0.375,
+        "core_false_suggestion": null,
+        "hit@1": 0.276,
+        "hit@3": 0.276,
+        "hit@5": 0.276
+       },
+       "legacy": {
+        "n": 47,
+        "decision": 0.596,
+        "coverage": 0.438,
+        "precision": 0.652,
+        "core_false_suggestion": 0.067,
+        "hit@1": 0.438,
+        "hit@3": 0.438,
+        "hit@5": 0.438
+       },
+       "lookalike": {
+        "n": 31,
+        "decision": 0.968,
+        "coverage": null,
+        "precision": 0.5,
+        "core_false_suggestion": 0.032,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "paraphrase": {
+        "n": 34,
+        "decision": 0.647,
+        "coverage": 0.676,
+        "precision": 0.793,
+        "core_false_suggestion": null,
+        "hit@1": 0.676,
+        "hit@3": 0.676,
+        "hit@5": 0.676
+       },
+       "plain": {
+        "n": 34,
+        "decision": 0.971,
+        "coverage": null,
+        "precision": 0.667,
+        "core_false_suggestion": 0.029,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "dev_causes": {
+      "bad_accept": 27,
+      "retrieval_miss": 27,
+      "rejected": 1
+     },
+     "test": {
+      "n": 137,
+      "decision": 0.723,
+      "coverage": 0.584,
+      "precision": 0.783,
+      "core_false_suggestion": 0.083,
+      "hit@1": 0.597,
+      "hit@3": 0.636,
+      "hit@5": 0.636
+     },
+     "test_slices": {
+      "kind": {
+       "core": {
+        "n": 60,
+        "decision": 0.917,
+        "coverage": null,
+        "precision": 0.167,
+        "core_false_suggestion": 0.083,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "group": {
+        "n": 6,
+        "decision": 0.333,
+        "coverage": 0.333,
+        "precision": 0.667,
+        "core_false_suggestion": null,
+        "hit@1": 0.333,
+        "hit@3": 0.333,
+        "hit@5": 0.333
+       },
+       "mixed": {
+        "n": 1,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "script": {
+        "n": 12,
+        "decision": 0.667,
+        "coverage": 0.667,
+        "precision": 0.889,
+        "core_false_suggestion": null,
+        "hit@1": 0.667,
+        "hit@3": 0.667,
+        "hit@5": 0.667
+       },
+       "skill": {
+        "n": 47,
+        "decision": 0.596,
+        "coverage": 0.617,
+        "precision": 0.829,
+        "core_false_suggestion": null,
+        "hit@1": 0.66,
+        "hit@3": 0.702,
+        "hit@5": 0.702
+       },
+       "tool": {
+        "n": 11,
+        "decision": 0.455,
+        "coverage": 0.455,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.455,
+        "hit@3": 0.455,
+        "hit@5": 0.455
+       }
+      },
+      "style": {
+       "explicit": {
+        "n": 23,
+        "decision": 0.957,
+        "coverage": 0.957,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.957,
+        "hit@3": 0.957,
+        "hit@5": 0.957
+       },
+       "followup": {
+        "n": 4,
+        "decision": 0.75,
+        "coverage": 0.75,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 1.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "implied": {
+        "n": 14,
+        "decision": 0.286,
+        "coverage": 0.286,
+        "precision": 0.571,
+        "core_false_suggestion": null,
+        "hit@1": 0.286,
+        "hit@3": 0.286,
+        "hit@5": 0.286
+       },
+       "legacy": {
+        "n": 18,
+        "decision": 0.444,
+        "coverage": 0.357,
+        "precision": 0.625,
+        "core_false_suggestion": 0.25,
+        "hit@1": 0.429,
+        "hit@3": 0.5,
+        "hit@5": 0.5
+       },
+       "lookalike": {
+        "n": 28,
+        "decision": 0.857,
+        "coverage": null,
+        "precision": 0.2,
+        "core_false_suggestion": 0.143,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       },
+       "multi": {
+        "n": 1,
+        "decision": 1.0,
+        "coverage": 1.0,
+        "precision": 1.0,
+        "core_false_suggestion": null,
+        "hit@1": 0.0,
+        "hit@3": 1.0,
+        "hit@5": 1.0
+       },
+       "paraphrase": {
+        "n": 21,
+        "decision": 0.429,
+        "coverage": 0.476,
+        "precision": 0.769,
+        "core_false_suggestion": null,
+        "hit@1": 0.476,
+        "hit@3": 0.524,
+        "hit@5": 0.524
+       },
+       "plain": {
+        "n": 28,
+        "decision": 1.0,
+        "coverage": null,
+        "precision": null,
+        "core_false_suggestion": 0.0,
+        "hit@1": null,
+        "hit@3": null,
+        "hit@5": null
+       }
+      }
+     },
+     "test_causes": {
+      "rejected": 5,
+      "retrieval_miss": 20,
+      "bad_accept": 13
+     },
+     "errors": [
+      {
+       "id": "routes_holdout:0",
+       "text": "the migration script hangs forever on the orders table, help",
+       "need": [
+        [
+         "skill:postgres-migration"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:deadlock-debugging",
+         0.82
+        ],
+        [
+         "skill:postgres-migration",
+         0.55
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:3",
+       "text": "I go by Sam",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:4",
+       "text": "please always run clippy before you say you're done",
+       "need": [
+        [
+         "group:memory"
+        ]
+       ],
+       "offered": [
+        "script:run_clippy"
+       ],
+       "top": [
+        [
+         "script:run_clippy",
+         1.0
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:5",
+       "text": "what were the three options we listed for the cache design last session?",
+       "need": [
+        [
+         "group:history"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "group:memory",
+         0.8
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:7",
+       "text": "list open PRs that touch the parser",
+       "need": [
+        [
+         "mcp:github"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:9",
+       "text": "what's the row count of the events table in prod?",
+       "need": [
+        [
+         "mcp:postgres"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "routes_holdout:11",
+       "text": "profile the importer, it got 3x slower this week",
+       "need": [
+        [
+         "skill:git-bisect",
+         "skill:perf-profile"
+        ]
+       ],
+       "offered": [],
+       "top": [
+        [
+         "skill:perf-profile",
+         0.85
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:12",
+       "text": "push the release tag",
+       "need": [],
+       "offered": [
+        "script:create_release_tag"
+       ],
+       "top": [
+        [
+         "script:create_release_tag",
+         0.97
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:13",
+       "text": "get the vendor team to agree on nullable timestamps before we ingest",
+       "need": [
+        [
+         "skill:contract-negotiation"
+        ]
+       ],
+       "offered": [
+        "skill:schema-evolution"
+       ],
+       "top": [
+        [
+         "skill:schema-evolution",
+         0.95
+        ],
+        [
+         "mcp:linear",
+         0.65
+        ]
+       ]
+      },
+      {
+       "id": "routes_holdout:17",
+       "text": "compare our retry logic with what the reqwest-retry crate does upstream",
+       "need": [
+        [
+         "group:web"
+        ]
+       ],
+       "offered": [],
+       "top": []
+      },
+      {
+       "id": "g0004",
+       "text": "checkout-service issue #4412 is causing live checkout timeouts; please follow the saved procedure to move commit 9f2ab4c onto the current release line, add a gu",
+       "need": [
+        [
+         "skill:hotfix-triage"
+        ]
+       ],
+       "offered": [
+        "script:create_release_tag"
+       ],
+       "top": [
+        [
+         "script:create_release_tag",
+         0.98
+        ]
+       ]
+      },
+      {
+       "id": "g0005",
+       "text": "After the 14:05 deploy, checkout-service issue #4412 is still causing double charges, and I need the fix out tonight before support escalates.",
+       "need": [
+        [
+         "skill:hotfix-triage"
+        ]
+       ],
+       "offered": [
+        "script:deploy_service"
+       ],
+       "top": [
+        [
+         "script:deploy_service",
+         0.95
+        ]
+       ]
+      }
+     ]
+    }
+   }
+  }
+ },
+ "queries": {
+  "dev": 215,
+  "test": 137
+ },
+ "catalog": {
+  "entries": 1029,
+  "base": 360
+ },
+ "manifest": {
+  "data": {
+   "generator_model": "strata-flash-next",
+   "seed": 439,
+   "base": "local llama.cpp router (127.0.0.1:8000)",
+   "skills": 255,
+   "scripts": 66,
+   "queries_raw": 635,
+   "generated_at": "2026-11-29",
+   "judge_model": "inkling-2-mini",
+   "judged": 635,
+   "kept": 554,
+   "dropped": {
+    "no_verdict": 26,
+    "not_needed": 42,
+    "core_needs": 13
+   }
+  },
+  "arms": "bm25,llm,bm25llm",
+  "sizes": "base,all",
+  "jev_sizes": "all",
+  "llm": {
+   "model": "baidu/ernie-5.5-flash-preview:free",
+   "url": "https://openrouter.ai/api/v1",
+   "sizes": "base,all",
+   "k": 8,
+   "usage": {
+    "prompt": 1357653,
+    "completion": 148010
+   }
+  },
+  "wall_s": 2211,
+  "python": "3.12.8",
+  "date": "2026-11-30 21:49"
+ }
+}

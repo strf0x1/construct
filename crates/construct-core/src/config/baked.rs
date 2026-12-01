@@ -61,7 +61,7 @@ const ENV_OVERRIDES: &[(&str, &str)] = &[
     ("CONSTRUCT_MODEL", "model"),
     ("CONSTRUCT_SANDBOX", "sandbox.mode"),
     ("CONSTRUCT_SANDBOX_MEMORY_MAX", "sandbox.memory_max"),
-    ("CONSTRUCT_ROUTER", "router.mode"),
+    ("CONSTRUCT_JEV", "jev.mode"),
     ("CONSTRUCT_TOOLS_WEB_SEARCH", "tools.web.search"),
     ("CONSTRUCT_TOOLS_CODEMODE", "tools.codemode.mode"),
 ];

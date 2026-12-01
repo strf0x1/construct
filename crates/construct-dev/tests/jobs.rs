@@ -196,7 +196,7 @@ fn a_job_ending_mid_reply_leaves_the_reply_whole_and_its_notice_after_it() {
         "jobs-mid-reply",
         json!({ "chunk_ms": 250, "steps": [shell_bg("sleep 1 && echo early"), { "text": reply }, { "text": "it said early" }] }),
     );
-    env.config("[router]\nmode = 'local'\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let mut d = construct_dev::drive::Driver::spawn(
         &[construct().display().to_string()],
         &env.env(),

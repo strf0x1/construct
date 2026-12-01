@@ -1,7 +1,7 @@
 //! The splash: what an empty transcript shows — a three-row heavy geometric
 //! `CONSTRUCT` wordmark (one line on a narrow terminal) centered optically in
-//! the viewport with a subtle divider rule, the session's model, endpoint and
-//! router underneath, and key hints. With motion on, `motion::splash` runs a
+//! the viewport with a subtle divider rule, the session's model and endpoint
+//! underneath, and key hints. With motion on, `motion::splash` runs a
 //! luminous beam trace-in and specular sheen over the parts recorded in
 //! `Transcript::places`; with motion off, the static gradient wordmark shows at once.
 
@@ -39,11 +39,7 @@ impl App {
         let title_w = if wide { LOGO_W } else { 11 };
 
         // Session info rows: align their block cleanly beneath the logo.
-        let mut info = vec![
-            ("model", self.cfg.model.clone()),
-            ("endpoint", self.cfg.endpoint().base_url),
-            ("router", self.cfg.router.mode.clone()),
-        ];
+        let mut info = vec![("model", self.cfg.model.clone()), ("endpoint", self.cfg.endpoint().base_url)];
         if !self.session.is_empty() {
             info.push(("session", self.session.clone()));
         }

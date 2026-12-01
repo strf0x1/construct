@@ -15,7 +15,7 @@ fn a_run_past_its_own_budget_stops_before_the_call_goes_out() {
             { "text": "never sent" }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n[learn]\nenabled = false\n[budget]\nwindow = \"10m\"\nrequests = 1\n");
+    env.config("[learn]\nenabled = false\n[budget]\nwindow = \"10m\"\nrequests = 1\n");
     let out = env.run(&["run", "--json", "write the file"]);
     assert!(!out.status.success(), "the turn must fail: {}", text(&out));
     assert_eq!(env.requests().len(), 1, "the second call never went out");

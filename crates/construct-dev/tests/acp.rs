@@ -203,7 +203,7 @@ fn a_completed_turn_is_on_disk_after_a_kill_without_close() {
     // the directory syncs in `Journal::open` and the first commit (#163),
     // which no in-process test can drop.
     let env = Env::new("acp-durable", json!({ "steps": [{ "text": "written before the kill" }] }));
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     let mut c = Client::start(&env);
     c.call("initialize", json!({ "protocolVersion": 1 }));
     let (new, _) = c.call("session/new", json!({ "cwd": env.work.display().to_string(), "mcpServers": [] }));
@@ -228,7 +228,12 @@ fn acp_stdout_is_only_json_rpc_and_diagnostics_are_stderr() {
     // #162: a strict ACP client parses every stdout line as JSON-RPC, so the
     // diagnostics from the issue must go to stderr. `Client::call` parses
     // every line it reads and rejects anything that is not a `jsonrpc` frame.
-    let env = Env::new("acp-stdout", json!({ "steps": [{ "text": "clean" }] }));
+    let env = Env::new(
+        "acp-stdout",
+        json!({ "steps": [{ "call": "web_search", "args": { "query": "rust" } }, { "text": "clean" }] }),
+    );
+    // The search backend's key is the turn's first secret resolution.
+    env.config("[tools]\ninitial = [\"web\"]\n[tools.web]\nsearch = \"exa\"\n[learn]\nenabled = false\n");
     let state = env.dir.join("secretspec-state");
     let config = env.dir.join("secretspec-config");
     std::fs::create_dir_all(&state).unwrap();
@@ -249,7 +254,7 @@ fn acp_stdout_is_only_json_rpc_and_diagnostics_are_stderr() {
     let sid = new["result"]["sessionId"].as_str().unwrap().to_string();
     let (done, _) = c.call("session/prompt", json!({ "sessionId": sid, "prompt": [{ "type": "text", "text": "hi" }] }));
     assert_eq!(done["result"]["stopReason"], "end_turn");
-    // The router resolves TYPESAFE_API_KEY inside the turn, which is the first
+    // web_search resolves EXA_API_KEY inside the turn, which is the first
     // secret resolution; its audit note is the diagnostic that must land on
     // stderr, as prose. Whether the keyring provider then *errors* or merely
     // misses is the host's business (a headless runner has no session bus; a

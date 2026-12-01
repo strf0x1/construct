@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cat > "$CHOME/config.toml" <<'EOF'
-[router]
-mode = "local"
 [learn]
 enabled = false
 EOF

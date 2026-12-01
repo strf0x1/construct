@@ -15,7 +15,7 @@
 use crate::common::*;
 use serde_json::{Value, json};
 
-const CONFIG: &str = "[router]\nmode = \"local\"\n[learn]\nenabled = false\n";
+const CONFIG: &str = "[learn]\nenabled = false\n";
 
 /// Reads a file, runs a command that fails, searches, and answers with a
 /// summary: the read's text and the command's output stay out of the

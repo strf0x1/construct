@@ -10,7 +10,7 @@ use crate::common::*;
 use crate::wakes::{emit, file, rows, stop, wait_rows, watch};
 use serde_json::json;
 
-const CONFIG: &str = "[router]\nmode = \"local\"\n[learn]\nenabled = false\n\
+const CONFIG: &str = "[learn]\nenabled = false\n\
                       [[wakes]]\nname = \"disk\"\nkind = \"cli\"\nsession = \"dedicated\"\n";
 
 const COUNT: &str = r#"

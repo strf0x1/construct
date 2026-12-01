@@ -15,7 +15,7 @@ pub struct McpServer {
     pub args: Vec<String>,
     /// Literal variables set for the server.
     pub env: BTreeMap<String, String>,
-    /// One line on what the server is for; the router reads it.
+    /// One line on what the server is for; the model reads it in `enable_tools`.
     pub description: String,
     /// Extra paths this server may read (`~/` expands), on top of [sandbox].
     pub allow_read: Vec<String>,

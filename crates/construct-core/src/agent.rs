@@ -20,7 +20,6 @@ use crate::config::{Config, Paths};
 use crate::journal::{self, notes::Coalescer};
 use crate::llm::{self, Delta, Message, Usage};
 use crate::manifest::Manifest;
-use crate::router::{self, Route};
 use crate::tools::{Catalog, Ctx, ENABLE_TOOLS, Group, ToolSources};
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -38,7 +37,6 @@ pub struct Agent {
     cfg: Config,
     paths: Paths,
     client: llm::Client,
-    router_http: reqwest::Client,
     sources: ToolSources,
     jobs: crate::jobs::Jobs,
     wakes: crate::wake::Inbox,
@@ -65,10 +63,9 @@ pub struct Agent {
 }
 
 impl Agent {
-    /// Pre-connect to the model endpoint and to Jev in the background.
+    /// Pre-connect to the model endpoint in the background.
     pub fn warm(&self) {
         self.client.warm();
-        router::warm(&self.cfg.router, &self.router_http);
     }
 
     /// Switch to `id` for the next request: its catalog entry's window, cap
@@ -139,25 +136,6 @@ impl Agent {
             }
             self.groups.insert(g);
         }
-    }
-
-    pub async fn route(&self, text: &str) -> Route {
-        let previous = self
-            .context
-            .log()
-            .iter()
-            .rev()
-            .find(|m| m.role == "assistant" && m.content.is_some())
-            .and_then(|m| m.content.as_deref())
-            .unwrap_or("");
-        let skills = self.ctx.skills().all();
-        let mcp = self.catalog.mcp_descriptions();
-        router::route(
-            &self.cfg.router,
-            &self.router_http,
-            router::Input { request: text, previous, skills: &skills, mcp: &mcp, groups: &self.catalog.groups() },
-        )
-        .await
     }
 
     /// One turn. `user` is what the user submitted; `None` is a turn that job

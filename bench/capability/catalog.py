@@ -54,10 +54,6 @@ SERVER_FAMILY = {
     "clickup": "project-tracking", "todoist": "project-tracking", "monday": "project-tracking", "productboard": "project-tracking",
 }
 
-# The group labels `construct route` prints, as units.
-ROUTE_GROUPS = {"web": "group:web", "history": "group:history", "memory": "group:memory", "skill-write": "group:skill_write"}
-
-
 @dataclass
 class Entry:
     id: str

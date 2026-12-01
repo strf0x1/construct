@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use std::process::{Child, Stdio};
 use std::time::{Duration, Instant};
 
-const BASE: &str = "[router]\nmode = \"local\"\n[learn]\nenabled = false\n";
+const BASE: &str = "[learn]\nenabled = false\n";
 
 /// `construct watch --json`, stdout and stderr to files in the env dir;
 /// returns once its `wake.sock` answers.

@@ -57,7 +57,7 @@ fn the_default_sandbox_can_merge_and_stage_in_its_linked_worktree() {
             {"text":"developer done"}
         ]}),
     );
-    env.config("[learn]\nenabled = false\n[router]\nmode = \"local\"\n");
+    env.config("[learn]\nenabled = false\n");
     let mut driver = reviewing_at(&env, &linked);
     assert_eq!(git(&linked, &["rev-parse", "MERGE_HEAD"]), contributor);
     assert_eq!(git(&linked, &["show", ":notes.txt"]), "worker edit\ncontributor edit");
@@ -142,7 +142,7 @@ fn env(name: &str, args: Value) -> Env {
 
 fn env_format(name: &str, args: Value, object_format: &str) -> Env {
     let env = Env::new(name, json!({"steps": [{"call":"developer", "args":args}, {"text":"developer done"}]}));
-    env.config("[learn]\nenabled = false\n[router]\nmode = \"local\"\n");
+    env.config("[learn]\nenabled = false\n");
     git(&env.work, &["init", "-b", "main", &format!("--object-format={object_format}")]);
     git(&env.work, &["config", "user.name", "Construct Test"]);
     git(&env.work, &["config", "user.email", "construct@example.invalid"]);

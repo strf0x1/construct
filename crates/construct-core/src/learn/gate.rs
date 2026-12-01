@@ -129,11 +129,9 @@ async fn repeats_ledger(cfg: &Config, users: &[String]) -> Option<String> {
             crate::text::truncate(&o.fix, 160)
         )
     };
-    if let Some(key) =
-        crate::secrets::optional("TYPESAFE_API_KEY").filter(|_| cfg.router.mode != "local" && cfg.router.mode != "off")
-    {
+    if let Some(key) = crate::jev::key(&cfg.jev) {
         let mut criteria = serde_json::Map::new();
-        // "none" first: Jev favours the first option (see src/router.rs).
+        // "none" first: Jev favours the first option (ADR 0003).
         criteria.insert("none".into(), json!("the user doesn't restate any of these"));
         for (i, o) in recent.iter().enumerate() {
             criteria.insert(format!("o{i}"), json!(lesson(o)));
@@ -143,7 +141,7 @@ async fn repeats_ledger(cfg: &Config, users: &[String]) -> Option<String> {
         let users: Vec<String> = users.iter().rev().take(12).rev().map(|u| crate::text::truncate(u, 500)).collect();
         let http = crate::http::build(crate::http::builder()).ok()?;
         if let Ok(v) = crate::jev::ask(
-            &cfg.router,
+            &cfg.jev,
             &http,
             &key,
             "repeat",
@@ -164,7 +162,7 @@ async fn repeats_ledger(cfg: &Config, users: &[String]) -> Option<String> {
     }
     recent
         .iter()
-        .find(|o| users.iter().any(|u| crate::router::overlap(u, &format!("{} {}", o.fix, o.summary)) >= 0.4))
+        .find(|o| users.iter().any(|u| super::overlap::overlap(u, &format!("{} {}", o.fix, o.summary)) >= 0.4))
         .map(|o| o.problem_class.clone())
 }
 
@@ -173,10 +171,7 @@ pub async fn gate_parts(cfg: &Config, users: &[String], errors: &[String], loade
     if users.is_empty() {
         return Gate { kind: None, source: "local", note: "no user turns".into() };
     }
-    if cfg.router.mode != "local"
-        && cfg.router.mode != "off"
-        && let Some(key) = crate::secrets::optional("TYPESAFE_API_KEY")
-    {
+    if let Some(key) = crate::jev::key(&cfg.jev) {
         match jev_gate(cfg, &key, users, errors, loaded).await {
             Ok(g) => return g,
             Err(e) => log_line_quiet(&format!("jev gate failed ({e}); using local heuristics")),
@@ -214,7 +209,7 @@ async fn jev_gate(
     let mut pref_q = serde_json::Map::new();
     // A choice, not a noul: asked as yes/no, Jev counted task phrasing ("I want
     // the parser to...", "make sure it always...") as preferences. "task" goes
-    // first: Jev favours the first option (see src/router.rs).
+    // first: Jev favours the first option (ADR 0003).
     pref_q.insert(
         "preference".into(),
         json!({ "type": "choice", "instructions": "Across `user_messages`, what is the most lasting thing the user said?", "criteria": {
@@ -237,14 +232,13 @@ async fn jev_gate(
     }
     let http = crate::http::build(crate::http::builder()).map_err(|e| e.to_string())?;
     let timeout = std::time::Duration::from_secs(5);
-    let pref_call =
-        crate::jev::ask(&cfg.router, &http, key, "gate", json!({ "user_messages": users }), pref_q, timeout);
+    let pref_call = crate::jev::ask(&cfg.jev, &http, key, "gate", json!({ "user_messages": users }), pref_q, timeout);
     let skill_call = async {
         if skill_q.is_empty() {
             return Ok(json!({}));
         }
         let state = json!({ "user_messages": users, "tool_errors": errors, "skills_loaded": loaded });
-        crate::jev::ask(&cfg.router, &http, key, "gate", state, skill_q, timeout).await
+        crate::jev::ask(&cfg.jev, &http, key, "gate", state, skill_q, timeout).await
     };
     let (pv, sv) = tokio::join!(pref_call, skill_call);
     let (pv, sv) = (pv?, sv?);

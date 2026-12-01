@@ -3,8 +3,8 @@ source: crates/construct-dev/tests/snapshots.rs
 expression: "shaped(&env, &req)"
 ---
 {
-  "bytes": 5745,
-  "n_tools": 9,
+  "bytes": 5419,
+  "n_tools": 7,
   "request": {
     "model": "openrouter/free",
     "messages": [
@@ -200,48 +200,8 @@ expression: "shaped(&env, &req)"
       {
         "type": "function",
         "function": {
-          "name": "mcp__calc__add",
-          "description": "Add two integers",
-          "parameters": {
-            "type": "object",
-            "properties": {
-              "a": {
-                "type": "integer"
-              },
-              "b": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "a",
-              "b"
-            ]
-          }
-        }
-      },
-      {
-        "type": "function",
-        "function": {
-          "name": "mcp__calc__echo",
-          "description": "Echo text back",
-          "parameters": {
-            "type": "object",
-            "properties": {
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "text"
-            ]
-          }
-        }
-      },
-      {
-        "type": "function",
-        "function": {
           "name": "enable_tools",
-          "description": "Switch on more tools for this session when you need them: web (web_search, web_fetch); developer (approved host-authenticated GitHub issues, git commits, pushes and pull requests; git status and staging in a linked worktree); wakes (be woken later by a timer, a command, a file change or a log line); scripts (write and run JS tools: script); memory (durable memory of the user and machine); history (search past sessions); skills (load saved procedures); skill-write (write the skill library).",
+          "description": "Switch on more tools for this session when you need them: web (web_search, web_fetch); developer (approved host-authenticated GitHub issues, git commits, pushes and pull requests; git status and staging in a linked worktree); wakes (be woken later by a timer, a command, a file change or a log line); scripts (write and run JS tools: script); memory (durable memory of the user and machine); history (search past sessions); skills (load saved procedures); skill-write (write the skill library); mcp:calc (calculator arithmetic add numbers).",
           "parameters": {
             "type": "object",
             "properties": {
@@ -257,7 +217,8 @@ expression: "shaped(&env, &req)"
                     "memory",
                     "history",
                     "skills",
-                    "skill-write"
+                    "skill-write",
+                    "mcp:calc"
                   ]
                 }
               }

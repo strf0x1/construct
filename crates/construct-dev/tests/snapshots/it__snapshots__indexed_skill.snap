@@ -3,18 +3,18 @@ source: crates/construct-dev/tests/snapshots.rs
 expression: "shaped(&env, &req)"
 ---
 {
-  "bytes": 6847,
-  "n_tools": 9,
+  "bytes": 5785,
+  "n_tools": 8,
   "request": {
     "model": "openrouter/free",
     "messages": [
       {
         "role": "system",
-        "content": "You are construct, a coding agent working in the user's terminal. Use your tools to do what the user asks, then stop.\n\n- Read before you edit. Make the smallest change that does the job and match the surrounding code.\n- Prefer read/grep/glob/edit over bash for files. Run independent tool calls in parallel.\n- Verify your work (build, test, run) when you can, and report failures honestly.\n- Be brief. Use GitHub markdown. Refer to code as path:line.\n- Don't narrate before tool calls. When done, say what changed and how you verified it in a few sentences.\n- The skill library is outside the workspace; read and change skills only with the skill and skill_manage tools, never file tools or bash.\n- <system-reminder> blocks come from the harness, not the user.\n\n# Environment\n- cwd: [WORK]\n- os: [OS]\n- date: [DATE]\n\n# Sandbox\nTools run in a sandbox; work within it rather than around it.\n- Read and write: the working directory, and $TMPDIR for scratch files (/tmp is not writable).\n- Read-only: system paths and installed toolchains.\n- Everything else on disk is hidden, so a search outside these finds nothing. Search the workspace; if something isn't there, ask the user where it is.\n- A call that goes past these limits asks the user when someone can answer, and is denied otherwise.\n- Credentials and secrets are removed from the tools' environment.\n- The network is not blocked by construct, but the machine may be offline. If a fetch fails, don't retry it; work from what is on disk.\n"
+        "content": "You are construct, a coding agent working in the user's terminal. Use your tools to do what the user asks, then stop.\n\n- Read before you edit. Make the smallest change that does the job and match the surrounding code.\n- Prefer read/grep/glob/edit over bash for files. Run independent tool calls in parallel.\n- Verify your work (build, test, run) when you can, and report failures honestly.\n- Be brief. Use GitHub markdown. Refer to code as path:line.\n- Don't narrate before tool calls. When done, say what changed and how you verified it in a few sentences.\n- The skill library is outside the workspace; read and change skills only with the skill and skill_manage tools, never file tools or bash.\n- <system-reminder> blocks come from the harness, not the user.\n\n# Environment\n- cwd: [WORK]\n- os: [OS]\n- date: [DATE]\n\n# Sandbox\nTools run in a sandbox; work within it rather than around it.\n- Read and write: the working directory, and $TMPDIR for scratch files (/tmp is not writable).\n- Read-only: system paths and installed toolchains.\n- Everything else on disk is hidden, so a search outside these finds nothing. Search the workspace; if something isn't there, ask the user where it is.\n- A call that goes past these limits asks the user when someone can answer, and is denied otherwise.\n- Credentials and secrets are removed from the tools' environment.\n- The network is not blocked by construct, but the machine may be offline. If a fetch fails, don't retry it; work from what is on disk.\n\n# Skills — load with the skill tool when one applies\n- release-crate: Publish a release of a Rust crate: bump version, changelog, tag\n"
       },
       {
         "role": "user",
-        "content": "what did we decide about the parser last time?"
+        "content": "publish a new release of this crate with a changelog"
       }
     ],
     "stream": true,
@@ -200,36 +200,20 @@ expression: "shaped(&env, &req)"
       {
         "type": "function",
         "function": {
-          "name": "recall_result",
-          "description": "Return the full original output of an earlier tool call in this project, by its call id. Use when an earlier result was cut, summarized or is no longer in view.",
+          "name": "skill",
+          "description": "Load a skill: a procedure written down from past work. Returns its SKILL.md and linked files; pass file to read one of those.",
           "parameters": {
             "type": "object",
             "properties": {
-              "id": {
-                "type": "string",
-                "description": "The tool call id"
-              }
-            },
-            "required": [
-              "id"
-            ]
-          }
-        }
-      },
-      {
-        "type": "function",
-        "function": {
-          "name": "journal_query",
-          "description": "Read-only SQLite over this project's journal: every past session's messages and tool calls. One SELECT (or WITH) statement; at most 200 rows / 16 KB come back, and a query is stopped after 5 s.\nTable events(seq INTEGER PRIMARY KEY, session_id TEXT, type TEXT, v INT, at_ms INT unix ms, payload TEXT JSON).\ntype and its payload fields: head (cwd, model; a session's first row), user / assistant (message.content; assistant also message.tool_calls), tool_start (id, name, args), tool_end (id, name, ok, ms, code, output), tool_result (id, message.content), route (groups, skills), request, usage, turn_start, turn_end, compacted, error.\nRead a field with json_extract(payload, '$.name'), e.g. WHERE type = 'tool_end' AND json_extract(payload, '$.ok') = 0.\nKeyword search over user, assistant and tool_result text: SELECT e.session_id, e.type, snippet(events_fts, 0, '[', ']', '…', 12) FROM events_fts JOIN events e ON e.seq = events_fts.rowid WHERE events_fts MATCH 'word' ORDER BY rank LIMIT 20.",
-          "parameters": {
-            "type": "object",
-            "properties": {
-              "sql": {
+              "name": {
+                "type": "string"
+              },
+              "file": {
                 "type": "string"
               }
             },
             "required": [
-              "sql"
+              "name"
             ]
           }
         }
@@ -238,7 +222,7 @@ expression: "shaped(&env, &req)"
         "type": "function",
         "function": {
           "name": "enable_tools",
-          "description": "Switch on more tools for this session when you need them: web (web_search, web_fetch); developer (approved host-authenticated GitHub issues, git commits, pushes and pull requests; git status and staging in a linked worktree); wakes (be woken later by a timer, a command, a file change or a log line); scripts (write and run JS tools: script); memory (durable memory of the user and machine); skills (load saved procedures); skill-write (write the skill library).",
+          "description": "Switch on more tools for this session when you need them: web (web_search, web_fetch); developer (approved host-authenticated GitHub issues, git commits, pushes and pull requests; git status and staging in a linked worktree); wakes (be woken later by a timer, a command, a file change or a log line); scripts (write and run JS tools: script); memory (durable memory of the user and machine); history (search past sessions); skill-write (write the skill library).",
           "parameters": {
             "type": "object",
             "properties": {
@@ -252,7 +236,7 @@ expression: "shaped(&env, &req)"
                     "wakes",
                     "scripts",
                     "memory",
-                    "skills",
+                    "history",
                     "skill-write"
                   ]
                 }

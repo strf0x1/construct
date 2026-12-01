@@ -18,7 +18,7 @@ CONSTRUCT_HOME=$CHOME "$bin" hub pair --for 10m >/dev/null
 key=$(CONSTRUCT_HOME=$CHOME "$bin" hub key)
 printf '{"steps":[{"call":"read","args":{"path":"%s"}},{"text":"peer finished"}]}\n' "$OUTSIDE/secret.txt" >"$scratch/peer-model.json"
 pport=$("$root/scripts/mock.sh" "$scratch/peer-mock" "$scratch/peer-model.json")
-printf '[router]\nmode = "local"\n[learn]\nenabled = false\n' >"$scratch/peer-home/config.toml"
+printf '[learn]\nenabled = false\n' >"$scratch/peer-home/config.toml"
 (cd "$scratch/peer-work" && CONSTRUCT_HOME="$scratch/peer-home" CONSTRUCT_BASE_URL="http://127.0.0.1:$pport/v1" \
   OPENAI_API_KEY=x CONSTRUCT_MODEL= OPENROUTER_API_KEY= TYPESAFE_API_KEY= \
   "$bin" peer --url "ws://127.0.0.1:$port" --hub-key "$key" --id old-pc >"$scratch/peer.log" 2>&1 &

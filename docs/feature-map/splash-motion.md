@@ -3,12 +3,12 @@ id: splash-motion
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/motion/mod.rs, crates/construct-tui/src/motion/shaders.rs, crates/construct-tui/src/motion/splash.rs, crates/construct-tui/src/app/splash.rs, crates/construct-tui/src/app/view.rs]
-verified_at: 76ea271
-verified_deps: 942663948b5f470e
+verified_at: 849aede
+verified_deps: efdb21fbf906f02f
 ---
 # Motion: splash intro
 
-At startup the splash plays a short intro over the first frame. The title, a three-row heavy geometric box-drawing `CONSTRUCT` wordmark in a blue-to-lavender gradient (`◆ construct` on a terminal under 39 columns) centered optically in the viewport, is traced left to right by a luminous white-to-cyan beam (no shaded block noise), followed by a soft diagonal specular sheen. Underneath, a tagline (`◆ lean · fast · learns as it goes`), a thin divider rule that draws itself out with a bright `━` tip, the aligned model/endpoint/router/session rows, and the key hints cascade in cleanly. It takes about 1.6 s and replaces the title's shimmer, which still plays with `CONSTRUCT_MOTION=off` (ADR 0065, 0066). The first frame waits on nothing: the intro only changes cells once a frame is drawn. The first real block (a turn, or a session restored by `--resume`) drops whatever is left of it.
+At startup the splash plays a short intro over the first frame. The title, a three-row heavy geometric box-drawing `CONSTRUCT` wordmark in a blue-to-lavender gradient (`◆ construct` on a terminal under 39 columns) centered optically in the viewport, is traced left to right by a luminous white-to-cyan beam (no shaded block noise), followed by a soft diagonal specular sheen. Underneath, a tagline (`◆ lean · fast · learns as it goes`), a thin divider rule that draws itself out with a bright `━` tip, the aligned model/endpoint/session rows, and the key hints cascade in cleanly. It takes about 1.6 s and replaces the title's shimmer, which still plays with `CONSTRUCT_MOTION=off` (ADR 0065, 0066). The first frame waits on nothing: the intro only changes cells once a frame is drawn. The first real block (a turn, or a session restored by `--resume`) drops whatever is left of it.
 
 ## Sub-features
 
@@ -23,18 +23,18 @@ At startup the splash plays a short intro over the first frame. The title, a thr
 ## Done when
 
 - In the first ~200 ms the wordmark is caught mid-trace with a luminous white leading edge (`fg=#ebeeff`), with no `░▒▓` shaded blocks on any frame, and the hints are not yet in.
-- Settled, the splash shows the centered heavy geometric wordmark whole, the divider rule, the hints, and the configured router.
+- Settled, the splash shows the centered heavy geometric wordmark whole, the divider rule, the hints, and the model, endpoint and session rows.
 - `trace.log` puts the first frame well under 100 ms.
 
 ## Driving it
 
 Preconditions:
 
-- Baseline state, motion on. Recipe: `.agents/skills/verify-construct/recipes/splash-motion`; its `drive.env` sets `CONSTRUCT_MOTION=on` and `CONSTRUCT_TRACE=1`, and its `setup.sh` writes a config with `[router] mode = "local"`. The scripted model is never asked.
+- Baseline state, motion on. Recipe: `.agents/skills/verify-construct/recipes/splash-motion`; its `drive.env` sets `CONSTRUCT_MOTION=on` and `CONSTRUCT_TRACE=1`, and its `setup.sh` writes a config with learning off. The scripted model is never asked.
 
 - **Intro.** Drive: `wait "openrouter"`, then `snap --style s-1` … `s-5`. Expect: `fg=#ebeeff` on wordmark strokes in one snap; no `░▒▓` in any snap; no `enter send` in `s-1`.
-- **Settled.** Drive: `sleep 1800`, `snap --style settled`. Expect: the logo's first row `┏━━ ┏━┓ ┏┓┃ ┏━━ ━┳━ ┏━┓ ┃ ┃ ┏━━ ━┳━`, the divider rule `───────────`, `enter send`, `router   local`.
-- **Second view.** The recipe's `check.sh` reads `$CONSTRUCT_HOME/trace.log`: the `first frame` milestone is under 100 ms. Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/splash-motion`. Expect: `ok: luminous beam traced the heavy logo without blocks, hints cascaded in after, first frame undelayed, router from config shown`.
+- **Settled.** Drive: `sleep 1800`, `snap --style settled`. Expect: the logo's first row `┏━━ ┏━┓ ┏┓┃ ┏━━ ━┳━ ┏━┓ ┃ ┃ ┏━━ ━┳━`, the divider rule `───────────`, `enter send`, `model   openrouter/free`, no `router` row.
+- **Second view.** The recipe's `check.sh` reads `$CONSTRUCT_HOME/trace.log`: the `first frame` milestone is under 100 ms. Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/splash-motion`. Expect: `ok: luminous beam traced the heavy logo without blocks, hints cascaded in after, first frame undelayed, model shown, no router row`.
 
 ## Gotchas
 

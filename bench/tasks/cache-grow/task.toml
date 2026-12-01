@@ -1,5 +1,5 @@
 description = """Three turns in one session that switch tool groups on as they go: plain code work, then \
-something to remember (the router turns `memory` on), then a background job (the `job` tool appears). \
+something to remember (the model switches `memory` on), then a background job (the `job` tool appears). \
 Built for ADR 0063: run `--arm routed: --arm initial:'initial=["memory","jobs"]'` on a caching provider and \
 compare `prompt_cache.*`; the scorer only checks that the work was done."""
 turns = [

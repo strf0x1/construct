@@ -2,7 +2,7 @@
 
 construct is a single-binary agent harness in Rust: an OpenAI-compatible
 streaming loop, in-process tools, capped memory and agent-written skills, a
-background learning pass, a Jev/local router, secretspec secrets, and a
+background learning pass, secretspec secrets, and a
 full-screen TUI. The engine is the `construct-core` lib
 (`crates/construct-core/`); `crates/construct/` is the thin binary that
 composes it (ADR 0048). `construct-dev` (in `crates/construct-dev/`) is the tooling that lets you run
@@ -13,7 +13,7 @@ and observe it end to end without a model or a terminal.
 | Path | What |
 |---|---|
 | `crates/construct/src/cli.rs` | Clap types and subcommand bodies; `main.rs` is only the sandbox-helper exit and `cli::run()`. Logic lives in the lib. |
-| `crates/construct-core/src/agent.rs` | The loop: route, stream, run tools, compact. Everything observable is an `Event`, journaled as it is emitted. |
+| `crates/construct-core/src/agent.rs` | The loop: stream, run tools, compact. Nothing routes a turn: the model switches on what it needs with `enable_tools` and reads every skill in the system prompt's index (ADR 0081). Everything observable is an `Event`, journaled as it is emitted. |
 | `crates/construct-core/src/compact/` | Fitting history into the window: the planner (stub old tool results, else summarize older rounds), overflow recovery, and the `Cut` the projector replays on resume. Rounds are the unit. See proposal 01. |
 | `crates/construct-core/src/event.rs` | The one `Event` type: what the agent emits, what `--json` prints, what a journal row holds. Additive-only. |
 | `crates/construct-core/src/journal/` | Per-project SQLite WAL journal (`$CONSTRUCT_HOME/projects/<id>/journal.sqlite`): writer, readers (`since`, `latest`, projector for resume), `sessions export` to the old JSONL shape; `notes.rs` is the `Coalescer` behind `Event::Note` (recovered provider conditions, one row per kind per model call; ADR 0025). See ADR 0008. |
@@ -34,11 +34,10 @@ and observe it end to end without a model or a terminal.
 | `crates/construct-core/src/mcp/` | The stdio MCP client: `conn.rs` (one server: spawn under the sandbox, handshake, request multiplexing, ping, progress, cancel), `content.rs` (results as text), `mod.rs` (per-server slots, wire names). Guarantees and gaps in ADR 0011. |
 | `crates/construct-core/src/permission/` | Asking the user before a tool goes past the sandbox, and remembering it: `Request`/`Ask`, `Perms` (session grants, `config.toml` edits, protected paths), the shell-output path heuristic. ADR 0016, 0055. |
 | `crates/construct-core/src/providers/`, `crates/construct-core/src/endpoint.rs` | Named providers (`mod.rs`: `[providers.<name>]`, built-in presets as data rows; `resolve.rs`: `provider/model` resolution, never from a fetched list) and the `Endpoint` a request goes to, resolved on each call, never stored; a key is chosen only in `endpoint.rs`. ADR 0027. |
-| `crates/construct-core/src/router.rs` | Per-turn tool groups + skill suggestions: Jev when `TYPESAFE_API_KEY` resolves, local otherwise. |
 | `crates/construct-core/src/home.rs` | Keeps `$CONSTRUCT_HOME` private: created `0700`, an open one tightened once, never loosened; a `.private` marker means hands off. ADR 0021. |
 | `crates/construct-core/src/memory.rs`, `crates/construct-core/src/skills.rs` | Capped `§` memory (USER.md, MEMORY.md); skill library with usage stats, archive-only deletes. |
 | `crates/construct-core/src/learn/` | Learning gate (Jev or local), observation ledger, recurrence-gated review, curator. Runs detached after a session. `[learn] strategy` picks how a session becomes knowledge: `hybrid` (default, ADR 0022), `skills`, `corrections` (follow-ups and failure/fix pairs as evidence, `evidence.rs`), `playbook` (ACE-style bullets with helpful/harmful counts), or `workflow`. `hybrid` keeps facts and conventions as bullets and procedures as project skills with a pointer bullet, and reflects only when `gate::evidence` finds something; only the strategy in use adds to the prompt. Everything a learner keeps passes `guard.rs`. |
-| `crates/construct-core/src/jev.rs` | Every Jev call: state budget, failure breaker, `jev.log`. |
+| `crates/construct-core/src/jev.rs` | Every Jev call, all from the learning pass (`[jev]`, ADR 0081): state budget, failure breaker, `jev.log`. |
 | `crates/construct-core/src/jobs/` | Background jobs (ADR 0026, #34): the registry (`mod.rs`: ids, limit, cancel, the journal's `job_start`/`job_end`), `command.rs` (a sandboxed shell command as a job body), `info.rs` (`Status::wakes` is the one list of wake sources; the tagged text a completion reaches the model as; `unconsumed` reads the journal for what was never delivered). Delivery is `agent/wake.rs`: only at a turn boundary, exactly once. Jobs die with the process. |
 | `crates/construct-core/src/sandbox/` | Tool boundary: Landlock (Linux, `landlock.rs`) or a Seatbelt profile (macOS, `seatbelt.rs`, ADR 0028) for shell, via `construct __sandbox`; path checks for file tools (`open.rs`, `beneath.rs`); credential-free env; `memory.rs`: the `[sandbox] memory_max` ceiling on a call's process tree, sampled and enforced by the helper's supervisor (ADR 0061). `supervise.rs`: on Linux that helper is a subreaper, and nothing a shell call starts outlives it; `supervise_macos.rs` kills the shell's process group (a `setsid` escapee is #9). |
 | `crates/construct-tui/src/` | ratatui app (`app/` coordinator, `composer/` input & slash palette, `transcript/` blocks & tool output, `worker.rs` agent task), markdown renderer, theme; `transcript/child.rs` lists a tool's child calls (a code-mode program's, a tool script's) under its row from `Event::ChildToolStart` (live) and `Event::ChildTool` (journaled); `overlays/ask/` is the permission prompt queue and panel, `overlays/picker/` the model picker, `overlays/sessions/` the session browser, `overlays/peers/` the peer tile, JOIN/PEER popup, `/peer` and attach view, polling a `PeerHub` the binary implements over the hub's control socket (`crates/construct/src/cli/hub/tui.rs`; the TUI never names the hub crate, ADR 0074); `motion/` is the tachyonfx effects drawn over a finished frame (the rule's comet, a finished tool's unfurl or shake, an edit's highlighter pass, the permission panel drawing in and dissolving, compaction folding into its notice and the ctx gauge draining, the splash intro), off under `CONSTRUCT_MOTION=off`, which tests and recipes set (ADR 0065). |
@@ -58,8 +57,8 @@ and observe it end to end without a model or a terminal.
 | `bench/triage.py` | Where a session went wrong, without reading it whole: `triage` (one row per session: failed tools, stuck retries, re-reads, repeats, oversized results), `find <kind>` (`session@seq` anchors), `show <session@seq>` (the events around one, output cut to a byte budget). `--home` is a construct home or `bench/results/journals/<result>/`, where `bench.py task` keeps every run's journals; a run's `sessions` field names its session ids. |
 | `scripts/workmap/` | The work map: `workmap.py` fetches issues with `gh` and joins them with `docs/architecture.toml`, `docs/adr/` and `docs/feature-map/` (read at `--ref`, default `origin/main`) into `.workmap/graph.json`; `index.html` draws modules, issue dependencies (native GitHub links solid, links inferred from issue text dashed) and a board by stage. With a code graph from `construct-dev code-graph` (the `arch` gate's scan as JSON: every reference between modules with file, line and the items it names) each module also shows who uses it down to file:line, its interface, fan-in/out and the two-way pairs that make cycles; `--no-code` skips it. `--serve` opens it locally. Tested by `bench/test_workmap.py`. |
 | `bench/window_sweep.py` | Compaction at several windows without a model (#95): a fixed tool sequence on the `compact-long-fix` fixture against `construct-dev serve --window`, cuts read back from the journal, one row per window and config arm. Deterministic and free; it measures how often the planner cuts, not task success. |
-| `bench/menu_size.py`, `bench/menu/` | Does a bigger tool menu change what gets done (#438)? Arms show the same core tools and the same made-up company platform (`menu/world.py`, one MCP server with the tools the `menu-*` tasks need and near-neighbor pairs, described `clear` or `vague`) beside N real MCP distractors (`menu/pool.json`, built from the MCP-Zero dataset by `menu/build_pool.py`, nested by seed), routing off, all from the first request. `menu_size.py run -- --model M` wraps `bench.py task`; `report` checks every request carried the arm's tools and pairs runs against a base arm. The `menu-*` tasks share one fixture and scorer (`menu/score.py`): a random per-run answer in the work dir proves which tool supplied it. |
-| `bench/capability/` | Capability retrieval as the catalog grows (#439), offline: groups, real MCP tools, skills and scripts as entries scored in units (what construct switches on). `gen.py` writes the synthetic skills, scripts and requests with a local model and judges them with another family (frozen in `data/`, with a manifest); `evaluate.py` scores field-weighted BM25 (SQLite FTS5), construct's router (`construct route`, local or Jev) and the BM25 shortlist judged by Jev, tuned on dev families and scored on unseen ones, plus the router eval's 18 holdout cases as regression fixtures. |
+| `bench/menu_size.py`, `bench/menu/` | Does a bigger tool menu change what gets done (#438)? Arms show the same core tools and the same made-up company platform (`menu/world.py`, one MCP server with the tools the `menu-*` tasks need and near-neighbor pairs, described `clear` or `vague`) beside N real MCP distractors (`menu/pool.json`, built from the MCP-Zero dataset by `menu/build_pool.py`, nested by seed), every server in `[tools] initial`, so all from the first request. `menu_size.py run -- --model M` wraps `bench.py task`; `report` checks every request carried the arm's tools and pairs runs against a base arm. The `menu-*` tasks share one fixture and scorer (`menu/score.py`): a random per-run answer in the work dir proves which tool supplied it. |
+| `bench/capability/` | Capability retrieval as the catalog grows (#439), offline: groups, real MCP tools, skills and scripts as entries scored in units (what construct switches on). `gen.py` writes the synthetic skills, scripts and requests with a local model and judges them with another family (frozen in `data/`, with a manifest); `evaluate.py` scores field-weighted BM25 (SQLite FTS5), the BM25 shortlist judged by Jev, and a chat model on any OpenAI-compatible endpoint (`llm.py`, OpenRouter by default: arm `llm` sees the whole catalog, `bm25llm` BM25's shortlist; answers cached in `bench/results/capability-llm-cache.jsonl`, so a rate-limited run resumes), tuned on dev families and scored on unseen ones, plus the former router eval's 18 holdout cases as regression fixtures; the router arms it once scored are gone with the router (ADR 0081). |
 | `bench/restore_cost.py` | What restoring a long session costs (#246): one `construct acp` process records N scripted turns into one session, then a fresh process restores it (`--resume … run` and ACP `session/load`), timed with peak RSS, per context strategy. Deterministic apart from timing; free. |
 | `bench/replay.py`, `bench/convention_lint.py` | The Rust eval: `rust-replay-*` tasks redo merged PRs from this repo's history, scored by the PRs' hidden tests, `cargo xtask check` and a lint of the AGENTS.md conventions; a blind pairwise judge does the rest. See `docs/rust-eval.md`. |
 
@@ -137,7 +136,7 @@ cargo xtask check --affected      # what CI runs on a PR: as --quick, plus the e
 cargo xtask check                 # the full gate, as CI runs it: also every end-to-end test, the golden snapshots and the bench tests
 cargo xtask fix                   # clippy --fix, then cargo fmt
 cargo build --release -p construct --no-default-features --features lean   # the small drop build (ADR 0064); `full` is the default
-cargo test -p construct-core      # unit and contract tests (edit tiers, router)
+cargo test -p construct-core      # unit and contract tests (edit tiers, learning gate)
 cargo test -p construct-dev --test it jobs::       # end-to-end, one file's tests (drop the filter for all of them)
 cargo xtask snapshots             # re-record golden snapshots after an intended change
 cargo deny check                  # dependency policy in deny.toml (advisories, licenses, duplicates, sources); needs network, so CI runs it as its own job, not in xtask
@@ -173,7 +172,7 @@ Formatting is `cargo fmt`'s opinion; run
 reformat commit in blame.
 
 `crates/construct-dev/tests/snapshots.rs` (snapshot files are `tests/snapshots/it__snapshots__*.snap`) pins what the model sees (the first request for a
-plain turn, a routed skill, routed web, routed MCP, and the learning review,
+plain turn, an indexed skill library, an offered MCP server, and the learning review,
 with `bytes` and `n_tools`) and what the user sees (first frame, a finished
 turn). A refactor must leave them unchanged. When a change is meant to alter
 them, CI's `cargo xtask check` (or a local full one) prints `FAILED snapshots` with a diff: read it, run
@@ -203,7 +202,7 @@ tier named; post the number either way.
 | 0 check | `cargo xtask check` (`--quick` locally) | yes | ~30 s warm, no network | every PR (CI) |
 | 0 drive | `verify-construct` recipe (`scripts/drive.sh <recipe>`) | yes (scripted model) | ~5 s a recipe, no network | anything a user sees in the TUI: post recipe, run id, PASS/FAIL |
 | 1 overhead | `bench.py size frame tools memory` (mock model) | timing noise only | ~5 min, no network | startup, the TUI loop, tool execution, request building |
-| 2 behaviour | `bench.py task\|routing\|loop --model …` (real model) | no | minutes to an hour, costs money | prompts, tool schemas or wording, router, learning, editor |
+| 2 behaviour | `bench.py task\|discovery\|loop --model …` (real model) | no | minutes to an hour, costs money | prompts, tool schemas or wording, the skill index, learning, editor |
 
 Tier 1 and 2 results carry a manifest; judge them with `bench.py compare`
 (below). A decision they settle gets an ADR in `docs/adr/` (see `docs/README.md`).
@@ -301,14 +300,15 @@ release-tag form remains the default; a candidate commit is not a release.
   no secret or network work on the UI path. `CONSTRUCT_TRACE=1` writes startup
   milestones to `$CONSTRUCT_HOME/trace.log`.
 - Draw only when something changed, always inside a synchronized update.
-- Keep the first request small: no skill index in the system prompt, core tools
-  only; everything else is routed per turn and stays on once enabled.
+- Keep the first request small: core tools, `enable_tools` and the skill index
+  (one line per skill); everything else the model switches on itself and it
+  stays on (ADR 0005, 0081). Nothing routes a turn.
 - Learning must earn its tokens: the gate runs before any LLM review.
 - The journal is the record of a run, and `Event` is its only vocabulary.
   Something a scorer, learner or resume needs becomes an `Event` (variant or
   defaulted field, never a rename), not a second log. The journal is not a
   compaction strategy: compaction must be correct with nobody reading it.
-- Router/gate changes: score them with `python3 bench/jev/eval.py` (and
+- Learning-gate changes: score them with `python3 bench/jev/eval.py` (and
   `--set holdout`) before and after. Phrase nouls strictly ("explicitly
   require ...; answer no if ..."); in a choice put the conservative answer
   first, since Jev favours the first option.

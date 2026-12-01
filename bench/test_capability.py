@@ -11,6 +11,7 @@ sys.path.insert(0, str(HERE / "capability"))
 
 import catalog  # noqa: E402
 import evaluate  # noqa: E402
+import llm  # noqa: E402
 import rank  # noqa: E402
 import gen  # noqa: E402
 
@@ -122,6 +123,72 @@ class Gen(unittest.TestCase):
 
     def test_kebab(self):
         self.assertEqual(gen.kebab("Debug K8s Pods!"), "debug-k8s-pods")
+
+
+class FakeChat(llm.Chat):
+    """A Chat whose upstream is a function of the request text, no network."""
+
+    def __init__(self, answer, cache):
+        super().__init__("fake/model", "http://unused", rpm=0, cache=cache, api_key="x")
+        self.answer = answer
+
+    def __call__(self, messages, retries=0):
+        k = self._key(messages)
+        if k in self.cache:
+            self.cached += 1
+            return self.cache[k]
+        self.calls += 1
+        reply = self.answer(messages[-1]["content"])
+        self.cache[k] = reply
+        with self.cache_path.open("a") as f:
+            f.write(__import__("json").dumps({"key": k, "model": self.model, "reply": reply}) + "\n")
+        return reply
+
+
+class Llm(unittest.TestCase):
+    def test_parse_drops_unknown_ids_and_tolerates_fences(self):
+        reply = 'thinking...\n```json\n{"picks": [{"id": "skill:b", "confidence": 0.4}, {"id": "skill:zzz", "confidence": 1}, {"id": "skill:a", "confidence": 0.9}]}\n```'
+        self.assertEqual(llm.parse(reply, {"skill:a", "skill:b"}), [("skill:a", 0.9), ("skill:b", 0.4)])
+        self.assertEqual(llm.parse('{"picks": []}', {"skill:a"}), [])
+        with self.assertRaises(ValueError):
+            llm.parse("no idea", {"skill:a"})
+
+    def test_bm25llm_shows_only_the_shortlist_and_answers_are_cached(self):
+        import tempfile
+        es = [entry("skill:git-bisect", "find the commit that broke a test with git bisect"), entry("skill:pdf-merge", "merge pdf files")]
+        seen = []
+
+        def answer(text):
+            seen.append(text)
+            return '{"picks": [{"id": "skill:git-bisect", "confidence": 0.8}]}'
+
+        with tempfile.TemporaryDirectory() as d:
+            cache = Path(d) / "c.jsonl"
+            r = llm.LlmRanker(FakeChat(answer, cache), es, rank.Bm25(es, min_score=0.0), k=1)
+            p = r("which commit broke the test? bisect it")
+            self.assertEqual(p.offered, ["skill:git-bisect"])
+            self.assertNotIn("pdf-merge", seen[0])
+            again = FakeChat(answer, cache)
+            llm.LlmRanker(again, es, rank.Bm25(es, min_score=0.0), k=1)("which commit broke the test? bisect it")
+            self.assertEqual((again.calls, again.cached, len(seen)), (0, 1, 1))
+
+    def test_full_catalog_arm_sees_every_unit_and_a_bad_reply_is_a_miss(self):
+        import tempfile
+        es = [entry("skill:a", "alpha"), entry("tool:github/get_issue", "read an issue", "tool", "github: GitHub API")]
+        with tempfile.TemporaryDirectory() as d:
+            r = llm.LlmRanker(FakeChat(lambda t: "sorry", Path(d) / "c.jsonl"), es)
+            p = r("anything")
+            self.assertEqual((p.offered, r.failed), ([], 1))
+            self.assertTrue(p.note.startswith("llm failed"))
+            self.assertIn("mcp:github", llm.prompt(r.menu, "x")[1]["content"])
+
+    def test_tune_llm_picks_the_threshold_dev_rewards(self):
+        q = {"need": [["skill:a"]], "optional": []}
+        core = {"need": [], "optional": []}
+        picks = [rank.Pick([("skill:a", 0.9)], [], 0), rank.Pick([("skill:b", 0.4)], [], 0)]
+        t = evaluate.tune_llm([q, core], picks)
+        self.assertEqual(t["dev_correct"], 2)
+        self.assertEqual(t["threshold"], 0.9, "ties go to the stricter threshold, as tune_jev's do")
 
 
 if __name__ == "__main__":

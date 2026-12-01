@@ -3,7 +3,7 @@
 //!
 //! The design choice: the kit comes first everywhere a name is looked up, so
 //! a kit skill hides a global one of the same name. Every reader (the tools,
-//! the router, the prompt, the learning pass, the TUI's slash palette) asks a
+//! the prompt's skill index, the learning pass, the TUI's slash palette) asks a
 //! `Stack` instead of rebuilding the order from a `Project`.
 
 use super::{Library, Skill, Writer};
@@ -65,13 +65,6 @@ impl Stack {
 
     fn find(&self, name: &str) -> Option<&Library> {
         self.libs().into_iter().find(|l| l.get(name).is_some())
-    }
-
-    /// The router put `name` in front of the model: count it where it lives.
-    pub fn suggested(&self, name: &str) {
-        if let Some(lib) = self.find(name) {
-            lib.suggested(name);
-        }
     }
 
     /// The library a `skill_manage` mutation targets: an existing kit skill

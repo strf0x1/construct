@@ -1,7 +1,7 @@
 //! Golden snapshots of what the model sees and what the user sees.
 //!
-//! One test per shape of first request (plain turn, routed skill, routed web,
-//! routed history, routed MCP, learning review) and the
+//! One test per shape of first request (plain turn, an indexed skill library,
+//! an offered MCP server, learning review) and the
 //! screens (first frame, finished turn, the `/help` panel, the status line). A refactor that changes none of these is behaviour-neutral
 //! as far as the model and the user can tell; a prompt or schema edit shows up
 //! as a diff.
@@ -69,55 +69,34 @@ const LS_MISSING: &str = "echo \"ls: cannot access '/nonexistent-release-dir': N
 
 #[test]
 fn plain_turn() {
-    let (env, req) =
-        first_request("snap-plain", "[router]\nmode = \"local\"\n", "explain what this function does", |_| {});
+    let (env, req) = first_request("snap-plain", "", "explain what this function does", |_| {});
     let snap = shaped(&env, &req);
     let bytes = snap["bytes"].as_u64().unwrap() as usize;
     assert!(bytes < PLAIN_LIMIT, "plain first request is {bytes} bytes (limit {PLAIN_LIMIT})");
     insta::assert_json_snapshot!(snap);
 }
 
+/// A skill library: the system prompt indexes it and the skill tool is on
+/// from the first request (ADR 0081).
 #[test]
-fn routed_skill() {
-    let (env, req) = first_request(
-        "snap-skill",
-        "[router]\nmode = \"local\"\n",
-        "publish a new release of this crate with a changelog",
-        |env| {
-            let skill = env.home.join("skills/release-crate/SKILL.md");
-            std::fs::create_dir_all(skill.parent().unwrap()).unwrap();
-            std::fs::write(
+fn indexed_skill() {
+    let (env, req) = first_request("snap-skill", "", "publish a new release of this crate with a changelog", |env| {
+        let skill = env.home.join("skills/release-crate/SKILL.md");
+        std::fs::create_dir_all(skill.parent().unwrap()).unwrap();
+        std::fs::write(
                 &skill,
                 "---\nname: release-crate\ndescription: Publish a release of a Rust crate: bump version, changelog, tag\n---\n\n1. bump\n",
             )
             .unwrap();
-        },
-    );
+    });
     insta::assert_json_snapshot!(shaped(&env, &req));
 }
 
+/// A configured MCP server is offered in `enable_tools`, not started.
 #[test]
-fn routed_web() {
-    let (env, req) =
-        first_request("snap-web", "[router]\nmode = \"local\"\n", "summarize https://example.com/changelog", |_| {});
-    insta::assert_json_snapshot!(shaped(&env, &req));
-}
-
-#[test]
-fn routed_history() {
-    let (env, req) = first_request(
-        "snap-history",
-        "[router]\nmode = \"local\"\n",
-        "what did we decide about the parser last time?",
-        |_| {},
-    );
-    insta::assert_json_snapshot!(shaped(&env, &req));
-}
-
-#[test]
-fn routed_mcp() {
+fn offered_mcp() {
     let config = format!(
-        "[router]\nmode = \"local\"\n[mcp.calc]\ncommand = \"{}\"\nargs = [\"mcp-fake\"]\ndescription = \"calculator arithmetic add numbers\"\n",
+        "[mcp.calc]\ncommand = \"{}\"\nargs = [\"mcp-fake\"]\ndescription = \"calculator arithmetic add numbers\"\n",
         dev_bin().display()
     );
     let (env, req) = first_request("snap-mcp", &config, "use the calc server to add 2 and 3", |_| {});

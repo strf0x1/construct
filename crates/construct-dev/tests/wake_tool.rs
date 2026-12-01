@@ -8,7 +8,7 @@ use construct_dev::drive;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
-const QUIET: &str = "[router]\nmode = \"local\"\n[learn]\nenabled = false\n[tools]\ninitial = [\"wakes\"]\n";
+const QUIET: &str = "[learn]\nenabled = false\n[tools]\ninitial = [\"wakes\"]\n";
 
 fn rows(env: &Env, ty: &str) -> Vec<Row> {
     env.journal().into_iter().filter(|r| r.ty == ty).collect()

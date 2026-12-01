@@ -36,7 +36,7 @@ Most sessions teach nothing: reply {\"observations\": []}.";
 pub(super) const CURATOR: &str = "You maintain an agent-written skill library. Below is every agent-written skill with usage stats. Improve the library's shape:
 - merge skills that overlap into one class-level umbrella (patch or edit the umbrella first, then delete the others with absorbed_into);
 - archive skills that are stale (unused for a long time) and narrow, with delete and absorbed_into \"\";
-- tighten descriptions so it is obvious when each skill applies. A skill suggested far more often than it is viewed has a description that attracts the wrong requests: rewrite it to say plainly what it is for and what it isn't.
+- tighten descriptions so it is obvious when each skill applies. Every skill's description is in every session's prompt, so a vague one is either never loaded or loaded for the wrong requests: rewrite it to say plainly what it is for and what it isn't.
 Never touch pinned skills. Deleting only archives, but be conservative: when unsure, leave a skill alone. Reply with one line summarizing what you changed.";
 
 pub(super) const CORRECTIONS_FOCUS: &str = "USER FOLLOW-UPS and FAILED CALLS above are the strongest evidence in the session. When a follow-up states how this repo works or a convention the user enforces, or a failed command was replaced by one that works for a reason specific to this repo, save it now as a 'project' note with the exact command or rule: it doesn't need to come up again first. A follow-up that only asks for more of this task is not a lesson.";

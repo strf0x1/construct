@@ -12,8 +12,6 @@ for i in 0 1 2; do
 done
 cat > "$CHOME/config.toml" <<'TOML'
 context_window = 16384
-[router]
-mode = "local"
 [learn]
 enabled = false
 TOML

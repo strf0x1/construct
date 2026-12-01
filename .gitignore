@@ -28,3 +28,4 @@ __pycache__/
 
 # The work map build (scripts/workmap/workmap.py)
 .workmap/
+bench/results/capability-llm-cache.jsonl

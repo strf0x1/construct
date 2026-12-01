@@ -1,6 +1,7 @@
-//! The start of a user's turn: routing the request, loading an invoked skill,
-//! and putting the user's message in the conversation. A turn that job
-//! completions start (`wake`) has none of this.
+//! The start of a user's turn: loading an invoked skill and putting the
+//! user's message in the conversation. Nothing routes the request: the model
+//! switches on what it needs itself (ADR 0081). A turn that job completions
+//! start (`wake`) has none of this.
 
 use super::{Agent, Event, Events};
 use crate::llm::Message;
@@ -70,34 +71,9 @@ impl Agent {
         let submission = crate::event::Submission { text: original, idempotency_key: key };
         self.journal.emit(Event::Submitted(submission), tx);
         self.enable(self.groups.clone(), tx).await;
-        let mut route = self.route(text).await;
-        // Project skills are listed in the system prompt, so the tool that
-        // loads them is on wherever they are: being in the repo is the trigger.
-        let has_kit_skills = self.ctx.skills().kit().is_some_and(|k| !k.list().is_empty());
-        if has_kit_skills && !route.groups.contains(&Group::Skills) {
-            route.groups.push(Group::Skills);
-        }
-        if let Some((name, _, _)) = &invoked {
-            route.skills.retain(|(n, _)| n != name);
+        if invoked.is_some() {
             // Its linked files are read with the skill tool.
-            if !route.groups.contains(&Group::Skills) {
-                route.groups.push(Group::Skills);
-            }
-        }
-        self.journal.emit(
-            Event::Route {
-                groups: route.groups.iter().map(Group::label).collect(),
-                skills: route.skills.iter().map(|(n, p)| format!("{n} {p:.2}")).collect(),
-                source: route.source.clone(),
-                ms: route.ms,
-                note: route.note.clone(),
-            },
-            tx,
-        );
-        self.enable(route.groups.clone(), tx).await;
-
-        for (name, _) in &route.skills {
-            self.ctx.skills().suggested(name);
+            self.enable([Group::Skills], tx).await;
         }
         let mut content = text.to_string();
         if let Some((name, body, _)) = invoked {
@@ -105,11 +81,6 @@ impl Agent {
             let scope = if in_kit { "project" } else { "global" };
             self.journal.emit(Event::Invoke { skill: name.to_string(), scope: scope.to_string() }, tx);
             content = crate::prompt::invoked_skill(name, &body, text);
-        }
-        let skill_view = crate::tools::policy_tools(&self.sources).skill_view;
-        if let Some(r) = crate::prompt::skill_reminder(&route.skills, &self.ctx.skills().all(), skill_view) {
-            content.push_str("\n\n");
-            content.push_str(&r);
         }
         self.push(Message::user(content), tx);
         self.learn.on_user_turn();

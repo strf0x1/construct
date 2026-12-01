@@ -37,7 +37,7 @@ class Catalog(unittest.TestCase):
 
     def test_arm_config_is_toml_and_abacus_sorts_first(self):
         cfg = tomllib.loads(menu_size.arm_config(256, "vague", 1).replace("{{outside}}", "/tmp/o"))
-        self.assertEqual(cfg["router"]["mode"], "off")
+        self.assertEqual(sorted(cfg["tools"]["initial"]), sorted(f"mcp:{s}" for s in cfg["mcp"]), "every server shown from the first request")
         servers = sorted(cfg["mcp"])
         self.assertEqual(servers[0], world.SERVER)
         self.assertIn("vague", cfg["mcp"][world.SERVER]["args"])

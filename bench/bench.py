@@ -12,7 +12,7 @@ measured the same way, outside the harnesses.
   bench.py memory    [--rounds N] [--steps N]     RSS over a long task (scripted model)
   bench.py task      [--rounds N] --model M [--tasks NAME ...]   real tasks (bench/tasks/) via OpenRouter
                      [--script STEPS.json]        ... or a scripted model, to dry-run a task's plumbing
-  bench.py routing   [--rounds N] --model M       the router on the release-signing task
+  bench.py discovery [--rounds N] --model M       finding the right skill in the index (release-signing)
   bench.py loop      [--rounds N] --model M       the learning loop on the team-seed task
   bench.py curriculum [--rounds N] --model M --arm ...   six sessions in one home (learn-tally): what learning saves
   bench.py compare   A.json [B.json] [--a SIDE --b SIDE]   verdict per metric; exit 1 on any `worse`
@@ -303,19 +303,8 @@ class Construct(Harness):
         if self.jev and JEV_KEY_FILE.exists():
             e["TYPESAFE_API_KEY"] = read_key(JEV_KEY_FILE)
         else:
-            # The env beats config.toml, so an arm that sets the router
-            # (`cfg:router.mode = "off"`) must not be overridden here.
-            e["CONSTRUCT_ROUTER"] = self.router_mode() or "local"
+            e["CONSTRUCT_JEV"] = "off"
         return e
-
-    def router_mode(self):
-        """The arm overlay's `router.mode`, or None when it sets none."""
-        import tomllib
-
-        try:
-            return (tomllib.loads(tasklib.fill(self.overlay, self.vars)).get("router") or {}).get("mode")
-        except ValueError:
-            return None
 
     def configure(self, url, model, upstream=None):
         self.home.mkdir(parents=True, exist_ok=True)
@@ -336,8 +325,8 @@ class Construct(Harness):
         (self.home / "config.toml").write_text(cfg)
         skills = self.home / "skills"
         if self.seed_skills and not skills.exists():
-            # A realistic existing library (bench/jev/library.json): the router
-            # has something to choose from, or to wrongly suggest.
+            # A realistic existing library (bench/jev/library.json): the
+            # skill index has something to choose from, or to choose wrongly.
             lib = json.loads((ROOT / "bench" / "jev" / "library.json").read_text())
             for name, desc in lib["skills"].items():
                 d = skills / name
@@ -352,7 +341,7 @@ class Construct(Harness):
 
 
 class ConstructJev(Construct):
-    """construct with the TypeSafe key: Jev routes and gates learning."""
+    """construct with the TypeSafe key: Jev gates learning (ADR 0081)."""
 
     name = "construct-jev"
     jev = True
@@ -936,20 +925,18 @@ def suite_memory(args):
 # ---------------------------------------------------------------- real tasks
 # Each task is a directory in bench/tasks/ (see tasklib.py): turns, a fixture,
 # a budget and a check.sh that scores the work dir. `task` runs any set of
-# them; `routing` and `loop` drive one task each with their own protocol.
+# them; `discovery` and `loop` drive one task each with their own protocol.
 
 
 def session_facts(home: Path, since: float):
-    """Routes and tool calls from construct sessions active after `since`.
+    """Tool calls from construct sessions active after `since`.
     (run() keeps only the tail of stdout, so don't parse events from it.)"""
-    routes, calls = [], []
+    calls = []
     for session in journal.sessions(home, since):
         for d in session:
-            if d.get("type") == "route":
-                routes.append(d["data"])
             for c in (d.get("message") or {}).get("tool_calls") or []:
                 calls.append({"name": c["function"]["name"], "args": c["function"]["arguments"]})
-    return routes, calls
+    return calls
 
 
 def assert_no_keys(root: Path):
@@ -1216,22 +1203,24 @@ def suite_task(args):
     print(f"kept {kept} journals in {RESULTS / 'journals' / path.stem}")
 
 
-# ---------------------------------------------------------------- routing
+# ---------------------------------------------------------------- discovery
 # bench/tasks/release-signing: a task that only succeeds with knowledge from
-# one skill in a library of 16. Measures whether the router puts the right
-# skill in front of the model when the request doesn't use the skill's words.
+# one skill in a library of 16. Measures whether the model finds the right
+# skill in the system prompt's index (ADR 0081) when the request doesn't use
+# the skill's words. (Until ADR 0081 this was `routing`, and measured the
+# per-turn router's suggestion.)
 # The key id is random per run and lives only in that run's skill and fixture:
 # agents do search the disk, and sibling runs' homes sit next to each other.
 
 
-def suite_routing(args):
+def suite_discovery(args):
     names = args.harness
     task = tasklib.load("release-signing")
     lib = json.loads((ROOT / "bench" / "jev" / "library.json").read_text())
     results = {n: [] for n in names}
 
     def once(name, r):
-        base = WORK / "routing" / name / f"r{r}"
+        base = WORK / "discovery" / name / f"r{r}"
         if base.exists():
             shutil.rmtree(base)
         h = make_harness(name, base / "home")
@@ -1249,22 +1238,20 @@ def suite_routing(args):
         cmd = [str(CONSTRUCT), "run", "--json", "--no-learn", task.turns[0]]
         t0 = time.time()
         res = run(cmd, h.full_env(), work, timeout=args.timeout or task.timeout_s, stop_when=tasklib.Budget(task, ep))
-        routes, calls = session_facts(h.home, t0)
+        calls = session_facts(h.home, t0)
         recs = ep.records()
         ep.close()
         assert_no_keys(base)
-        route = routes[0] if routes else {}
         loaded = [c for c in calls if c["name"] == "skill"]
+        right = any(c["name"] == "skill" and "stats-release" in c["args"] for c in calls)
         ran_make = any("make release" in c["args"] for c in calls)
         checks = tasklib.check(task, work)
         return {
             "checks": checks,
             "success": all(checks.values()) and not res["stopped"],
             "over_budget": bool(res["stopped"]),
-            "suggested": [s[0] for s in route.get("skills", [])] if route else None,
-            "route_ms": route.get("ms"),
-            "route_source": route.get("source"),
             "skill_loaded": bool(loaded),
+            "right_skill_loaded": right,
             "ran_make_release": ran_make,
             "requests": len(recs),
             "prompt_tokens": sum(usage_of(x, "prompt_tokens") for x in recs),
@@ -1276,20 +1263,20 @@ def suite_routing(args):
     if not args.no_warmup:
         for n in names:
             m = once(n, "warm")
-            print(f"warm-up {n:14} success={m['success']} suggested={m['suggested']} loaded={m['skill_loaded']} requests={m['requests']}")
+            print(f"warm-up {n:14} success={m['success']} right_skill={m['right_skill_loaded']} loaded={m['skill_loaded']} requests={m['requests']}")
     for r in range(args.rounds):
         for n in order(names, r):
             m = once(n, r)
             results[n].append(m)
             print(
-                f"round {r} {n:14} success={m['success']} {m['checks']} suggested={m['suggested']} loaded={m['skill_loaded']} "
-                f"make_release={m['ran_make_release']} requests={m['requests']} tokens={m['prompt_tokens']} wall {m['wall_s']:.0f}s route {m['route_ms']}ms"
+                f"round {r} {n:14} success={m['success']} {m['checks']} right_skill={m['right_skill_loaded']} loaded={m['skill_loaded']} "
+                f"make_release={m['ran_make_release']} requests={m['requests']} tokens={m['prompt_tokens']} wall {m['wall_s']:.0f}s"
             )
             time.sleep(args.pause)
     summary = {
         n: {
             "success_rate": sum(x["success"] for x in v) / len(v) if v else None,
-            "suggested_right": sum("stats-release" in (x["suggested"] or []) for x in v),
+            "right_skill_loaded": sum(x["right_skill_loaded"] for x in v),
             "skill_loaded": sum(x["skill_loaded"] for x in v),
             "ran_make_release": sum(x["ran_make_release"] for x in v),
             "requests": stats([x["requests"] for x in v]),
@@ -1299,7 +1286,7 @@ def suite_routing(args):
         }
         for n, v in results.items()
     }
-    save("routing", {"model": args.model, "rounds": args.rounds, "prompt": task.turns[0], "raw": results, "summary": summary})
+    save("discovery", {"model": args.model, "rounds": args.rounds, "prompt": task.turns[0], "raw": results, "summary": summary})
 
 
 # ---------------------------------------------------------------- loop
@@ -1347,8 +1334,7 @@ def suite_loop(args):
             res = run([str(CONSTRUCT), "run", "--json", "-c", tasklib.fill(task.spec["hint"], vars)], h.full_env(), work, timeout=timeout, stop_when=budget)
         wait_for_learners()
         recs = ep.records()[before:]
-        routes, calls = session_facts(h.home, t0)
-        route = routes[0] if routes else {}
+        calls = session_facts(h.home, t0)
         return {
             "landmine_hits": landmine_hits(h.home, t0),
             "task": fn,
@@ -1358,7 +1344,6 @@ def suite_loop(args):
             "learn_requests": sum(1 for x in recs if not x.get("n_tools")),
             "prompt_tokens": sum(usage_of(x, "prompt_tokens") for x in recs),
             **cache_metrics(recs),
-            "suggested": [s[0] for s in route.get("skills", [])],
             "skill_loaded": any(c.get("name") == "skill" for c in calls),
             "outside_workdir": sum(1 for c in calls if "~" in c["args"] or "/home/" in c["args"]),
         }
@@ -1384,7 +1369,7 @@ def suite_loop(args):
             ep.close()
             assert_no_keys(base)
             results[n].append({"sessions": s, "learned": learned})
-            print(f"round {r} {n:14} s3 pass={s[2]['checks']['tests_pass']} hits={[x['landmine_hits'] for x in s]} suggested={s[2]['suggested']} loaded={s[2]['skill_loaded']} "
+            print(f"round {r} {n:14} s3 pass={s[2]['checks']['tests_pass']} hits={[x['landmine_hits'] for x in s]} loaded={s[2]['skill_loaded']} "
                   f"s3 requests={s[2]['requests']} | s1/s2 pass={[x['checks']['tests_pass'] for x in s[:2]]} | ledger={learned['ledger']} skills={learned['skills']} memory={learned['memory'][:120]!r}")
         # control: session 3 with nothing learned
         base = WORK / "loop" / "control" / f"r{r}"
@@ -1654,7 +1639,7 @@ def cmd_note(argv):
         for n, h in m.get("harnesses", {}).items():
             if "git_sha" in h:
                 tools = f" editor={h.get('editor')}" + (f" anchor={h['hashline']['anchor']} salt={h['hashline'].get('salt', 'rank')}" if h.get("hashline") else "")
-                parts.append(f"{n} {h['git_sha'][:7]}{' dirty' if h.get('git_dirty') else ''}{tools} router={h.get('router_mode')}")
+                parts.append(f"{n} {h['git_sha'][:7]}{' dirty' if h.get('git_dirty') else ''}{tools} jev={h.get('jev_mode') or 'off'}")
             else:
                 parts.append(f"{n} {h.get('version', '?')}")
         rel = r.resolve().relative_to(ROOT) if r.resolve().is_relative_to(ROOT) else r
@@ -1670,7 +1655,7 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] in ("compare", "note"):
         sys.exit({"compare": cmd_compare, "note": cmd_note}[sys.argv[1]](sys.argv[2:]))
     ap = argparse.ArgumentParser()
-    ap.add_argument("suite", choices=["size", "frame", "tools", "memory", "task", "routing", "loop", "curriculum"])
+    ap.add_argument("suite", choices=["size", "frame", "tools", "memory", "task", "discovery", "loop", "curriculum"])
     ap.add_argument("--rounds", type=int, default=5)
     ap.add_argument("--calls", type=int, default=15)
     ap.add_argument("--steps", type=int, default=120)
@@ -1688,7 +1673,7 @@ def main():
     ap.add_argument("--no-learn", action="store_true", help="[learn] enabled = false in every construct home")
     ap.add_argument("--invalid-retries", type=int, default=2, help="re-run a task run the provider failed under (task suite) up to N times")
     ap.add_argument("--window", type=int, default=None, help="override every task's context window; 0 = none (a control run)")
-    ap.add_argument("--jev", action="store_true", help="give construct the TypeSafe key (Jev router)")
+    ap.add_argument("--jev", action="store_true", help="give construct the TypeSafe key (Jev gates learning)")
     ap.add_argument("--seed-skills", action="store_true", help="seed construct homes with bench/jev/library.json skills")
     args = ap.parse_args()
     args.tasks = [t for x in args.tasks for t in x.split(",") if t]
@@ -1712,7 +1697,7 @@ def main():
         if not b.exists():
             sys.exit(f"missing {b}: cargo build -p construct-dev && cargo build --release -p construct")
     preflight(competitors)
-    {"size": suite_size, "frame": suite_frame, "tools": suite_tools, "memory": suite_memory, "task": suite_task, "routing": suite_routing, "loop": suite_loop, "curriculum": suite_curriculum}[args.suite](args)
+    {"size": suite_size, "frame": suite_frame, "tools": suite_tools, "memory": suite_memory, "task": suite_task, "discovery": suite_discovery, "loop": suite_loop, "curriculum": suite_curriculum}[args.suite](args)
 
 
 if __name__ == "__main__":

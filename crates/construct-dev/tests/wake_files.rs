@@ -12,7 +12,7 @@ use serde_json::json;
 use std::io::Write;
 use std::time::Duration;
 
-const BASE: &str = "[router]\nmode = \"local\"\n[learn]\nenabled = false\n";
+const BASE: &str = "[learn]\nenabled = false\n";
 
 fn log_wake(path: &str) -> String {
     format!(

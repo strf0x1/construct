@@ -142,7 +142,7 @@ def run(turns: int, strategy: str, reps: int, summary: int) -> dict:
         (work / "note.txt").write_text(NOTE)
         window = WINDOW[strategy]
         (home / "config.toml").write_text(
-            f"context_window = {window}\n[router]\nmode = 'local'\n[learn]\nenabled = false\n"
+            f"context_window = {window}\n[learn]\nenabled = false\n"
             f"[context]\nstrategy = '{strategy}'\n"
         )
         server, port = serve(dir, turns, window, summary)

@@ -180,7 +180,7 @@ def run(n: int, turns: int, reps: int, label: str, strace: bool) -> dict:
         work.mkdir()
         (work / "data.txt").write_text("".join(f"line {i}: ordinary content\n" for i in range(60)))
         (home / "config.toml").write_text(
-            f"context_window = {WINDOW}\n[router]\nmode = 'local'\n[learn]\nenabled = false\n")
+            f"context_window = {WINDOW}\n[learn]\nenabled = false\n")
         samples, fsync_samples, rows_per_turn, tools_per_turn, commits_per_turn, by_type = [], [], [], [], [], {}
         # The mock server's script counter is global to the process: a fresh
         # server per rep keeps every rep's turns on the same scripted steps.

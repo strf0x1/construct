@@ -5,8 +5,6 @@ cat > "$CHOME/config.toml" <<'TOML'
 model = "mock"
 [provider]
 dialect = "openrouter"
-[router]
-mode = "local"
 [learn]
 enabled = false
 TOML

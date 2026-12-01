@@ -59,7 +59,7 @@ pub struct Config {
     pub context: ContextConfig,
     pub memory: MemoryConfig,
     pub learn: LearnConfig,
-    pub router: RouterConfig,
+    pub jev: JevConfig,
     pub sandbox: SandboxConfig,
     pub tools: ToolsConfig,
     /// Deck's boundary status endpoint, set by the VM runtime (`DECK_BOUNDARY_URL`).
@@ -144,16 +144,16 @@ pub struct MemoryConfig {
     pub project_chars: usize,
 }
 
+/// Jev (TypeSafe's System One model), which only the learning pass asks
+/// (the per-turn router is gone, ADR 0081).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
-pub struct RouterConfig {
-    /// "auto" uses Jev when TYPESAFE_API_KEY resolves, otherwise the local
-    /// lexical router. "jev", "local", or "off" force one.
+pub struct JevConfig {
+    /// "auto" asks Jev when TYPESAFE_API_KEY resolves; "off" never does, and
+    /// the learning pass uses its local heuristics.
     pub mode: String,
-    pub jev_model: String,
-    pub jev_url: String,
-    /// Noul probability above which a tool group is switched on.
-    pub threshold: f32,
+    pub model: String,
+    pub url: String,
 }
 
 impl Default for Config {
@@ -172,7 +172,7 @@ impl Default for Config {
             context: ContextConfig::default(),
             memory: MemoryConfig::default(),
             learn: LearnConfig::default(),
-            router: RouterConfig::default(),
+            jev: JevConfig::default(),
             sandbox: SandboxConfig::default(),
             tools: ToolsConfig::default(),
             deck: None,
@@ -203,14 +203,9 @@ impl Default for MemoryConfig {
     }
 }
 
-impl Default for RouterConfig {
+impl Default for JevConfig {
     fn default() -> Self {
-        Self {
-            mode: "auto".into(),
-            jev_model: "jev-latest".into(),
-            jev_url: "https://api.typesafe.ai/v1/systemone".into(),
-            threshold: 0.5,
-        }
+        Self { mode: "auto".into(), model: "jev-latest".into(), url: "https://api.typesafe.ai/v1/systemone".into() }
     }
 }
 

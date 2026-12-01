@@ -1,6 +1,8 @@
 # 0003 — Jev routing asks strict nouls, not choices
 
-Status: accepted, 2026-10-20 (backfilled 2026-10-21).
+Status: accepted, 2026-10-20 (backfilled 2026-10-21). Routing half superseded
+by 0081 (no per-turn router); the learning gate's choice wording and option
+order still stand.
 
 ## Context
 

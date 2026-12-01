@@ -95,46 +95,52 @@ fn edit_preserves_a_utf8_bom() {
     assert_eq!(std::fs::read_to_string(env.work.join("notes.txt")).unwrap(), "\u{feff}first\nline two\n");
 }
 
+/// Nothing routes a turn (ADR 0081): the first request carries the core
+/// tools and `enable_tools`, a request that names the web gets no web tools
+/// until the model asks, and every skill is a line of the system prompt with
+/// the tool that loads it on from the first request.
 #[test]
-fn first_request_is_lean_and_router_adds_groups_on_demand() {
-    let env = Env::new("router", json!({ "steps": [ { "text": "ok" }, { "text": "ok" }, { "text": "ok" } ] }));
-    env.config("[router]\nmode = \"local\"\n");
-    // A skill the router should surface for a matching request.
-    let skill = env.home.join("skills/release-crate/SKILL.md");
-    std::fs::create_dir_all(skill.parent().unwrap()).unwrap();
-    std::fs::write(&skill, "---\nname: release-crate\ndescription: Publish a release of a Rust crate: bump version, changelog, tag\n---\n\n1. bump\n").unwrap();
-
+fn first_request_is_lean_and_the_prompt_indexes_skills() {
+    let env = Env::new("lean", json!({ "steps": [ { "text": "ok" }, { "text": "ok" } ] }));
+    env.config("");
     let out = env.run(&["run", "--no-learn", "explain what this function does"]);
     assert!(out.status.success(), "{}", text(&out));
     let first = &env.requests()[0];
-    let names = tool_names(first);
     assert_eq!(
-        names,
+        tool_names(first),
         ["bash", "read", "write", "edit", "grep", "glob", "enable_tools"],
         "plain turn gets only core tools"
     );
     let bytes = serde_json::to_vec(first).unwrap().len();
     assert!(bytes < 6000, "first request is {bytes} bytes");
-
-    let out = env.run(&["run", "--no-learn", "publish a new release of this crate with a changelog"]);
-    assert!(out.status.success());
-    let req = &env.requests()[1];
-    assert!(tool_names(req).contains(&"skill".to_string()));
-    let user = req["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
-    assert!(user.contains("release-crate"), "skill suggested on the user turn: {user}");
-    assert!(
-        !req["messages"][0]["content"].as_str().unwrap().contains("release-crate"),
-        "no skill index in the system prompt"
-    );
-
     let out = env.run(&["run", "--no-learn", "summarize https://example.com/changelog"]);
     assert!(out.status.success());
-    let names = tool_names(&env.requests()[2]);
-    assert!(names.contains(&"web_fetch".to_string()) && names.contains(&"web_search".to_string()));
+    let names = tool_names(&env.requests()[1]);
+    assert!(!names.contains(&"web_fetch".to_string()), "no router switches the web on: {names:?}");
+    assert!(env.journal().iter().all(|r| r.ty != "route"), "no route rows");
+
+    let env = Env::new("indexed", json!({ "steps": [ { "text": "ok" } ] }));
+    env.config("");
+    let skill = env.home.join("skills/release-crate/SKILL.md");
+    std::fs::create_dir_all(skill.parent().unwrap()).unwrap();
+    std::fs::write(&skill, "---\nname: release-crate\ndescription: Publish a release of a Rust crate: bump version, changelog, tag\n---\n\n1. bump\n").unwrap();
+    let out = env.run(&["run", "--no-learn", "explain what this function does"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let req = &env.requests()[0];
+    assert!(tool_names(req).contains(&"skill".to_string()), "the skill tool is on from the first request");
+    let system = req["messages"][0]["content"].as_str().unwrap();
+    assert!(
+        system.contains(
+            "# Skills — load with the skill tool when one applies\n- release-crate: Publish a release of a Rust crate"
+        ),
+        "{system}"
+    );
+    let user = req["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap();
+    assert_eq!(user, "explain what this function does", "nothing is appended to the user turn");
 }
 
 #[test]
-fn model_can_enable_a_group_the_router_missed() {
+fn the_model_switches_a_group_on_itself() {
     let env = Env::new(
         "enable",
         json!({ "steps": [
@@ -143,7 +149,7 @@ fn model_can_enable_a_group_the_router_missed() {
             { "text": "noted" }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     let out = env.run(&["run", "--no-learn", "keep it short from here"]);
     assert!(out.status.success(), "{}", text(&out));
     let reqs = env.requests();
@@ -168,13 +174,13 @@ fn tools_initial_keeps_the_tool_list_and_the_prompt_cache_stable() {
     };
 
     let routed = Env::new("initial-off", steps.clone());
-    routed.config("[router]\nmode = \"local\"\n");
+    routed.config("");
     assert!(routed.run(&["run", "--no-learn", "go on"]).status.success());
     let c = cached(&routed);
     assert!(c[1] == 0 && c[2] > 0, "the request after the enable misses: {c:?}");
 
     let initial = Env::new("initial-on", steps);
-    initial.config("[router]\nmode = \"local\"\n[tools]\ninitial = [\"memory\"]\n");
+    initial.config("[tools]\ninitial = [\"memory\"]\n");
     let out = initial.run(&["run", "--no-learn", "go on"]);
     assert!(out.status.success(), "{}", text(&out));
     let reqs = initial.requests();
@@ -206,7 +212,7 @@ fn disabled_tools_do_not_exist_for_the_session_or_the_learning_pass() {
         ], "side": [obs] }),
     );
     env.config(
-        "[router]\nmode = \"local\"\n\n[learn]\nstrategy = \"skills\"\n\n[tools]\ndisabled = [\"write\", \"memory\", \"web_search\", \"web_fetch\"]\n",
+        "\n[learn]\nstrategy = \"skills\"\n\n[tools]\ndisabled = [\"write\", \"memory\", \"web_search\", \"web_fetch\"]\n",
     );
     let out = env.run(&["run", "--json", "--no-learn", "release the crate. I always do this on Fridays."]);
     assert!(out.status.success(), "{}", text(&out));
@@ -258,7 +264,7 @@ fn an_old_config_that_disables_shell_still_disables_bash() {
             { "text": "done" }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n[tools]\ndisabled = [\"shell\"]\n");
+    env.config("[tools]\ndisabled = [\"shell\"]\n");
     let out = env.run(&["run", "--json", "--no-learn", "touch a file"]);
     assert!(out.status.success(), "{}", text(&out));
     let reqs = env.requests();
@@ -364,17 +370,18 @@ fn learning_records_observations_and_writes_a_skill_only_on_recurrence() {
 }
 
 #[test]
-fn mcp_server_starts_lazily_when_routed() {
+fn mcp_server_starts_lazily_when_the_model_switches_it_on() {
     let env = Env::new(
         "mcp",
         json!({ "steps": [
             { "text": "hello" },
+            { "call": "enable_tools", "args": { "groups": ["mcp:calc"] } },
             { "call": "mcp__calc__add", "args": { "a": 2, "b": 3 } },
             { "text": "2 + 3 = 5" }
         ] }),
     );
     env.config(&format!(
-        "[router]\nmode = \"local\"\n[mcp.calc]\ncommand = \"{}\"\nargs = [\"mcp-fake\"]\ndescription = \"calculator arithmetic add numbers\"\n",
+        "[mcp.calc]\ncommand = \"{}\"\nargs = [\"mcp-fake\"]\ndescription = \"calculator arithmetic add numbers\"\n",
         dev_bin().display()
     ));
     let out = env.run(&["run", "--no-learn", "say hello"]);
@@ -383,8 +390,9 @@ fn mcp_server_starts_lazily_when_routed() {
     let out = env.run(&["run", "--no-learn", "use the calc server to add 2 and 3"]);
     assert!(out.status.success(), "{}", text(&out));
     let reqs = env.requests();
-    assert!(tool_names(&reqs[1]).contains(&"mcp__calc__add".to_string()));
-    assert_eq!(last_tool_result(&reqs[2]), "5");
+    assert!(!tool_names(&reqs[1]).contains(&"mcp__calc__add".to_string()), "nothing routes it on");
+    assert!(tool_names(&reqs[2]).contains(&"mcp__calc__add".to_string()), "started by enable_tools");
+    assert_eq!(last_tool_result(&reqs[3]), "5");
 }
 
 #[test]
@@ -402,7 +410,7 @@ fn mcp_tools_join_the_catalog_when_called_and_obey_disabled() {
         ] }),
     );
     env.config(&format!(
-        "[router]\nmode = \"local\"\n[tools]\ndisabled = [\"mcp__calc__echo\"]\n[mcp.calc]\ncommand = \"{}\"\nargs = [\"mcp-fake\"]\ndescription = \"calculator\"\n",
+        "[tools]\ndisabled = [\"mcp__calc__echo\"]\n[mcp.calc]\ncommand = \"{}\"\nargs = [\"mcp-fake\"]\ndescription = \"calculator\"\n",
         dev_bin().display()
     ));
     let out = env.run(&["run", "--no-learn", "say hello"]);
@@ -563,7 +571,7 @@ fn hybrid_keeps_a_fact_as_a_bullet_and_a_procedure_as_a_skill_it_points_to() {
             { "text": "hi" }
         ], "side": [reflection.to_string()] }),
     );
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     let repo = env.work.join("r");
     std::fs::create_dir_all(repo.join(".git")).unwrap();
     std::fs::write(repo.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
@@ -606,7 +614,7 @@ fn a_session_with_nothing_to_learn_costs_no_review() {
         "gate",
         json!({ "steps": [ { "call": "read", "args": { "path": "a.txt" } }, { "text": "It says hello." } ] }),
     );
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     std::fs::write(env.work.join("a.txt"), "hello\n").unwrap();
     let out = env.run(&["run", "--no-learn", "what does a.txt say?"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -618,29 +626,32 @@ fn a_session_with_nothing_to_learn_costs_no_review() {
     assert!(log.contains("gate local") && log.contains("-> None"), "{log}");
 }
 
+/// Jev only serves the learning pass now (ADR 0081). When it is down the
+/// gate falls back to local heuristics and `jev.log` records the failed call;
+/// `[jev] mode = "off"` never calls it, key or not.
 #[test]
-fn jev_down_falls_back_to_local_routing_and_is_logged() {
-    let env = Env::new("jevdown", json!({ "steps": [{ "text": "Here's the latest." }] }));
+fn jev_down_falls_back_to_local_learning_and_is_logged() {
+    let env = Env::new("jevdown", json!({ "steps": [{ "text": "It says hello." }] }));
     // Jev "lives" on a path the scripted endpoint answers with 404.
-    env.config(&format!("[router]\njev_url = \"http://127.0.0.1:{}/v1/systemone\"\n", env.port));
-    let out = env.run_with(
-        &[("TYPESAFE_API_KEY", "test")],
-        &["run", "--json", "--no-learn", "search the web for the latest tokio release"],
-    );
+    env.config(&format!("[jev]\nurl = \"http://127.0.0.1:{}/v1/systemone\"\n", env.port));
+    let out = env.run_with(&[("TYPESAFE_API_KEY", "test")], &["run", "--no-learn", "what does a.txt say?"]);
     assert!(out.status.success(), "{}", text(&out));
-    let route: Value = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
-        .find(|e| e["event"] == "route")
-        .expect("route event");
-    assert_eq!(route["source"], "local");
-    assert!(route["note"].as_str().unwrap().contains("jev failed"), "{route}");
-    // The local router still caught the web request.
-    assert!(tool_names(&env.requests()[0]).contains(&"web_search".to_string()));
+    assert!(!env.home.join("jev.log").exists(), "a turn never asks Jev");
+    let id = env.sessions()[0].clone();
+    let out = env.run_with(&[("TYPESAFE_API_KEY", "test")], &["learn", "--session", &id]);
+    assert!(out.status.success(), "{}", text(&out));
+    let learn = std::fs::read_to_string(env.home.join("learn.log")).unwrap();
+    assert!(learn.contains("jev gate failed") && learn.contains("gate local"), "{learn}");
     let log = std::fs::read_to_string(env.home.join("jev.log")).expect("jev.log");
     let call: Value = serde_json::from_str(log.lines().next().unwrap()).unwrap();
-    assert_eq!(call["purpose"], "route");
-    assert_eq!(call["ok"], false);
+    assert_eq!((&call["purpose"], &call["ok"]), (&json!("gate"), &json!(false)));
+
+    let off = Env::new("jevoff", json!({ "steps": [{ "text": "It says hello." }] }));
+    off.config(&format!("[jev]\nmode = \"off\"\nurl = \"http://127.0.0.1:{}/v1/systemone\"\n", off.port));
+    assert!(off.run(&["run", "--no-learn", "what does a.txt say?"]).status.success());
+    let id = off.sessions()[0].clone();
+    assert!(off.run_with(&[("TYPESAFE_API_KEY", "test")], &["learn", "--session", &id]).status.success());
+    assert!(!off.home.join("jev.log").exists(), "[jev] mode = off never calls Jev");
 }
 
 /// Reads construct's own environment (it holds the fake API key) from inside a
@@ -946,8 +957,7 @@ fn project_kit_follows_the_repo_not_the_session() {
             .filter_map(|t| t["function"]["name"].as_str().map(String::from))
             .collect()
     };
-    // The prompt says to load project skills with the skill tool, so it's there,
-    // whatever the router made of "hi".
+    // The prompt says to load project skills with the skill tool, so it's there.
     assert!(
         tools(env.requests().last().unwrap()).iter().any(|t| t == "skill"),
         "skill tool missing in a repo with skills"
@@ -1127,7 +1137,7 @@ fn journal_holds_a_turn_as_the_same_events_json_prints() {
         "journal",
         json!({ "steps": [ { "call": "read", "args": { "path": "a.txt" } }, { "text": "It says hello." } ] }),
     );
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     std::fs::write(env.work.join("a.txt"), "hello\n").unwrap();
     let out = env.run(&["run", "--json", "--no-learn", "what does a.txt say?"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -1200,7 +1210,7 @@ fn read_then_answer() -> Value {
 #[test]
 fn plain_endpoints_get_no_breakpoints_and_cache_hits_are_journaled() {
     let env = Env::new("cache-plain", read_then_answer());
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     std::fs::write(env.work.join("a.txt"), "hello\n").unwrap();
     let out = env.run(&["run", "--json", "--no-learn", "what does a.txt say?"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -1225,8 +1235,7 @@ fn plain_endpoints_get_no_breakpoints_and_cache_hits_are_journaled() {
 #[test]
 fn openrouter_anthropic_requests_carry_a_breakpoint_unless_cache_is_off() {
     let env = Env::new("cache-openrouter", read_then_answer());
-    let cfg =
-        "model = \"anthropic/claude-haiku-5.5\"\n[router]\nmode = \"local\"\n[provider]\ndialect = \"openrouter\"\n";
+    let cfg = "model = \"anthropic/claude-haiku-5.5\"\n[provider]\ndialect = \"openrouter\"\n";
     env.config(cfg);
     std::fs::write(env.work.join("a.txt"), "hello\n").unwrap();
     let out = env.run(&["run", "--json", "--no-learn", "what does a.txt say?"]);
@@ -1274,7 +1283,7 @@ fn continue_resumes_from_the_journal() {
         "journal-continue",
         json!({ "steps": [ { "call": "read", "args": { "path": "a.txt" } }, { "text": "It says hello." }, { "text": "Elsewhere." }, { "text": "Still hello." } ] }),
     );
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     std::fs::write(env.work.join("a.txt"), "hello\n").unwrap();
     let out = env.run(&["run", "--no-learn", "what does a.txt say?"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -1319,7 +1328,7 @@ fn concurrent_sessions_share_a_project_journal_and_another_project_has_its_own()
         steps.push(json!({ "call": "read", "args": { "path": "a.txt" } }));
     }
     let env = Env::new("journal-concurrent", json!({ "steps": steps }));
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     // Two clones of one repo (same remote) and an unrelated repo.
     let repo = |name: &str, remote: &str| {
         let d = env.dir.join(name);
@@ -1376,7 +1385,7 @@ fn sessions_export_writes_the_old_jsonl_shape() {
             { "text": "Could not edit." }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     std::fs::write(env.work.join("a.txt"), "hello\n").unwrap();
     let out = env.run(&["run", "--no-learn", "edit it"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -1385,10 +1394,7 @@ fn sessions_export_writes_the_old_jsonl_shape() {
     assert!(out.status.success(), "{}", text(&out));
     let lines: Vec<Value> = json_events(&out);
     let types: Vec<&str> = lines.iter().map(|l| l["type"].as_str().unwrap()).collect();
-    assert_eq!(
-        types,
-        ["session", "message", "route", "message", "usage", "message", "tool", "message", "usage", "message"]
-    );
+    assert_eq!(types, ["session", "message", "message", "usage", "message", "tool", "message", "usage", "message"]);
     let head = &lines[0];
     assert_eq!((head["id"].as_str(), head["harness"].as_str()), (Some(id.as_str()), Some("construct")));
     assert_eq!(head["cwd"], env.work.display().to_string());
@@ -1398,12 +1404,11 @@ fn sessions_export_writes_the_old_jsonl_shape() {
     let stored: Vec<&Value> = rows.iter().filter_map(|r| r.payload.get("message")).collect();
     let exported: Vec<&Value> = lines.iter().filter(|l| l["type"] == "message").map(|l| &l["message"]).collect();
     assert_eq!(stored, exported);
-    let tool = &lines[6]["data"];
+    let tool = &lines[5]["data"];
     assert_eq!((tool["name"].as_str(), tool["ok"].as_bool()), (Some("edit"), Some(false)));
-    assert_eq!(tool["id"], lines[5]["message"]["tool_calls"][0]["id"]);
+    assert_eq!(tool["id"], lines[4]["message"]["tool_calls"][0]["id"]);
     assert!(tool["code"].is_string() && tool.get("ms").is_some() && tool.get("data").is_some(), "{tool}");
-    assert!(lines[4]["usage"]["prompt_tokens"].is_u64() && lines[4]["model"].is_string());
-    assert!(lines[2]["data"]["groups"].is_array());
+    assert!(lines[3]["usage"]["prompt_tokens"].is_u64() && lines[3]["model"].is_string());
     let missing = env.run(&["sessions", "export", "no-such-session"]);
     assert!(!missing.status.success());
 }
@@ -1497,7 +1502,7 @@ fn journal_queries(name: &str, sqls: &[&str]) -> (Env, Vec<String>) {
     let mut steps: Vec<Value> = sqls.iter().map(|s| json!({ "call": "journal_query", "args": { "sql": s } })).collect();
     steps.push(json!({ "text": "done" }));
     let env = Env::new(name, json!({ "steps": steps }));
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     let out = env.run(&["run", "--no-learn", "what did we do in the last session?"]);
     assert!(out.status.success(), "{}", text(&out));
     let r = tool_results(&env);
@@ -1512,11 +1517,12 @@ fn recall_result_returns_an_earlier_turns_tool_output() {
         json!({ "steps": [
             { "call": "read", "args": { "path": "a.txt" } },
             { "text": "It says hello." },
+            { "call": "enable_tools", "args": { "groups": ["history"] } },
             { "call": "recall_result", "args": { "id": "call_1" } },
             { "text": "Recalled." }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     std::fs::write(env.work.join("a.txt"), "hello from the first turn\n").unwrap();
     let out = env.run(&["run", "--no-learn", "what does a.txt say?"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -1529,8 +1535,8 @@ fn recall_result_returns_an_earlier_turns_tool_output() {
     let out = env.run(&["run", "--no-learn", "show me what you read last time"]);
     assert!(out.status.success(), "{}", text(&out));
     let reqs = env.requests();
-    assert!(tool_names(&reqs[2]).contains(&"recall_result".to_string()), "history routed");
-    assert_eq!(last_tool_result(&reqs[3]), original);
+    assert!(tool_names(&reqs[3]).contains(&"recall_result".to_string()), "history switched on");
+    assert_eq!(last_tool_result(&reqs[4]), original);
     assert_eq!(env.sessions().len(), 2);
 }
 
@@ -1602,7 +1608,7 @@ fn a_history_turn_works_without_chatstrata_on_path() {
             { "text": "We talked about the parser." }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     let empty = env.dir.join("empty-path");
     std::fs::create_dir_all(&empty).unwrap();
     let out = env.run_with(
@@ -1651,7 +1657,7 @@ fn mcp_servers_run_inside_the_sandbox_with_only_their_named_secrets() {
     }
     std::fs::write(env.work.join("in-work.txt"), "inside").unwrap();
     env.config(&format!(
-        "[router]\nmode = \"local\"\n{}{}",
+        "{}{}",
         fake_server("boxed", "network = false\nsecrets = [\"FAKE_SERVICE_TOKEN\", \"UNSET_SERVICE_TOKEN\"]\n"),
         fake_server("opened", &format!("allow_read = [\"{}\"]\n", allowed.display())),
     ));
@@ -1679,7 +1685,7 @@ fn nothing_an_mcp_server_starts_outlives_construct() {
         "mcp-lifetime",
         json!({ "steps": [ { "call": "mcp__boxed__probe_spawn", "args": {} }, { "text": "done" } ] }),
     );
-    env.config(&format!("[router]\nmode = \"local\"\n{}", fake_server("boxed", "")));
+    env.config(&fake_server("boxed", "").to_string());
     let out = env.run(&["run", "--no-learn", "probe boxed"]);
     assert!(out.status.success(), "{}", text(&out));
     let pid = tool_results(&env)[0].clone();
@@ -1705,7 +1711,7 @@ fn context7_answers_from_inside_the_sandbox() {
         ] }),
     );
     env.config(
-        "[router]\nmode = \"local\"\n[mcp.context7]\ncommand = \"npx\"\nargs = [\"-y\", \"@upstash/context7-mcp\"]\ndescription = \"library documentation\"\nsecrets = [\"CONTEXT7_API_KEY\"]\n",
+        "[mcp.context7]\ncommand = \"npx\"\nargs = [\"-y\", \"@upstash/context7-mcp\"]\ndescription = \"library documentation\"\nsecrets = [\"CONTEXT7_API_KEY\"]\n",
     );
     let out = env.run(&["run", "--no-learn", "use context7 for the rusqlite docs"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -1739,7 +1745,7 @@ fn mcp_client_answers_server_requests_skips_bad_lines_and_keeps_rich_content() {
             { "text": "done" }
         ] }),
     );
-    env.config(&format!("[router]\nmode = \"local\"\n{}", spec_server("spec", ", \"--spec\"", "")));
+    env.config(&spec_server("spec", ", \"--spec\"", "").to_string());
     let out = env.run(&["run", "--no-learn", "try the spec server"]);
     assert!(out.status.success(), "{}", text(&out));
     let r = tool_results(&env);
@@ -1776,7 +1782,7 @@ fn a_crashed_mcp_server_fails_the_call_at_once_and_restarts_on_the_next() {
             { "text": "done" }
         ] }),
     );
-    env.config(&format!("[router]\nmode = \"local\"\n{}", spec_server("spec", ", \"--spec\"", "")));
+    env.config(&spec_server("spec", ", \"--spec\"", "").to_string());
     let t = std::time::Instant::now();
     let out = env.run(&["run", "--no-learn", "try the spec server"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -1796,7 +1802,7 @@ fn mcp_progress_keeps_a_call_alive_and_silence_cancels_it() {
             { "text": "done" }
         ] }),
     );
-    env.config(&format!("[router]\nmode = \"local\"\n{}", spec_server("spec", ", \"--spec\"", "timeout = 1\n")));
+    env.config(&spec_server("spec", ", \"--spec\"", "timeout = 1\n").to_string());
     let out = env.run(&["run", "--no-learn", "try the spec server"]);
     assert!(out.status.success(), "{}", text(&out));
     let r = tool_results(&env);
@@ -1809,8 +1815,9 @@ fn mcp_progress_keeps_a_call_alive_and_silence_cancels_it() {
 #[test]
 fn mcp_startup_problems_are_reported_with_the_reason() {
     let env = Env::new("mcp-startup", json!({ "steps": [ { "text": "done" } ] }));
+    // `[tools] initial` starts all three at the first user turn (ADR 0081).
     env.config(&format!(
-        "[router]\nmode = \"local\"\n{}{}{}",
+        "[tools]\ninitial = [\"mcp:broken\", \"mcp:future\", \"mcp:bare\"]\n{}{}{}",
         spec_server("broken", ", \"--fail-start\"", ""),
         spec_server("future", ", \"--version\", \"2999-01-01\"", ""),
         spec_server("bare", ", \"--no-tools\"", ""),
@@ -1946,7 +1953,7 @@ fn sessions_show_prints_a_session_from_another_project() {
         "sessions-show",
         json!({ "steps": [ { "call": "read", "args": { "path": "a.txt" } }, { "call": "read", "args": { "path": "nope.txt" } }, { "text": "It says hello." } ] }),
     );
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     let other = env.dir.join("other-project");
     std::fs::create_dir_all(&other).unwrap();
     std::fs::write(other.join("a.txt"), "hello\n").unwrap();

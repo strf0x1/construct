@@ -35,7 +35,7 @@ fn a_prompt_resent_after_a_kill_is_answered_cancelled_and_never_runs_again() {
             { "text": "a new prompt ran" }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let mut c = Client::start(&env);
     c.call("initialize", json!({ "protocolVersion": 1 }));
     let sid = open(&mut c, &env);
@@ -82,7 +82,7 @@ fn resends_wait_for_a_queued_or_running_prompt_and_a_finished_one_answers_at_onc
             { "text": "second done" }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let mut c = Client::start(&env);
     // Ask for the lossless channel: it carries journal events, which must not carry keys.
     c.call(

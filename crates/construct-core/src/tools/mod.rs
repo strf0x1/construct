@@ -4,10 +4,10 @@
 //! the learning pass and the UI ask about tools. A tool that is not in the
 //! catalog does not exist.
 //!
-//! Tools are grouped; the core group is always present and the others are
-//! switched on per turn by the router, so the model never has to pick from a
-//! huge list. Once on, a group stays on for the session: the tool list then
-//! only ever grows, which keeps provider prefix caches warm.
+//! Tools are grouped; the core group is always present and the model
+//! switches the others on with `enable_tools` when it needs them (nothing
+//! routes a turn, ADR 0081). Once on, a group stays on for the session: the
+//! tool list then only ever grows, which keeps provider prefix caches warm.
 
 pub mod boundary;
 mod builtin;
@@ -30,8 +30,9 @@ pub use source::{Deck, ToolSource, ToolSources, policy_tools};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-/// The switch the model uses to turn on a group the router missed. The agent
-/// answers it itself; it is not a catalog tool.
+/// The switch the model uses to turn on a group; its description lists
+/// every group it can switch on. The agent answers it itself; it is not a
+/// catalog tool.
 pub const ENABLE_TOOLS: &str = "enable_tools";
 
 /// Core's shell wire name, declared once here so `ctx`, `source` and `fs`

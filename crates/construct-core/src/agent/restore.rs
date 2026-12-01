@@ -104,8 +104,6 @@ impl Agent {
         check_window(&cfg.context.strategy, u64::from(cfg.context_window), &cfg.model)?;
         let ep = cfg.endpoint();
         let client = llm::Client::new(&ep, ep.require(ep.key())?)?;
-        let router_http =
-            crate::http::build(crate::http::engine().connect_timeout(std::time::Duration::from_secs(15)))?;
         let memory = crate::memory::Store::new(&paths, &cfg.memory).with_project(&paths, &cwd);
         let (cancel_tx, cancel_rx) = watch::channel(false);
         let mcp = if cfg.mcp.is_empty() {
@@ -177,12 +175,18 @@ impl Agent {
         let totals = journal::Totals::of(&entries);
         let mut groups = BTreeSet::new();
         groups.insert(Group::Core);
-        groups.extend(Group::initial(&cfg.tools.initial).map_err(anyhow::Error::msg)?);
+        let servers: Vec<&str> = cfg.mcp.keys().map(String::as_str).collect();
+        groups.extend(Group::initial(&cfg.tools.initial, &servers).map_err(anyhow::Error::msg)?);
         if boundary.is_some() {
             groups.insert(Group::Boundary);
         }
         if deck.control.is_some() {
             groups.insert(Group::Coordinator);
+        }
+        // The system prompt indexes every skill (kit and global), so the tool
+        // that loads them is on whenever one exists (ADR 0081).
+        if named.skill_view.is_some() && !ctx.skills().all().is_empty() {
+            groups.insert(Group::Skills);
         }
         for e in &entries {
             match &e.event {
@@ -232,7 +236,6 @@ impl Agent {
             cfg,
             paths,
             client,
-            router_http,
             sources: sources.clone(),
             jobs,
             wakes,

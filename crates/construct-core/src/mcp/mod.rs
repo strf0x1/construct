@@ -1,6 +1,6 @@
 //! A minimal MCP client over stdio (protocol 2025-06-18): initialize,
 //! tools/list, tools/call, ping, progress and cancellation, with
-//! newline-delimited JSON-RPC. Servers start lazily the first time the router
+//! newline-delimited JSON-RPC. Servers start lazily the first time the model
 //! switches their group on, so an unused server costs nothing at startup.
 //!
 //! The design choice a reader must know: a server is a model-chosen action

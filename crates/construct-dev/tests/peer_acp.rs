@@ -121,7 +121,7 @@ fn two_prompts_run_in_one_session_and_a_hub_killed_mid_turn_reattaches_without_r
             { "text": "second answer" }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let port = free_port();
     let hub = hub_on(&env, port);
     let peer = join(&env);
@@ -189,7 +189,7 @@ fn a_permission_question_reaches_the_hub_survives_a_restart_and_its_answer_reach
             { "text": "done" }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     std::fs::create_dir_all(outside.parent().unwrap()).unwrap();
     std::fs::write(&outside, "secret value\n").unwrap();
     let port = free_port();

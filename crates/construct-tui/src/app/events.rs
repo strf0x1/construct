@@ -51,13 +51,13 @@ impl App {
                 self.quit_on_end = false;
                 self.turn.start(Instant::now());
             }
+            // Only an old session's journal holds one (ADR 0081: nothing routes now).
             Event::Route { groups, skills, source, ms, note } => {
                 for g in &groups {
                     if !self.groups.contains(g) {
                         self.groups.push(g.clone());
                     }
                 }
-                self.turn.set_phase(Phase::Waiting);
                 if !skills.is_empty() || !groups.is_empty() {
                     let mut parts = vec![];
                     if !groups.is_empty() {

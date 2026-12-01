@@ -33,7 +33,7 @@ fn a_join_is_approved_by_its_code_and_a_peer_question_is_answered_from_its_own_p
             { "text": "peer finished" }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     std::fs::create_dir_all(outside.parent().unwrap()).unwrap();
     std::fs::write(&outside, "secret value\n").unwrap();
     let mut hub = hub_on(&env, free_port());

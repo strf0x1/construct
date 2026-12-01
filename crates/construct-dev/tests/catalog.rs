@@ -49,7 +49,7 @@ fn last_line(screen: &str) -> String {
 #[test]
 fn model_picker_lists_the_catalog_and_a_choice_reaches_the_next_request() {
     let env = Env::new("catalog-picker", json!({ "steps": [ { "text": "first-reply" }, { "text": "second-reply" } ] }));
-    env.config("model = \"a/one\"\n[router]\nmode = \"local\"\n[learn]\nenabled = false\n");
+    env.config("model = \"a/one\"\n[learn]\nenabled = false\n");
     write_models(&env, MODELS);
     let mut d = spawn(&env);
     let mut log = Vec::new();
@@ -101,7 +101,7 @@ fn model_picker_lists_the_catalog_and_a_choice_reaches_the_next_request() {
 #[test]
 fn model_by_id_takes_any_id_and_an_empty_catalog_explains_itself() {
     let env = Env::new("catalog-by-id", json!({ "steps": [ { "text": "ok" } ] }));
-    env.config("context_window = 50000\n[router]\nmode = \"local\"\n[learn]\nenabled = false\n");
+    env.config("context_window = 50000\n[learn]\nenabled = false\n");
     let mut d = spawn(&env);
     let mut log = Vec::new();
     let short = budget(3000);
@@ -129,9 +129,7 @@ fn model_by_id_takes_any_id_and_an_empty_catalog_explains_itself() {
 #[test]
 fn model_picker_matches_aliases_and_shows_them_on_the_canonical_row() {
     let env = Env::new("catalog-aliases", json!({ "steps": [ { "text": "alias-reply" } ] }));
-    env.config(
-        "model = \"mock\"\n[provider]\ndialect = \"openrouter\"\n[router]\nmode = \"local\"\n[learn]\nenabled = false\n",
-    );
+    env.config("model = \"mock\"\n[provider]\ndialect = \"openrouter\"\n[learn]\nenabled = false\n");
     let mut d = spawn(&env);
     let mut log = Vec::new();
     let (short, long) = (budget(3000), budget(5000));
@@ -186,7 +184,7 @@ fn head_window(env: &Env) -> u64 {
 #[test]
 fn compaction_plans_against_the_catalog_entrys_window() {
     let env = Env::with_window("catalog-compact", reads(12), Some(16_384));
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     write_models(&env, MODELS);
     big_files(&env);
     let out = env.run(&["--model", "tiny/16k", "run", "--no-learn", "read the big files"]);
@@ -199,7 +197,7 @@ fn compaction_plans_against_the_catalog_entrys_window() {
     assert_eq!(head_window(&env), 16_384, "the manifest records the resolved window");
 
     let control = Env::new("catalog-compact-control", reads(12));
-    control.config("[router]\nmode = \"local\"\n");
+    control.config("");
     write_models(&control, MODELS);
     big_files(&control);
     let out = control.run(&["--model", "unlisted/model", "run", "--no-learn", "read the big files"]);

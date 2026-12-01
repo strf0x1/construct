@@ -38,7 +38,7 @@ fn a_skill_written_mid_session_runs_from_the_palette() {
             { "text": "ran-again" }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n");
     let mut d = drive::Driver::spawn(
         &[construct().display().to_string()],
         &env.env(),

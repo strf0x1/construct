@@ -129,7 +129,7 @@ impl Env {
             ("BRAVE_API_KEY".into(), String::new()),
             ("TAVILY_API_KEY".into(), String::new()),
             ("CONSTRUCT_MODEL".into(), String::new()),
-            ("CONSTRUCT_ROUTER".into(), String::new()),
+            ("CONSTRUCT_JEV".into(), String::new()),
             ("CONSTRUCT_SANDBOX".into(), String::new()),
             ("DECK_BOUNDARY_URL".into(), String::new()),
             ("DECK_MANAGED".into(), String::new()),

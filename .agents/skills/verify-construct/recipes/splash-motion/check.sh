@@ -1,6 +1,6 @@
 # The beam intro played over an undelayed first frame without shaded blocks,
-# and settled cleanly onto the centered heavy geometric logo with the router
-# from config.toml.
+# and settled cleanly onto the centered heavy geometric logo with the model
+# row, and no router row (ADR 0081).
 set -e
 sec() { sed -n "/^--- snap $1 @/,/^---\$/p" "$EVIDENCE/transcript.txt" | grep -v '^--- snap'; }
 strip() { sed 's/⟦[^⟧]*⟧//g'; }
@@ -29,5 +29,6 @@ settled=$(sec settled | strip)
 echo "$settled" | grep -q '┏━━ ┏━┓ ┏┓┃ ┏━━ ━┳━ ┏━┓ ┃ ┃ ┏━━ ━┳━' || { echo "the settled title is not whole"; exit 1; }
 echo "$settled" | grep -q '───────────' || { echo "the divider rule is missing"; exit 1; }
 echo "$settled" | grep -q 'enter send' || { echo "the hints never came in"; exit 1; }
-echo "$settled" | grep -Eq 'router +local' || { echo "the splash does not show the configured router"; exit 1; }
-echo "ok: luminous beam traced the heavy logo without blocks, hints cascaded in after, first frame undelayed, router from config shown"
+echo "$settled" | grep -Eq 'model +openrouter/free' || { echo "the splash does not show the model"; exit 1; }
+echo "$settled" | grep -Eq '^ *router ' && { echo "the splash still shows a router row"; exit 1; }
+echo "ok: luminous beam traced the heavy logo without blocks, hints cascaded in after, first frame undelayed, model shown, no router row"

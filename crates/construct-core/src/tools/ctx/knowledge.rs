@@ -1,6 +1,6 @@
 //! Memory and skill operations on `Ctx`. The memory store stays behind
 //! `apply_memory`; skill lookup (kit first, then global) is the session's
-//! `skills::Stack`, which tools, the agent and the router read directly.
+//! `skills::Stack`, which tools, the agent and the prompt read directly.
 
 use super::Ctx;
 use crate::memory::{Op, Target};

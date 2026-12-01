@@ -30,7 +30,7 @@ fn a_blocked_request_write_times_out_and_the_next_call_restarts_the_server() {
         ] }),
     );
     env.config(&format!(
-        "context_window = 4000000\n[router]\nmode = \"local\"\n[mcp.blocked]\ncommand = \"{}\"\nargs = [\"mcp-fake\", \"--stall-stdin-once\", \"stalled\"]\ntimeout = 1\n",
+        "context_window = 4000000\n[mcp.blocked]\ncommand = \"{}\"\nargs = [\"mcp-fake\", \"--stall-stdin-once\", \"stalled\"]\ntimeout = 1\n",
         dev_bin().display()
     ));
     let mut command = Command::new(construct());

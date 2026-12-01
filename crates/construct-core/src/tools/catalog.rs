@@ -1,4 +1,4 @@
-//! The session's tool catalog: registration, routing groups and dispatch.
+//! The session's tool catalog: registration, groups and dispatch.
 //! A disabled tool is absent from every lookup, including lazy MCP discovery.
 
 mod front;
@@ -8,7 +8,7 @@ use super::{Call, Ctx, Deck, Display, ENABLE_TOOLS, Group, Output, Tool, ToolErr
 use crate::config::ToolsConfig;
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashSet};
 use std::sync::{Arc, Mutex, RwLock};
 
 /// The tools this session has. Definition order in requests is the order
@@ -145,14 +145,6 @@ impl Catalog {
         Ok(())
     }
 
-    /// Configured MCP servers and their descriptions, for the per-turn router.
-    pub fn mcp_descriptions(&self) -> BTreeMap<String, String> {
-        self.mcp
-            .as_ref()
-            .map(|m| m.servers().iter().map(|(k, v)| (k.clone(), v.description.clone())).collect())
-            .unwrap_or_default()
-    }
-
     #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
     fn tools(&self) -> std::sync::RwLockReadGuard<'_, Vec<Arc<dyn Tool>>> {
         self.tools.read().unwrap()
@@ -176,7 +168,7 @@ impl Catalog {
     }
 
     /// The groups this catalog has a tool in, MCP servers' only once
-    /// started: what the router may offer (#271).
+    /// started: what `enable_tools` may offer (#271).
     pub fn groups(&self) -> BTreeSet<Group> {
         self.tools().iter().map(|t| t.group()).collect()
     }

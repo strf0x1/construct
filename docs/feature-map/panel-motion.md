@@ -3,8 +3,8 @@ id: panel-motion
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/motion/mod.rs, crates/construct-tui/src/motion/grow.rs, crates/construct-tui/src/motion/rule.rs, crates/construct-tui/src/motion/panel.rs, crates/construct-tui/src/motion/shaders.rs, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/app/mod.rs, crates/construct-tui/src/overlays/ask, crates/construct-tui/src/theme.rs]
-verified_at: 30caf1e
-verified_deps: 7685bc97222e9782
+verified_at: 849aede
+verified_deps: 4724f5d17e9fc4cd
 ---
 # Motion: permission panel and outcomes
 
@@ -34,7 +34,7 @@ A permission panel rises out of the status line over about a third of a second, 
 
 Preconditions:
 
-- Baseline state, motion on. Recipe: `.agents/skills/verify-construct/recipes/panel-motion`; its `drive.env` sets `CONSTRUCT_MOTION=on`, its `setup.sh` writes `outside/a.txt` and a local-router config. The scripted model reads `{outside}/a.txt` (which asks), then runs a shell command that sleeps a second and exits 3, then replies.
+- Baseline state, motion on. Recipe: `.agents/skills/verify-construct/recipes/panel-motion`; its `drive.env` sets `CONSTRUCT_MOTION=on`, its `setup.sh` writes `outside/a.txt` and a config. The scripted model reads `{outside}/a.txt` (which asks), then runs a shell command that sleeps a second and exits 3, then replies.
 
 - **Arrival.** Drive: `type read it`, `key enter`, `wait "PERMISSION"`, `snap --style arrive-1` … `arrive-3`. Expect: a gap (`─ +─`) in the top edge in one snap, and one snap with fewer rows from `PERMISSION` to the status line than `settled`; `snap --style settled` after 600 ms has no gap.
 - **Selection.** Drive: `key down`, `snap --style sel-1`, `sel-2`. Expect: `fg=#ebeeff` on the `Allow for this session` row.

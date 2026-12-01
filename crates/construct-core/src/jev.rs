@@ -1,5 +1,5 @@
-//! The one door to Jev (TypeSafe's System One model). Routing and the learning
-//! gate both go through `ask`, which:
+//! The one door to Jev (TypeSafe's System One model). The learning pass's
+//! questions (gate, recurrence) go through `ask`, which:
 //! - keeps `state` under a byte budget, shortening the longest strings
 //!   (head and tail kept) and saying so, so Jev treats missing text as unknown;
 //! - stops calling Jev for a minute after three failures in a row, so one bad
@@ -7,7 +7,7 @@
 //! - logs every call to `$CONSTRUCT_HOME/jev.log` (purpose, latency, bytes),
 //!   which is how we check that Jev saves more than it costs.
 
-use crate::config::{Paths, RouterConfig};
+use crate::config::{JevConfig, Paths};
 use serde_json::{Map, Value, json};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -21,8 +21,17 @@ const OPEN_FOR_MS: u64 = 60_000;
 static FAILURES: AtomicU32 = AtomicU32::new(0);
 static OPEN_UNTIL: AtomicU64 = AtomicU64::new(0);
 
+/// The TypeSafe key, when Jev is to be asked at all: `[jev] mode = "off"`
+/// never asks, key or not.
+pub fn key(cfg: &JevConfig) -> Option<String> {
+    if cfg.mode == "off" {
+        return None;
+    }
+    crate::secrets::optional("TYPESAFE_API_KEY")
+}
+
 pub async fn ask(
-    cfg: &RouterConfig,
+    cfg: &JevConfig,
     http: &reqwest::Client,
     key: &str,
     purpose: &str,
@@ -35,10 +44,10 @@ pub async fn ask(
         return Err("skipped: jev failed 3 times in a row".into());
     }
     let shortened = fit(&mut state, STATE_BUDGET);
-    let body = json!({ "model": cfg.jev_model, "state": state, "questions": questions });
+    let body = json!({ "model": cfg.model, "state": state, "questions": questions });
     let bytes = body.to_string().len();
     let started = Instant::now();
-    let result = send(http, &cfg.jev_url, key, &body, timeout).await;
+    let result = send(http, &cfg.url, key, &body, timeout).await;
     let ms = started.elapsed().as_millis() as u64;
     match &result {
         Ok(_) => FAILURES.store(0, Ordering::Relaxed),

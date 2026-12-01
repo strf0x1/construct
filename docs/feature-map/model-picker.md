@@ -29,7 +29,7 @@ depends: [crates/construct-tui/src/overlays/picker, crates/construct-core/src/mo
 
 Preconditions:
 
-- Baseline state plus the recipe's `setup.sh`, which writes a `config.toml` (default model `anthropic/claude-haiku-5.5`, local router, learning off) and a four-model `models.toml`. Recipe: `.agents/skills/verify-construct/recipes/model-picker`.
+- Baseline state plus the recipe's `setup.sh`, which writes a `config.toml` (default model `anthropic/claude-haiku-5.5`, learning off) and a four-model `models.toml`. Recipe: `.agents/skills/verify-construct/recipes/model-picker`.
 
 - **Open.** Drive: `type /model`, `key enter`, `wait "search models…"`, `expect "anthropic/claude-opus-5.5"`, `expect "Compacts at"`, `expect-style "✓" fg=#9ece6a`, `image {evidence}/picker.png`. Expect: four rows, the running model ticked, its details on the right.
 - **Filter and switch.** Drive: `type opus`, `wait "1/4"`, `gone "mini/tiny-8k"`, `key enter`, `wait "model → anthropic/claude-opus-5.5"`, `expect "1M ctx"`. Expect: the box closed and the notice.

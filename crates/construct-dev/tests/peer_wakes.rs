@@ -15,7 +15,7 @@ use crate::peer_acp::{free_port, hub_on, join, ok, rows, stop, wait_log};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
-const BASE: &str = "[router]\nmode = \"local\"\n[learn]\nenabled = false\n\
+const BASE: &str = "[learn]\nenabled = false\n\
     [[wakes]]\nname = \"alert\"\nkind = \"cli\"\nsession = \"dedicated\"\nprompt = \"Look into the alert.\"\n";
 
 fn sessions(env: &Env) -> Value {

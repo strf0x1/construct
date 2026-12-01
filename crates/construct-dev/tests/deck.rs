@@ -298,7 +298,7 @@ fn initialize_advertises_the_deck_boundary_capability() {
 #[test]
 fn a_late_decision_reaches_the_next_request_exactly_once() {
     let env = Env::new("deck-push", json!({ "steps": [{ "text": "one" }, { "text": "two" }] }));
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     let server = boundary::Server::start();
     let (mut c, sid) = acp(&env, &[("DECK_BOUNDARY_URL", server.url().as_str())]);
     let (first, _) = c.call(
@@ -336,7 +336,7 @@ fn a_late_decision_reaches_the_next_request_exactly_once() {
 fn a_past_timed_deadline_is_preserved_in_a_late_notice_without_replaying_work() {
     const DEADLINE: u64 = 42;
     let env = Env::new("deck-push-timed", json!({ "steps": [{ "text": "one" }, { "text": "two" }] }));
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     let server = boundary::Server::start();
     let (mut c, sid) = acp(&env, &[("DECK_BOUNDARY_URL", server.url().as_str())]);
     c.call("session/prompt", json!({ "sessionId": sid, "prompt": [{ "type": "text", "text": "first" }] }));
@@ -366,7 +366,7 @@ fn a_past_timed_deadline_is_preserved_in_a_late_notice_without_replaying_work() 
 #[test]
 fn a_late_decision_on_the_reverse_dns_method_is_accepted() {
     let env = Env::new("deck-push-new", json!({ "steps": [{ "text": "one" }, { "text": "two" }] }));
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     let server = boundary::Server::start();
     let (mut c, sid) = acp(&env, &[("DECK_BOUNDARY_URL", server.url().as_str())]);
     let (first, _) =
@@ -397,7 +397,7 @@ fn an_id_already_seen_through_status_is_not_pushed_back() {
             { "text": "two" }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     let (mut c, sid) = acp(&env, &[("DECK_BOUNDARY_URL", server.url().as_str())]);
     c.call(
         "session/prompt",
@@ -432,7 +432,7 @@ fn a_late_decision_lands_mid_turn_before_the_next_request() {
             { "text": "done" }
         ] }),
     );
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     let server = boundary::Server::start();
     let (mut c, sid) = acp(&env, &[("DECK_BOUNDARY_URL", server.url().as_str())]);
     let id = c.request(
@@ -497,7 +497,7 @@ fn boundary_wait_times_out_on_its_own_deadline() {
 #[test]
 fn a_notification_without_the_capability_is_ignored() {
     let env = Env::new("deck-no-cap", json!({ "steps": [{ "text": "ok" }] }));
-    env.config("[router]\nmode = \"local\"\n");
+    env.config("");
     let (mut c, sid) = acp(&env, &[]);
     let (init, _) = c.call("initialize", json!({ "protocolVersion": 1, "clientCapabilities": {} }));
     assert!(init["result"]["agentCapabilities"]["_meta"]["deck"].is_null(), "{init}");
@@ -527,7 +527,7 @@ fn a_managed_guest_ignores_a_guest_search_key() {
             { "text": "done" }
         ] }),
     );
-    env.config("[router]\nmode = \"off\"\n\n[tools.web]\nsearch = \"exa\"\n");
+    env.config("[tools]\ninitial = [\"web\"]\n\n[tools.web]\nsearch = \"exa\"\n");
     let out = env.run_with(
         &[("DECK_MANAGED", "1"), ("OPENAI_API_KEY", "deck-placeholder"), ("EXA_API_KEY", "guest-supplied")],
         &["run", "--no-learn", "search the web"],
@@ -539,22 +539,18 @@ fn a_managed_guest_ignores_a_guest_search_key() {
     assert!(!tool.contains("guest-supplied"), "the value never reaches the model: {tool}");
 }
 
+/// Jev is optional and host-owned in a managed guest (ADR 0039): a guest's
+/// TYPESAFE_API_KEY never reaches the learning pass's Jev calls.
 #[test]
 fn a_managed_guest_ignores_a_guest_jev_key() {
-    let env = Env::new("deck-optional-jev", json!({ "steps": [{ "text": "local route" }] }));
-    env.config(&format!("[router]\nmode = \"auto\"\njev_url = \"http://127.0.0.1:{}/v1/systemone\"\n", env.port));
-    let out = env.run_with(
-        &[("DECK_MANAGED", "1"), ("OPENAI_API_KEY", "deck-placeholder"), ("TYPESAFE_API_KEY", "guest-supplied")],
-        &["run", "--json", "--no-learn", "hi"],
-    );
+    let env = Env::new("deck-optional-jev", json!({ "steps": [{ "text": "hello" }] }));
+    env.config(&format!("[jev]\nurl = \"http://127.0.0.1:{}/v1/systemone\"\n", env.port));
+    let guest = [("DECK_MANAGED", "1"), ("OPENAI_API_KEY", "deck-placeholder"), ("TYPESAFE_API_KEY", "guest-supplied")];
+    let out = env.run_with(&guest, &["run", "--no-learn", "hi"]);
     assert!(out.status.success(), "{}", text(&out));
-    let route: serde_json::Value = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .filter_map(|l| serde_json::from_str(l).ok())
-        .find(|e: &serde_json::Value| e["event"] == "route")
-        .expect("route event");
-    assert_eq!(route["source"], "local");
-    assert!(!route["note"].as_str().unwrap_or_default().contains("jev failed"), "{route}");
+    let id = env.sessions()[0].clone();
+    let out = env.run_with(&guest, &["learn", "--session", &id]);
+    assert!(out.status.success(), "{}", text(&out));
     assert!(!env.home.join("jev.log").exists(), "no Jev call was made with a guest key");
 }
 

@@ -38,7 +38,7 @@ may_use_crates = []
 may_use = ["agent", "config", "event", "jobs", "journal", "permission", "text", "tools", "wake"]
 
 [crates.construct-core.modules.agent]
-may_use = ["compact", "config", "context", "event", "http", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "project", "prompt", "router", "sandbox", "text", "tools", "wake"]
+may_use = ["compact", "config", "context", "event", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "project", "prompt", "sandbox", "text", "tools", "wake"]
 
 [crates.construct-core.modules.budget]
 may_use = ["clock", "config"]
@@ -73,7 +73,7 @@ may_use = []
 may_use = []
 
 [crates.construct-core.modules.jev]
-may_use = ["config", "journal", "text"]
+may_use = ["config", "journal", "secrets", "text"]
 
 [crates.construct-core.modules.jobs]
 may_use = ["config", "event", "sandbox", "text"]
@@ -82,7 +82,7 @@ may_use = ["config", "event", "sandbox", "text"]
 may_use = ["clock", "config", "context", "event", "jobs", "llm", "project", "text"]
 
 [crates.construct-core.modules.learn]
-may_use = ["clock", "config", "guard", "http", "jev", "journal", "llm", "memory", "permission", "project", "router", "sandbox", "secrets", "skills", "text", "tools"]
+may_use = ["clock", "config", "guard", "http", "jev", "journal", "llm", "memory", "permission", "project", "sandbox", "skills", "text", "tools"]
 
 [crates.construct-core.modules.lib]
 may_use = []
@@ -113,9 +113,6 @@ may_use = ["config", "journal", "learn", "memory", "skills", "text"]
 
 [crates.construct-core.modules.providers]
 may_use = ["config", "endpoint", "models"]
-
-[crates.construct-core.modules.router]
-may_use = ["config", "jev", "secrets", "skills", "text", "tools"]
 
 [crates.construct-core.modules.sandbox]
 may_use = ["config", "secrets"]
@@ -463,7 +460,7 @@ may_use = []
 may_use_crates = ["construct-core"]
 must_not_use_crates = [
   { crate = "construct-core", module = "secrets", reason = "the first frame waits on nothing: no secret resolution on the UI path (AGENTS.md, rules of thumb)" },
-  { crate = "construct-core", module = "jev", reason = "no network work on the UI path; routing and learning reach Jev from the agent, never from a draw (AGENTS.md, rules of thumb)" },
+  { crate = "construct-core", module = "jev", reason = "no network work on the UI path; the learning pass reaches Jev from the agent, never from a draw (AGENTS.md, rules of thumb)" },
   { crate = "construct-core", module = "sandbox", reason = "the UI never spawns or confines processes; tools do that behind the agent, off the UI path" },
   { crate = "construct-core", module = "learn", reason = "session learning orchestration belongs to the agent in construct-core, never to the TUI (#405)" },
 ]
