@@ -7,7 +7,7 @@ settle 300 5000
 expect "billed ↑"
 expect-style "◆" fg=#bb9af7
 expect-style "billed" fg=#464c66
-expect-style "<1%" fg=#7694d9
+expect-style "1%" fg=#7694d9
 expect-style "▱" fg=#5a617e
 type /status
 key enter
