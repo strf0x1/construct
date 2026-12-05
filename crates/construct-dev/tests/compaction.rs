@@ -219,45 +219,108 @@ fn rounds_too_big_to_elide_are_summarized_with_the_request_pinned() {
 const N_FIT: usize = 6;
 
 /// `n` rounds whose calls (write contents) are big and whose results are too
-/// small to stub, then an answer; every summary hits the output limit.
+/// small to stub, then an answer; every summary hits the output limit after a
+/// long reasoning stream.
 fn writes_with_cut_off_summaries(n: usize) -> Value {
     let mut steps: Vec<Value> = (0..n)
         .map(|i| json!({ "call": "write", "args": { "path": format!("out{i}.txt"), "content": "w".repeat(6000) } }))
         .collect();
     steps.push(json!({ "text": "all written" }));
-    let side: Vec<Value> = (0..10).map(|_| json!({ "text": "## Goal\nhalf a summ", "length": true })).collect();
+    let reasoning = format!("{}END-OF-LOOP", "looping ".repeat(400));
+    let side: Vec<Value> =
+        (0..10).map(|_| json!({ "text": "## Goal\nhalf a summ", "reasoning": reasoning, "length": true })).collect();
     json!({ "steps": steps, "side": side })
 }
 
 #[test]
-fn a_summary_cut_off_below_the_window_is_a_note_and_the_run_succeeds() {
+fn a_summary_cut_off_falls_back_to_a_digest_reaches_target_and_journals_reasoning_tail() {
     let env = Env::with_window("compact-summary-limit", writes_with_cut_off_summaries(N_FIT), Some(16_384));
     env.config("context_window = 16384\n");
     let out = env.run(&["run", "--no-learn", "write the files of w"]);
-    assert!(out.status.success(), "a recovered compaction failure doesn't fail the run: {}", text(&out));
+    assert!(out.status.success(), "{}", text(&out));
     assert!(text(&out).contains("all written"));
-    assert!(log(&env).iter().all(|r| r["window_rejected"].is_null()), "the uncut prompt still fit");
+    assert!(log(&env).iter().all(|r| r["window_rejected"].is_null()), "no request overflowed");
 
     let rows = env.journal();
     assert!(rows.iter().all(|r| r.ty != "error"), "{:?}", rows.iter().map(|r| &r.ty).collect::<Vec<_>>());
-    let notes: Vec<&Value> =
-        rows.iter().filter(|r| r.ty == "note" && r.payload["class"] == "compaction").map(|r| &r.payload).collect();
-    assert!(!notes.is_empty(), "the failed summary is journaled");
-    assert!(notes.iter().all(|n| n["kind"] == "summary_failed"), "{notes:?}");
-    assert!(notes[0]["detail"].as_str().unwrap().contains("hit the output limit"), "{notes:?}");
-    assert!(rows.iter().any(|r| r.ty == "turn_end"));
+    let cuts = compactions(&env);
+    let digest =
+        cuts.iter().find(|c| c["mode"] == "digest").unwrap_or_else(|| panic!("expected a digest cut: {cuts:?}"));
+    assert_eq!(digest["reached"], true, "deterministic cut must reach target: {digest:?}");
+    assert!(digest["fallback"].as_str().is_some_and(|f| f.contains("hit the output limit")), "{digest:?}");
+    let tail =
+        digest["summary_reasoning_tail"].as_str().unwrap_or_else(|| panic!("expected reasoning tail: {digest:?}"));
+    assert!(tail.len() <= 2048, "tail length {}", tail.len());
+    assert!(tail.ends_with("END-OF-LOOP"), "{tail}");
+
+    // OpenAI-dialect summary requests ask for low reasoning effort; agent requests do not.
+    let side: Vec<Value> =
+        env.requests().into_iter().filter(|r| r["tools"].as_array().is_none_or(|t| t.is_empty())).collect();
+    assert!(!side.is_empty(), "summarizer was attempted once");
+    assert_eq!(side[0]["reasoning_effort"], "low", "{:?}", side[0]);
+    assert!(side[0].get("reasoning").is_none());
+    let reqs = agent_requests(&env);
+    assert!(reqs.iter().all(|r| r.get("reasoning_effort").is_none() && r.get("reasoning").is_none()));
+    assert!(reqs.iter().all(paired));
+
+    let last_head = reqs.last().unwrap()["messages"][1]["content"].as_str().unwrap();
+    assert!(last_head.contains("Mechanical digest"), "{last_head}");
+    assert!(last_head.contains("out0.txt"), "edited files preserved in digest: {last_head}");
+    assert!(last_head.ends_with("write the files of w"), "pinned request kept verbatim: {last_head}");
+
+    // Resume replays the deterministic digest cut identically.
+    let out = env.run(&["run", "--no-learn", "-c", "and then?"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let resumed_head = agent_requests(&env).last().unwrap()["messages"][1]["content"].as_str().unwrap().to_string();
+    assert!(resumed_head.contains("Mechanical digest"), "{resumed_head}");
 }
 
 #[test]
-fn a_summary_cut_off_on_overflow_still_fails_the_run() {
-    // construct believes the window is 128k; the model's is 12k, and with
-    // nothing to stub and no summary there is nothing left to cut.
+fn a_summary_cut_off_on_overflow_recovers_with_a_mechanical_digest() {
+    // construct believes the window is 128k; the model's is 12k, and every
+    // summary hits the output limit. Deterministic fallback cuts older rounds
+    // anyway so the overflow recovers and the run completes.
     let env = Env::with_window("compact-summary-limit-overflow", writes_with_cut_off_summaries(10), Some(12_000));
     let out = env.run(&["run", "--no-learn", "write the files of w"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("all written"));
+    assert!((0..10).all(|i| env.work.join(format!("out{i}.txt")).exists()));
+    let cuts = compactions(&env);
+    assert!(cuts.iter().any(|c| c["mode"] == "digest" && c["reason"] == "overflow"), "{cuts:?}");
+    assert!(agent_requests(&env).iter().all(paired));
+}
+
+#[test]
+fn an_overflow_with_no_droppable_rounds_fails_the_run() {
+    let env = Env::with_window("compact-uncuttable-overflow", json!({ "steps": [] }), Some(2000));
+    let huge = "x".repeat(20_000);
+    let out = env.run(&["run", "--no-learn", &huge]);
     assert!(!out.status.success(), "{}", text(&out));
     let errors: Vec<String> =
         env.journal().into_iter().filter(|r| r.ty == "error").map(|r| r.payload["message"].to_string()).collect();
-    assert!(errors.iter().any(|e| e.contains("compaction failed: the summary hit the output limit")), "{errors:?}");
+    assert!(errors.iter().any(|e| e.contains("nothing is left to cut")), "{errors:?}");
+}
+
+#[test]
+fn openrouter_summary_requests_disable_reasoning() {
+    let mut steps: Vec<Value> = (0..6)
+        .map(|i| json!({ "call": "write", "args": { "path": format!("out{i}.txt"), "content": "w".repeat(6000) } }))
+        .collect();
+    steps.push(json!({ "text": "all written" }));
+    let env = Env::with_window(
+        "compact-openrouter-thinking",
+        json!({ "steps": steps, "side": ["## Goal\nSUM"] }),
+        Some(16_384),
+    );
+    env.config("context_window = 16384\n[provider]\ndialect = \"openrouter\"\n");
+    let out = env.run(&["run", "--no-learn", "write files"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let side: Vec<Value> =
+        env.requests().into_iter().filter(|r| r["tools"].as_array().is_none_or(|t| t.is_empty())).collect();
+    assert!(!side.is_empty(), "expected a summary call");
+    assert_eq!(side[0]["reasoning"], json!({ "enabled": false }), "{:?}", side[0]);
+    assert!(side[0].get("reasoning_effort").is_none());
+    assert!(agent_requests(&env).iter().all(|r| r.get("reasoning").is_none() && r.get("reasoning_effort").is_none()));
 }
 
 #[test]

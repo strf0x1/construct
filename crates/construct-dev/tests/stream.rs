@@ -155,7 +155,8 @@ async fn an_unreadable_http_error_body_keeps_its_status_and_cause() {
     let cfg = Config { base_url: url, ..Config::default() };
     let client = Client::new(&cfg.declared_endpoint(), None).unwrap();
     let messages = [Message::user("hi")];
-    let request = Request { model: "mock", messages: &messages, tools: &[], max_tokens: None, temperature: None };
+    let request =
+        Request { model: "mock", messages: &messages, tools: &[], max_tokens: None, temperature: None, thinking: None };
     let error = tokio::time::timeout(Duration::from_secs(5), client.stream(request, None)).await.unwrap().unwrap_err();
     let message = error.to_string();
     assert!(message.contains("400") && message.contains("unreadable error body"), "{error:#}");

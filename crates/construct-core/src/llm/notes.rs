@@ -42,4 +42,4 @@ pub const INDEX_COLLISION: Kind = Kind { class: CLASS, name: "index_collision", 
 pub const PARAM_REJECTED: Kind = Kind { class: CLASS, name: "param_rejected", cap: 20 };
 
 /// Parameters whose rejection is worth a note.
-pub const PARAMS: [&str; 3] = ["max_tokens", "temperature", "stream_options"];
+pub const PARAMS: [&str; 5] = ["max_tokens", "temperature", "stream_options", "reasoning_effort", "reasoning"];

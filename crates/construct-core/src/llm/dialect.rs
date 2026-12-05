@@ -9,7 +9,7 @@
 //! fields.
 
 use super::message::{DETAILS, REASONING_KEYS, ephemeral};
-use super::{Message, Request};
+use super::{Message, Request, Thinking};
 use crate::config::{CacheMode, Dialect, ProviderConfig, Reasoning};
 use crate::endpoint::Endpoint;
 use serde_json::{Value, json};
@@ -72,6 +72,14 @@ impl Provider {
         if self.reasoning == Reasoning::Drop {
             drop_reasoning(body);
         }
+        if self.dialect == Dialect::OpenRouter
+            && body.get("reasoning").is_none()
+            && body.get("reasoning_effort").and_then(Value::as_str) == Some("low")
+            && let Some(obj) = body.as_object_mut()
+        {
+            obj.remove("reasoning_effort");
+            obj.insert("reasoning".into(), json!({ "enabled": false }));
+        }
         match self.breakpoint(model) {
             Breakpoint::None => {
                 shape_part_marks(body, false);
@@ -104,6 +112,9 @@ pub(super) fn standard_body(req: &Request<'_>) -> Value {
     }
     if let Some(t) = req.temperature {
         body["temperature"] = json!(t);
+    }
+    if let Some(Thinking::Off) = req.thinking {
+        body["reasoning_effort"] = json!("low");
     }
     body
 }
@@ -294,5 +305,45 @@ mod tests {
         ]});
         Provider::new(&cfg, "http://localhost/v1").shape("m", &mut b);
         assert_eq!(b["messages"][0], json!({ "role": "assistant", "content": "a" }));
+    }
+
+    #[test]
+    fn thinking_off_sends_reasoning_effort_low_on_openai_and_reasoning_disabled_on_openrouter() {
+        let msgs = [Message::user("hi")];
+        let mut plain = standard_body(&Request {
+            model: "m",
+            messages: &msgs,
+            tools: &[],
+            max_tokens: None,
+            temperature: None,
+            thinking: None,
+        });
+        assert!(plain.get("reasoning_effort").is_none() && plain.get("reasoning").is_none());
+        provider(Dialect::OpenAi, CacheMode::Auto, "http://localhost/v1").shape("m", &mut plain);
+        assert!(plain.get("reasoning_effort").is_none() && plain.get("reasoning").is_none());
+
+        let mut openai = standard_body(&Request {
+            model: "m",
+            messages: &msgs,
+            tools: &[],
+            max_tokens: None,
+            temperature: None,
+            thinking: Some(Thinking::Off),
+        });
+        provider(Dialect::OpenAi, CacheMode::Auto, "http://localhost/v1").shape("m", &mut openai);
+        assert_eq!(openai["reasoning_effort"], "low");
+        assert!(openai.get("reasoning").is_none());
+
+        let mut openrouter = standard_body(&Request {
+            model: "anthropic/claude-haiku-5.5",
+            messages: &msgs,
+            tools: &[],
+            max_tokens: None,
+            temperature: None,
+            thinking: Some(Thinking::Off),
+        });
+        provider(Dialect::OpenRouter, CacheMode::Auto, "").shape("anthropic/claude-haiku-5.5", &mut openrouter);
+        assert_eq!(openrouter["reasoning"], json!({ "enabled": false }));
+        assert!(openrouter.get("reasoning_effort").is_none());
     }
 }

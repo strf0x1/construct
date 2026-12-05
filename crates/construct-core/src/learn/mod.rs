@@ -73,7 +73,14 @@ pub fn prompt_block(strategy: &str, memory: &Store) -> String {
 async fn ask_json(client: &llm::Client, model: &str, system: &str, user: &str, max_tokens: u32) -> Result<Value> {
     let msgs = vec![Message::system(system), Message::user(user)];
     let c = client
-        .complete(llm::Request { model, messages: &msgs, tools: &[], max_tokens: Some(max_tokens), temperature: None })
+        .complete(llm::Request {
+            model,
+            messages: &msgs,
+            tools: &[],
+            max_tokens: Some(max_tokens),
+            temperature: None,
+            thinking: None,
+        })
         .await?;
     let text = c.message.content.unwrap_or_default();
     Ok(serde_json::from_str(json_object(&text)).unwrap_or(json!({})))
@@ -182,7 +189,14 @@ async fn run_loop(
     let mut actions = Vec::new();
     for _ in 0..max {
         let c = client
-            .complete(llm::Request { model, messages: &msgs, tools: defs, max_tokens: Some(4000), temperature: None })
+            .complete(llm::Request {
+                model,
+                messages: &msgs,
+                tools: defs,
+                max_tokens: Some(4000),
+                temperature: None,
+                thinking: None,
+            })
             .await?;
         let m = c.message;
         msgs.push(m.clone());

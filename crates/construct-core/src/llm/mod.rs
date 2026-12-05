@@ -19,6 +19,13 @@ pub use dialect::Provider;
 pub use message::{FunctionCall, Message, Part, ToolCall};
 pub use usage::Usage;
 
+/// Per-request reasoning control, shaped for the endpoint's dialect (`dialect`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Thinking {
+    /// Ask the model not to spend output tokens reasoning (e.g. compaction summaries).
+    Off,
+}
+
 use crate::endpoint::Endpoint;
 use anyhow::{Context, Result, bail};
 use futures::StreamExt;
@@ -60,12 +67,14 @@ pub struct Client {
     idle: Duration,
 }
 
+#[derive(Clone, Copy)]
 pub struct Request<'a> {
     pub model: &'a str,
     pub messages: &'a [Message],
     pub tools: &'a [Value],
     pub max_tokens: Option<u32>,
     pub temperature: Option<f32>,
+    pub thinking: Option<Thinking>,
 }
 
 impl Client {

@@ -30,7 +30,7 @@ impl Agent {
         let (client, model, max_tokens, temperature) =
             (self.client.clone(), self.cfg.wire_id(&self.cfg.model), self.cfg.max_tokens, self.cfg.temperature);
         let size = move |messages: &[Message]| {
-            let req = llm::Request { model: &model, messages, tools: defs, max_tokens, temperature };
+            let req = llm::Request { model: &model, messages, tools: defs, max_tokens, temperature, thinking: None };
             (client.body(&req).len() as f64 / ratio) as u64
         };
         let llm = Llm { client: &self.client, cfg: &self.cfg };
@@ -84,8 +84,23 @@ impl Complete for Llm<'_> {
             Ok(v) => v,
             Err(e) => return (Err(format!("{e:#}")), Usage::default()),
         };
-        let req = llm::Request { model: &wire, messages: &messages, tools: &[], max_tokens, temperature: None };
-        match client.complete(req).await {
+        let mut req = llm::Request {
+            model: &wire,
+            messages: &messages,
+            tools: &[],
+            max_tokens,
+            temperature: None,
+            thinking: Some(llm::Thinking::Off),
+        };
+        let done = match client.complete(req).await {
+            Ok(c) => Ok(c),
+            Err(e) if rejected_thinking(&format!("{e:#}")) => {
+                req.thinking = None;
+                client.complete(req).await
+            }
+            Err(e) => Err(e),
+        };
+        match done {
             Ok(mut c) => {
                 super::limits::price(self.cfg, selector, &mut c.usage);
                 let usage = c.usage.clone();
@@ -93,5 +108,27 @@ impl Complete for Llm<'_> {
             }
             Err(e) => (Err(format!("{e:#}")), Usage::default()),
         }
+    }
+}
+
+/// A 400 naming a reasoning-control parameter means this endpoint does not
+/// accept it; retrying once without the override lets summarization go on.
+fn rejected_thinking(err: &str) -> bool {
+    err.contains("returned 400")
+        && ["reasoning_effort", "reasoning", "enable_thinking", "chat_template_kwargs"].iter().any(|p| err.contains(p))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::rejected_thinking;
+
+    #[test]
+    fn rejected_thinking_matches_only_400s_naming_a_reasoning_param() {
+        assert!(rejected_thinking(
+            r#"model endpoint returned 400 Bad Request: {"error":{"message":"Unsupported parameter: 'reasoning_effort'"}}"#
+        ));
+        assert!(rejected_thinking("model endpoint returned 400: unknown field `reasoning`"));
+        assert!(!rejected_thinking("model endpoint returned 400: maximum context length exceeded"));
+        assert!(!rejected_thinking("model endpoint returned 500: reasoning_effort internal error"));
     }
 }
