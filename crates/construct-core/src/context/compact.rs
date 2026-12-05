@@ -75,6 +75,15 @@ impl Compact {
                 last_reasoning = Some(tail);
             }
             let text = c.message.content.unwrap_or_default();
+            if c.finish_reason == crate::llm::THINKING_LOOP {
+                return (
+                    Err(SummaryFailure {
+                        reason: format!("the summary entered a reasoning loop after {} chars", text.len()),
+                        reasoning_tail: last_reasoning,
+                    }),
+                    usage,
+                );
+            }
             if c.finish_reason == "length" {
                 return (
                     Err(SummaryFailure {

@@ -6,9 +6,10 @@
 //! bytes and decodes whole lines only, so a chunk boundary inside a
 //! multibyte character never reaches the decoder.
 
+use super::loop_detect::{self, Detector};
 use super::message::{DETAILS, REASONING_KEYS};
 use super::notes::{self, Notes};
-use super::{Completion, Delta, FunctionCall, Message, ToolCall, Usage};
+use super::{Completion, Delta, FunctionCall, Message, THINKING_LOOP, ToolCall, Usage};
 use crate::text::truncate;
 use anyhow::{Result, anyhow, bail};
 use serde_json::Value;
@@ -59,6 +60,8 @@ pub(super) struct Accumulator {
     usage: Usage,
     finish: String,
     model: Option<String>,
+    loop_detect: Detector,
+    thinking_loop: Option<loop_detect::Match>,
 }
 
 impl Accumulator {
@@ -86,7 +89,16 @@ impl Accumulator {
             bail!("model endpoint error: {}", truncate(&err.to_string(), 600));
         }
         self.feed(&v, tx, notes);
-        Ok(false)
+        Ok(self.thinking_loop.is_some())
+    }
+
+    fn watch_reasoning(&mut self, text: &str) {
+        if self.thinking_loop.is_none()
+            && let Some(m) = self.loop_detect.push(text)
+        {
+            self.thinking_loop = Some(m);
+            self.finish = THINKING_LOOP.into();
+        }
     }
 
     pub(super) fn feed(&mut self, v: &Value, tx: Option<&mpsc::UnboundedSender<Delta>>, notes: &mut dyn Notes) {
@@ -104,16 +116,20 @@ impl Accumulator {
         if let Some(t) = d.get("content").and_then(Value::as_str)
             && !t.is_empty()
         {
+            self.loop_detect.reset();
             self.content.push_str(t);
             if let Some(tx) = tx {
                 let _ = tx.send(Delta::Text(t.to_string()));
             }
         }
+        let mut saw_reasoning = false;
         for key in REASONING_KEYS {
             if let Some(t) = d.get(key).and_then(Value::as_str) {
                 if !t.is_empty() {
+                    saw_reasoning = true;
                     self.reasoning_field.get_or_insert(key);
                     self.reasoning.push_str(t);
+                    self.watch_reasoning(t);
                     if let Some(tx) = tx {
                         let _ = tx.send(Delta::Reasoning(t.to_string()));
                     }
@@ -123,10 +139,22 @@ impl Accumulator {
         }
         if let Some(blocks) = d.get(DETAILS).and_then(Value::as_array) {
             for b in blocks {
+                if !saw_reasoning {
+                    for key in ["text", "summary"] {
+                        if let Some(t) = b.get(key).and_then(Value::as_str)
+                            && !t.is_empty()
+                        {
+                            self.watch_reasoning(t);
+                        }
+                    }
+                }
                 self.detail(b);
             }
         }
         if let Some(calls) = d.get("tool_calls").and_then(Value::as_array) {
+            if !calls.is_empty() {
+                self.loop_detect.reset();
+            }
             for (pos, c) in calls.iter().enumerate() {
                 let index = c.get("index").and_then(Value::as_u64).map(|i| i as usize).unwrap_or(pos);
                 let entry = self.calls.entry(index).or_default();
@@ -216,19 +244,25 @@ impl Accumulator {
         {
             return Err(anyhow!("model returned an empty stream"));
         }
+        let looped = self.thinking_loop.is_some();
         Ok(Completion {
             message: Message {
                 role: "assistant".into(),
                 content: if self.content.is_empty() { None } else { Some(self.content) },
                 parts: vec![],
-                tool_calls,
+                tool_calls: if looped { vec![] } else { tool_calls },
                 tool_call_id: None,
-                reasoning_field: self.reasoning_field.filter(|_| !self.reasoning.is_empty()).map(String::from),
+                // Keep `reasoning` for journal/diagnostics, but clear the echo
+                // keys on a loop so the poisoned repetition is never sent back (#452).
+                reasoning_field: (!looped && !self.reasoning.is_empty())
+                    .then_some(self.reasoning_field)
+                    .flatten()
+                    .map(String::from),
                 reasoning: if self.reasoning.is_empty() { None } else { Some(self.reasoning) },
-                reasoning_details: if self.details.is_empty() { None } else { Some(Value::Array(self.details)) },
+                reasoning_details: (!looped && !self.details.is_empty()).then_some(Value::Array(self.details)),
             },
             usage: Usage { served: self.model, ..self.usage },
-            finish_reason: self.finish,
+            finish_reason: if looped { THINKING_LOOP.into() } else { self.finish },
         })
     }
 }
@@ -406,5 +440,27 @@ mod tests {
         let calls = acc.finish().unwrap().message.tool_calls;
         assert_eq!(calls[0].extra_content, Some(sig), "parallel calls: only the first is signed");
         assert_eq!(calls[1].extra_content, None);
+    }
+
+    #[test]
+    fn a_repeating_reasoning_stream_stops_early_and_suppresses_echo() {
+        let mut acc = Accumulator::default();
+        let mut notes = crate::journal::notes::Coalescer::default();
+        let chunk = delta(json!({ "reasoning_content": "Wait, no. " })).to_string();
+        let mut stopped = false;
+        for _ in 0..30 {
+            if acc.data(&chunk, None, &mut notes).unwrap() {
+                stopped = true;
+                break;
+            }
+        }
+        assert!(stopped, "accumulator must stop mid-stream on a reasoning cycle");
+        assert!(acc.finished());
+        let c = acc.finish().unwrap();
+        assert_eq!(c.finish_reason, THINKING_LOOP);
+        assert!(c.message.reasoning.as_deref().is_some_and(|r| r.contains("Wait, no. ")));
+        assert_eq!(c.message.reasoning_field, None, "looping reasoning must not be echoed back");
+        assert_eq!(c.message.reasoning_details, None);
+        assert!(c.message.tool_calls.is_empty());
     }
 }

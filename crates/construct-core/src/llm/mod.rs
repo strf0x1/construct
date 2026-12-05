@@ -8,6 +8,7 @@ pub mod catalog;
 pub mod deck;
 pub mod dialect;
 pub mod discover;
+mod loop_detect;
 mod message;
 pub mod notes;
 pub mod overlay;
@@ -18,6 +19,10 @@ mod usage;
 pub use dialect::Provider;
 pub use message::{FunctionCall, Message, Part, ToolCall};
 pub use usage::Usage;
+
+/// Synthetic `finish_reason` set when the streaming loop detector aborts a
+/// repeating reasoning cycle (#452); also used as the `Event::Nudge.why` label.
+pub const THINKING_LOOP: &str = "thinking_loop";
 
 /// Per-request reasoning control, shaped for the endpoint's dialect (`dialect`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

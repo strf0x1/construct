@@ -220,13 +220,14 @@ const N_FIT: usize = 6;
 
 /// `n` rounds whose calls (write contents) are big and whose results are too
 /// small to stub, then an answer; every summary hits the output limit after a
-/// long reasoning stream.
+/// long (non-looping) reasoning stream.
 fn writes_with_cut_off_summaries(n: usize) -> Value {
     let mut steps: Vec<Value> = (0..n)
         .map(|i| json!({ "call": "write", "args": { "path": format!("out{i}.txt"), "content": "w".repeat(6000) } }))
         .collect();
     steps.push(json!({ "text": "all written" }));
-    let reasoning = format!("{}END-OF-LOOP", "looping ".repeat(400));
+    let mut reasoning: String = (0..120).map(|i| format!("analyzing round {i} details carefully; ")).collect();
+    reasoning.push_str("END-OF-THINKING");
     let side: Vec<Value> =
         (0..10).map(|_| json!({ "text": "## Goal\nhalf a summ", "reasoning": reasoning, "length": true })).collect();
     json!({ "steps": steps, "side": side })
@@ -251,7 +252,7 @@ fn a_summary_cut_off_falls_back_to_a_digest_reaches_target_and_journals_reasonin
     let tail =
         digest["summary_reasoning_tail"].as_str().unwrap_or_else(|| panic!("expected reasoning tail: {digest:?}"));
     assert!(tail.len() <= 2048, "tail length {}", tail.len());
-    assert!(tail.ends_with("END-OF-LOOP"), "{tail}");
+    assert!(tail.ends_with("END-OF-THINKING"), "{tail}");
 
     // OpenAI-dialect summary requests ask for low reasoning effort; agent requests do not.
     let side: Vec<Value> =
@@ -321,6 +322,32 @@ fn openrouter_summary_requests_disable_reasoning() {
     assert_eq!(side[0]["reasoning"], json!({ "enabled": false }), "{:?}", side[0]);
     assert!(side[0].get("reasoning_effort").is_none());
     assert!(agent_requests(&env).iter().all(|r| r.get("reasoning").is_none() && r.get("reasoning_effort").is_none()));
+}
+
+#[test]
+fn a_summary_reasoning_loop_aborts_early_and_falls_back_to_digest() {
+    let mut steps: Vec<Value> = (0..N_FIT)
+        .map(|i| json!({ "call": "write", "args": { "path": format!("out{i}.txt"), "content": "w".repeat(6000) } }))
+        .collect();
+    steps.push(json!({ "text": "all written" }));
+    let looping = "Wait, check again. ".repeat(20);
+    // `stall_ms: 60000` proves the detector aborts the summary stream immediately
+    // on the cycle instead of waiting for the stream to end or time out.
+    let side: Vec<Value> = (0..5).map(|_| json!({ "text": "", "reasoning": looping, "stall_ms": 60_000 })).collect();
+    let env = Env::with_window("compact-summary-loop", json!({ "steps": steps, "side": side }), Some(16_384));
+    env.config("context_window = 16384\n");
+    let started = std::time::Instant::now();
+    let out = env.run(&["run", "--no-learn", "write the files"]);
+    assert!(started.elapsed() < std::time::Duration::from_secs(15), "summary stream did not abort early");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("all written"));
+
+    let cuts = compactions(&env);
+    let digest = cuts.iter().find(|c| c["mode"] == "digest").unwrap_or_else(|| panic!("expected digest cut: {cuts:?}"));
+    assert_eq!(digest["reached"], true, "{digest:?}");
+    assert!(digest["fallback"].as_str().is_some_and(|f| f.contains("reasoning loop")), "{digest:?}");
+    assert!(digest["summary_reasoning_tail"].as_str().is_some_and(|t| t.contains("Wait, check again.")), "{digest:?}");
+    assert!(env.journal().iter().all(|r| r.ty != "error"));
 }
 
 #[test]

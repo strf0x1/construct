@@ -1082,6 +1082,55 @@ fn a_model_that_keeps_hitting_the_output_limit_ends_the_turn_with_the_error() {
     assert_eq!(rows.iter().filter(|r| r.ty == "nudge").count(), 3);
 }
 
+#[test]
+fn a_reasoning_loop_cuts_the_stream_early_nudges_and_recovers() {
+    let looping = "Wait, no. ".repeat(20);
+    let env = Env::new(
+        "thinking-loop-recover",
+        json!({ "steps": [
+            // `stall_ms: 60000` proves the stream is aborted as soon as the cycle
+            // arrives, without waiting for the provider to finish or time out.
+            { "text": "", "reasoning": looping, "stall_ms": 60_000 },
+            { "text": "Recovered cleanly." }
+        ] }),
+    );
+    let started = std::time::Instant::now();
+    let out = env.run(&["run", "--no-learn", "solve the task"]);
+    assert!(started.elapsed() < std::time::Duration::from_secs(15), "stream did not abort early");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("Recovered cleanly."));
+
+    let reqs = env.requests();
+    assert_eq!(reqs.len(), 2);
+    let seen = reqs[1]["messages"].as_array().unwrap();
+    let (cut, nudge) = (&seen[seen.len() - 2], &seen[seen.len() - 1]);
+    assert_eq!(cut["role"], "assistant");
+    assert!(cut.get("reasoning_content").is_none() && cut.get("reasoning").is_none(), "loop must not be echoed: {cut}");
+    assert_eq!(nudge["role"], "user");
+    assert!(nudge["content"].as_str().unwrap().contains("repeating loop"), "{nudge}");
+
+    let rows = env.journal();
+    let whys: Vec<&str> = rows.iter().filter(|r| r.ty == "nudge").filter_map(|r| r.payload["why"].as_str()).collect();
+    assert_eq!(whys, ["thinking_loop"]);
+    assert!(rows.iter().all(|r| r.ty != "error"), "a recovered loop is not an error");
+    assert!(rows.iter().all(|r| r.ty != "note"), "must not be mistaken for a provider failure: {rows:?}");
+}
+
+#[test]
+fn a_model_that_keeps_looping_in_reasoning_stops_with_an_error() {
+    let looping = "Let me check ".repeat(20);
+    let steps: Vec<Value> = (0..6).map(|_| json!({ "text": "", "reasoning": looping, "stall_ms": 60_000 })).collect();
+    let env = Env::new("thinking-loop-gives-up", json!({ "steps": steps }));
+    let out = env.run(&["run", "--no-learn", "solve the task"]);
+    assert_eq!(env.requests().len(), 4, "three nudges, then it stops: {}", text(&out));
+    let rows = env.journal();
+    let whys: Vec<&str> = rows.iter().filter(|r| r.ty == "nudge").filter_map(|r| r.payload["why"].as_str()).collect();
+    assert_eq!(whys, ["thinking_loop", "thinking_loop", "thinking_loop"]);
+    let errors: Vec<&str> =
+        rows.iter().filter(|r| r.ty == "error").filter_map(|r| r.payload["message"].as_str()).collect();
+    assert_eq!(errors, ["stopped: the model's reasoning kept repeating in a loop"]);
+}
+
 /// The same call round after round is told once, with the call and its last
 /// result, at `max_repeats` (5); one more identical round ends the turn
 /// instead of running to `max_steps` (#232).
