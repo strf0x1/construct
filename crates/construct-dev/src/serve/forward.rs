@@ -76,7 +76,17 @@ async fn forward_response(s: Arc<Shared>, resp: reqwest::Response, stream: bool,
         let mut calls = 0usize;
         let mut usage = Value::Null;
         let mut finish = Value::Null;
-        while let Some(chunk) = body.next().await {
+        let mut client_aborted = false;
+        loop {
+            let next = tokio::select! {
+                biased;
+                _ = tx.closed() => {
+                    client_aborted = true;
+                    break;
+                }
+                chunk = body.next() => chunk,
+            };
+            let Some(chunk) = next else { break };
             let Ok(chunk) = chunk else { break };
             if first {
                 rec["t_first_byte"] = json!(ms(&s2));
@@ -104,6 +114,7 @@ async fn forward_response(s: Arc<Shared>, resp: reqwest::Response, stream: bool,
                 }
             }
             if tx.send(Ok(chunk)).await.is_err() {
+                client_aborted = true;
                 break;
             }
         }
@@ -111,6 +122,9 @@ async fn forward_response(s: Arc<Shared>, resp: reqwest::Response, stream: bool,
         rec["usage"] = usage;
         rec["resp_tool_calls"] = json!(calls);
         rec["finish_reason"] = finish;
+        if client_aborted {
+            rec["client_aborted"] = json!(true);
+        }
         write_log(&s2, &rec);
     });
     let stream = tokio_stream(rx);
@@ -151,4 +165,37 @@ async fn windowed(s: Arc<Shared>, resp: reqwest::Response, mut rec: Value) -> Re
     rec["finish_reason"] = finish;
     write_log(&s, &rec);
     event_stream(Body::from(bytes))
+}
+
+/// Stream scripted SSE chunks, marking `client_aborted` if the client disconnects
+/// before the script finishes (during a delay or on send).
+pub(super) fn stream_scripted(s: Arc<Shared>, mut rec: Value, chunks: Vec<(u64, Bytes)>) -> Response {
+    let (tx, rx) = tokio::sync::mpsc::channel::<Result<Bytes, std::io::Error>>(64);
+    let s2 = s.clone();
+    tokio::spawn(async move {
+        let mut first = true;
+        for (delay, c) in chunks {
+            let aborted = delay > 0
+                && tokio::select! {
+                    biased;
+                    _ = tx.closed() => true,
+                    _ = tokio::time::sleep(std::time::Duration::from_millis(delay)) => false,
+                };
+            if aborted {
+                rec["client_aborted"] = json!(true);
+                break;
+            }
+            if first {
+                rec["t_first_byte"] = json!(ms(&s2));
+                first = false;
+            }
+            if tx.send(Ok(c)).await.is_err() {
+                rec["client_aborted"] = json!(true);
+                break;
+            }
+        }
+        rec["t_end"] = json!(ms(&s2));
+        write_log(&s2, &rec);
+    });
+    event_stream(Body::from_stream(tokio_stream(rx)))
 }
