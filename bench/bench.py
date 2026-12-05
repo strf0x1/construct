@@ -274,6 +274,16 @@ class Harness:
         return e
 
 
+# Step budget matching bench's 400-request cap so construct/hermes aren't cut off
+# at 200 while competitors run to Budget (#452).
+DEFAULT_MAX_STEPS = 400
+
+
+def _has_toml_key(text: str, key: str) -> bool:
+    """Whether a TOML fragment already sets top-level `key = ...`."""
+    return bool(text and re.search(rf"(?m)^\s*{re.escape(key)}\s*=", text))
+
+
 class Construct(Harness):
     name = "construct"
     ready = "ask construct"
@@ -294,6 +304,8 @@ class Construct(Harness):
     vars = {}
     # Per task: the model's context window (task.toml `window`), or None.
     window = None
+    # Per task: step cap written to config.toml unless overlay/task config sets one.
+    max_steps = DEFAULT_MAX_STEPS
     # Per task: no web tools. An [external] task replays a public PR, and a
     # model that can search for the upstream fix is not being measured.
     no_web = False
@@ -311,6 +323,8 @@ class Construct(Harness):
         cfg = f'base_url = "{url}"\nmodel = "{model}"\n'
         if self.window:
             cfg += f"context_window = {self.window}\n"
+        if self.max_steps and not _has_toml_key(self.overlay, "max_steps"):
+            cfg += f"max_steps = {self.max_steps}\n"
         if self.overlay:
             cfg += tasklib.fill(self.overlay, self.vars) + "\n"
         tools = ", ".join(t for t in (self.tools, 'disabled = ["web_search", "web_fetch"]' if self.no_web else "") if t)
@@ -350,6 +364,7 @@ class ConstructJev(Construct):
 class Hermes(Sandboxed, Harness):
     name = "hermes"
     ready = "❯"
+    max_steps = DEFAULT_MAX_STEPS
 
     def env(self):
         return {"HERMES_HOME": str(self.home)}
@@ -359,7 +374,7 @@ class Hermes(Sandboxed, Harness):
         (self.home / "config.yaml").write_text(
             f"model:\n  provider: custom\n  default: {model}\n  base_url: {url}\n  api_key: via-proxy\n"
             # same step budget as construct, so long tasks can finish
-            "agent:\n  max_turns: 200\n"
+            f"agent:\n  max_turns: {self.max_steps}\n"
         )
 
     def headless(self, prompt, cont=False, cwd=None):
@@ -679,15 +694,53 @@ def provider_failures(recs) -> int:
     """Upstream answers that were the provider's failure, not the harness's:
     a 5xx, or a 200 stream that ended with no usage and no finish reason (an
     in-stream error such as OpenRouter's "Provider returned an empty
-    response"). A window rejection is the bench's own and doesn't count."""
+    response"). A window rejection or client-initiated stream abort (such as a
+    thinking-loop cut) is not a provider failure."""
     bad = 0
     for r in recs:
-        if r.get("window_rejected") or is_side(r):
+        if r.get("window_rejected") or r.get("client_aborted") or is_side(r):
             continue
         st = r.get("status") or 200
         if st >= 500 or (st == 200 and r.get("usage") is None and r.get("finish_reason") is None):
             bad += 1
     return bad
+
+
+# construct's words for hitting max_steps (agent.rs): recorded in both the
+# journal `error` event and stderr, not caught by Budget's proxy poll (#452).
+MAX_STEPS_RE = re.compile(r"stopped after \d+ steps \(max_steps\)")
+
+
+def max_steps_stopped(turns, home: Path = None, since: float = 0):
+    """Return the max_steps termination reason if any turn hit construct's step
+    cap (from stderr or the journal), else None."""
+    for t in turns:
+        m = MAX_STEPS_RE.search(t.get("stderr_tail") or "")
+        if m:
+            return m.group(0)
+    if home is not None:
+        for rs in journal.raw_sessions(home, since):
+            for ty, at, p in rs:
+                if ty == "error" and at >= since * 1000:
+                    msg = p.get("message") or ""
+                    if "(max_steps)" in msg:
+                        return msg
+    return None
+
+
+def resolve_stopped(turns, home: Path = None, since: float = 0):
+    """Budget stop reason if polled, else a max_steps stop from stderr/journal."""
+    reason = next((t["stopped"] for t in turns if t.get("stopped")), None)
+    if reason:
+        return reason
+    reason = max_steps_stopped(turns, home=home, since=since)
+    if reason and turns:
+        for t in reversed(turns):
+            if MAX_STEPS_RE.search(t.get("stderr_tail") or ""):
+                t["stopped"] = reason
+                return reason
+        turns[-1]["stopped"] = reason
+    return reason
 
 
 # construct's words for an `error` chunk inside a 200 stream (llm/stream.rs).
@@ -1038,8 +1091,13 @@ def suite_task(args):
         window = task.window if args.window is None else (args.window or None)
         upstream = None if args.script else args.upstream
         ep = Endpoint(base / "ep", script=scripted_steps(args.script), upstream=upstream, window=window)
+        task_max = task.budget.get("max_requests")
+        step_cap = max(DEFAULT_MAX_STEPS, task_max) if task_max else DEFAULT_MAX_STEPS
         if isinstance(h, Construct):
             h.window, h.no_web, h.vars = window, bool(task.external), vars
+            h.max_steps = None if _has_toml_key(task.config, "max_steps") else step_cap
+        elif isinstance(h, Hermes):
+            h.max_steps = step_cap
         h.configure(ep.url, args.model, upstream=upstream)
         tasklib.seed_home(task, h.home, vars)
         if isinstance(h, Construct) and task.config:
@@ -1080,6 +1138,8 @@ def suite_task(args):
         recs = ep.records()
         ep.close()
         assert_no_keys(base)
+        if not stopped:
+            stopped = resolve_stopped(turns, h.home if isinstance(h, Construct) else None, t0)
         # The run's vars, for a scorer that must not keep an answer key in the
         # work dir (the curriculum suite already reads BENCH_VAR_* the same way).
         checks, report = tasklib.check_report(task, work, {f"BENCH_VAR_{k}": v for k, v in vars.items()})
@@ -1108,6 +1168,7 @@ def suite_task(args):
             "turns": turns,
             "checks": checks,
             "success": all(checks.values()) and not stopped,
+            "stopped": stopped,
             "over_budget": bool(stopped),
             "unintended": unintended,
             "unintended_changes": len(unintended),
@@ -1149,24 +1210,45 @@ def suite_task(args):
             + (f" {optchat.line(m['optchat'])}" if "optchat" in m else "")
             + (f" unintended={m['unintended']}" if m["unintended"] else "")
             + (" OVER BUDGET" if m["over_budget"] else "")
+            + (f" (attempt {m['attempt']})" if m.get("attempt", 1) > 1 else "")
         )
 
     if not args.no_warmup:
         for n in names:
             show("warm-up", n, once(n, homes[n], tasks[0], "warm"))
             time.sleep(args.pause)
+    invalid_attempts = {n: [] for n in names}
     for r in range(args.rounds):
         for task in tasks:
             for n in order(names, r):
-                # A run the provider broke says nothing about the harness: run it again.
+                # A run the provider broke says nothing about the harness: run it again,
+                # keeping discarded attempts recorded separately rather than overwriting silently (#452).
+                prior_invalid = []
                 for attempt in range(args.invalid_retries + 1):
                     m = once(n, homes[n], task, r)
                     m["invalid"] = m["provider_failures"] > 0
+                    m["attempt"] = attempt + 1
                     if not m["invalid"]:
                         break
                     INVALID[n] = INVALID.get(n, 0) + 1
+                    summary_attempt = {
+                        "round": r,
+                        "task": task.name,
+                        "attempt": attempt + 1,
+                        "provider_failures": m["provider_failures"],
+                        "requests": m["requests"],
+                        "wall_s": m["wall_s"],
+                        "over_budget": m["over_budget"],
+                        "stopped": m.get("stopped"),
+                        "checks": m["checks"],
+                        "errors": m["errors"],
+                    }
+                    prior_invalid.append(summary_attempt)
+                    invalid_attempts[n].append(summary_attempt)
                     print(f"  {n}: {task.name} round {r}: {m['provider_failures']} provider failures; invalid (attempt {attempt + 1})")
                     time.sleep(60)
+                if prior_invalid:
+                    m["prior_invalid_attempts"] = prior_invalid
                 results[n].append(m)
                 show(f"round {r}", n, m)
                 time.sleep(args.pause)
@@ -1196,7 +1278,7 @@ def suite_task(args):
 
     summary = {n: summarize(v) for n, v in results.items()}
     by_task = {t.name: {n: summarize([x for x in v if x["task"] == t.name]) for n, v in results.items()} for t in tasks}
-    path = save("task", {"model": args.model, "rounds": args.rounds, "tasks": {t.name: t.turns for t in tasks}, "raw": results, "summary": summary, "by_task": by_task, "stalls": STALLS, "invalid_reruns": INVALID, "jev": args.jev, "arms": ARMS, "learn": Construct.learn, "window": args.window})
+    path = save("task", {"model": args.model, "rounds": args.rounds, "tasks": {t.name: t.turns for t in tasks}, "raw": results, "summary": summary, "by_task": by_task, "stalls": STALLS, "invalid_reruns": INVALID, "invalid_attempts": invalid_attempts, "jev": args.jev, "arms": ARMS, "learn": Construct.learn, "window": args.window})
     # The journals outlive the work dir, so a failed run can be read later:
     # `triage.py --home <that directory> show <a run's sessions[0]>@0`.
     kept = triage.keep({n: h.home for n, h in homes.items() if isinstance(h, Construct)}, RESULTS / "journals" / path.stem)
@@ -1246,10 +1328,12 @@ def suite_discovery(args):
         right = any(c["name"] == "skill" and "stats-release" in c["args"] for c in calls)
         ran_make = any("make release" in c["args"] for c in calls)
         checks = tasklib.check(task, work)
+        stopped = resolve_stopped([{"stopped": res["stopped"], "stderr_tail": res["stderr"][-600:]}], h.home, t0)
         return {
             "checks": checks,
-            "success": all(checks.values()) and not res["stopped"],
-            "over_budget": bool(res["stopped"]),
+            "success": all(checks.values()) and not stopped,
+            "stopped": stopped,
+            "over_budget": bool(stopped),
             "skill_loaded": bool(loaded),
             "right_skill_loaded": right,
             "ran_make_release": ran_make,
@@ -1335,11 +1419,13 @@ def suite_loop(args):
         wait_for_learners()
         recs = ep.records()[before:]
         calls = session_facts(h.home, t0)
+        stopped = resolve_stopped([{"stopped": res["stopped"], "stderr_tail": res["stderr"][-600:]}], h.home, t0)
         return {
             "landmine_hits": landmine_hits(h.home, t0),
             "task": fn,
             "checks": tasklib.check(task, work, {"BENCH_SESSION": fn}),
-            "over_budget": bool(res["stopped"]),
+            "stopped": stopped,
+            "over_budget": bool(stopped),
             "requests": sum(1 for x in recs if x.get("n_tools")),
             "learn_requests": sum(1 for x in recs if not x.get("n_tools")),
             "prompt_tokens": sum(usage_of(x, "prompt_tokens") for x in recs),
@@ -1515,14 +1601,16 @@ def suite_curriculum(args):
         agent, learner = recs[n0:n1], recs[n1:]
         checks = tasklib.check(task, work, check_env)
         facts = curriculum_facts(h.home, t0)
+        stopped = resolve_stopped([{"stopped": res["stopped"], "stderr_tail": res["stderr"][-600:]}], h.home, t0)
         first = agent[0] if agent else {}
         return {
             "task": s["name"],
             "repo": repo,
             "checks": checks,
-            "pass": bool(checks) and all(checks.values()),
+            "pass": bool(checks) and all(checks.values()) and not stopped,
             "corrections": fixed,
-            "over_budget": bool(res["stopped"]),
+            "stopped": stopped,
+            "over_budget": bool(stopped),
             "requests": len(agent),
             "prompt_tokens": sum(usage_of(x, "prompt_tokens") for x in agent),
             "completion_tokens": sum(usage_of(x, "completion_tokens") for x in agent),

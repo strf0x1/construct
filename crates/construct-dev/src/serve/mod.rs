@@ -45,7 +45,7 @@ use std::hash::{DefaultHasher, Hasher};
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 pub struct Config {
     pub script: Vec<Step>,
@@ -409,24 +409,5 @@ async fn scripted(s: Arc<Shared>, req: &Value, mut rec: Value) -> Response {
         chunks.push((0, sse(json!({ "id": "chatcmpl-mock", "object": "chat.completion.chunk", "created": 0, "model": model, "choices": [], "usage": usage }))));
         chunks.push((0, Bytes::from_static(b"data: [DONE]\n\n")));
     }
-    let (tx, rx) = tokio::sync::mpsc::channel::<Result<Bytes, std::io::Error>>(64);
-    let s2 = s.clone();
-    tokio::spawn(async move {
-        let mut first = true;
-        for (delay, c) in chunks {
-            if delay > 0 {
-                tokio::time::sleep(Duration::from_millis(delay)).await;
-            }
-            if first {
-                rec["t_first_byte"] = json!(ms(&s2));
-                first = false;
-            }
-            if tx.send(Ok(c)).await.is_err() {
-                break;
-            }
-        }
-        rec["t_end"] = json!(ms(&s2));
-        write_log(&s2, &rec);
-    });
-    event_stream(Body::from_stream(tokio_stream(rx)))
+    forward::stream_scripted(s, rec, chunks)
 }

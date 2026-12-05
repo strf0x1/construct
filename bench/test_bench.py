@@ -701,11 +701,71 @@ class Compaction(unittest.TestCase):
         recs = [
             {"status": 200, "usage": {"prompt_tokens": 9}, "finish_reason": "stop"},
             {"status": 200, "usage": None, "finish_reason": None},  # empty stream
+            {"status": 200, "usage": None, "finish_reason": None, "client_aborted": True},  # loop-guard cut
             {"status": 502},
             {"status": 400, "window_rejected": True},
             {"status": 429},
         ]
         self.assertEqual(bench.provider_failures(recs), 2)
+
+    def test_max_steps_stop_is_detected_from_stderr_or_journal(self):
+        import bench
+
+        turns = [{"stopped": None, "stderr_tail": "error: stopped after 200 steps (max_steps)\n"}]
+        reason = bench.resolve_stopped(turns)
+        self.assertEqual(reason, "stopped after 200 steps (max_steps)")
+        self.assertEqual(turns[0]["stopped"], reason)
+
+        # Also caught from the journal even if stderr_tail scrolled past it.
+        home = tmpdir(self)
+        d = home / "projects" / "p"
+        d.mkdir(parents=True)
+        db = sqlite3.connect(d / "journal.sqlite")
+        db.execute("CREATE TABLE events(seq INTEGER PRIMARY KEY, session_id, type, v, at_ms, payload)")
+        db.execute(
+            "INSERT INTO events VALUES (1, 's1', 'error', 1, 5000, ?)",
+            (json.dumps({"message": "stopped after 400 steps (max_steps)"}),),
+        )
+        db.commit()
+        db.close()
+        turns2 = [{"stopped": None, "stderr_tail": ""}]
+        reason2 = bench.resolve_stopped(turns2, home=home, since=1.0)
+        self.assertEqual(reason2, "stopped after 400 steps (max_steps)")
+        self.assertEqual(turns2[0]["stopped"], reason2)
+
+    def test_construct_configure_sets_max_steps_400_unless_overridden(self):
+        import bench
+
+        home = tmpdir(self)
+        h = bench.Construct(home)
+        h.configure("http://127.0.0.1:9/v1", "m")
+        cfg = (home / "config.toml").read_text()
+        self.assertIn("max_steps = 400\n", cfg)
+
+        home2 = tmpdir(self)
+        h2 = bench.Construct(home2)
+        h2.overlay = "max_steps = 50"
+        h2.configure("http://127.0.0.1:9/v1", "m")
+        cfg2 = (home2 / "config.toml").read_text()
+        self.assertEqual(cfg2.count("max_steps"), 1)
+        self.assertIn("max_steps = 50", cfg2)
+
+    def test_unlink_dangling_target_cleans_evicted_mbx_symlink_only(self):
+        work = tmpdir(self)
+        dangling = work / "target"
+        dangling.symlink_to(work / "missing-mbx-store")
+        self.assertTrue(tasklib.unlink_dangling_target(work))
+        self.assertFalse(dangling.is_symlink())
+
+        real_store = tmpdir(self)
+        dangling.symlink_to(real_store)
+        self.assertFalse(tasklib.unlink_dangling_target(work))
+        self.assertTrue(dangling.is_symlink())
+        dangling.unlink()
+
+        dangling.mkdir()
+        self.assertFalse(tasklib.unlink_dangling_target(work))
+        self.assertTrue(dangling.is_dir())
 
     def test_a_timeout_kill_is_the_bench_and_an_in_stream_error_is_the_provider(self):
         import bench

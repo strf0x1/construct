@@ -262,8 +262,20 @@ def check(task: Task, work: Path, env=None) -> dict:
     return check_report(task, work, env)[0]
 
 
+def unlink_dangling_target(work: Path) -> bool:
+    """mbx turns `work/target` into a symlink into its store, and `mbx gc` can
+    evict idle targets so re-scoring fails with ENOTDIR (#452). Unlink a
+    dangling `target` symlink before running check.sh; keep live links and real dirs."""
+    target = work / "target"
+    if target.is_symlink() and not target.exists():
+        target.unlink()
+        return True
+    return False
+
+
 def check_report(task: Task, work: Path, env=None):
     """check() and the details check.sh wrote to $BENCH_REPORT (or None)."""
+    unlink_dangling_target(work)
     with tempfile.TemporaryDirectory() as tmp:
         report = Path(tmp) / "report.json"
         e = {**os.environ, "BENCH_PYTHON": sys.executable, "BENCH_REPORT": str(report), **(env or {})}
