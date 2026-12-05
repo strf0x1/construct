@@ -8,6 +8,7 @@ pub mod catalog;
 pub mod deck;
 pub mod dialect;
 pub mod discover;
+mod loop_detect;
 mod message;
 pub mod notes;
 pub mod overlay;
@@ -17,6 +18,7 @@ mod usage;
 
 pub use crate::config::Effort;
 pub use dialect::{EffortRejected, Provider};
+pub use loop_detect::THINKING_LOOP;
 pub use message::{FunctionCall, Message, Part, ToolCall};
 pub use usage::Usage;
 

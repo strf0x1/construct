@@ -290,13 +290,17 @@ fn a_provider_that_rejects_the_effort_gets_the_summary_again_without_it() {
 const N_FIT: usize = 6;
 
 /// `n` rounds whose calls (write contents) are big and whose results are too
-/// small to stub, then an answer; every summary hits the output limit.
+/// small to stub, then an answer; every summary hits the output limit after a
+/// long (non-looping) reasoning stream.
 fn writes_with_cut_off_summaries(n: usize) -> Value {
     let mut steps: Vec<Value> = (0..n)
         .map(|i| json!({ "call": "write", "args": { "path": format!("out{i}.txt"), "content": "w".repeat(6000) } }))
         .collect();
     steps.push(json!({ "text": "all written" }));
-    let side: Vec<Value> = (0..10).map(|_| json!({ "text": "## Goal\nhalf a summ", "length": true })).collect();
+    let mut reasoning: String = (0..120).map(|i| format!("analyzing round {i} details carefully; ")).collect();
+    reasoning.push_str("END-OF-THINKING");
+    let side: Vec<Value> =
+        (0..10).map(|_| json!({ "text": "## Goal\nhalf a summ", "reasoning": reasoning, "length": true })).collect();
     json!({ "steps": steps, "side": side })
 }
 
@@ -316,6 +320,11 @@ fn a_summary_cut_off_falls_back_to_a_digest_reaches_target_and_replays_on_resume
         cuts.iter().find(|c| c["mode"] == "digest").unwrap_or_else(|| panic!("expected a digest cut: {cuts:?}"));
     assert_eq!(digest["reached"], true, "deterministic cut must reach target: {digest:?}");
     assert!(digest["fallback"].as_str().is_some_and(|f| f.contains("hit the output limit")), "{digest:?}");
+    let tail = digest["summary_refusal"]["reasoning_tail"]
+        .as_str()
+        .unwrap_or_else(|| panic!("expected reasoning tail: {digest:?}"));
+    assert!(tail.len() <= 2000, "tail length {}", tail.len());
+    assert!(tail.ends_with("END-OF-THINKING"), "{tail}");
 
     let reqs = agent_requests(&env);
     assert!(reqs.iter().all(paired));
@@ -338,7 +347,7 @@ fn a_refused_summary_journals_the_reasoning_that_spent_its_limit() {
     // Each round writes a big file and reads it back: stubbing the reads
     // can't reach the target past the big writes, so a summary is planned,
     // refused, and the cut falls back to eliding (the `compacted` path).
-    let thought = format!("é{}", "check the cut again. ".repeat(200));
+    let thought = format!("é{}", (0..200).map(|i| format!("check cut step {i:03}. ")).collect::<String>());
     let mut steps: Vec<Value> = (0..N_FIT)
         .flat_map(|i| {
             let path = format!("out{i}.txt");
@@ -393,6 +402,35 @@ fn an_overflow_with_no_droppable_rounds_fails_the_run() {
     let errors: Vec<String> =
         env.journal().into_iter().filter(|r| r.ty == "error").map(|r| r.payload["message"].to_string()).collect();
     assert!(errors.iter().any(|e| e.contains("nothing is left to cut")), "{errors:?}");
+}
+
+#[test]
+fn a_summary_reasoning_loop_aborts_early_and_falls_back_to_digest() {
+    let mut steps: Vec<Value> = (0..N_FIT)
+        .map(|i| json!({ "call": "write", "args": { "path": format!("out{i}.txt"), "content": "w".repeat(6000) } }))
+        .collect();
+    steps.push(json!({ "text": "all written" }));
+    let looping = "Wait, check again. ".repeat(20);
+    // `stall_ms: 60000` proves the detector aborts the summary stream immediately
+    // on the cycle instead of waiting for the stream to end or time out.
+    let side: Vec<Value> = (0..5).map(|_| json!({ "text": "", "reasoning": looping, "stall_ms": 60_000 })).collect();
+    let env = Env::with_window("compact-summary-loop", json!({ "steps": steps, "side": side }), Some(16_384));
+    env.config("context_window = 16384\n");
+    let started = std::time::Instant::now();
+    let out = env.run(&["run", "--no-learn", "write the files"]);
+    assert!(started.elapsed() < std::time::Duration::from_secs(15), "summary stream did not abort early");
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("all written"));
+
+    let cuts = compactions(&env);
+    let digest = cuts.iter().find(|c| c["mode"] == "digest").unwrap_or_else(|| panic!("expected digest cut: {cuts:?}"));
+    assert_eq!(digest["reached"], true, "{digest:?}");
+    assert!(digest["fallback"].as_str().is_some_and(|f| f.contains("reasoning loop")), "{digest:?}");
+    assert!(
+        digest["summary_refusal"]["reasoning_tail"].as_str().is_some_and(|t| t.contains("Wait, check again.")),
+        "{digest:?}"
+    );
+    assert!(env.journal().iter().all(|r| r.ty != "error"));
 }
 
 #[test]
