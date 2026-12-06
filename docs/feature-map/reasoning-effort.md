@@ -28,9 +28,9 @@ Preconditions:
 
 - A config with a scripted endpoint and learning off; no recipe yet.
 
-- **Show, reject, set.** Drive: `wait "ask construct"`, `type /effort`, `key esc`, `key enter`, `wait "reasoning effort: default (the provider's setting)"`, `type /effort hard`, `key esc`, `key enter`, `wait "not a level: hard"`, `type /effort high`, `key esc`, `key enter`, `wait "reasoning effort → high"`, `type /effort high`, `key esc`, `key enter`, `wait "reasoning effort is already high"`, `type hello`, `key enter`. Expect: one request with `reasoning_effort: "high"`.
+- **Show, reject, set.** Drive: `wait "ask construct"`, `type /effort`, `wait "▸ /effort"`, `key enter`, `wait "reasoning effort: default (the provider's setting)"`, `type /effort hard`, `gone "▸"`, `key enter`, `wait "not a level: hard"`, `type /effort high`, `gone "▸"`, `key enter`, `wait "reasoning effort → high"`, `type /effort high`, `gone "▸"`, `key enter`, `wait "reasoning effort is already high"`, `type hello`, `key enter`. Expect: one request with `reasoning_effort: "high"`.
 - Contract: `crates/construct-dev/tests/slash.rs` (`effort_sets_the_turns_reasoning_and_resume_keeps_it`, which also resumes headless and checks the second request and the `model` row), `crates/construct-dev/tests/compaction.rs` (summaries keep their own effort).
 
 ## Gotchas
 
-- `key esc` closes the `/` palette before enter, so enter runs what was typed rather than completing the highlighted command.
+- Wait for the `/` palette before enter: `wait "▸ /effort"` for the bare command (enter runs it), `gone "▸"` once a level is typed. A key sent before the palette has drawn can land on the empty composer.

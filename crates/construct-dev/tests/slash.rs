@@ -187,11 +187,11 @@ fn effort_sets_the_turns_reasoning_and_resume_keeps_it() {
         &mut d,
         &mut log,
         &format!(
-            "wait \"ask construct\" {short}\ntype /effort\nkey esc\nkey enter\n\
+            "wait \"ask construct\" {short}\ntype /effort\nwait \"▸ /effort\" {short}\nkey enter\n\
              wait \"reasoning effort: default (the provider's setting)\" {short}\n\
-             type /effort hard\nkey esc\nkey enter\nwait \"not a level: hard\" {short}\n\
-             type /effort high\nkey esc\nkey enter\nwait \"reasoning effort → high\" {short}\n\
-             type /effort high\nkey esc\nkey enter\nwait \"reasoning effort is already high\" {short}\n\
+             type /effort hard\ngone \"▸\" {short}\nkey enter\nwait \"not a level: hard\" {short}\n\
+             type /effort high\ngone \"▸\" {short}\nkey enter\nwait \"reasoning effort → high\" {short}\n\
+             type /effort high\ngone \"▸\" {short}\nkey enter\nwait \"reasoning effort is already high\" {short}\n\
              type hello\nkey enter\nwait \"first reply\" {short}\n"
         ),
     );
