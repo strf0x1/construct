@@ -3,10 +3,14 @@
 //! summary, if any, so a second cut builds on the first instead of losing it;
 //! the rest is filled newest first within the summarizer's own budget.
 
-use super::{SUMMARY_HEAD, is_summary};
 use crate::llm::Message;
 use crate::text::truncate;
 use std::fmt::Write;
+
+pub(super) const SUMMARY_HEAD: &str = "<system-reminder>\nThe conversation so far was compacted to fit the context window. Summary of the earlier work:\n\n";
+pub(super) const SUMMARY_TAIL: &str = "\n</system-reminder>";
+pub(super) const REQUEST_HEAD: &str = "\n\nThe request being worked on (verbatim):\n\n";
+pub(super) const FILLER: &str = "Understood; continuing from that summary.";
 
 /// Output tokens the summarizer may spend beyond the summary itself:
 /// reasoning models think before they write.
@@ -92,6 +96,56 @@ fn render(m: &Message) -> String {
         _ => {}
     }
     s.trim().to_string()
+}
+
+pub(super) fn summary_message(text: &str, request: Option<&str>) -> String {
+    let mut s = format!("{SUMMARY_HEAD}{}{SUMMARY_TAIL}", text.trim());
+    if let Some(r) = request {
+        s.push_str(REQUEST_HEAD);
+        s.push_str(r);
+    }
+    s
+}
+
+pub(super) fn is_summary(m: &Message) -> bool {
+    m.role == "user" && m.content.as_deref().is_some_and(|c| c.starts_with(SUMMARY_HEAD))
+}
+
+/// The body of an earlier summary message, stripped of its wrapper and pinned
+/// request (the request is pinned separately by `pinned_request`).
+pub(super) fn strip_summary_body(m: &Message) -> Option<&str> {
+    if !is_summary(m) {
+        return None;
+    }
+    let body = m.content.as_deref()?.strip_prefix(SUMMARY_HEAD)?;
+    let body = body.split_once(REQUEST_HEAD).map_or(body, |(before, _)| before);
+    Some(body.strip_suffix(SUMMARY_TAIL).unwrap_or(body).trim())
+}
+
+/// The first index a new summary would have to cover: past the system prompt
+/// and any previous summary and its filler.
+pub(super) fn first_unsummarized(msgs: &[Message]) -> usize {
+    match msgs.get(1) {
+        Some(m) if is_summary(m) => {
+            if msgs.get(2).is_some_and(|m| m.role == "assistant" && m.content.as_deref() == Some(FILLER)) {
+                3
+            } else {
+                2
+            }
+        }
+        _ => 1,
+    }
+}
+
+/// The latest user request, if it falls in `1..upto`, verbatim. A previous
+/// summary carries its pinned request forward.
+pub(super) fn pinned_request(msgs: &[Message], upto: usize) -> Option<String> {
+    let (i, m) = msgs.iter().enumerate().rev().find(|(_, m)| m.role == "user")?;
+    if i >= upto {
+        return None;
+    }
+    let c = m.content.clone().unwrap_or_default();
+    if is_summary(m) { c.split_once(REQUEST_HEAD).map(|(_, r)| r.to_string()) } else { Some(c) }
 }
 
 #[cfg(test)]

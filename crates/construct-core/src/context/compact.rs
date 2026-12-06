@@ -11,11 +11,36 @@ use std::time::Instant;
 
 pub struct Compact {
     messages: Vec<Message>,
+    summary_backoff: Option<SummaryBackoff>,
+}
+
+/// Growth-gated cooldown after a refused summary (#453): while `remaining` > 0,
+/// planned summaries skip the model call and use the deterministic digest cut.
+#[derive(Debug, Clone, Copy)]
+struct SummaryBackoff {
+    baseline: u64,
+    remaining: u64,
 }
 
 impl Compact {
     pub fn new(messages: Vec<Message>) -> Self {
-        Self { messages }
+        Self { messages, summary_backoff: None }
+    }
+
+    /// Account for prompt growth since the last cut; returns whether the
+    /// summarizer is still in backoff.
+    fn advance_backoff(&mut self, tokens_before: u64) -> bool {
+        let Some(b) = &mut self.summary_backoff else {
+            return false;
+        };
+        let grown = tokens_before.saturating_sub(b.baseline);
+        if grown >= b.remaining {
+            self.summary_backoff = None;
+            false
+        } else {
+            b.remaining -= grown;
+            true
+        }
     }
 
     /// Summarize messages `1..upto` (past any earlier summary) with the
@@ -121,34 +146,68 @@ impl Context for Compact {
     async fn fit(&mut self, env: &Env<'_>, reason: Reason) -> Fit {
         let started = Instant::now();
         let budget = env.budget;
+        let target = (env.cfg.compaction.target as f64 * budget as f64) as u64;
         let Some(plan) = compact::plan(&self.messages, env.size, budget, &env.cfg.compaction, reason) else {
             return if reason == Reason::Overflow { Fit::NothingToCut } else { Fit::Unchanged };
         };
+        let in_backoff = self.advance_backoff(plan.tokens_before);
         let (mut summary, mut fallback, mut summary_refusal, mut usage) = (None, None, None, Usage::default());
+        let mut refused = false;
         if let Some(upto) = plan.upto {
-            let (r, u) = self.summarize(env, upto, budget).await;
-            usage = u;
-            match r {
-                Ok(text) => summary = Some(text),
-                Err(e) => (fallback, summary_refusal) = (Some(e.why), e.refusal),
+            if in_backoff {
+                let remaining = self.summary_backoff.map_or(0, |b| b.remaining);
+                fallback = Some(format!("summary backoff ({remaining} tokens of growth remaining)"));
+            } else {
+                let (r, u) = self.summarize(env, upto, budget).await;
+                usage = u;
+                match r {
+                    Ok(text) => summary = Some(text),
+                    Err(e) => {
+                        refused = true;
+                        (fallback, summary_refusal) = (Some(e.why), e.refusal);
+                    }
+                }
             }
         }
-        let cut = plan.cut(summary);
+        let (cut, mode) = if let Some(text) = summary {
+            (plan.cut(Some(text)), "summarize")
+        } else if plan.upto.is_some() {
+            match compact::digest_cut(
+                &self.messages,
+                &plan.elide,
+                env.size,
+                budget,
+                &env.cfg.compaction,
+                env.bytes_per_token,
+            ) {
+                Some(cut) => (cut, "digest"),
+                None => (plan.cut(None), "elide"),
+            }
+        } else {
+            (plan.cut(None), "elide")
+        };
         if cut.summary.is_none() && cut.elide.is_empty() {
             return Fit::Failed(fallback.unwrap_or_default());
         }
         let before = self.messages.len();
         self.messages = compact::apply(std::mem::take(&mut self.messages), &cut);
         let tokens_after = (env.size)(&self.messages);
+        if refused {
+            let gap =
+                ((env.cfg.compaction.threshold - env.cfg.compaction.target).max(0.0) as f64 * budget as f64) as u64;
+            self.summary_backoff = (gap > 0).then_some(SummaryBackoff { baseline: tokens_after, remaining: gap });
+        } else if let Some(b) = &mut self.summary_backoff {
+            b.baseline = tokens_after;
+        }
         Fit::Changed(Box::new(Event::Compacted {
             before,
             after: self.messages.len(),
-            mode: if cut.summary.is_some() { "summarize" } else { "elide" }.into(),
+            mode: mode.into(),
             reason: plan.reason.label().into(),
             tokens_before: plan.tokens_before,
             tokens_after,
             budget,
-            reached: tokens_after <= (env.cfg.compaction.target as f64 * budget as f64) as u64,
+            reached: tokens_after <= target,
             ms: started.elapsed().as_millis() as u64,
             summary_prompt: usage.prompt_tokens,
             summary_completion: usage.completion_tokens,
@@ -172,12 +231,28 @@ mod tests {
 
     struct Fake {
         reply: Result<String, String>,
+        finish_reason: String,
+        reasoning: Option<String>,
         calls: AtomicUsize,
     }
 
     impl Fake {
         fn new(reply: Result<&str, &str>) -> Self {
-            Self { reply: reply.map(str::to_string).map_err(str::to_string), calls: AtomicUsize::new(0) }
+            Self {
+                reply: reply.map(str::to_string).map_err(str::to_string),
+                finish_reason: "stop".into(),
+                reasoning: None,
+                calls: AtomicUsize::new(0),
+            }
+        }
+
+        fn length_refusal(text: &str, reasoning: &str) -> Self {
+            Self {
+                reply: Ok(text.into()),
+                finish_reason: "length".into(),
+                reasoning: Some(reasoning.into()),
+                calls: AtomicUsize::new(0),
+            }
         }
     }
 
@@ -193,9 +268,12 @@ mod tests {
             match &self.reply {
                 Ok(text) => (
                     Ok(Completion {
-                        message: Message::text("assistant", text.clone()),
+                        message: Message {
+                            reasoning: self.reasoning.clone(),
+                            ..Message::text("assistant", text.clone())
+                        },
                         usage: Usage::default(),
-                        finish_reason: "stop".into(),
+                        finish_reason: self.finish_reason.clone(),
                     }),
                     Usage::default(),
                 ),
@@ -391,18 +469,108 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_failed_summarizer_with_nothing_to_stub_is_a_failure() {
+    async fn a_failed_summarizer_falls_back_to_a_mechanical_digest_and_replays_strictly() {
         let cfg = cfg();
         let fake = Fake::new(Err("the provider said no"));
-        let mut strategy = Compact::new(rounds(&[10, 10, 10], 2000));
+        let initial = rounds(&[10, 10, 10], 2000);
+        let mut strategy = Compact::new(initial.clone());
         let fit = strategy
             .fit(&Env { size: &size, budget: budget(), bytes_per_token: 4.0, cfg: &cfg, llm: &fake }, Reason::Threshold)
             .await;
-        match fit {
-            Fit::Failed(detail) => assert_eq!(detail, "the provider said no"),
-            other => panic!("expected a failure, got {other:?}"),
-        }
+        let event = match fit {
+            Fit::Changed(event) => *event,
+            other => panic!("expected a digest cut, got {other:?}"),
+        };
+        let Event::Compacted { ref mode, ref fallback, cut: Some(ref cut), .. } = event else {
+            panic!("expected a compacted event, got {event:?}");
+        };
+        assert_eq!(mode, "digest");
+        assert_eq!(fallback.as_deref(), Some("the provider said no"));
+        assert!(cut.summary.is_some());
         assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
+        assert_eq!(strategy.messages(), apply(initial.clone(), cut).as_slice());
+
+        let mut events: Vec<Event> = initial.into_iter().map(Event::for_message).collect();
+        events.push(event);
+        let replayed = crate::context::replay(events.iter(), Check::Strict).expect("strict replay of digest cut");
+        assert_eq!(replayed.messages(), strategy.messages());
+    }
+
+    #[tokio::test]
+    async fn a_refused_summary_reaches_target_and_keeps_summary_refusal() {
+        let cfg = cfg();
+        let reasoning = format!("{}LOOP-END", "thinking ".repeat(400));
+        let fake = Fake::length_refusal("", &reasoning);
+        let mut strategy = Compact::new(rounds(&[10; 10], 900));
+        let fit = strategy
+            .fit(&Env { size: &size, budget: 10_000, bytes_per_token: 1.0, cfg: &cfg, llm: &fake }, Reason::Threshold)
+            .await;
+        let Fit::Changed(event) = fit else {
+            panic!("expected a digest cut, got {fit:?}");
+        };
+        let Event::Compacted { mode, reached, fallback, summary_refusal, tokens_after, .. } = *event else {
+            panic!("expected compacted, got {event:?}");
+        };
+        assert_eq!(mode, "digest");
+        assert!(reached, "deterministic cut must reach target: tokens_after={tokens_after}");
+        assert!(fallback.as_deref().is_some_and(|f| f.contains("hit the output limit after 0 chars")));
+        let r = summary_refusal.expect("summary_refusal preserved on digest fallback");
+        assert!(r.reasoning_tail.ends_with("LOOP-END"));
+        assert_eq!(fake.calls.load(Ordering::SeqCst), 1, "no retry after length refusal");
+    }
+
+    #[tokio::test]
+    async fn summary_backoff_skips_the_model_until_context_grows_by_threshold_minus_target() {
+        let cfg = cfg();
+        let refusing = Fake::length_refusal("", "loop");
+        let mut msgs = vec![Message::system("system"), Message::user("request")];
+        for i in 0..4 {
+            msgs.push(Message::text("assistant", "a".repeat(900)));
+            msgs.push(Message::tool(&format!("old-{i}"), "ok"));
+        }
+        msgs.push(Message::text("assistant", "b".repeat(5_600)));
+        msgs.push(Message::tool("cur", "ok"));
+        let mut strategy = Compact::new(msgs);
+
+        let fit1 = strategy
+            .fit(
+                &Env { size: &size, budget: 10_000, bytes_per_token: 1.0, cfg: &cfg, llm: &refusing },
+                Reason::Threshold,
+            )
+            .await;
+        assert!(matches!(fit1, Fit::Changed(_)));
+        assert_eq!(refusing.calls.load(Ordering::SeqCst), 1);
+
+        strategy.push(Message::text("assistant", "c".repeat(1_500)));
+        strategy.push(Message::tool("next-1", "ok"));
+        let fit2 = strategy
+            .fit(
+                &Env { size: &size, budget: 10_000, bytes_per_token: 1.0, cfg: &cfg, llm: &refusing },
+                Reason::Threshold,
+            )
+            .await;
+        let Fit::Changed(ev2) = fit2 else { panic!("expected digest cut in backoff, got {fit2:?}") };
+        let Event::Compacted { mode, fallback, .. } = *ev2 else { panic!("expected compacted") };
+        assert_eq!(mode, "digest");
+        assert!(fallback.as_deref().is_some_and(|f| f.contains("summary backoff")), "{fallback:?}");
+        assert_eq!(refusing.calls.load(Ordering::SeqCst), 1, "backoff skipped the model call");
+
+        let working = Fake::new(Ok("## Goal\nFresh summary"));
+        for i in 0..6 {
+            strategy.push(Message::text("assistant", "d".repeat(1_000)));
+            strategy.push(Message::tool(&format!("more-{i}"), "ok"));
+        }
+        let fit3 = strategy
+            .fit(
+                &Env { size: &size, budget: 10_000, bytes_per_token: 1.0, cfg: &cfg, llm: &working },
+                Reason::Threshold,
+            )
+            .await;
+        let Fit::Changed(ev3) = fit3 else { panic!("expected summary cut after backoff, got {fit3:?}") };
+        let Event::Compacted { mode, fallback, .. } = *ev3 else { panic!("expected compacted") };
+        assert_eq!(mode, "summarize");
+        assert_eq!(fallback, None);
+        assert_eq!(working.calls.load(Ordering::SeqCst), 1);
     }
 
     #[test]
