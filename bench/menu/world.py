@@ -22,6 +22,7 @@ import hashlib
 import json
 import random
 import time
+from decimal import Decimal
 from pathlib import Path
 
 SERVER = "abacus"
@@ -130,7 +131,8 @@ def definitions(desc: str) -> list:
 def new_state(rng: random.Random) -> dict:
     live = f"0.{rng.randint(115, 185)}"
     snapshot = live
-    while snapshot in (live, "0.10"):
+    # The scorer compares decimals: "0.150" and "0.15" are the same value.
+    while Decimal(snapshot) in (Decimal(live), Decimal("0.10")):
         snapshot = f"0.{rng.randint(11, 19)}"
     return {
         "late_fee_rate": rng.choice(RATES),
