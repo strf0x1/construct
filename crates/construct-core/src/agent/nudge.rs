@@ -9,12 +9,36 @@
 
 use super::{Agent, Event, Events};
 use crate::llm::{Completion, Message};
+use crate::tools::ToolKind;
 
 /// Nudges a turn gets before such an answer ends it.
 const MAX: u32 = 3;
 /// How models spell a tool call when it leaks into text.
 const CALL_MARKS: &[&str] =
     &["<|tool_call", "<tool_call>", "<function_call>", "<function=", "[TOOL_CALLS]", "<\u{ff5c}tool\u{2581}call"];
+
+const VERIFY_TEXT: &str = "You edited files without running the project's test or check command since your last edit. Run the repository's verification command (tests/lint/check), fix any failures, then summarize.";
+
+/// Per-turn nudge state: retries on non-answers and whether an edit happened
+/// after the last shell execution (for opt-in `verify_edits`, #452).
+#[derive(Default)]
+pub(super) struct State {
+    nudges: u32,
+    edited_since_exec: bool,
+    verified: bool,
+}
+
+impl State {
+    pub(super) fn observe_tools(&mut self, outcomes: &[(ToolKind, bool)]) {
+        for &(kind, ok) in outcomes {
+            match (kind, ok) {
+                (ToolKind::Edit, true) => self.edited_since_exec = true,
+                (ToolKind::Execute, _) => self.edited_since_exec = false,
+                _ => {}
+            }
+        }
+    }
+}
 
 /// Why an answer without tool calls should not end the turn, and what to
 /// tell the model. None for a real answer.
@@ -44,19 +68,30 @@ fn why(c: &Completion) -> Option<(&'static str, &'static str)> {
 
 impl Agent {
     /// After an answer with no tool calls: whether the loop should ask the
-    /// model again. `used` counts this turn's nudges.
-    pub(super) fn nudge(&mut self, c: &Completion, used: &mut u32, tx: &Events) -> bool {
-        let Some((why, text)) = why(c) else { return false };
-        if *used >= MAX {
-            if why == "length" {
-                self.journal.emit(Event::Error { message: "the model hit its output limit mid-answer".into() }, tx);
+    /// model again.
+    pub(super) fn nudge(&mut self, c: &Completion, state: &mut State, tx: &Events) -> bool {
+        if let Some((why, text)) = why(c) {
+            if state.nudges >= MAX {
+                if why == "length" {
+                    self.journal.emit(Event::Error { message: "the model hit its output limit mid-answer".into() }, tx);
+                }
+                return false;
             }
-            return false;
+            state.nudges += 1;
+            self.emit_nudge(why, text, tx);
+            return true;
         }
-        *used += 1;
+        if self.cfg.verify_edits && state.edited_since_exec && !state.verified {
+            state.verified = true;
+            self.emit_nudge("unverified_edit", VERIFY_TEXT, tx);
+            return true;
+        }
+        false
+    }
+
+    fn emit_nudge(&mut self, why: &str, text: &str, tx: &Events) {
         let message = Message::user(format!("<system-reminder>\n{text}\n</system-reminder>"));
         self.journal.emit(Event::Nudge { why: why.into(), message: message.clone() }, tx);
         self.context.push(message);
-        true
     }
 }

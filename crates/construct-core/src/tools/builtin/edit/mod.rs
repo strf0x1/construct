@@ -121,8 +121,9 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<Output, ToolError> {
 /// success.
 pub fn diff_summary(before: &str, after: &str) -> Result<String, ToolError> {
     let diff = similar::TextDiff::from_lines(before, after);
+    let groups = diff.grouped_ops(1);
     let mut out = String::new();
-    for group in diff.grouped_ops(1).iter().take(6) {
+    for group in groups.iter().take(6) {
         for op in group {
             for change in diff.iter_changes(op) {
                 let sign = match change.tag() {
@@ -136,7 +137,14 @@ pub fn diff_summary(before: &str, after: &str) -> Result<String, ToolError> {
         }
         out.push_str("…\n");
     }
-    let out = crate::text::truncate(&out, 4000);
+    if groups.len() > 6 {
+        out.push_str(&format!("[… diff truncated: showing 6 of {} hunks]\n", groups.len()));
+    }
+    let out = if out.len() > 4000 {
+        format!("{}\n[… diff truncated at 4000 of {} bytes]", crate::text::head(&out, 4000), out.len())
+    } else {
+        out
+    };
     if out.trim().is_empty() {
         return Err(ToolError::new("no_change", "edit produced no diff"));
     }

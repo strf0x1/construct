@@ -36,8 +36,13 @@ impl Agent {
         }
     }
 
-    /// Run `calls` and push one tool message per call.
-    pub(super) async fn run_tools(&mut self, calls: &[llm::ToolCall], tx: &Events) {
+    /// Run `calls` and push one tool message per call. Returns `(ToolKind, ok)`
+    /// for each call so the turn loop can track unverified edits without naming tools.
+    pub(super) async fn run_tools(
+        &mut self,
+        calls: &[llm::ToolCall],
+        tx: &Events,
+    ) -> Vec<(crate::tools::ToolKind, bool)> {
         // Model-facing switches first: they change state, not the world.
         // Each slot is the text the model gets back.
         let mut results: Vec<Option<String>> = vec![None; calls.len()];
@@ -187,9 +192,11 @@ impl Agent {
                 results[i] = Some(run(c).await);
             }
         }
+        let mut outcomes = Vec::with_capacity(calls.len());
         let mut messages = Vec::with_capacity(calls.len());
         for (c, r) in calls.iter().zip(results) {
             let out = r.unwrap_or_else(|| "Error: not run".into());
+            outcomes.push((self.catalog.kind_of(&c.function.name), !out.starts_with("Error:")));
             messages.push(Message::tool(&c.id, out));
             self.learn.on_tool_call();
         }
@@ -197,5 +204,6 @@ impl Agent {
         // makes them durable before any of them is sent (ADR 0034, #248).
         self.push_batch(messages, tx);
         self.offer_job_tool();
+        outcomes
     }
 }

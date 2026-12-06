@@ -9,11 +9,13 @@ use crate::config::SandboxConfig;
 use crate::memory;
 use std::path::Path;
 
+const PROJECT_INSTRUCTIONS_MAX: usize = 8000;
+
 const BASE: &str = "You are construct, a coding agent working in the user's terminal. Use your tools to do what the user asks, then stop.
 
 - Read before you edit. Make the smallest change that does the job and match the surrounding code.
-- Prefer read/grep/glob/edit over {shell} for files. Run independent tool calls in parallel.
-- Verify your work (build, test, run) when you can, and report failures honestly.
+- Prefer read/grep/glob/edit over {shell} for files (use {shell} for builds, tests, git, and commands without a dedicated tool). Run independent tool calls in parallel.
+- After code changes, run the repository's own test/check command (check project instructions, Cargo/xtask, Makefile, etc.) and fix any failures before stopping.
 - Be brief. Use GitHub markdown. Refer to code as path:line.
 - Don't narrate before tool calls. When done, say what changed and how you verified it in a few sentences.
 {skills}- <system-reminder> blocks come from the harness, not the user.";
@@ -78,7 +80,7 @@ pub fn build(
     s.push_str(&sandbox_block(sandbox));
     for name in ["AGENTS.md", "CLAUDE.md"] {
         if let Ok(text) = std::fs::read_to_string(cwd.join(name)) {
-            s.push_str(&format!("\n# Project instructions ({name})\n{}\n", crate::text::truncate(text.trim(), 8000)));
+            s.push_str(&project_instructions(name, &text));
             break;
         }
     }
@@ -98,6 +100,24 @@ pub fn build(
         s.push_str(&skill_index(skills, view));
     }
     s
+}
+
+/// Format `AGENTS.md`/`CLAUDE.md` for the system prompt, explicitly telling
+/// the model when the file was truncated and what `read` offset continues it (#452).
+fn project_instructions(name: &str, text: &str) -> String {
+    let trimmed = text.trim();
+    if trimmed.len() <= PROJECT_INSTRUCTIONS_MAX {
+        return format!("\n# Project instructions ({name})\n{trimmed}\n");
+    }
+    let prefix = crate::text::head(trimmed, PROJECT_INSTRUCTIONS_MAX);
+    let shown_lines = prefix.lines().count();
+    let total_lines = trimmed.lines().count();
+    format!(
+        "\n# Project instructions ({name})\n{prefix}\n\n[… {name} truncated: showing {shown_lines} of {total_lines} lines ({} of {} bytes); use read on {name} with offset={} for the rest (e.g. test/check commands and conventions)]\n",
+        prefix.len(),
+        trimmed.len(),
+        shown_lines + 1
+    )
 }
 
 /// Every reachable skill a project kit doesn't already list above, one line
@@ -226,5 +246,17 @@ mod tests {
         assert!(base(NAMES, Some("grep")).contains(rule));
         let bare = ToolNames { skill_view: None, skill_manage: None, ..NAMES };
         assert!(!base(bare, Some("grep")).contains("skill"), "{}", base(bare, Some("grep")));
+    }
+
+    #[test]
+    fn truncated_project_instructions_say_how_much_was_omitted_and_where_to_read_more() {
+        let short = project_instructions("AGENTS.md", "short guide\n");
+        assert!(!short.contains("truncated"), "{short}");
+
+        let long: String = (1..=300).map(|i| format!("line {i:03}: project instructions content here\n")).collect();
+        let shown = project_instructions("AGENTS.md", &long);
+        assert!(shown.contains("[… AGENTS.md truncated: showing "), "{shown}");
+        assert!(shown.contains("of 300 lines"), "{shown}");
+        assert!(shown.contains("use read on AGENTS.md with offset="), "{shown}");
     }
 }

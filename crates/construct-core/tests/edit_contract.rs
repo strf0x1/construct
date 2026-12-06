@@ -66,3 +66,34 @@ fn diff_summary_fails_on_an_empty_diff() {
     assert!(diff_summary("a\n", "a\n").is_err());
     assert!(diff_summary("a\n", "b\n").is_ok());
 }
+
+#[test]
+fn not_found_quotes_closest_region_and_ambiguous_names_matching_lines() {
+    let file =
+        "fn alpha() {\n    let count = 1;\n    println!(\"{count}\");\n}\n\nfn beta() {\n    let count = 1;\n}\n";
+    let err = replace_once(file, "fn alpha() {\n    let count = 2;\n}", "x", false).unwrap_err();
+    assert_eq!(err.code, "not_found");
+    assert!(err.message.contains("Closest match around line 1:"), "{}", err.message);
+    assert!(err.message.contains("1\tfn alpha() {"), "{}", err.message);
+
+    let miss = replace_once(file, "completely_unrelated_xyz", "x", false).unwrap_err();
+    assert_eq!(miss.code, "not_found");
+    assert!(!miss.message.contains("Closest match"), "{}", miss.message);
+
+    let amb = replace_once(file, "let count = 1;", "let count = 2;", false).unwrap_err();
+    assert_eq!(amb.code, "ambiguous");
+    assert!(amb.message.contains("lines 2, 7"), "{}", amb.message);
+}
+
+#[test]
+fn diff_summary_explicitly_notes_truncated_hunks_and_bytes() {
+    use construct_core::tools::edit::diff_summary;
+    let mut before = String::new();
+    let mut after = String::new();
+    for i in 0..8 {
+        before.push_str(&format!("a{i}\nsame1\nsame2\nsame3\n"));
+        after.push_str(&format!("b{i}\nsame1\nsame2\nsame3\n"));
+    }
+    let summary = diff_summary(&before, &after).unwrap();
+    assert!(summary.contains("[… diff truncated: showing 6 of 8 hunks]"), "{summary}");
+}

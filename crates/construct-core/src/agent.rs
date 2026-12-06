@@ -159,7 +159,7 @@ impl Agent {
         let mut interrupted = false;
         // One forced cut and resend per step when the provider says the
         // prompt is too long; a second rejection ends the turn.
-        let (mut overflowed, mut nudges, mut guard) = (false, 0, loop_guard::Guard::default());
+        let (mut overflowed, mut nudges, mut guard) = (false, nudge::State::default(), loop_guard::Guard::default());
         loop {
             if self.cancelled() {
                 interrupted = true;
@@ -214,7 +214,7 @@ impl Agent {
             self.push(completion.message.clone(), tx);
             let calls = &completion.message.tool_calls;
             if !calls.is_empty() {
-                self.run_tools(calls, tx).await;
+                nudges.observe_tools(&self.run_tools(calls, tx).await);
             }
             // A text round resets the loop guard; one that is not an answer is nudged.
             if !self.guard_loop(&mut guard, calls, tx)
