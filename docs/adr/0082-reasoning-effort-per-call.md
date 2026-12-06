@@ -81,5 +81,5 @@ tasks, 2 samples each, `max_steps` 200, defaults only;
 - Refused summaries went from 8 to 0, and compactions short of target from
   8 to 0. Time spent compacting went from 522 s to 163 s across the three
   tasks (mean of the two samples), and summary output tokens from 122k to 38k.
-- Pass rate didn't move in kind (2/3 before, 4/6 after). The failures are the
+- Pass rate didn't move in kind (2/3 before, 3/6 after). The failures are the
   `cli.rs` ratchet and the 200-step cap (#452), not compaction.
