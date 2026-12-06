@@ -83,12 +83,32 @@ class Triage(unittest.TestCase):
         self.assertIn("[8900 bytes cut]", big)
         self.assertLess(len(big), 400)
 
+    def test_a_refused_summary_shows_its_reasoning_not_the_cut_ids(self):
+        p = {"event": "compacted", "mode": "elide", "tokens_before": 86808, "tokens_after": 85544, "reached": False,
+             "fallback": "the summary hit the output limit after 0 chars",
+             "summary_refusal": {"reasoning_chars": 48000, "reasoning_tail": "check the cut again."},
+             "cut": {"elide": [f"call_{i}" for i in range(200)]}}
+        text = triage.render(7, "compacted", p, 600)
+        self.assertIn("~86808 -> ~85544 tokens, reached=False", text)
+        self.assertIn("after 0 chars", text)
+        self.assertIn("48000 chars) check the cut again.", text)
+        self.assertNotIn("call_0", text)
+
     def test_kept_journals_read_back_the_same(self):
         home = home_with(self, session())
         dest = home / "kept"
         self.assertEqual(triage.keep({"arm": home}, dest), 1)
         self.assertEqual(triage.ids(dest / "arm"), ["s0"])
         self.assertEqual(triage.ids(home, since=4e9), [])
+
+    def test_journals_below_the_homes_own_projects_are_not_its_sessions(self):
+        # A run's e2e tests leave homes under home/tmp, some without the
+        # events table; triage reads the arm's own projects only.
+        home = home_with(self, session())
+        stray = home / "tmp" / "e2e" / "home" / "projects" / "q" / "journal.sqlite"
+        stray.parent.mkdir(parents=True)
+        stray.touch()
+        self.assertEqual(triage.ids(home), ["s0"])
 
 
 if __name__ == "__main__":

@@ -55,7 +55,7 @@ may_use = ["config", "event", "llm", "text"]
 may_use = ["endpoint", "home", "models", "providers"]
 
 [crates.construct-core.modules.context]
-may_use = ["compact", "config", "event", "llm"]
+may_use = ["compact", "config", "event", "llm", "text"]
 
 [crates.construct-core.modules.endpoint]
 may_use = ["secrets"]

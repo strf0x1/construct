@@ -195,6 +195,7 @@ fn rounds_too_big_to_elide_are_summarized_with_the_request_pinned() {
     let summarized: Vec<&Value> = cuts.iter().filter(|c| c["mode"] == "summarize").collect();
     let usage_rows = env.journal().into_iter().filter(|r| r.ty == "usage").count() as u64;
     assert_eq!(totals.requests, usage_rows + summarized.len() as u64);
+    assert!(cuts.iter().all(|c| c["summary_refusal"].is_null()), "a kept summary records no refusal");
     let summary_prompt: u64 = summarized.iter().map(|c| c["summary_prompt"].as_u64().unwrap()).sum();
     assert_eq!(totals.side_calls().map(|s| s.prompt_tokens).unwrap_or_default(), summary_prompt);
     // The summarizer was asked with its own prompt and the replaced rounds;
@@ -316,6 +317,44 @@ fn a_summary_cut_off_below_the_window_is_a_note_and_the_run_succeeds() {
     assert!(notes.iter().all(|n| n["kind"] == "summary_failed"), "{notes:?}");
     assert!(notes[0]["detail"].as_str().unwrap().contains("hit the output limit"), "{notes:?}");
     assert!(rows.iter().any(|r| r.ty == "turn_end"));
+}
+
+#[test]
+fn a_refused_summary_journals_the_reasoning_that_spent_its_limit() {
+    // #454: a thinking model can spend the whole summary limit reasoning and
+    // write no text at all; the journal keeps what it was thinking.
+    // Each round writes a big file and reads it back: stubbing the reads
+    // can't reach the target past the big writes, so a summary is planned,
+    // refused, and the cut falls back to eliding (the `compacted` path).
+    let thought = format!("é{}", "check the cut again. ".repeat(200));
+    let mut steps: Vec<Value> = (0..N_FIT)
+        .flat_map(|i| {
+            let path = format!("out{i}.txt");
+            [
+                json!({ "call": "write", "args": { "path": path, "content": "w".repeat(4000) } }),
+                json!({ "call": "read", "args": { "path": path } }),
+            ]
+        })
+        .collect();
+    steps.push(json!({ "text": "all written" }));
+    let side: Vec<Value> = (0..10).map(|_| json!({ "text": "", "reasoning": thought, "length": true })).collect();
+    let script = json!({ "steps": steps, "side": side });
+    let env = Env::with_window("compact-summary-reasoning", script, Some(16_384));
+    env.config("context_window = 16384\n");
+    let out = env.run(&["run", "--no-learn", "write the files of w"]);
+    assert!(out.status.success(), "{}", text(&out));
+
+    let cuts: Vec<Value> = env.journal().into_iter().filter(|r| r.ty == "compacted").map(|r| r.payload).collect();
+    let (refused, kept): (Vec<&Value>, Vec<&Value>) = cuts.iter().partition(|c| c["fallback"].is_string());
+    assert!(!refused.is_empty(), "{cuts:?}");
+    for c in refused {
+        assert!(c["fallback"].as_str().unwrap().contains("after 0 chars"), "{c}");
+        let r = &c["summary_refusal"];
+        assert_eq!(r["reasoning_chars"].as_u64(), Some(thought.chars().count() as u64), "{c}");
+        let tail = r["reasoning_tail"].as_str().unwrap();
+        assert!(tail.len() <= 2000 && tail.len() > 1900 && thought.ends_with(tail), "the last 2000 bytes: {tail:?}");
+    }
+    assert!(kept.iter().all(|c| c["summary_refusal"].is_null()), "only a refusal records one");
 }
 
 #[test]

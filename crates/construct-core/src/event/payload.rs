@@ -124,6 +124,21 @@ pub struct Delivered {
     pub message: Option<crate::llm::Message>,
 }
 
+/// What a refused summary spent its output on (#454): the reasoning the model
+/// produced before the limit, so a loop can be told from long thinking
+/// without the engine's log. Only a refusal records one.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct SummaryRefusal {
+    /// Characters of reasoning in the refused attempt.
+    pub reasoning_chars: u64,
+    /// Its last `REFUSAL_TAIL` bytes, cut on a char boundary.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub reasoning_tail: String,
+}
+
+/// How much of a refused summary's reasoning the journal keeps.
+pub const REFUSAL_TAIL: usize = 2000;
+
 /// What a cut did to the view, enough to replay it on the same messages.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Cut {
