@@ -46,7 +46,7 @@ def load(home: Path, since: float = 0) -> list:
     """Every session below `home` active at or after `since` (unix seconds),
     oldest first: {id, project, model, rows: [(seq, type, at_ms, payload)]}."""
     out = []
-    for f in sorted(home.rglob("projects/*/journal.sqlite")):
+    for f in sorted(home.glob("projects/*/journal.sqlite")):
         db = sqlite3.connect(f"file:{f}?mode=ro", uri=True)
         try:
             rows = db.execute("SELECT session_id, seq, type, at_ms, payload FROM events ORDER BY seq").fetchall()
