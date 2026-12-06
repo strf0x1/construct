@@ -12,7 +12,8 @@ every model.
     python3 bench/triage.py show 20261101-225400-54b1@412
 
 `--home` is a construct home or any directory of them (a bench run kept with
-`--keep-homes`): every `projects/*/journal.sqlite` below it is read.
+`--keep-homes`, a run's `results/journals/<run>`): each home below it is read,
+and only its own `projects/*/journal.sqlite`, never a home nested inside it.
 """
 
 import argparse
@@ -42,11 +43,22 @@ KINDS = {
 SHOWN = ("user", "assistant", "nudge", "tool_start", "tool_end", "error", "note", "compacted", "turn_end", "model")
 
 
+def homes(root: Path):
+    """`root` if it is a construct home (it has `projects/`), else every home
+    below it. A home is not searched further: the homes a run's e2e tests
+    leave in its `tmp/` are theirs, not the run's."""
+    if (root / "projects").is_dir():
+        yield root
+        return
+    for d in sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []:
+        yield from homes(d)
+
+
 def load(home: Path, since: float = 0) -> list:
-    """Every session below `home` active at or after `since` (unix seconds),
-    oldest first: {id, project, model, rows: [(seq, type, at_ms, payload)]}."""
+    """Every session in the homes at or below `home` active at or after `since`
+    (unix seconds), oldest first: {id, project, model, rows: [(seq, type, at_ms, payload)]}."""
     out = []
-    for f in sorted(home.glob("projects/*/journal.sqlite")):
+    for f in (f for h in homes(home) for f in sorted(h.glob("projects/*/journal.sqlite"))):
         db = sqlite3.connect(f"file:{f}?mode=ro", uri=True)
         try:
             rows = db.execute("SELECT session_id, seq, type, at_ms, payload FROM events ORDER BY seq").fetchall()
