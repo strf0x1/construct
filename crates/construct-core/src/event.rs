@@ -194,6 +194,8 @@ pub enum Event {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fallback: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        summary_refusal: Option<payload::SummaryRefusal>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         cut: Option<payload::Cut>,
     },
     /// The `optchat` tree changed (ADR 0043): written leaves and merges, and

@@ -151,8 +151,15 @@ pub fn transcript(entries: &[Entry]) -> String {
                 let cost = cost.map_or(String::new(), |c| format!(", ${c:.3}"));
                 let _ = writeln!(out, "   usage in {prompt} (cached {cached}) out {completion}{cost}");
             }
-            Event::Compacted { mode, tokens_before, tokens_after, .. } => {
-                let _ = writeln!(out, "   compacted ({mode}) ~{tokens_before} -> ~{tokens_after} tokens\n");
+            Event::Compacted { mode, tokens_before, tokens_after, fallback, summary_refusal, .. } => {
+                let _ = writeln!(out, "   compacted ({mode}) ~{tokens_before} -> ~{tokens_after} tokens");
+                if let Some(why) = fallback {
+                    let spent = summary_refusal
+                        .as_ref()
+                        .map_or(String::new(), |r| format!(" ({} chars of reasoning)", r.reasoning_chars));
+                    let _ = writeln!(out, "   summary refused: {why}{spent}");
+                }
+                out.push('\n');
             }
             Event::Memory { leaves, merges, view, .. } => {
                 let nodes = view.as_ref().map_or(0, Vec::len);
