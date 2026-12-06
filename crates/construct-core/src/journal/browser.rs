@@ -89,10 +89,20 @@ pub fn prompts(entries: &[Entry]) -> Vec<String> {
 
 pub fn saved_model(entries: &[Entry]) -> Option<(String, Option<String>)> {
     entries.iter().rev().find_map(|e| match &e.event {
-        Event::Model { model, provider, .. } => Some((model.clone(), provider.clone())),
+        Event::Model(m) => Some((m.model.clone(), m.provider.clone())),
         Event::Head { model, manifest, .. } => Some((model.clone(), manifest.provider.clone())),
         _ => None,
     })
+}
+
+/// The reasoning effort the session's last `/effort` left its turns at; the
+/// provider's (`Effort::Default`) if it never set one.
+pub fn saved_effort(entries: &[Entry]) -> crate::config::Effort {
+    entries
+        .iter()
+        .rev()
+        .find_map(|e| if let Event::Model(m) = &e.event { Some(m.effort) } else { None })
+        .unwrap_or_default()
 }
 
 /// Direct ids obey the same workspace boundary as the browser. Quote a

@@ -47,6 +47,9 @@ Servers spell this three ways:
   `provider/param_rejected` note. The main loop has no fallback: its effort
   is opt-in, and a rejection fails the call with the server's message.
 - The learning pass and probes send `Effort::Default`, as before.
+- `/effort <level>` in the TUI sets the main loop's effort for the session.
+  The journal's `model` row carries it (`effort`, absent for `default`), so
+  resume asks for the same; `/model` keeps it.
 
 ## Consequences
 

@@ -21,6 +21,7 @@ pub(crate) enum Cmd {
     Resume(Option<String>),
     Rename(String),
     Model(String),
+    Effort(construct_core::config::Effort),
     LearnNow,
 }
 
@@ -200,6 +201,11 @@ pub(crate) async fn agent_task(
                     && let Err(e) = a.set_model(&m, tx)
                 {
                     error(&out, &active, &format!("model {m}: {e:#}"));
+                }
+            }
+            Cmd::Effort(e) => {
+                if let Some((a, tx)) = &mut active {
+                    a.set_effort(e, tx);
                 }
             }
             Cmd::Rename(title) => {

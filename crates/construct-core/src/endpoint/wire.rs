@@ -37,8 +37,21 @@ pub enum Effort {
 }
 
 impl Effort {
+    pub const ALL: [Effort; 5] = [Effort::Default, Effort::None, Effort::Low, Effort::Medium, Effort::High];
+
     pub fn is_default(&self) -> bool {
         *self == Effort::Default
+    }
+
+    /// The name a config file and `/effort` use.
+    pub fn name(self) -> &'static str {
+        match self {
+            Effort::Default => "default",
+            Effort::None => "none",
+            Effort::Low => "low",
+            Effort::Medium => "medium",
+            Effort::High => "high",
+        }
     }
 }
 
@@ -65,4 +78,16 @@ pub enum CacheMode {
     #[default]
     Auto,
     Off,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Effort;
+
+    #[test]
+    fn an_efforts_name_is_its_config_spelling() {
+        for e in Effort::ALL {
+            assert_eq!(serde_json::to_value(e).unwrap(), e.name());
+        }
+    }
 }

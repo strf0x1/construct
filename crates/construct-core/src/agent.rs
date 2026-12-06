@@ -9,6 +9,7 @@ mod learn;
 mod limits;
 mod loop_guard;
 mod nudge;
+mod request;
 mod restore;
 mod tools;
 mod user_turn;
@@ -54,6 +55,8 @@ pub struct Agent {
     last_prompt_tokens: u64,
     /// The window a provider stated when it rejected a prompt, if smaller than configured.
     window_seen: Option<u64>,
+    /// What the main loop asks for (`/effort`); `Default` is the provider's.
+    effort: crate::config::Effort,
     /// Request bytes per prompt token, as the compaction planner sizes candidates.
     bytes_per_token: f64,
     learn: learn::Progress,
@@ -84,15 +87,7 @@ impl Agent {
         // A limit a provider stated about the last model says nothing of this one.
         self.window_seen = None;
         self.manifest = Manifest::new(&self.cfg, self.catalog.names());
-        self.journal.emit(
-            Event::Model {
-                model: self.cfg.model.clone(),
-                provider: self.cfg.provider_name(),
-                context_window: self.cfg.context_window,
-                max_tokens: self.cfg.max_tokens,
-            },
-            tx,
-        );
+        self.journal.emit(self.model_switch(), tx);
         Ok(())
     }
 
@@ -248,12 +243,6 @@ impl Agent {
     fn push(&mut self, m: Message, tx: &Events) {
         self.journal.emit(Event::for_message(m.clone()), tx);
         self.context.push(m);
-    }
-
-    /// The request body for `messages` with these tools, as sent.
-    fn body(&self, messages: &[Message], defs: &[Value]) -> Vec<u8> {
-        let model = self.cfg.wire_id(&self.cfg.model);
-        self.client.body(&llm::Request::turn(&model, messages, defs, self.cfg.max_tokens, self.cfg.temperature))
     }
 
     /// One model call. Returns None when interrupted.

@@ -38,6 +38,21 @@ pub struct WakeReceived {
     pub prompt: Option<String>,
 }
 
+/// What the session's turns go to from here (`model`): the model, the limits
+/// its catalog entry (or the defaults) gave it, and the reasoning effort the
+/// main loop asks for (ADR 0082). Effort is absent when it is the provider's.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelSwitch {
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    pub context_window: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tokens: Option<u32>,
+    #[serde(default, skip_serializing_if = "crate::llm::Effort::is_default")]
+    pub effort: crate::llm::Effort,
+}
+
 /// One batch of wakes handed to the model at a turn boundary (`wakes_delivered`,
 /// ADR 0079). Carries the model-facing message verbatim for resume replay.
 #[derive(Debug, Clone, Serialize, Deserialize)]
