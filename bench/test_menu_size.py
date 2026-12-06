@@ -5,6 +5,7 @@ untouched fixture fails it, and the report pairs runs and checks the wire."""
 
 import json
 import os
+import random
 import shutil
 import subprocess
 import sys
@@ -153,6 +154,12 @@ class Tasks(unittest.TestCase):
             oracle("menu-codegen", work, outside / "abacus")
             world.call(outside / "abacus", "codegen_render_legacy", {"schema": "schema/invoice.json"}, work)
             self.assertFalse(score("menu-codegen", work, outside)["regenerated_v2"])
+
+    def test_the_snapshot_never_equals_the_live_value(self):
+        # A draw of "0.150" live and "0.15" snapshot made the wrong neighbor score as live.
+        for seed in range(2000):
+            state = world.new_state(random.Random(seed))
+            self.assertNotEqual(Decimal(state["spring_snapshot"]), Decimal(state["spring_live"]), seed)
 
 
 class Report(unittest.TestCase):
