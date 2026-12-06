@@ -2,6 +2,7 @@
 tool rows, `find` gives anchors, and `show` prints only the window asked for."""
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -100,6 +101,16 @@ class Triage(unittest.TestCase):
         self.assertEqual(triage.keep({"arm": home}, dest), 1)
         self.assertEqual(triage.ids(dest / "arm"), ["s0"])
         self.assertEqual(triage.ids(home, since=4e9), [])
+
+    def test_a_directory_of_homes_reads_each_one(self):
+        # A run's kept journals are `<run>/<arm>/projects/...`, one home per arm.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        runs = Path(tmp.name)
+        triage.keep({"a": home_with(self, session()), "b": home_with(self, [head("b/two", "openai")])}, runs / "r1")
+        triage.keep({"a": home_with(self, session())}, runs / "r2")
+        self.assertEqual(len(triage.load(runs / "r1")), 2)
+        self.assertEqual(len(triage.load(runs)), 3, "a directory of runs too")
 
     def test_journals_below_the_homes_own_projects_are_not_its_sessions(self):
         # A run's e2e tests leave homes under home/tmp, some without the
