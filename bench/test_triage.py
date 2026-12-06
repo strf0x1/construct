@@ -90,6 +90,15 @@ class Triage(unittest.TestCase):
         self.assertEqual(triage.ids(dest / "arm"), ["s0"])
         self.assertEqual(triage.ids(home, since=4e9), [])
 
+    def test_journals_below_the_homes_own_projects_are_not_its_sessions(self):
+        # A run's e2e tests leave homes under home/tmp, some without the
+        # events table; triage reads the arm's own projects only.
+        home = home_with(self, session())
+        stray = home / "tmp" / "e2e" / "home" / "projects" / "q" / "journal.sqlite"
+        stray.parent.mkdir(parents=True)
+        stray.touch()
+        self.assertEqual(triage.ids(home), ["s0"])
+
 
 if __name__ == "__main__":
     unittest.main()
