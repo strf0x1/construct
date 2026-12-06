@@ -88,15 +88,22 @@ impl App {
                 self.context_pct = now;
                 self.motion.gauge(old, now);
             }
-            Event::Model { model, context_window, .. } => {
-                let _ = self.cfg.select_model(&model); // the agent switched, so it resolves
-                self.context_pct = self.context_pct_now();
-                let label = self.cfg.entry().map(|e| e.label.as_str()).filter(|l| !l.is_empty());
-                let what = label.map_or(model.clone(), |l| format!("{model} ({l})"));
-                self.transcript.push(Item::Notice(
-                    theme::ACCENT,
-                    format!("model → {what} · {} ctx", construct_core::models::short_tokens(context_window as u64)),
-                ));
+            Event::Model(m) => {
+                // `/effort` re-sends the model it already had; `/model` keeps the effort.
+                let effort_only = m.model == self.cfg.model && m.effort != self.effort;
+                self.effort = m.effort;
+                if effort_only {
+                    let now = super::commands::effort_label(m.effort);
+                    self.transcript.push(Item::Notice(theme::ACCENT, format!("reasoning effort → {now}")));
+                } else {
+                    let model = m.model;
+                    let _ = self.cfg.select_model(&model); // the agent switched, so it resolves
+                    self.context_pct = self.context_pct_now();
+                    let label = self.cfg.entry().map(|e| e.label.as_str()).filter(|l| !l.is_empty());
+                    let what = label.map_or(model.clone(), |l| format!("{model} ({l})"));
+                    let ctx = construct_core::models::short_tokens(m.context_window as u64);
+                    self.transcript.push(Item::Notice(theme::ACCENT, format!("model → {what} · {ctx} ctx")));
+                }
             }
             Event::TurnEnd { steps, ms, interrupted, .. } => {
                 self.turn.end();

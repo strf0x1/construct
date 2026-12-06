@@ -85,6 +85,7 @@ impl Agent {
         if let Some(choice) = model_override {
             cfg.select_model(choice)?;
         }
+        let mut effort = crate::config::Effort::Default;
         if let Some(id) = &resume {
             // Validate before credentials, side effects or recovery repairs.
             let local = file.exists() && journal::Journal::read_only(&file)?.last_seq(id)? > 0;
@@ -100,6 +101,7 @@ impl Agent {
             {
                 cfg.select_saved_model(&model, provider.as_deref())?;
             }
+            effort = journal::saved_effort(&entries);
         }
         check_window(&cfg.context.strategy, u64::from(cfg.context_window), &cfg.model)?;
         let ep = cfg.endpoint();
@@ -216,12 +218,13 @@ impl Agent {
             unsent.push(entry.event.clone());
         }
         if resume_id.is_some() && model_override.is_some() {
-            writer.record(&Event::Model {
+            writer.record(&Event::Model(crate::event::payload::ModelSwitch {
                 model: cfg.model.clone(),
                 provider: cfg.provider_name(),
                 context_window: cfg.context_window,
                 max_tokens: cfg.max_tokens,
-            });
+                effort,
+            }));
         }
         if let Some(message) = writer.take_failure() {
             unsent.push(Event::Error { message });
@@ -251,6 +254,7 @@ impl Agent {
             usage: totals.billed().clone(),
             last_prompt_tokens: totals.last_prompt,
             window_seen: None,
+            effort,
             bytes_per_token,
             learn,
             cancel_tx,

@@ -15,6 +15,7 @@ mod stream;
 mod switch;
 mod usage;
 
+pub use crate::config::Effort;
 pub use dialect::{EffortRejected, Provider};
 pub use message::{FunctionCall, Message, Part, ToolCall};
 pub use usage::Usage;

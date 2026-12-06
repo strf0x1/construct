@@ -44,6 +44,8 @@ pub(crate) struct App {
     /// the same sums `/status` reads from the journal.
     totals: construct_core::journal::Totals,
     context_pct: u64,
+    /// The session's reasoning effort, as its journal last recorded it.
+    effort: construct_core::config::Effort,
     groups: Vec<String>,
     learning: Option<(String, Instant)>,
     /// Background jobs running, for the status line's count.
@@ -83,6 +85,7 @@ impl App {
             started: Instant::now(),
             totals: Default::default(),
             context_pct: 0,
+            effort: Default::default(),
             groups: vec![],
             learning: None,
             jobs_running: 0,

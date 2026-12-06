@@ -51,6 +51,7 @@ This directory is the maintained source for the user-facing behavior of construc
 - [Slash commands](./slash-commands.md) — `/help`, `/skills`, `/model`, `/memory`, `/learn`, `/new`, `/quit`, `/<skill>`, and the `/` palette
 - [Providers](./providers.md) — named endpoints with their own url, key and models; `provider/model` selection; `construct providers [test <name>]`
 - [Model picker](./model-picker.md) — `/model` opens the catalog: search, limits beside the list, switch
+- [Reasoning effort](./reasoning-effort.md) — `/effort` sets this session's reasoning level; the journal keeps it across resume
 - [Scroll and copy](./scroll-copy.md) — wheel and keys scroll the transcript without mouse capture; `/copy` puts the last reply on the clipboard
 - [Status line](./status-line.md) — the bottom row: model, cumulative in/out/cache, cost, context use, session id
 - [Peers in the TUI](./peers.md) — the peer tile, approving a join by its code, answering a peer's permission question, `/peer`

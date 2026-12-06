@@ -166,6 +166,49 @@ fn model_ids_complete_from_the_cached_list() {
     d.kill();
 }
 
+/// `/effort` shows the level, rejects a name it does not know, and sets the
+/// main loop's `reasoning_effort` from the next request on. The journal's
+/// `model` row carries it, so a resumed session asks for the same.
+#[test]
+fn effort_sets_the_turns_reasoning_and_resume_keeps_it() {
+    let env = Env::new("slash-effort", json!({ "steps": [ { "text": "first reply" }, { "text": "second reply" } ] }));
+    env.config("model = \"mock\"\n[learn]\nenabled = false\n");
+    let mut d = drive::Driver::spawn(
+        &[construct().display().to_string()],
+        &env.env(),
+        Some(env.work.to_str().unwrap()),
+        100,
+        30,
+    )
+    .unwrap();
+    let mut log = Vec::new();
+    let short = budget(3000);
+    run(
+        &mut d,
+        &mut log,
+        &format!(
+            "wait \"ask construct\" {short}\ntype /effort\nkey esc\nkey enter\n\
+             wait \"reasoning effort: default (the provider's setting)\" {short}\n\
+             type /effort hard\nkey esc\nkey enter\nwait \"not a level: hard\" {short}\n\
+             type /effort high\nkey esc\nkey enter\nwait \"reasoning effort → high\" {short}\n\
+             type /effort high\nkey esc\nkey enter\nwait \"reasoning effort is already high\" {short}\n\
+             type hello\nkey enter\nwait \"first reply\" {short}\n"
+        ),
+    );
+    d.kill();
+    let sent = env.requests();
+    assert_eq!(sent.len(), 1, "a setting makes no request");
+    assert_eq!(sent[0]["reasoning_effort"], "high", "{}", sent[0]);
+
+    let id = env.sessions().pop().expect("the session");
+    assert!(env.run(&["--resume", &id, "run", "again"]).status.success());
+    let sent = env.requests();
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[1]["reasoning_effort"], "high", "resume keeps the level: {}", sent[1]);
+    let row = env.journal().into_iter().rfind(|r| r.ty == "model").expect("a model row");
+    assert_eq!(row.payload["effort"], "high");
+}
+
 /// The listing commands draw rounded boxes like `/help`: `/models` rows with
 /// the window and price, `/memory` one box per store with its use of the cap,
 /// `/skills` the library, `/status` the session. All of them stay off the model.

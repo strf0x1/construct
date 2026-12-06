@@ -145,16 +145,9 @@ pub enum Event {
         cost: Option<f64>,
         served: Option<String>,
     },
-    /// The model was switched mid-session (`/model`), with the limits its
-    /// catalog entry (or the defaults) gave it. The head row has the first.
-    Model {
-        model: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        provider: Option<String>,
-        context_window: u32,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        max_tokens: Option<u32>,
-    },
+    /// The model or its reasoning effort changed mid-session (`/model`,
+    /// `/effort`). The head row has the first model.
+    Model(payload::ModelSwitch),
     /// History was cut to fit the window. `before`/`after` count messages;
     /// the token fields are the planner's estimates. `cut` is what the
     /// projector replays on resume (absent in journals from before it).

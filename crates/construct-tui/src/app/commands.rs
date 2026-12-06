@@ -9,7 +9,7 @@ use crate::overlays::sessions::Browser;
 use crate::theme;
 use crate::transcript::Item;
 use crate::worker::Cmd;
-use construct_core::config::Paths;
+use construct_core::config::{Effort, Paths};
 use construct_core::llm::catalog::cached;
 use tokio::sync::mpsc;
 
@@ -55,6 +55,26 @@ impl App {
             "model" if !arg.is_empty() => {
                 let _ = cmd.send(Cmd::Model(arg.to_string()));
             }
+            // Like `/model`, the change comes back as an `Event::Model`.
+            "effort" => match Effort::ALL.into_iter().find(|e| e.name() == arg) {
+                Some(e) if e == self.effort => {
+                    let now = effort_label(e);
+                    self.transcript.push(Item::Notice(theme::DIM, format!("reasoning effort is already {now}")));
+                }
+                Some(e) => {
+                    let _ = cmd.send(Cmd::Effort(e));
+                }
+                None => {
+                    let names = Effort::ALL.map(Effort::name).join("|");
+                    let (color, now) = if arg.is_empty() {
+                        (theme::DIM, effort_label(self.effort))
+                    } else {
+                        (theme::YELLOW, format!("not a level: {arg}"))
+                    };
+                    self.transcript
+                        .push(Item::Notice(color, format!("reasoning effort: {now}\nusage: /effort {names}")));
+                }
+            },
             "models" => {
                 if let Err(e) = construct_core::llm::overlay::check_default_list(&self.cfg, &self.cfg.endpoint().name) {
                     self.transcript.push(Item::Notice(theme::DIM, e.to_string()));
@@ -187,4 +207,9 @@ impl App {
         }
         read().map_err(|e| format!("status unavailable: {e:#}"))
     }
+}
+
+/// How `/effort` and its notice name a level; `default` says whose it is.
+pub(super) fn effort_label(e: Effort) -> String {
+    if e.is_default() { "default (the provider's setting)".into() } else { e.name().into() }
 }
