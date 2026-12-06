@@ -155,3 +155,74 @@ fn proxy_keeps_orca_affinity_and_cost_without_forwarding_unrelated_headers() {
     });
     assert_eq!(receipt_id, "receipt-1");
 }
+
+#[test]
+fn proxy_marks_client_aborted_when_downstream_disconnects_mid_stream() {
+    let env = Env::new("proxy-client-abort", json!({ "steps": [] }));
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let log_path = env.dir.join("abort.jsonl");
+    let proxy = rt.block_on(async {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let upstream = format!("http://{}/v1", listener.local_addr().unwrap());
+        let app = axum::Router::new().route(
+            "/v1/chat/completions",
+            axum::routing::post(|| async move {
+                let (tx, rx) = tokio::sync::mpsc::channel::<Result<axum::body::Bytes, std::io::Error>>(4);
+                tokio::spawn(async move {
+                    let _ = tx
+                        .send(Ok(axum::body::Bytes::from_static(
+                            b"data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"loop\"},\"finish_reason\":null}]}\n\n",
+                        )))
+                        .await;
+                    tokio::time::sleep(Duration::from_secs(30)).await;
+                });
+                let body_stream = futures::stream::unfold(rx, |mut rx| async move {
+                    rx.recv().await.map(|item| (item, rx))
+                });
+                ([("content-type", "text/event-stream")], axum::body::Body::from_stream(body_stream))
+            }),
+        );
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let cfg = construct_dev::serve::Config {
+            script: vec![],
+            repeat_call: None,
+            side: vec![],
+            upstream: Some(upstream),
+            key: None,
+            log: Some(log_path.clone()),
+            dump_dir: None,
+            chunk_ms: 0,
+            window: None,
+            bytes_per_token: 4.0,
+            cache: false,
+            models_ms: 0,
+        };
+        construct_dev::serve::serve(cfg, 0).await.unwrap().0
+    });
+
+    rt.block_on(async {
+        let mut resp = construct_core::http::build(construct_core::http::builder())
+            .unwrap()
+            .post(format!("http://127.0.0.1:{proxy}/v1/chat/completions"))
+            .json(&json!({ "model": "m", "stream": true, "messages": [] }))
+            .send()
+            .await
+            .unwrap();
+        let first = resp.chunk().await.unwrap().expect("first SSE chunk");
+        assert!(std::str::from_utf8(&first).unwrap().contains("loop"));
+        drop(resp);
+    });
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    let record = loop {
+        if let Ok(text) = std::fs::read_to_string(&log_path)
+            && let Ok(record) = serde_json::from_str::<Value>(text.trim())
+        {
+            break record;
+        }
+        assert!(std::time::Instant::now() < deadline, "proxy did not log client-aborted stream promptly");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(record["client_aborted"], json!(true), "{record}");
+    assert!(record["usage"].is_null() && record["finish_reason"].is_null());
+}
