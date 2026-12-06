@@ -50,6 +50,11 @@ pub struct Config {
     /// Identical tool-call rounds in a row before the model is told it is
     /// looping; one more ends the turn. 0 turns the guard off.
     pub max_repeats: u32,
+    /// Ask the model once before stopping if it edited files without running a
+    /// verification command since its last edit (#452). Off by default so it
+    /// can be A/B tested with `bench.py task --arm verify:'cfg:verify_edits = true'`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub verify_edits: bool,
     /// Tokens the model can take; compaction plans against this less the output reserve.
     pub context_window: u32,
     /// Whether the config file set `context_window` (the endpoint's list then supplies none).
@@ -177,6 +182,7 @@ impl Default for Config {
             temperature: None,
             max_steps: 400,
             max_repeats: 5,
+            verify_edits: false,
             context_window: 131_072,
             window_pinned: false,
             compaction: CompactionConfig::default(),

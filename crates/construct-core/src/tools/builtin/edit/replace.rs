@@ -131,21 +131,27 @@ pub fn replace_batch(text: &str, edits: &[EditSpec]) -> Result<String, ToolError
         let spans = locate(&view, &search);
         match spans.len() {
             0 => {
-                return Err(ToolError::new(
-                    "not_found",
-                    format!(
+                let hint = closest_snippet(&view, &search);
+                let msg = match hint {
+                    Some(snip) => format!(
+                        "edit {}: old_text not found. It must match the file exactly, including indentation; copy from the snippet below or re-read the file.\n{snip}",
+                        i + 1
+                    ),
+                    None => format!(
                         "edit {}: old_text not found. It must match the file exactly, including indentation; re-read the file and copy the text",
                         i + 1
                     ),
-                ));
+                };
+                return Err(ToolError::new("not_found", msg));
             }
             1 => {}
             n if !e.all => {
                 return Err(ToolError::new(
                     "ambiguous",
                     format!(
-                        "edit {}: old_text matches {n} places; add surrounding lines to make it unique, or set replace_all",
-                        i + 1
+                        "edit {}: old_text matches {n} places ({}); add surrounding lines to make it unique, or set replace_all",
+                        i + 1,
+                        ambiguous_lines(&view, &spans),
                     ),
                 ));
             }
@@ -188,6 +194,76 @@ pub fn replace_batch(text: &str, edits: &[EditSpec]) -> Result<String, ToolError
 /// `no_change`, `not_found` and `ambiguous`.
 pub fn replace_once(text: &str, old: &str, new: &str, all: bool) -> Result<String, ToolError> {
     replace_batch(text, &[EditSpec { old, new, all }])
+}
+
+fn ambiguous_lines(view: &str, spans: &[Span]) -> String {
+    let shown: Vec<String> = spans
+        .iter()
+        .take(8)
+        .map(|s| {
+            let line = view.get(..s.start).map_or(1, |p| p.bytes().filter(|&b| b == b'\n').count() + 1);
+            line.to_string()
+        })
+        .collect();
+    if spans.len() > 8 {
+        format!("lines {}, … +{} more", shown.join(", "), spans.len() - 8)
+    } else {
+        format!("lines {}", shown.join(", "))
+    }
+}
+
+/// Find the closest approximate region in `view` for a failed `old_text`
+/// search and return a numbered snippet so the model can fix the edit in one step (#452).
+fn closest_snippet(view: &str, search: &str) -> Option<String> {
+    let norm = |s: &str| s.trim().chars().map(normalize_char).collect::<String>();
+    let want: Vec<String> = search.lines().map(norm).filter(|l| !l.is_empty()).collect();
+    if want.is_empty() {
+        return None;
+    }
+    let file_lines: Vec<&str> = view.lines().collect();
+    if file_lines.is_empty() {
+        return None;
+    }
+    let file_norm: Vec<String> = file_lines.iter().map(|l| norm(l)).collect();
+    let want_tokens: Vec<&str> = want
+        .iter()
+        .flat_map(|l| l.split(|c: char| !c.is_alphanumeric() && c != '_'))
+        .filter(|t| t.len() >= 3)
+        .collect();
+
+    let window = want.len().min(file_lines.len());
+    let mut best: Option<(usize, usize)> = None;
+    for start in 0..=file_lines.len().saturating_sub(window) {
+        let mut exact = 0usize;
+        let mut score = 0usize;
+        for (k, w) in want.iter().enumerate().take(window) {
+            let f = &file_norm[start + k];
+            if f == w {
+                exact += 1;
+                score += 4;
+            } else if w.len() >= 6 && f.len() >= 6 && (f.contains(w.as_str()) || w.contains(f.as_str())) {
+                score += 2;
+            }
+        }
+        if score == 0 && !want_tokens.is_empty() {
+            let slice = &file_norm[start..start + window];
+            let hits = want_tokens.iter().filter(|&&t| slice.iter().any(|f| f.contains(t))).count();
+            if hits > 0 && hits * 2 >= want_tokens.len() {
+                score = hits;
+            }
+        }
+        if (exact > 0 || score >= 2) && best.is_none_or(|(_, s)| score > s) {
+            best = Some((start, score));
+        }
+    }
+    let (start, _) = best?;
+    let from = start.saturating_sub(2);
+    let to = (start + window + 2).min(file_lines.len()).min(from + 12);
+    let mut out = format!("Closest match around line {}:", start + 1);
+    for (i, line) in file_lines.iter().enumerate().take(to).skip(from) {
+        out.push_str(&format!("\n{:>5}\t{}", i + 1, crate::text::truncate(line, 200)));
+    }
+    Some(out)
 }
 
 #[cfg(test)]

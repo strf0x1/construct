@@ -1132,6 +1132,70 @@ fn the_loop_guard_lets_a_heeded_reminder_finish_and_can_be_turned_off() {
 }
 
 #[test]
+fn verify_edits_nudges_once_when_unverified_and_stays_quiet_when_off_or_verified() {
+    // 1. Default (verify_edits = false): stopping after write emits no nudge.
+    let script = json!({ "steps": [
+        { "call": "write", "args": { "path": "a.txt", "content": "hi\n" } },
+        { "text": "Done." },
+        { "text": "Still done." }
+    ] });
+    let off = Env::new("verify-edits-off", script.clone());
+    let out = off.run(&["run", "--no-learn", "write a.txt"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(off.requests().len(), 2);
+    assert!(off.journal().iter().all(|r| r.ty != "nudge"));
+
+    // 2. Opt-in (verify_edits = true): stopping after write nudges ONCE (never loops).
+    let on = Env::new("verify-edits-on", script);
+    on.config("verify_edits = true\n");
+    let out = on.run(&["run", "--no-learn", "write a.txt"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(on.requests().len(), 3, "nudged once, then stopped on the next text answer");
+    let rows = on.journal();
+    let whys: Vec<&str> = rows.iter().filter(|r| r.ty == "nudge").filter_map(|r| r.payload["why"].as_str()).collect();
+    assert_eq!(whys, ["unverified_edit"]);
+
+    // 3. Opt-in (verify_edits = true) when bash already ran after the edit: 0 nudges.
+    let verified = Env::new(
+        "verify-edits-ran-shell",
+        json!({ "steps": [
+            { "call": "write", "args": { "path": "a.txt", "content": "hi\n" } },
+            { "call": "shell", "args": { "command": "test -f a.txt" } },
+            { "text": "Verified." }
+        ] }),
+    );
+    verified.config("verify_edits = true\n");
+    let out = verified.run(&["run", "--no-learn", "write and test a.txt"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(verified.requests().len(), 3);
+    assert!(verified.journal().iter().all(|r| r.ty != "nudge"));
+}
+
+#[test]
+fn truncated_agents_md_and_long_read_lines_explicitly_tell_the_model() {
+    let env = Env::new(
+        "truncation-notices",
+        json!({ "steps": [
+            { "call": "read", "args": { "path": "wide.txt" } },
+            { "text": "ok" }
+        ] }),
+    );
+    let agents: String = (1..=300).map(|i| format!("rule {i:03}: detailed repository guidance text\n")).collect();
+    std::fs::write(env.work.join("AGENTS.md"), &agents).unwrap();
+    std::fs::write(env.work.join("wide.txt"), format!("{}\n", "x".repeat(2500))).unwrap();
+    let out = env.run(&["run", "--no-learn", "read wide.txt"]);
+    assert!(out.status.success(), "{}", text(&out));
+
+    let reqs = env.requests();
+    let sys = reqs[0]["messages"][0]["content"].as_str().unwrap();
+    assert!(sys.contains("[… AGENTS.md truncated:"), "{sys}");
+    assert!(sys.contains("use read on AGENTS.md with offset="), "{sys}");
+
+    let tool_out = reqs[1]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap();
+    assert!(tool_out.contains("[… line truncated at 2000 of 2500 bytes]"), "{tool_out}");
+}
+
+#[test]
 fn journal_holds_a_turn_as_the_same_events_json_prints() {
     let env = Env::new(
         "journal",

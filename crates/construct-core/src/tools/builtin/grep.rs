@@ -144,11 +144,17 @@ struct Hit {
     path: String,
     line: u64,
     text: String,
+    #[serde(skip)]
+    orig_len: usize,
 }
 
 impl Hit {
     fn line(&self) -> String {
-        format!("{}:{}: {}", self.path, self.line, self.text)
+        if self.orig_len > 300 {
+            format!("{}:{}: {} [… line truncated at 300 of {} bytes]", self.path, self.line, self.text, self.orig_len)
+        } else {
+            format!("{}:{}: {}", self.path, self.line, self.text)
+        }
     }
 }
 
@@ -163,8 +169,9 @@ fn search_file(ctx: &Ctx, searcher: &mut Searcher, matcher: &RegexMatcher, polic
         UTF8(|ln, line| {
             hits.count += 1;
             if hits.lines.len() < GREP_MAX {
-                let text = crate::text::truncate(line.trim_end(), 300);
-                hits.lines.push(Hit { path: shown.clone(), line: ln, text });
+                let raw = line.trim_end();
+                let text = crate::text::truncate(raw, 300);
+                hits.lines.push(Hit { path: shown.clone(), line: ln, text, orig_len: raw.len() });
             }
             Ok(true)
         }),

@@ -220,6 +220,7 @@ async fn run_once(
     let deadline = tokio::time::sleep(Duration::from_secs(timeout));
     tokio::pin!(deadline);
     let mut stopped: Option<&str> = None;
+    let mut dropped_bytes = 0usize;
     loop {
         tokio::select! {
             n = stdout.read(&mut chunk) => match n {
@@ -230,8 +231,9 @@ async fn run_once(
                     buf.extend_from_slice(&chunk[..n]);
                     if buf.len() > 8 * 1024 * 1024 {
                         let keep = buf.split_off(buf.len() - 4 * 1024 * 1024);
+                        dropped_bytes += buf.len().saturating_sub(64 * 1024);
                         buf.truncate(64 * 1024);
-                        buf.extend_from_slice(b"\n[... output dropped ...]\n");
+                        buf.extend_from_slice(format!("\n[… {dropped_bytes} bytes of middle output dropped …]\n").as_bytes());
                         buf.extend_from_slice(&keep);
                     }
                 }
