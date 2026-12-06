@@ -255,9 +255,10 @@ passes fewer hidden tests is worse for this repo.
 
 ## Caveats
 
-- construct stops a turn at 200 steps (`max_steps`). Real tasks on this repo
-  take 130-200+ steps even for strong models, so some passing runs end on that
-  limit before their summary, and a slow, thorough model can fail on it.
+- construct stops a turn at 400 steps (`max_steps`), the tasks' request
+  budget. Real tasks on this repo take 130-300+ steps; under the old default of
+  200, tf-inkling failed `openrouter-key` on the cap twice and passed it at
+  316 steps with 400.
 - `child-key-issue` differs from `child-key` only in its prompt: the issue as
   written, including its proposed fix and extra wants, against the rewrite
   that keeps intent only. Compare the two to see how much a model leans on

@@ -164,7 +164,7 @@ impl Default for Config {
             api_key_secret: "OPENAI_API_KEY".into(),
             max_tokens: None,
             temperature: None,
-            max_steps: 200,
+            max_steps: 400,
             max_repeats: 5,
             context_window: 131_072,
             window_pinned: false,
