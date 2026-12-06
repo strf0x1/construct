@@ -1,7 +1,7 @@
 //! Paths and settings. Everything lives under one home directory
 //! ($CONSTRUCT_HOME, default ~/.construct) so a fresh home is a fresh harness.
 
-pub use crate::endpoint::{CacheMode, Dialect, ProviderConfig, Reasoning};
+pub use crate::endpoint::{CacheMode, Dialect, Effort, ProviderConfig, Reasoning};
 pub use crate::home::{Paths, write_atomic};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -127,11 +127,22 @@ pub struct CompactionConfig {
     pub age_rounds: usize,
     /// Model that writes summaries; empty means the run's model.
     pub model: String,
+    /// How hard the summarizer thinks: `"none"` by default, since a thinking
+    /// model can spend the whole summary limit reasoning (#452, ADR 0082).
+    pub reasoning_effort: Effort,
 }
 
 impl Default for CompactionConfig {
     fn default() -> Self {
-        Self { threshold: 0.7, target: 0.5, keep_results: 2, keep_rounds: 4, age_rounds: 0, model: String::new() }
+        Self {
+            threshold: 0.7,
+            target: 0.5,
+            keep_results: 2,
+            keep_rounds: 4,
+            age_rounds: 0,
+            model: String::new(),
+            reasoning_effort: Effort::None,
+        }
     }
 }
 

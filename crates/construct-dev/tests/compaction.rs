@@ -214,6 +214,76 @@ fn rounds_too_big_to_elide_are_summarized_with_the_request_pinned() {
     assert!(log(&env).iter().all(|r| r["window_rejected"].is_null()));
 }
 
+/// Ten rounds of big writes in a 16k window, so a summary is asked for;
+/// `side` answers the summarizer.
+fn summarized(name: &str, config: &str, side: Value) -> Env {
+    let mut steps: Vec<Value> = (0..10)
+        .map(|i| json!({ "call": "write", "args": { "path": format!("out{i}.txt"), "content": "w".repeat(6000) } }))
+        .collect();
+    steps.push(json!({ "text": "all written" }));
+    let env = Env::with_window(name, json!({ "steps": steps, "side": side }), Some(16_384));
+    env.config(&format!("context_window = 16384\n{config}"));
+    let out = env.run(&["run", "--no-learn", "write ten files of w"]);
+    assert!(out.status.success(), "{}", text(&out));
+    env
+}
+
+fn side_requests(env: &Env) -> Vec<Value> {
+    env.requests().into_iter().filter(|r| r["tools"].as_array().is_none_or(|t| t.is_empty())).collect()
+}
+
+#[test]
+fn summaries_ask_for_no_reasoning_and_the_main_loop_for_the_providers_effort() {
+    // #455: a thinking model spent whole summary limits reasoning (#452).
+    let env = summarized(
+        "effort-standard",
+        "[provider]\nreasoning_effort = \"high\"\n",
+        json!(vec!["## Goal\nSUMMARY-1"; 3]),
+    );
+    let side = side_requests(&env);
+    assert!(!side.is_empty());
+    assert!(
+        side.iter().all(|r| r["reasoning_effort"] == "none" && r.get("chat_template_kwargs").is_none()),
+        "{side:?}"
+    );
+    assert!(agent_requests(&env).iter().all(|r| r["reasoning_effort"] == "high"));
+}
+
+#[test]
+fn a_template_switch_turns_summary_thinking_off_and_leaves_the_main_loop_alone() {
+    let env =
+        summarized("effort-template", "[provider]\ntemplate_thinking = true\n", json!(vec!["## Goal\nSUMMARY-1"; 3]));
+    let side = side_requests(&env);
+    assert!(!side.is_empty());
+    for r in &side {
+        assert_eq!(r["chat_template_kwargs"], json!({ "enable_thinking": false }), "{r}");
+        assert!(r.get("reasoning_effort").is_none(), "some servers reject \"none\": {r}");
+    }
+    let main = agent_requests(&env);
+    assert!(main.iter().all(|r| r.get("reasoning_effort").is_none() && r.get("chat_template_kwargs").is_none()));
+}
+
+#[test]
+fn a_provider_that_rejects_the_effort_gets_the_summary_again_without_it() {
+    let rejected = json!({ "status": 400, "body": r#"{"error":{"message":"Unrecognized request argument supplied: reasoning_effort","type":"invalid_request_error"}}"# });
+    let env = summarized(
+        "effort-rejected",
+        "",
+        json!([rejected, "## Goal\nSUMMARY-1", "## Goal\nSUMMARY-2", "## Goal\nSUMMARY-3"]),
+    );
+    let side = side_requests(&env);
+    assert_eq!(side[0]["reasoning_effort"], "none");
+    assert!(side[1].get("reasoning_effort").is_none(), "the retry drops the field: {}", side[1]);
+    assert!(compactions(&env).iter().any(|c| c["mode"] == "summarize"), "the retried summary was kept");
+    let notes: Vec<Value> = env.journal().into_iter().filter(|r| r.ty == "note").map(|r| r.payload).collect();
+    assert!(
+        notes
+            .iter()
+            .any(|n| n["kind"] == "param_rejected" && n["detail"].as_str().unwrap().contains("reasoning_effort")),
+        "{notes:?}"
+    );
+}
+
 /// Rounds of `writes_with_cut_off_summaries` that pass the threshold of a 16k
 /// window but still fit it.
 const N_FIT: usize = 6;

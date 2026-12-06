@@ -7,11 +7,12 @@
 
 use super::{Agent, Event, Events};
 use crate::compact::{self, Reason};
-use crate::config::Config;
+use crate::config::{Config, Effort};
 use crate::context::{Complete, Env, Fit};
 use crate::journal::notes::Kind;
 use crate::llm::{self, Message, Usage};
 use serde_json::Value;
+use std::sync::Mutex;
 
 /// The summarizer failed and there was nothing to stub, below the window.
 const SUMMARY_FAILED: Kind = Kind { class: "compaction", name: "summary_failed", cap: 20 };
@@ -30,14 +31,18 @@ impl Agent {
         let (client, model, max_tokens, temperature) =
             (self.client.clone(), self.cfg.wire_id(&self.cfg.model), self.cfg.max_tokens, self.cfg.temperature);
         let size = move |messages: &[Message]| {
-            let req = llm::Request { model: &model, messages, tools: defs, max_tokens, temperature };
+            let req = llm::Request::turn(&model, messages, defs, max_tokens, temperature);
             (client.body(&req).len() as f64 / ratio) as u64
         };
-        let llm = Llm { client: &self.client, cfg: &self.cfg };
+        let llm = Llm { client: &self.client, cfg: &self.cfg, rejected: Mutex::new(None) };
         let fit = {
             let env = Env { size: &size, budget, bytes_per_token: ratio, cfg: &self.cfg, llm: &llm };
             self.context.fit(&env, reason).await
         };
+        if let Some(detail) = llm.rejected.into_inner().ok().flatten() {
+            self.notes.record(llm::notes::PARAM_REJECTED, &detail);
+            self.notes.flush(&self.journal, tx);
+        }
         match fit {
             Fit::Changed(event) => {
                 self.journal.emit(*event, tx);
@@ -66,9 +71,12 @@ impl Agent {
 }
 
 /// The strategy's one model call, priced from the catalog like any request.
+/// It asks for `[compaction] reasoning_effort`; a provider that rejects the
+/// field gets the call again without it, and `rejected` says so (ADR 0082).
 struct Llm<'a> {
     client: &'a llm::Client,
     cfg: &'a Config,
+    rejected: Mutex<Option<String>>,
 }
 
 #[async_trait::async_trait]
@@ -84,14 +92,25 @@ impl Complete for Llm<'_> {
             Ok(v) => v,
             Err(e) => return (Err(format!("{e:#}")), Usage::default()),
         };
-        let req = llm::Request { model: &wire, messages: &messages, tools: &[], max_tokens, temperature: None };
-        match client.complete(req).await {
-            Ok(mut c) => {
-                super::limits::price(self.cfg, selector, &mut c.usage);
-                let usage = c.usage.clone();
-                (Ok(c), usage)
+        let mut effort = self.cfg.compaction.reasoning_effort;
+        loop {
+            let req =
+                llm::Request { model: &wire, messages: &messages, tools: &[], max_tokens, temperature: None, effort };
+            match client.complete(req).await {
+                Ok(mut c) => {
+                    super::limits::price(self.cfg, selector, &mut c.usage);
+                    let usage = c.usage.clone();
+                    return (Ok(c), usage);
+                }
+                Err(e) if !effort.is_default() && e.downcast_ref::<llm::EffortRejected>().is_some() => {
+                    #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic already failed the turn")]
+                    let mut rejected = self.rejected.lock().unwrap();
+                    *rejected =
+                        Some(format!("compaction reasoning_effort: {}", crate::text::truncate(&format!("{e:#}"), 200)));
+                    effort = Effort::Default;
+                }
+                Err(e) => return (Err(format!("{e:#}")), Usage::default()),
             }
-            Err(e) => (Err(format!("{e:#}")), Usage::default()),
         }
     }
 }

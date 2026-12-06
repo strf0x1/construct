@@ -219,7 +219,7 @@ async fn call(
     };
     let wire = up.cfg.wire_id(&selector);
     body["model"] = Value::String(wire.clone());
-    Provider::of(&ep).shape(&wire, &mut body);
+    Provider::of(&ep).shape(&wire, construct_core::config::Effort::Default, &mut body);
     let mut rb = up
         .http
         .post(format!("{}/chat/completions", ep.base_url))

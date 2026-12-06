@@ -10,7 +10,7 @@
 
 use super::message::{DETAILS, REASONING_KEYS, ephemeral};
 use super::{Message, Request};
-use crate::config::{CacheMode, Dialect, ProviderConfig, Reasoning};
+use crate::config::{CacheMode, Dialect, Effort, ProviderConfig, Reasoning};
 use crate::endpoint::Endpoint;
 use serde_json::{Value, json};
 
@@ -34,17 +34,27 @@ pub struct Provider {
     pub dialect: Dialect,
     pub cache: CacheMode,
     pub reasoning: Reasoning,
+    /// The effort a request gets when it names none (`[provider] reasoning_effort`).
+    pub effort: Effort,
+    pub template_thinking: bool,
 }
 
 impl Provider {
     pub fn new(cfg: &ProviderConfig, base_url: &str) -> Self {
-        Self { dialect: cfg.resolve_dialect(base_url), cache: cfg.cache, reasoning: cfg.reasoning }
+        Self {
+            dialect: cfg.resolve_dialect(base_url),
+            cache: cfg.cache,
+            reasoning: cfg.reasoning,
+            effort: cfg.reasoning_effort,
+            template_thinking: cfg.template_thinking,
+        }
     }
 
     /// The dialect `ep` speaks.
     pub fn of(ep: &Endpoint) -> Self {
         let (dialect, cache, reasoning) = ep.wire_dialect();
-        Self { dialect, cache, reasoning }
+        let (effort, template_thinking) = ep.thinking();
+        Self { dialect, cache, reasoning, effort, template_thinking }
     }
 
     pub fn name(&self) -> &'static str {
@@ -67,11 +77,13 @@ impl Provider {
         }
     }
 
-    /// Adjust a standard body for this provider.
-    pub fn shape(&self, model: &str, body: &mut Value) {
+    /// Adjust a standard body for this provider. `effort` is the request's
+    /// own; `Effort::Default` falls back to the provider's.
+    pub fn shape(&self, model: &str, effort: Effort, body: &mut Value) {
         if self.reasoning == Reasoning::Drop {
             drop_reasoning(body);
         }
+        self.set_effort(if effort.is_default() { self.effort } else { effort }, body);
         match self.breakpoint(model) {
             Breakpoint::None => {
                 shape_part_marks(body, false);
@@ -85,6 +97,56 @@ impl Provider {
                 }
             }
         }
+    }
+}
+
+impl Provider {
+    /// Ask for `effort` the way this provider understands it (ADR 0082):
+    /// OpenRouter's `reasoning` object, else the standard `reasoning_effort`.
+    /// A template switch says on or off; "none" then needs nothing else, since
+    /// some servers reject `reasoning_effort: "none"`.
+    fn set_effort(&self, effort: Effort, body: &mut Value) {
+        let level = match effort {
+            Effort::Default => return,
+            Effort::None => "none",
+            Effort::Low => "low",
+            Effort::Medium => "medium",
+            Effort::High => "high",
+        };
+        if self.dialect == Dialect::OpenRouter {
+            body["reasoning"] = json!({ "effort": level });
+            return;
+        }
+        if self.template_thinking {
+            body["chat_template_kwargs"] = json!({ "enable_thinking": effort != Effort::None });
+            if effort == Effort::None {
+                return;
+            }
+        }
+        body["reasoning_effort"] = json!(level);
+    }
+}
+
+/// The fields `set_effort` sends: a 400 naming one is an [`EffortRejected`].
+const EFFORT_PARAMS: [&str; 3] = ["reasoning_effort", "chat_template_kwargs", "enable_thinking"];
+
+/// A 400 that names a reasoning-effort field, so a caller with a fallback
+/// can retry without one (ADR 0082). Displays as the plain 400 did.
+#[derive(Debug)]
+pub struct EffortRejected(pub String);
+
+impl std::fmt::Display for EffortRejected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for EffortRejected {}
+
+impl EffortRejected {
+    /// `Some` when a 400's body names a field `set_effort` sends.
+    pub fn of(status: u16, body: &str, message: String) -> Option<Self> {
+        (status == 400 && EFFORT_PARAMS.iter().any(|p| body.contains(p))).then_some(Self(message))
     }
 }
 
@@ -185,7 +247,11 @@ mod tests {
     #[test]
     fn plain_openai_body_is_untouched() {
         let mut b = body();
-        provider(Dialect::OpenAi, CacheMode::Auto, "http://localhost/v1").shape("anthropic/claude", &mut b);
+        provider(Dialect::OpenAi, CacheMode::Auto, "http://localhost/v1").shape(
+            "anthropic/claude",
+            Effort::Default,
+            &mut b,
+        );
         assert_eq!(b, body());
     }
 
@@ -193,19 +259,19 @@ mod tests {
     fn anthropic_gets_a_request_breakpoint_and_gemini_the_last_prompt() {
         let or = provider(Dialect::OpenRouter, CacheMode::Auto, "");
         let mut b = body();
-        or.shape("anthropic/claude-haiku-5.5", &mut b);
+        or.shape("anthropic/claude-haiku-5.5", Effort::Default, &mut b);
         assert_eq!(b["cache_control"], ephemeral());
         assert_eq!(b["messages"], body()["messages"]);
 
         let mut b = body();
-        or.shape("google/gemini-3-flash", &mut b);
+        or.shape("google/gemini-3-flash", Effort::Default, &mut b);
         assert!(b.get("cache_control").is_none());
         assert_eq!(b["messages"][1]["content"][0]["cache_control"], ephemeral());
         assert_eq!(b["messages"][1]["content"][0]["text"], "hi");
         assert_eq!(b["messages"][0]["content"], "sys");
 
         let mut b = body();
-        or.shape("deepseek/deepseek-v4.1-flash", &mut b);
+        or.shape("deepseek/deepseek-v4.1-flash", Effort::Default, &mut b);
         assert!(b.get("cache_control").is_none() && b["messages"] == body()["messages"]);
     }
 
@@ -253,7 +319,11 @@ mod tests {
     #[test]
     fn a_plain_endpoint_never_sees_a_part_mark() {
         let mut b = marked();
-        provider(Dialect::OpenAi, CacheMode::Auto, "http://localhost/v1").shape("anthropic/claude", &mut b);
+        provider(Dialect::OpenAi, CacheMode::Auto, "http://localhost/v1").shape(
+            "anthropic/claude",
+            Effort::Default,
+            &mut b,
+        );
         assert_eq!(marks(&b), 0);
         assert_eq!(b, unmarked());
     }
@@ -261,7 +331,7 @@ mod tests {
     #[test]
     fn request_keeps_part_marks_and_adds_the_top_level_one() {
         let mut b = marked();
-        provider(Dialect::OpenRouter, CacheMode::Auto, "").shape("anthropic/claude-haiku-5.5", &mut b);
+        provider(Dialect::OpenRouter, CacheMode::Auto, "").shape("anthropic/claude-haiku-5.5", Effort::Default, &mut b);
         assert_eq!(b["cache_control"], ephemeral());
         assert_eq!(b["messages"], marked()["messages"]);
     }
@@ -269,7 +339,7 @@ mod tests {
     #[test]
     fn last_prompt_keeps_only_the_last_part_mark() {
         let mut b = marked();
-        provider(Dialect::OpenRouter, CacheMode::Auto, "").shape("google/gemini-3-flash", &mut b);
+        provider(Dialect::OpenRouter, CacheMode::Auto, "").shape("google/gemini-3-flash", Effort::Default, &mut b);
         assert!(b.get("cache_control").is_none());
         assert_eq!(marks(&b), 1);
         assert_eq!(b["messages"][1]["content"][1]["cache_control"], ephemeral());
@@ -281,9 +351,55 @@ mod tests {
     #[test]
     fn deepseek_gets_no_part_mark() {
         let mut b = marked();
-        provider(Dialect::OpenRouter, CacheMode::Auto, "").shape("deepseek/deepseek-v4.1-flash", &mut b);
+        provider(Dialect::OpenRouter, CacheMode::Auto, "").shape(
+            "deepseek/deepseek-v4.1-flash",
+            Effort::Default,
+            &mut b,
+        );
         assert!(b.get("cache_control").is_none());
         assert_eq!(marks(&b), 0);
+    }
+
+    /// The effort fields `shape` writes for `effort` on a provider.
+    fn effort(p: Provider, effort: Effort) -> Value {
+        let mut b = json!({ "model": "m", "messages": [] });
+        p.shape("m", effort, &mut b);
+        if let Some(o) = b.as_object_mut() {
+            o.retain(|k, _| ["reasoning", "reasoning_effort", "chat_template_kwargs"].contains(&k.as_str()));
+        }
+        b
+    }
+
+    #[test]
+    fn effort_takes_each_dialects_field_and_default_sends_nothing() {
+        let plain = provider(Dialect::OpenAi, CacheMode::Auto, "http://localhost/v1");
+        assert_eq!(effort(plain, Effort::Default), json!({}));
+        assert_eq!(effort(plain, Effort::None), json!({ "reasoning_effort": "none" }));
+        assert_eq!(effort(plain, Effort::High), json!({ "reasoning_effort": "high" }));
+        let or = provider(Dialect::OpenRouter, CacheMode::Auto, "");
+        assert_eq!(effort(or, Effort::Low), json!({ "reasoning": { "effort": "low" } }));
+        let template = Provider { template_thinking: true, ..plain };
+        assert_eq!(effort(template, Effort::None), json!({ "chat_template_kwargs": { "enable_thinking": false } }));
+        assert_eq!(
+            effort(template, Effort::Medium),
+            json!({ "chat_template_kwargs": { "enable_thinking": true }, "reasoning_effort": "medium" })
+        );
+    }
+
+    #[test]
+    fn a_request_without_an_effort_takes_the_providers() {
+        let p = Provider { effort: Effort::High, ..provider(Dialect::OpenAi, CacheMode::Auto, "http://localhost/v1") };
+        assert_eq!(effort(p, Effort::Default), json!({ "reasoning_effort": "high" }));
+        assert_eq!(effort(p, Effort::None), json!({ "reasoning_effort": "none" }), "the request's own wins");
+    }
+
+    #[test]
+    fn only_a_400_naming_an_effort_field_is_an_effort_rejection() {
+        let of = |status, body| EffortRejected::of(status, body, "msg".into()).is_some();
+        assert!(of(400, "Unrecognized request argument supplied: reasoning_effort"));
+        assert!(of(400, r#"{"error":"chat_template_kwargs must be an object"}"#));
+        assert!(!of(400, "max_tokens is too large"));
+        assert!(!of(500, "reasoning_effort"));
     }
 
     #[test]
@@ -292,7 +408,7 @@ mod tests {
         let mut b = json!({ "messages": [
             { "role": "assistant", "content": "a", "reasoning_content": "r", "reasoning": "r", "reasoning_details": [] },
         ]});
-        Provider::new(&cfg, "http://localhost/v1").shape("m", &mut b);
+        Provider::new(&cfg, "http://localhost/v1").shape("m", Effort::Default, &mut b);
         assert_eq!(b["messages"][0], json!({ "role": "assistant", "content": "a" }));
     }
 }

@@ -7,13 +7,17 @@
 //! decided here and nowhere else.
 //!
 //! This module sits below `config`, `providers` and `models` (ADR 0057): it
-//! owns the endpoint wire settings (`ProviderConfig`, `Dialect`, `CacheMode`,
-//! `Reasoning`) and depends only on `secrets`, never back on config resolution.
+//! owns the endpoint wire settings (`ProviderConfig`, and in `wire` the
+//! `Dialect`, `CacheMode`, `Reasoning` and `Effort` it holds) and depends only
+//! on `secrets`, never back on config resolution.
+
+mod wire;
 
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::time::Duration;
+pub use wire::{CacheMode, Dialect, Effort, Reasoning};
 
 /// The name of the top-level endpoint: the provider the top-level `base_url`,
 /// `api_key_secret` and `[models.*]` declare.
@@ -31,6 +35,14 @@ pub struct ProviderConfig {
     pub cache: CacheMode,
     #[serde(skip_serializing_if = "Reasoning::is_echo")]
     pub reasoning: Reasoning,
+    /// How hard a reasoning model thinks on the main loop (ADR 0082).
+    #[serde(skip_serializing_if = "Effort::is_default")]
+    pub reasoning_effort: Effort,
+    /// The server switches thinking in its chat template
+    /// (`chat_template_kwargs.enable_thinking`), as vLLM, SGLang, llama.cpp
+    /// and tensorfold do, so an effort also sets that switch (ADR 0082).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub template_thinking: bool,
     /// Seconds the stream may go silent once the model has started sending;
     /// then the call fails rather than hang the turn. Default 120.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -53,49 +65,6 @@ impl ProviderConfig {
             d => d,
         }
     }
-}
-
-/// `"echo"` sends an assistant's reasoning back under the key the server
-/// streamed it in (DeepSeek and Kimi reject a tool-calling history without
-/// it; OpenRouter needs `reasoning_details` to keep signed thinking).
-/// `"drop"` never sends it, for a server that rejects the field. ADR 0044.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Reasoning {
-    #[default]
-    Echo,
-    Drop,
-}
-
-impl Reasoning {
-    fn is_echo(&self) -> bool {
-        *self == Reasoning::Echo
-    }
-}
-
-/// `"auto"` picks by `base_url`: openrouter.ai is `"openrouter"`, anything
-/// else `"openai"`, the plain dialect every compatible server speaks (local
-/// servers, vLLM, DeepSeek, OpenAI). Name one when a proxy hides the host.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Dialect {
-    #[default]
-    Auto,
-    #[serde(rename = "openai")]
-    OpenAi,
-    #[serde(rename = "openrouter")]
-    OpenRouter,
-}
-
-/// `"auto"` marks prompt-cache breakpoints for models whose provider only
-/// caches when asked (Anthropic and Gemini behind OpenRouter); `"off"` never
-/// marks any. Providers that cache on their own are unaffected either way.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum CacheMode {
-    #[default]
-    Auto,
-    Off,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -209,6 +178,12 @@ impl Endpoint {
     /// cache mode and reasoning policy for requests to this endpoint.
     pub fn wire_dialect(&self) -> (Dialect, CacheMode, Reasoning) {
         (self.provider.resolve_dialect(&self.base_url), self.provider.cache, self.provider.reasoning)
+    }
+
+    /// The main loop's reasoning effort and whether the server switches
+    /// thinking in its chat template (ADR 0082).
+    pub fn thinking(&self) -> (Effort, bool) {
+        (self.provider.reasoning_effort, self.provider.template_thinking)
     }
 
     /// How long a request may wait for its response and first bytes.
