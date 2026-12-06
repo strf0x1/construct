@@ -2,7 +2,7 @@
 //! until the same problem *class* recurs in another session.
 use super::digest;
 use super::prompts::OBSERVE;
-use crate::config::{Config, Paths};
+use crate::config::{Config, Effort, Paths};
 use crate::llm::{self, Message};
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -58,7 +58,14 @@ pub(super) async fn observe(
     let msgs =
         vec![Message::system(OBSERVE), Message::user(format!("<session>\n{}\n</session>", digest(messages, 40_000)))];
     let c = client
-        .complete(llm::Request { model, messages: &msgs, tools: &[], max_tokens: Some(1500), temperature: None })
+        .complete(llm::Request {
+            model,
+            messages: &msgs,
+            tools: &[],
+            max_tokens: Some(1500),
+            temperature: None,
+            effort: Effort::Default,
+        })
         .await?;
     let text = c.message.content.unwrap_or_default();
     let v: Value = serde_json::from_str(super::json_object(&text)).unwrap_or(json!({}));

@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 mod resolve;
 
-pub use crate::endpoint::{CacheMode, DEFAULT, Dialect, ProviderConfig, Reasoning};
+pub use crate::endpoint::{CacheMode, DEFAULT, Dialect, Effort, ProviderConfig, Reasoning};
 pub use crate::models::Resolved;
 
 /// How a provider's models and windows are learned (`llm::discover`).
@@ -59,6 +59,9 @@ pub struct Provider {
     pub dialect: Option<Dialect>,
     pub cache: Option<CacheMode>,
     pub reasoning: Option<Reasoning>,
+    /// As `[provider]`'s (ADR 0082).
+    pub reasoning_effort: Option<Effort>,
+    pub template_thinking: Option<bool>,
     pub idle_timeout: Option<u64>,
     pub first_byte_timeout: Option<u64>,
     /// How to learn its models and their windows; `off` asks nothing.
@@ -128,6 +131,8 @@ impl Provider {
             dialect: self.dialect.or(p.map(|p| p.dialect)).unwrap_or_default(),
             cache: self.cache.unwrap_or_default(),
             reasoning: self.reasoning.unwrap_or_default(),
+            reasoning_effort: self.reasoning_effort.unwrap_or_default(),
+            template_thinking: self.template_thinking.unwrap_or_default(),
             idle_timeout: self.idle_timeout,
             first_byte_timeout: self.first_byte_timeout,
         };

@@ -252,13 +252,8 @@ impl Agent {
 
     /// The request body for `messages` with these tools, as sent.
     fn body(&self, messages: &[Message], defs: &[Value]) -> Vec<u8> {
-        self.client.body(&llm::Request {
-            model: &self.cfg.wire_id(&self.cfg.model),
-            messages,
-            tools: defs,
-            max_tokens: self.cfg.max_tokens,
-            temperature: self.cfg.temperature,
-        })
+        let model = self.cfg.wire_id(&self.cfg.model);
+        self.client.body(&llm::Request::turn(&model, messages, defs, self.cfg.max_tokens, self.cfg.temperature))
     }
 
     /// One model call. Returns None when interrupted.

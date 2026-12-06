@@ -15,7 +15,7 @@ mod stream;
 mod switch;
 mod usage;
 
-pub use dialect::Provider;
+pub use dialect::{EffortRejected, Provider};
 pub use message::{FunctionCall, Message, Part, ToolCall};
 pub use usage::Usage;
 
@@ -66,6 +66,21 @@ pub struct Request<'a> {
     pub tools: &'a [Value],
     pub max_tokens: Option<u32>,
     pub temperature: Option<f32>,
+    /// `Effort::Default` takes the provider's (`[provider] reasoning_effort`).
+    pub effort: crate::config::Effort,
+}
+
+impl<'a> Request<'a> {
+    /// A main-loop call: tools offered, and the provider's own effort.
+    pub fn turn(
+        model: &'a str,
+        messages: &'a [Message],
+        tools: &'a [Value],
+        max_tokens: Option<u32>,
+        temperature: Option<f32>,
+    ) -> Self {
+        Self { model, messages, tools, max_tokens, temperature, effort: crate::config::Effort::Default }
+    }
 }
 
 impl Client {
@@ -113,7 +128,7 @@ impl Client {
     /// endpoint's provider.
     pub fn body(&self, req: &Request<'_>) -> Vec<u8> {
         let mut body = dialect::standard_body(req);
-        self.provider.shape(req.model, &mut body);
+        self.provider.shape(req.model, req.effort, &mut body);
         serde_json::to_vec(&body).unwrap_or_default()
     }
 
@@ -219,7 +234,12 @@ impl Client {
                 let d = anyhow::Error::new(d);
                 return Err(if self.prefix.is_empty() { d } else { d.context(self.prefix.clone()) });
             }
-            bail!("{}model endpoint returned {status}: {}", self.prefix, crate::text::truncate(&text, 600));
+            let message =
+                format!("{}model endpoint returned {status}: {}", self.prefix, crate::text::truncate(&text, 600));
+            if let Some(e) = EffortRejected::of(status.as_u16(), &text, message.clone()) {
+                return Err(e.into());
+            }
+            bail!(message);
         };
         if let Some(tx) = tx {
             let _ = tx.send(Delta::Opened);

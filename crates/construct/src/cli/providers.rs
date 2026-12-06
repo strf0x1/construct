@@ -228,7 +228,14 @@ async fn test(cfg: &Config, paths: &Paths, name: &str, model: Option<String>) ->
 
     let started = Instant::now();
     let msgs = [Message::user("Reply with exactly: ok")];
-    let req = llm::Request { model: &model, messages: &msgs, tools: &[], max_tokens: Some(512), temperature: None };
+    let req = llm::Request {
+        model: &model,
+        messages: &msgs,
+        tools: &[],
+        max_tokens: Some(512),
+        temperature: None,
+        effort: Default::default(),
+    };
     match client.complete(req).await {
         Ok(c) => {
             let text = c.message.content.unwrap_or_default();
@@ -251,7 +258,14 @@ async fn test(cfg: &Config, paths: &Paths, name: &str, model: Option<String>) ->
         "parameters": { "type": "object", "properties": {} } } });
     let msgs = [Message::user("Call the ping tool now.")];
     let tools = [ping];
-    let req = llm::Request { model: &model, messages: &msgs, tools: &tools, max_tokens: Some(512), temperature: None };
+    let req = llm::Request {
+        model: &model,
+        messages: &msgs,
+        tools: &tools,
+        max_tokens: Some(512),
+        temperature: None,
+        effort: Default::default(),
+    };
     match client.complete(req).await {
         Ok(c) if c.message.tool_calls.iter().any(|t| t.function.name == "ping") => {
             println!("tools   ok      called ping in {} ms", started.elapsed().as_millis());
