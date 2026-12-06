@@ -8,7 +8,7 @@
 //! never a `User` row.
 
 use super::{Agent, Event, Events};
-use crate::llm::{Completion, Message};
+use crate::llm::{Completion, Message, THINKING_LOOP};
 use crate::tools::ToolKind;
 
 /// Nudges a turn gets before such an answer ends it.
@@ -46,7 +46,12 @@ fn why(c: &Completion) -> Option<(&'static str, &'static str)> {
     let content = c.message.content.as_deref().unwrap_or("").trim();
     let reasoning = c.message.reasoning.as_deref().unwrap_or("");
     let marked = |t: &str| CALL_MARKS.iter().any(|m| t.contains(m));
-    if c.finish_reason == "length" {
+    if c.finish_reason == THINKING_LOOP {
+        Some((
+            THINKING_LOOP,
+            "Your reasoning got stuck in a repeating loop and was cut short. Do not repeat that thought. Act directly: call the next tool you need, or give a short final answer.",
+        ))
+    } else if c.finish_reason == "length" {
         Some((
             "length",
             "Your last message was cut off at the output limit before it called a tool, so nothing in it ran. Do not repeat it. Go on from where it stopped: reason briefly, then call a tool or give a short final answer.",
@@ -74,6 +79,11 @@ impl Agent {
             if state.nudges >= MAX {
                 if why == "length" {
                     self.journal.emit(Event::Error { message: "the model hit its output limit mid-answer".into() }, tx);
+                } else if why == THINKING_LOOP {
+                    self.journal.emit(
+                        Event::Error { message: "stopped: the model's reasoning kept repeating in a loop".into() },
+                        tx,
+                    );
                 }
                 return false;
             }

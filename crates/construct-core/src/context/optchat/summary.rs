@@ -117,7 +117,7 @@ pub async fn write(env: &Env<'_>, input: Input) -> Summary {
             Ok(c) => c,
             Err(_) => return fallback(&text, usage),
         };
-        if completion.finish_reason == "content_filter" {
+        if completion.finish_reason == "content_filter" || completion.finish_reason == crate::llm::THINKING_LOOP {
             return fallback(&text, usage);
         }
         let line = flatten(&completion.message.content.unwrap_or_default()).trim().to_string();

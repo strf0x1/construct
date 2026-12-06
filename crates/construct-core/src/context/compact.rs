@@ -69,6 +69,10 @@ impl Compact {
             };
             let reasoning = c.message.reasoning.as_deref().map(refusal);
             let text = c.message.content.unwrap_or_default();
+            if c.finish_reason == crate::llm::THINKING_LOOP {
+                let why = format!("the summary entered a reasoning loop after {} chars", text.len());
+                return (Err(Refused { why, refusal: reasoning }), usage);
+            }
             if c.finish_reason == "length" {
                 let why = format!("the summary hit the output limit after {} chars", text.len());
                 return (Err(Refused { why, refusal: reasoning }), usage);
