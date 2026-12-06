@@ -240,6 +240,13 @@ def render(seq, ty, p, budget: int) -> str:
         output = p.get("output") or ""
         state = "ok" if p.get("ok", True) else f"FAIL {p.get('code') or 'error'}"
         return f"{seq:>6}  < {p.get('name')} {state} {p.get('ms')}ms {len(output.encode())}B\n        {pad(clip(output, budget))}"
+    if ty == "compacted":
+        head = f"{seq:>6}  compacted ({p.get('mode')}) ~{p.get('tokens_before')} -> ~{p.get('tokens_after')} tokens, reached={p.get('reached')}"
+        if p.get("fallback"):
+            head += f"\n        fallback: {p['fallback']}"
+        if r := p.get("summary_refusal"):
+            head += f"\n        (refused summary's reasoning, {r.get('reasoning_chars')} chars) {pad(clip(r.get('reasoning_tail') or '', budget))}"
+        return head
     rest = {k: v for k, v in p.items() if k != "event"}
     return f"{seq:>6}  {ty} {clip(json.dumps(rest), budget)}"
 

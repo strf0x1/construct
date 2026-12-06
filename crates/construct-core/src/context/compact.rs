@@ -5,6 +5,7 @@
 use super::{COMPACT, Check, Context, Env, Fit};
 use crate::compact::{self, Reason};
 use crate::event::Event;
+use crate::event::payload::{REFUSAL_TAIL, SummaryRefusal};
 use crate::llm::{Message, Usage};
 use std::time::Instant;
 
@@ -21,15 +22,16 @@ impl Compact {
     /// summarizer model. Its input is capped to fit the same budget; its
     /// output limit leaves room for reasoning, and a summary cut off by that
     /// limit is refused rather than kept half-written.
-    /// The usage is returned either way: a refused summary was still paid for.
-    async fn summarize(&self, env: &Env<'_>, upto: usize, budget: u64) -> (Result<String, String>, Usage) {
+    /// The usage is returned either way: a refused summary was still paid for,
+    /// and a refusal carries the reasoning that spent it (#454).
+    async fn summarize(&self, env: &Env<'_>, upto: usize, budget: u64) -> (Result<String, Refused>, Usage) {
         let max_chars = (budget as f64 * 0.6 * env.bytes_per_token) as usize;
         let words = compact::summary_allowance(budget) * 3 / 4;
         let req = vec![
             Message::system(format!("{}\nKeep it under {words} words.", compact::SUMMARY_SYSTEM)),
             Message::user(compact::summary_request(&self.messages[1..upto], max_chars)),
         ];
-        let mut usage = Usage::default();
+        let (mut usage, mut last) = (Usage::default(), None);
         // An empty answer is the model's flake (reasoning, then no text): one
         // more try is cheaper than losing the summary to a coarser cut.
         for _ in 0..2 {
@@ -38,17 +40,33 @@ impl Compact {
             usage.add(&u);
             let c = match r {
                 Ok(c) => c,
-                Err(e) => return (Err(e), usage),
+                Err(e) => return (Err(Refused { why: e, refusal: None }), usage),
             };
+            let reasoning = c.message.reasoning.as_deref().map(refusal);
             let text = c.message.content.unwrap_or_default();
             if c.finish_reason == "length" {
-                return (Err(format!("the summary hit the output limit after {} chars", text.len())), usage);
+                let why = format!("the summary hit the output limit after {} chars", text.len());
+                return (Err(Refused { why, refusal: reasoning }), usage);
             }
             if !text.trim().is_empty() {
                 return (Ok(text), usage);
             }
+            last = reasoning;
         }
-        (Err("the summarizer returned nothing, twice".into()), usage)
+        (Err(Refused { why: "the summarizer returned nothing, twice".into(), refusal: last }), usage)
+    }
+}
+
+/// Why a summary was not kept, and what reasoning the last attempt spent.
+struct Refused {
+    why: String,
+    refusal: Option<SummaryRefusal>,
+}
+
+fn refusal(reasoning: &str) -> SummaryRefusal {
+    SummaryRefusal {
+        reasoning_chars: reasoning.chars().count() as u64,
+        reasoning_tail: crate::text::tail(reasoning, REFUSAL_TAIL).to_string(),
     }
 }
 
@@ -106,13 +124,13 @@ impl Context for Compact {
         let Some(plan) = compact::plan(&self.messages, env.size, budget, &env.cfg.compaction, reason) else {
             return if reason == Reason::Overflow { Fit::NothingToCut } else { Fit::Unchanged };
         };
-        let (mut summary, mut fallback, mut usage) = (None, None, Usage::default());
+        let (mut summary, mut fallback, mut summary_refusal, mut usage) = (None, None, None, Usage::default());
         if let Some(upto) = plan.upto {
             let (r, u) = self.summarize(env, upto, budget).await;
             usage = u;
             match r {
                 Ok(text) => summary = Some(text),
-                Err(e) => fallback = Some(e),
+                Err(e) => (fallback, summary_refusal) = (Some(e.why), e.refusal),
             }
         }
         let cut = plan.cut(summary);
@@ -137,6 +155,7 @@ impl Context for Compact {
             summary_cached: usage.cached_tokens,
             summary_cost: usage.cost,
             fallback,
+            summary_refusal,
             cut: Some(cut),
         }))
     }
