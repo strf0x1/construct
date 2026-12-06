@@ -9,10 +9,12 @@
 //! never separated from its result, and a single long user turn can be cut
 //! as well as a long conversation.
 
+mod digest;
 mod overflow;
 mod summary;
 
 pub use crate::event::payload::{Cut, Summary};
+pub use digest::{cut as digest_cut, render as digest};
 pub use overflow::{is_overflow, overflow_limit, overflow_tokens};
 pub use summary::{
     SYSTEM as SUMMARY_SYSTEM, allowance as summary_allowance, max_tokens as summary_max_tokens,
@@ -23,14 +25,11 @@ use crate::config::CompactionConfig;
 use crate::llm::Message;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use summary::{FILLER, first_unsummarized, pinned_request, summary_message};
 
 /// Results shorter than this are kept: their stub would save almost nothing.
 const MIN_ELIDE: usize = 600;
 const ELIDED: &str = "[elided to save context:";
-const SUMMARY_HEAD: &str = "<system-reminder>\nThe conversation so far was compacted to fit the context window. Summary of the earlier work:\n\n";
-const SUMMARY_TAIL: &str = "\n</system-reminder>";
-const REQUEST_HEAD: &str = "\n\nThe request being worked on (verbatim):\n\n";
-const FILLER: &str = "Understood; continuing from that summary.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -260,45 +259,6 @@ fn stub(out: &str) -> String {
         out.len(),
         crate::text::truncate(first, 120)
     )
-}
-
-fn summary_message(text: &str, request: Option<&str>) -> String {
-    let mut s = format!("{SUMMARY_HEAD}{}{SUMMARY_TAIL}", text.trim());
-    if let Some(r) = request {
-        s.push_str(REQUEST_HEAD);
-        s.push_str(r);
-    }
-    s
-}
-
-fn is_summary(m: &Message) -> bool {
-    m.role == "user" && m.content.as_deref().is_some_and(|c| c.starts_with(SUMMARY_HEAD))
-}
-
-/// The first index a new summary would have to cover: past the system prompt
-/// and any previous summary and its filler.
-fn first_unsummarized(msgs: &[Message]) -> usize {
-    match msgs.get(1) {
-        Some(m) if is_summary(m) => {
-            if msgs.get(2).is_some_and(|m| m.role == "assistant" && m.content.as_deref() == Some(FILLER)) {
-                3
-            } else {
-                2
-            }
-        }
-        _ => 1,
-    }
-}
-
-/// The latest user request, if it falls in `1..upto`, verbatim. A previous
-/// summary carries its pinned request forward.
-fn pinned_request(msgs: &[Message], upto: usize) -> Option<String> {
-    let (i, m) = msgs.iter().enumerate().rev().find(|(_, m)| m.role == "user")?;
-    if i >= upto {
-        return None;
-    }
-    let c = m.content.clone().unwrap_or_default();
-    if is_summary(m) { c.split_once(REQUEST_HEAD).map(|(_, r)| r.to_string()) } else { Some(c) }
 }
 
 #[cfg(test)]

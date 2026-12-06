@@ -301,22 +301,34 @@ fn writes_with_cut_off_summaries(n: usize) -> Value {
 }
 
 #[test]
-fn a_summary_cut_off_below_the_window_is_a_note_and_the_run_succeeds() {
+fn a_summary_cut_off_falls_back_to_a_digest_reaches_target_and_replays_on_resume() {
     let env = Env::with_window("compact-summary-limit", writes_with_cut_off_summaries(N_FIT), Some(16_384));
     env.config("context_window = 16384\n");
     let out = env.run(&["run", "--no-learn", "write the files of w"]);
-    assert!(out.status.success(), "a recovered compaction failure doesn't fail the run: {}", text(&out));
+    assert!(out.status.success(), "{}", text(&out));
     assert!(text(&out).contains("all written"));
-    assert!(log(&env).iter().all(|r| r["window_rejected"].is_null()), "the uncut prompt still fit");
+    assert!(log(&env).iter().all(|r| r["window_rejected"].is_null()), "no request overflowed");
 
     let rows = env.journal();
     assert!(rows.iter().all(|r| r.ty != "error"), "{:?}", rows.iter().map(|r| &r.ty).collect::<Vec<_>>());
-    let notes: Vec<&Value> =
-        rows.iter().filter(|r| r.ty == "note" && r.payload["class"] == "compaction").map(|r| &r.payload).collect();
-    assert!(!notes.is_empty(), "the failed summary is journaled");
-    assert!(notes.iter().all(|n| n["kind"] == "summary_failed"), "{notes:?}");
-    assert!(notes[0]["detail"].as_str().unwrap().contains("hit the output limit"), "{notes:?}");
-    assert!(rows.iter().any(|r| r.ty == "turn_end"));
+    let cuts = compactions(&env);
+    let digest =
+        cuts.iter().find(|c| c["mode"] == "digest").unwrap_or_else(|| panic!("expected a digest cut: {cuts:?}"));
+    assert_eq!(digest["reached"], true, "deterministic cut must reach target: {digest:?}");
+    assert!(digest["fallback"].as_str().is_some_and(|f| f.contains("hit the output limit")), "{digest:?}");
+
+    let reqs = agent_requests(&env);
+    assert!(reqs.iter().all(paired));
+    let last_head = reqs.last().unwrap()["messages"][1]["content"].as_str().unwrap();
+    assert!(last_head.contains("Mechanical digest"), "{last_head}");
+    assert!(last_head.contains("out0.txt"), "edited files preserved in digest: {last_head}");
+    assert!(last_head.ends_with("write the files of w"), "pinned request kept verbatim: {last_head}");
+
+    // Resume replays the deterministic digest cut identically.
+    let out = env.run(&["run", "--no-learn", "-c", "and then?"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let resumed_head = agent_requests(&env).last().unwrap()["messages"][1]["content"].as_str().unwrap().to_string();
+    assert!(resumed_head.contains("Mechanical digest"), "{resumed_head}");
 }
 
 #[test]
@@ -358,15 +370,29 @@ fn a_refused_summary_journals_the_reasoning_that_spent_its_limit() {
 }
 
 #[test]
-fn a_summary_cut_off_on_overflow_still_fails_the_run() {
-    // construct believes the window is 128k; the model's is 12k, and with
-    // nothing to stub and no summary there is nothing left to cut.
+fn a_summary_cut_off_on_overflow_recovers_with_a_mechanical_digest() {
+    // construct believes the window is 128k; the model's is 12k, and every
+    // summary hits the output limit. Deterministic fallback cuts older rounds
+    // anyway so the overflow recovers and the run completes.
     let env = Env::with_window("compact-summary-limit-overflow", writes_with_cut_off_summaries(10), Some(12_000));
     let out = env.run(&["run", "--no-learn", "write the files of w"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("all written"));
+    assert!((0..10).all(|i| env.work.join(format!("out{i}.txt")).exists()));
+    let cuts = compactions(&env);
+    assert!(cuts.iter().any(|c| c["mode"] == "digest" && c["reason"] == "overflow"), "{cuts:?}");
+    assert!(agent_requests(&env).iter().all(paired));
+}
+
+#[test]
+fn an_overflow_with_no_droppable_rounds_fails_the_run() {
+    let env = Env::with_window("compact-uncuttable-overflow", json!({ "steps": [] }), Some(2000));
+    let huge = "x".repeat(20_000);
+    let out = env.run(&["run", "--no-learn", &huge]);
     assert!(!out.status.success(), "{}", text(&out));
     let errors: Vec<String> =
         env.journal().into_iter().filter(|r| r.ty == "error").map(|r| r.payload["message"].to_string()).collect();
-    assert!(errors.iter().any(|e| e.contains("compaction failed: the summary hit the output limit")), "{errors:?}");
+    assert!(errors.iter().any(|e| e.contains("nothing is left to cut")), "{errors:?}");
 }
 
 #[test]
