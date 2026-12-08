@@ -140,7 +140,8 @@ pub(super) fn first_unsummarized(msgs: &[Message]) -> usize {
 /// The latest user request, if it falls in `1..upto`, verbatim. A previous
 /// summary carries its pinned request forward.
 pub(super) fn pinned_request(msgs: &[Message], upto: usize) -> Option<String> {
-    let (i, m) = msgs.iter().enumerate().rev().find(|(_, m)| m.role == "user")?;
+    let req = |m: &Message| is_summary(m) || m.content.as_deref().is_none_or(|c| !c.starts_with("<system-reminder>"));
+    let (i, m) = msgs.iter().enumerate().rev().find(|(_, m)| m.role == "user" && req(m))?;
     if i >= upto {
         return None;
     }

@@ -13,6 +13,7 @@ use super::{Message, Request};
 use crate::config::{CacheMode, Dialect, Effort, ProviderConfig, Reasoning};
 use crate::endpoint::Endpoint;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 /// Where a request marks its cache breakpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,7 +29,7 @@ pub enum Breakpoint {
     LastPrompt,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Provider {
     /// Resolved: never `Dialect::Auto`.
     pub dialect: Dialect,
@@ -37,6 +38,13 @@ pub struct Provider {
     /// The effort a request gets when it names none (`[provider] reasoning_effort`).
     pub effort: Effort,
     pub template_thinking: bool,
+    pub reasoning_max_bytes: Option<usize>,
+    pub top_p: Option<f32>,
+    pub min_p: Option<f32>,
+    pub presence_penalty: Option<f32>,
+    pub stream_usage: bool,
+    pub prompt_cache_key: Option<String>,
+    pub extra_body: BTreeMap<String, Value>,
 }
 
 impl Provider {
@@ -47,14 +55,19 @@ impl Provider {
             reasoning: cfg.reasoning,
             effort: cfg.reasoning_effort,
             template_thinking: cfg.template_thinking,
+            reasoning_max_bytes: cfg.reasoning_max_bytes,
+            top_p: cfg.top_p,
+            min_p: cfg.min_p,
+            presence_penalty: cfg.presence_penalty,
+            stream_usage: cfg.stream_usage.unwrap_or(true),
+            prompt_cache_key: cfg.prompt_cache_key.unwrap_or(false).then(synth_cache_key),
+            extra_body: cfg.extra_body.clone(),
         }
     }
 
     /// The dialect `ep` speaks.
     pub fn of(ep: &Endpoint) -> Self {
-        let (dialect, cache, reasoning) = ep.wire_dialect();
-        let (effort, template_thinking) = ep.thinking();
-        Self { dialect, cache, reasoning, effort, template_thinking }
+        Self::new(ep.provider_config(), &ep.base_url)
     }
 
     pub fn name(&self) -> &'static str {
@@ -80,8 +93,37 @@ impl Provider {
     /// Adjust a standard body for this provider. `effort` is the request's
     /// own; `Effort::Default` falls back to the provider's.
     pub fn shape(&self, model: &str, effort: Effort, body: &mut Value) {
-        if self.reasoning == Reasoning::Drop {
-            drop_reasoning(body);
+        match self.reasoning {
+            Reasoning::Drop => drop_reasoning(body, None),
+            Reasoning::CurrentTurn => drop_prior_turn_reasoning(body),
+            Reasoning::Echo => {}
+        }
+        if let Some(cap) = self.reasoning_max_bytes {
+            cap_reasoning(body, cap);
+        }
+        if !self.stream_usage
+            && let Some(obj) = body.as_object_mut()
+        {
+            obj.remove("stream_options");
+        }
+        if let Some(v) = self.top_p {
+            body["top_p"] = json!(v);
+        }
+        if let Some(v) = self.min_p {
+            body["min_p"] = json!(v);
+        }
+        if let Some(v) = self.presence_penalty {
+            body["presence_penalty"] = json!(v);
+        }
+        if let Some(key) = &self.prompt_cache_key {
+            body["prompt_cache_key"] = json!(key);
+        }
+        if let Some(obj) = body.as_object_mut() {
+            for (k, v) in &self.extra_body {
+                if !matches!(k.as_str(), "model" | "messages" | "stream") {
+                    obj.insert(k.clone(), v.clone());
+                }
+            }
         }
         self.set_effort(if effort.is_default() { self.effort } else { effort }, body);
         match self.breakpoint(model) {
@@ -98,9 +140,7 @@ impl Provider {
             }
         }
     }
-}
 
-impl Provider {
     /// Ask for `effort` the way this provider understands it (ADR 0082):
     /// OpenRouter's `reasoning` object, else the standard `reasoning_effort`.
     /// A template switch says on or off; "none" then needs nothing else, since
@@ -150,6 +190,13 @@ impl EffortRejected {
     }
 }
 
+fn synth_cache_key() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(1);
+    let n = SEQ.fetch_add(1, Ordering::Relaxed);
+    format!("construct-{}-{n}", std::process::id())
+}
+
 /// The body every OpenAI-compatible endpoint accepts.
 pub(super) fn standard_body(req: &Request<'_>) -> Value {
     let mut body = json!({
@@ -170,12 +217,40 @@ pub(super) fn standard_body(req: &Request<'_>) -> Value {
     body
 }
 
-/// Remove every echoed reasoning field from the assistant messages.
-fn drop_reasoning(body: &mut Value) {
+/// Remove echoed reasoning fields from assistant messages before `upto` (all
+/// messages when `None`).
+fn drop_reasoning(body: &mut Value, upto: Option<usize>) {
     let Some(msgs) = body["messages"].as_array_mut() else { return };
-    for m in msgs.iter_mut().filter_map(Value::as_object_mut) {
+    let limit = upto.unwrap_or(msgs.len()).min(msgs.len());
+    for m in msgs.iter_mut().take(limit).filter_map(Value::as_object_mut) {
         for key in REASONING_KEYS.iter().chain([&DETAILS]) {
             m.remove(*key);
+        }
+    }
+}
+
+/// Strip reasoning from assistant messages before the latest real `user`
+/// message (ignoring harness `<system-reminder>` nudges), preserving reasoning
+/// within the active turn's tool-call loop.
+fn drop_prior_turn_reasoning(body: &mut Value) {
+    let Some(msgs) = body["messages"].as_array() else { return };
+    let Some(last_user) = msgs.iter().rposition(|m| {
+        m["role"].as_str() == Some("user") && !m["content"].as_str().is_some_and(|c| c.starts_with("<system-reminder>"))
+    }) else {
+        return;
+    };
+    drop_reasoning(body, Some(last_user));
+}
+
+/// Omit any assistant reasoning text exceeding `cap` bytes so runaway thinking
+/// from an earlier hop does not inflate context or induce length imitation.
+fn cap_reasoning(body: &mut Value, cap: usize) {
+    let Some(msgs) = body["messages"].as_array_mut() else { return };
+    for m in msgs.iter_mut().filter_map(Value::as_object_mut) {
+        for key in REASONING_KEYS {
+            if m.get(key).and_then(Value::as_str).is_some_and(|s| s.len() > cap) {
+                m.remove(key);
+            }
         }
     }
 }
@@ -361,7 +436,7 @@ mod tests {
     }
 
     /// The effort fields `shape` writes for `effort` on a provider.
-    fn effort(p: Provider, effort: Effort) -> Value {
+    fn effort(p: &Provider, effort: Effort) -> Value {
         let mut b = json!({ "model": "m", "messages": [] });
         p.shape("m", effort, &mut b);
         if let Some(o) = b.as_object_mut() {
@@ -373,15 +448,15 @@ mod tests {
     #[test]
     fn effort_takes_each_dialects_field_and_default_sends_nothing() {
         let plain = provider(Dialect::OpenAi, CacheMode::Auto, "http://localhost/v1");
-        assert_eq!(effort(plain, Effort::Default), json!({}));
-        assert_eq!(effort(plain, Effort::None), json!({ "reasoning_effort": "none" }));
-        assert_eq!(effort(plain, Effort::High), json!({ "reasoning_effort": "high" }));
+        assert_eq!(effort(&plain, Effort::Default), json!({}));
+        assert_eq!(effort(&plain, Effort::None), json!({ "reasoning_effort": "none" }));
+        assert_eq!(effort(&plain, Effort::High), json!({ "reasoning_effort": "high" }));
         let or = provider(Dialect::OpenRouter, CacheMode::Auto, "");
-        assert_eq!(effort(or, Effort::Low), json!({ "reasoning": { "effort": "low" } }));
+        assert_eq!(effort(&or, Effort::Low), json!({ "reasoning": { "effort": "low" } }));
         let template = Provider { template_thinking: true, ..plain };
-        assert_eq!(effort(template, Effort::None), json!({ "chat_template_kwargs": { "enable_thinking": false } }));
+        assert_eq!(effort(&template, Effort::None), json!({ "chat_template_kwargs": { "enable_thinking": false } }));
         assert_eq!(
-            effort(template, Effort::Medium),
+            effort(&template, Effort::Medium),
             json!({ "chat_template_kwargs": { "enable_thinking": true }, "reasoning_effort": "medium" })
         );
     }
@@ -389,8 +464,8 @@ mod tests {
     #[test]
     fn a_request_without_an_effort_takes_the_providers() {
         let p = Provider { effort: Effort::High, ..provider(Dialect::OpenAi, CacheMode::Auto, "http://localhost/v1") };
-        assert_eq!(effort(p, Effort::Default), json!({ "reasoning_effort": "high" }));
-        assert_eq!(effort(p, Effort::None), json!({ "reasoning_effort": "none" }), "the request's own wins");
+        assert_eq!(effort(&p, Effort::Default), json!({ "reasoning_effort": "high" }));
+        assert_eq!(effort(&p, Effort::None), json!({ "reasoning_effort": "none" }), "the request's own wins");
     }
 
     #[test]
@@ -410,5 +485,55 @@ mod tests {
         ]});
         Provider::new(&cfg, "http://localhost/v1").shape("m", Effort::Default, &mut b);
         assert_eq!(b["messages"][0], json!({ "role": "assistant", "content": "a" }));
+    }
+
+    #[test]
+    fn current_turn_reasoning_strips_prior_turns_and_keeps_active_turn() {
+        let cfg = ProviderConfig { reasoning: Reasoning::CurrentTurn, ..ProviderConfig::default() };
+        let mut b = json!({ "messages": [
+            { "role": "user", "content": "turn 1" },
+            { "role": "assistant", "content": "a1", "reasoning_content": "old thought" },
+            { "role": "user", "content": "turn 2" },
+            { "role": "assistant", "content": null, "reasoning_content": "current thought", "tool_calls": [] },
+            { "role": "tool", "content": "out", "tool_call_id": "1" },
+        ]});
+        Provider::new(&cfg, "http://localhost/v1").shape("m", Effort::Default, &mut b);
+        assert!(b["messages"][1].get("reasoning_content").is_none());
+        assert_eq!(b["messages"][3]["reasoning_content"], "current thought");
+    }
+
+    #[test]
+    fn local_wire_knobs_and_reasoning_cap_shape_the_body() {
+        let mut extra = BTreeMap::new();
+        extra.insert("chat_template_kwargs".into(), json!({ "enable_thinking": false }));
+        extra.insert("model".into(), json!("cannot-override"));
+        let cfg = ProviderConfig {
+            reasoning_max_bytes: Some(10),
+            reasoning_effort: Effort::Low,
+            top_p: Some(0.9),
+            min_p: Some(0.05),
+            presence_penalty: Some(0.2),
+            stream_usage: Some(false),
+            prompt_cache_key: Some(true),
+            extra_body: extra,
+            ..ProviderConfig::default()
+        };
+        let mut b = json!({
+            "model": "qwen",
+            "stream": true,
+            "stream_options": { "include_usage": true },
+            "messages": [
+                { "role": "assistant", "content": "a", "reasoning_content": "short" },
+                { "role": "assistant", "content": "b", "reasoning_content": "this reasoning exceeds ten bytes" },
+            ]
+        });
+        Provider::new(&cfg, "http://localhost:8000/v1").shape("qwen", Effort::Default, &mut b);
+        assert_eq!(b["model"], "qwen", "extra_body never overwrites core fields");
+        assert!(b.get("stream_options").is_none());
+        assert_eq!(b["reasoning_effort"], "low");
+        assert_eq!(b["chat_template_kwargs"], json!({ "enable_thinking": false }));
+        assert!(b["prompt_cache_key"].as_str().is_some_and(|k| k.starts_with("construct-")));
+        assert_eq!(b["messages"][0]["reasoning_content"], "short");
+        assert!(b["messages"][1].get("reasoning_content").is_none());
     }
 }
