@@ -121,3 +121,38 @@ fn rate_limits_and_unrecognized_429_bodies_still_retry() {
         assert_eq!(kinds(&notes(&env)), [("retry".into(), 1)], "{body}");
     }
 }
+
+#[test]
+fn prefix_break_note_attributes_tools_changed_and_stays_quiet_when_stable() {
+    // A multi-step turn that does not change tools or compact emits no prefix_break note.
+    let stable = Env::new(
+        "notes-prefix-stable",
+        json!({ "steps": [
+            { "call": "read", "args": { "path": "a.txt" } },
+            { "text": "done" }
+        ] }),
+    );
+    std::fs::write(stable.work.join("a.txt"), "hello\n").unwrap();
+    let out = stable.run(&["run", "--no-learn", "read a"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        !notes(&stable).iter().any(|n| n["class"] == "cache"),
+        "stable multi-step turn must not emit a prefix_break note: {:?}",
+        notes(&stable)
+    );
+
+    // Calling enable_tools changes the tool definitions and records cache/prefix_break.
+    let changed = Env::new(
+        "notes-prefix-tools",
+        json!({ "steps": [
+            { "call": "enable_tools", "args": { "groups": ["memory"] } },
+            { "text": "enabled" }
+        ] }),
+    );
+    let out = changed.run(&["run", "--no-learn", "turn on memory"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let breaks: Vec<Value> = notes(&changed).into_iter().filter(|n| n["class"] == "cache").collect();
+    assert_eq!(breaks.len(), 1, "{breaks:?}");
+    assert_eq!(breaks[0]["kind"], "prefix_break");
+    assert_eq!(breaks[0]["detail"], "tools_changed");
+}

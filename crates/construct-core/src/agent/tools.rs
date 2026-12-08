@@ -1,5 +1,5 @@
-//! Running the tools the model asked for: read-only ones in parallel, the rest
-//! in order, and one tool message per call.
+//! Running the tools the model asked for: contiguous read-only waves in
+//! parallel, mutating calls in order, and one tool message per call.
 //!
 //! The one choice a reader must know: the model-facing switches run first,
 //! without the catalog. `ENABLE_TOOLS` changes state and a strategy's own
@@ -8,12 +8,39 @@
 
 use super::Agent;
 use super::deck;
+use super::dedup;
 use crate::event::{Event, Events};
 use crate::llm::{self, Message};
 use crate::tools::{Call, ENABLE_TOOLS, Group, OutputKind};
 use futures::future::join_all;
 use serde_json::Value;
 use std::time::Instant;
+
+enum Wave {
+    Parallel(Vec<(usize, llm::ToolCall)>),
+    Serial(usize, llm::ToolCall),
+}
+
+/// Partition pending tool calls into maximal contiguous read-only waves around
+/// serialized mutating calls, preserving exact order around every mutation.
+fn partition_waves(pending: Vec<(usize, llm::ToolCall)>, is_readonly: impl Fn(&str) -> bool) -> Vec<Wave> {
+    let mut waves = Vec::new();
+    let mut current = Vec::new();
+    for (i, c) in pending {
+        if is_readonly(&c.function.name) {
+            current.push((i, c));
+        } else {
+            if !current.is_empty() {
+                waves.push(Wave::Parallel(std::mem::take(&mut current)));
+            }
+            waves.push(Wave::Serial(i, c));
+        }
+    }
+    if !current.is_empty() {
+        waves.push(Wave::Parallel(current));
+    }
+    waves
+}
 
 impl Agent {
     /// A turn's start, for its tools: the per-turn counters reset, and live
@@ -44,8 +71,8 @@ impl Agent {
         tx: &Events,
     ) -> Vec<(crate::tools::ToolKind, bool)> {
         // Model-facing switches first: they change state, not the world.
-        // Each slot is the text the model gets back.
-        let mut results: Vec<Option<String>> = vec![None; calls.len()];
+        // Each slot is `(ok, text)` for what the model gets back.
+        let mut results: Vec<Option<(bool, String)>> = vec![None; calls.len()];
         let own: Vec<String> = self
             .context
             .tools()
@@ -54,7 +81,8 @@ impl Agent {
             .collect();
         for (i, c) in calls.iter().enumerate() {
             if c.function.name == ENABLE_TOOLS {
-                let v: Value = serde_json::from_str(&c.function.arguments).unwrap_or_default();
+                let v: Value =
+                    crate::tools::repair::parse_args(&c.function.arguments).map(|(v, _)| v).unwrap_or_default();
                 let want: Vec<Group> = v["groups"]
                     .as_array()
                     .map(|a| a.iter().filter_map(Value::as_str).filter_map(Group::parse).collect())
@@ -83,7 +111,7 @@ impl Agent {
                     },
                     tx,
                 );
-                results[i] = Some(out);
+                results[i] = Some((true, out));
             } else if own.contains(&c.function.name) {
                 let Some(outcome) = self.context.call(&c.function.name, &c.function.arguments) else {
                     continue;
@@ -113,7 +141,7 @@ impl Agent {
                     },
                     tx,
                 );
-                results[i] = Some(out);
+                results[i] = Some((ok, out));
             } else if let Some(g) = self.catalog.group_of(&c.function.name) {
                 // The model called a tool it wasn't shown: honour it and keep the group on.
                 if !self.groups.contains(&g) {
@@ -121,9 +149,6 @@ impl Agent {
                 }
             }
         }
-        let parallel = calls.iter().all(|c| {
-            self.catalog.readonly(&c.function.name) || c.function.name == ENABLE_TOOLS || own.contains(&c.function.name)
-        });
         let ctx = self.ctx.clone();
         let boundary = self.boundary.clone();
         let catalog = self.catalog.clone();
@@ -172,31 +197,56 @@ impl Agent {
                     },
                     &tx,
                 );
-                out
+                (ok, out)
             }
         };
         let pending: Vec<(usize, llm::ToolCall)> =
             calls.iter().cloned().enumerate().filter(|(i, _)| results[*i].is_none()).collect();
         self.ctx.size_results(self.budget(), pending.len(), self.bytes_per_token);
-        if parallel {
-            let outs = join_all(pending.iter().map(|(_, c)| run(c.clone()))).await;
-            for ((i, _), o) in pending.iter().zip(outs) {
-                results[*i] = Some(o);
-            }
-        } else {
-            for (i, c) in pending {
-                if self.cancelled() {
-                    results[i] = Some("Error: interrupted by the user".into());
-                    continue;
+        let waves = partition_waves(pending, |name| self.catalog.readonly(name));
+        for wave in waves {
+            match wave {
+                Wave::Parallel(group) => {
+                    if self.cancelled() {
+                        for (i, _) in group {
+                            results[i] = Some((false, "Error: interrupted by the user".into()));
+                        }
+                        continue;
+                    }
+                    if group.len() == 1 {
+                        if let Some((i, c)) = group.into_iter().next() {
+                            results[i] = Some(run(c).await);
+                        }
+                    } else {
+                        let outs = join_all(group.iter().map(|(_, c)| run(c.clone()))).await;
+                        for ((i, _), o) in group.into_iter().zip(outs) {
+                            results[i] = Some(o);
+                        }
+                    }
                 }
-                results[i] = Some(run(c).await);
+                Wave::Serial(i, c) => {
+                    if self.cancelled() {
+                        results[i] = Some((false, "Error: interrupted by the user".into()));
+                        continue;
+                    }
+                    results[i] = Some(run(c).await);
+                }
             }
         }
+        let batch: Vec<(llm::ToolCall, bool, String)> = calls
+            .iter()
+            .cloned()
+            .zip(results)
+            .map(|(c, r)| {
+                let (ok, out) = r.unwrap_or_else(|| (false, "Error: not run".into()));
+                (c, ok, out)
+            })
+            .collect();
+        let folded = dedup::dedup_tail(self.context.messages(), &batch, |name| self.catalog.readonly(name));
         let mut outcomes = Vec::with_capacity(calls.len());
         let mut messages = Vec::with_capacity(calls.len());
-        for (c, r) in calls.iter().zip(results) {
-            let out = r.unwrap_or_else(|| "Error: not run".into());
-            outcomes.push((self.catalog.kind_of(&c.function.name), !out.starts_with("Error:")));
+        for ((c, ok, _), out) in batch.into_iter().zip(folded) {
+            outcomes.push((self.catalog.kind_of(&c.function.name), ok));
             messages.push(Message::tool(&c.id, out));
             self.learn.on_tool_call();
         }
@@ -205,5 +255,35 @@ impl Agent {
         self.push_batch(messages, tx);
         self.offer_job_tool();
         outcomes
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn call(id: &str, name: &str) -> llm::ToolCall {
+        llm::ToolCall {
+            id: id.into(),
+            kind: "function".into(),
+            function: llm::FunctionCall { name: name.into(), arguments: "{}".into() },
+            extra_content: None,
+        }
+    }
+
+    #[test]
+    fn partitions_mixed_batches_into_read_waves_around_writes() {
+        let pending = vec![
+            (0, call("a", "read")),
+            (1, call("b", "grep")),
+            (2, call("c", "edit")),
+            (3, call("d", "read")),
+            (4, call("e", "glob")),
+        ];
+        let waves = partition_waves(pending, |n| matches!(n, "read" | "grep" | "glob"));
+        assert_eq!(waves.len(), 3);
+        assert!(matches!(&waves[0], Wave::Parallel(g) if g.len() == 2 && g[0].0 == 0 && g[1].0 == 1));
+        assert!(matches!(&waves[1], Wave::Serial(2, _)));
+        assert!(matches!(&waves[2], Wave::Parallel(g) if g.len() == 2 && g[0].0 == 3 && g[1].0 == 4));
     }
 }

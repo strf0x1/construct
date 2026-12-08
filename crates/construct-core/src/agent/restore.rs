@@ -259,6 +259,7 @@ impl Agent {
             learn,
             cancel_tx,
             notes: Coalescer::default(),
+            prefix: prefix::Tracker::default(),
         })
     }
 }

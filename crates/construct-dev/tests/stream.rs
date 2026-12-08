@@ -219,3 +219,162 @@ fn eof_surfaces_a_final_provider_error() {
     assert!(text(&out).contains("final provider failure"), "{}", text(&out));
     assert!(env.journal().iter().any(|r| r.ty == "error"));
 }
+
+#[test]
+fn raw_think_tags_and_lenient_close_split_without_inventing_reasoning_field() {
+    let body = concat!(
+        "data: {\"choices\":[{\"delta\":{\"content\":\"<th\"}}]}\n\n",
+        "data: {\"choices\":[{\"delta\":{\"content\":\"ink>plan carefully</th\"}}]}\n\n",
+        "data: {\"choices\":[{\"delta\":{\"content\":\"ink>\\nfinal answer\"},\"finish_reason\":\"stop\"}]}\n\n",
+        "data: [DONE]\n\n",
+    );
+    let env = Env::new("stream-raw-think", json!({ "steps": [] }));
+    let out = unterminated(&env, body);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "final answer");
+    let rows = env.journal();
+    let assistant = rows.iter().find(|r| r.ty == "assistant").unwrap();
+    assert_eq!(assistant.payload["message"]["reasoning"], "plan carefully");
+    assert_eq!(assistant.payload["message"]["content"], "final answer");
+    assert!(
+        assistant.payload["message"].get("reasoning_field").is_none(),
+        "raw tags must not set reasoning_field: {}",
+        assistant.payload
+    );
+
+    // Lenient close: template pre-filled `<think>`, so stream begins straight in reasoning.
+    let lenient_body = concat!(
+        "data: {\"choices\":[{\"delta\":{\"content\":\"prefilled thought\"}}]}\n\n",
+        "data: {\"choices\":[{\"delta\":{\"content\":\"</think>\\nok now\"},\"finish_reason\":\"stop\"}]}\n\n",
+        "data: [DONE]\n\n",
+    );
+    let env2 = Env::new("stream-lenient-think", json!({ "steps": [] }));
+    let out2 = unterminated(&env2, lenient_body);
+    assert!(out2.status.success(), "{}", text(&out2));
+    let assistant2 = env2.journal().into_iter().find(|r| r.ty == "assistant").unwrap();
+    assert_eq!(assistant2.payload["message"]["reasoning"], "prefilled thought");
+    assert_eq!(assistant2.payload["message"]["content"], "ok now");
+}
+
+#[test]
+fn index_collision_and_repaired_tool_args_execute_cleanly() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let env = Env::new("stream-collision-repair", json!({ "steps": [] }));
+    std::fs::write(env.work.join("one.txt"), "alpha\n").unwrap();
+    std::fs::write(env.work.join("two.txt"), "beta\n").unwrap();
+
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let step = Arc::new(AtomicUsize::new(0));
+    let step_c = step.clone();
+    let port = rt.block_on(async {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let app = axum::Router::new().route(
+            "/v1/chat/completions",
+            axum::routing::post(move || {
+                let n = step_c.fetch_add(1, Ordering::SeqCst);
+                async move {
+                    let body = if n == 0 {
+                        // Two tool calls colliding on index 0, one with markdown-fenced JSON
+                        // and one with double-encoded JSON arguments.
+                        concat!(
+                            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"read\",\"arguments\":\"```json\\n{\\\"path\\\":\\\"one.txt\\\"}\\n```\"}}]}}]}\n\n",
+                            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c2\",\"function\":{\"name\":\"read\",\"arguments\":\"\\\"{\\\\\\\"path\\\\\\\":\\\\\\\"two.txt\\\\\\\"}\\\"\"}}]}}]}\n\n",
+                            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+                            "data: [DONE]\n\n",
+                        )
+                    } else {
+                        "data: {\"choices\":[{\"delta\":{\"content\":\"both read\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
+                    };
+                    ([("content-type", "text/event-stream")], body)
+                }
+            }),
+        );
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        port
+    });
+    let out = env.run_with(
+        &[("CONSTRUCT_BASE_URL", &format!("http://127.0.0.1:{port}/v1"))],
+        &["run", "--no-learn", "read both"],
+    );
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("both read"));
+
+    let rows = env.journal();
+    let tool_ends: Vec<&Value> = rows.iter().filter(|r| r.ty == "tool_end").map(|r| &r.payload).collect();
+    assert_eq!(tool_ends.len(), 2, "{tool_ends:?}");
+    assert!(tool_ends.iter().all(|t| t["ok"] == true), "{tool_ends:?}");
+    assert!(tool_ends[0]["output"].as_str().unwrap().contains("alpha"));
+    assert!(tool_ends[1]["output"].as_str().unwrap().contains("beta"));
+    assert!(rows.iter().any(|r| r.ty == "note" && r.payload["kind"] == "index_collision"));
+    assert!(rows.iter().any(|r| r.ty == "note" && r.payload["kind"] == "args_repaired"));
+}
+
+#[test]
+fn forward_tail_dedup_folds_unchanged_reads_without_mutating_prefix() {
+    let body = "repeated file content line\n".repeat(30);
+    let env = Env::new(
+        "stream-forward-dedup",
+        json!({ "steps": [
+            { "call": "read", "args": { "path": "notes.txt" } },
+            { "call": "read", "args": { "path": "notes.txt" } },
+            { "call": "write", "args": { "path": "other.txt", "content": "touched\n" } },
+            { "call": "read", "args": { "path": "notes.txt" } },
+            { "text": "all done" }
+        ] }),
+    );
+    std::fs::write(env.work.join("notes.txt"), &body).unwrap();
+    let out = env.run(&["run", "--no-learn", "inspect notes"]);
+    assert!(out.status.success(), "{}", text(&out));
+
+    let reqs = env.requests();
+    assert_eq!(reqs.len(), 5);
+    // Request 2 has the first read verbatim.
+    let first_tool = reqs[1]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
+    assert!(first_tool.contains("repeated file content line"), "{first_tool}");
+    // Request 3 keeps the first read byte-identical (cached prefix intact!) and folds the second read.
+    let msgs3 = reqs[2]["messages"].as_array().unwrap();
+    let tools3: Vec<&str> =
+        msgs3.iter().filter(|m| m["role"] == "tool").map(|m| m["content"].as_str().unwrap()).collect();
+    assert_eq!(tools3.len(), 2);
+    assert_eq!(tools3[0], first_tool, "cached prefix message must stay byte-identical");
+    assert!(tools3[1].starts_with("[unchanged duplicate of "), "second identical read should fold: {}", tools3[1]);
+    // Request 5: after the intervening write, reading notes.txt again returns full content.
+    let last_tool = reqs[4]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap();
+    assert!(last_tool.contains("repeated file content line"), "read after write must not fold: {last_tool}");
+}
+
+#[test]
+fn segmented_dispatch_runs_mixed_read_write_batches_in_order() {
+    let env = Env::new(
+        "stream-segmented-dispatch",
+        json!({ "steps": [
+            { "calls": [
+                { "call": "read", "args": { "path": "a.txt" } },
+                { "call": "read", "args": { "path": "b.txt" } },
+                { "call": "write", "args": { "path": "c.txt", "content": "written-mid-batch\n" } },
+                { "call": "read", "args": { "path": "c.txt" } },
+            ] },
+            { "text": "batch done" }
+        ] }),
+    );
+    std::fs::write(env.work.join("a.txt"), "from-a\n").unwrap();
+    std::fs::write(env.work.join("b.txt"), "from-b\n").unwrap();
+    let out = env.run(&["run", "--no-learn", "mixed batch"]);
+    assert!(out.status.success(), "{}", text(&out));
+
+    let reqs = env.requests();
+    let tool_msgs: Vec<&str> = reqs[1]["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|m| m["role"] == "tool")
+        .map(|m| m["content"].as_str().unwrap())
+        .collect();
+    assert_eq!(tool_msgs.len(), 4);
+    assert!(tool_msgs[0].contains("from-a"));
+    assert!(tool_msgs[1].contains("from-b"));
+    assert!(tool_msgs[3].contains("written-mid-batch"), "read wave after write sees the write: {}", tool_msgs[3]);
+}

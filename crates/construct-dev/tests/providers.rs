@@ -368,3 +368,42 @@ fn a_background_list_that_lands_after_startup_reaches_the_open_picker() {
     run(&mut d, &mut log, &format!("wait \"b/mock/small\" {long}\nwait \"1 catalogued · 2 listed\" {short}\n"));
     d.kill();
 }
+
+#[test]
+fn list_models_sends_bearer_auth_for_keyed_provider() {
+    use axum::http::{HeaderMap, StatusCode};
+
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let port = rt.block_on(async {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let app = axum::Router::new().route(
+            "/v1/models",
+            axum::routing::get(|headers: HeaderMap| async move {
+                let auth = headers.get("authorization").and_then(|v| v.to_str().ok());
+                if auth != Some("Bearer keyed-secret-123") {
+                    return (StatusCode::UNAUTHORIZED, axum::Json(json!({"error": "missing bearer"})));
+                }
+                (
+                    StatusCode::OK,
+                    axum::Json(json!({
+                        "data": [{ "id": "local-qwen", "max_model_len": 65536 }]
+                    })),
+                )
+            }),
+        );
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        port
+    });
+
+    let env = Env::new("providers-keyed-models", json!({ "steps": [] }));
+    env.config(&format!(
+        "model = \"keyed/local-qwen\"\n[learn]\nenabled = false\n\
+         [providers.keyed]\nbase_url = \"http://127.0.0.1:{port}/v1\"\napi_key_secret = \"KEYED_TOKEN\"\n\
+         [providers.keyed.models.local-qwen]\n"
+    ));
+    let out = env.run_with(&[("KEYED_TOKEN", "keyed-secret-123")], &["models", "--refresh"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let body = stdout(&out);
+    assert!(body.contains("local-qwen"), "{body}");
+}
