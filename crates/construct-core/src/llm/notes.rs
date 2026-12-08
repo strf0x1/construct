@@ -38,8 +38,8 @@ pub const TRUNCATED: Kind = Kind { class: CLASS, name: "truncated", cap: 20 };
 /// A tool-call id changed at an index that already had one.
 pub const INDEX_COLLISION: Kind = Kind { class: CLASS, name: "index_collision", cap: 20 };
 /// A 400 that names a parameter we send (`max_tokens`, `temperature`,
-/// `stream_options`).
+/// `stream_options`, `reasoning_effort`, `prompt_cache_key`).
 pub const PARAM_REJECTED: Kind = Kind { class: CLASS, name: "param_rejected", cap: 20 };
 
 /// Parameters whose rejection is worth a note.
-pub const PARAMS: [&str; 3] = ["max_tokens", "temperature", "stream_options"];
+pub const PARAMS: [&str; 5] = ["max_tokens", "temperature", "stream_options", "reasoning_effort", "prompt_cache_key"];

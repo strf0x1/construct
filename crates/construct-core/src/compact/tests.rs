@@ -161,3 +161,16 @@ fn overflow_errors_are_recognised() {
     assert_eq!(overflow_limit(e), Some(32768));
     assert!(!is_overflow("model endpoint returned 401 Unauthorized"));
 }
+
+#[test]
+fn pinned_request_skips_nudges_and_carries_prior_summary() {
+    let first = summary_message("earlier work", Some("write ten files"));
+    let msgs = vec![
+        Message::system("sys"),
+        Message::user(first),
+        Message::text("assistant", "ok"),
+        Message::user("<system-reminder>\nnudge\n</system-reminder>"),
+        Message::text("assistant", "still going"),
+    ];
+    assert_eq!(pinned_request(&msgs, 4).as_deref(), Some("write ten files"));
+}

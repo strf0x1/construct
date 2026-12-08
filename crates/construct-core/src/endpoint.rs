@@ -14,10 +14,9 @@
 mod wire;
 
 use anyhow::{Result, bail};
-use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::time::Duration;
-pub use wire::{CacheMode, Dialect, Effort, Reasoning};
+pub use wire::{CacheMode, Dialect, Effort, ProviderConfig, Reasoning};
 
 /// The name of the top-level endpoint: the provider the top-level `base_url`,
 /// `api_key_secret` and `[models.*]` declare.
@@ -26,46 +25,6 @@ pub const DEFAULT: &str = "default";
 /// Default `[provider] idle_timeout` and `first_byte_timeout`, in seconds.
 const IDLE_SECS: u64 = 120;
 const FIRST_BYTE_SECS: u64 = 600;
-
-/// What the endpoint needs beyond the plain OpenAI body (`llm::dialect`).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ProviderConfig {
-    pub dialect: Dialect,
-    pub cache: CacheMode,
-    #[serde(skip_serializing_if = "Reasoning::is_echo")]
-    pub reasoning: Reasoning,
-    /// How hard a reasoning model thinks on the main loop (ADR 0082).
-    #[serde(skip_serializing_if = "Effort::is_default")]
-    pub reasoning_effort: Effort,
-    /// The server switches thinking in its chat template
-    /// (`chat_template_kwargs.enable_thinking`), as vLLM, SGLang, llama.cpp
-    /// and tensorfold do, so an effort also sets that switch (ADR 0082).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub template_thinking: bool,
-    /// Seconds the stream may go silent once the model has started sending;
-    /// then the call fails rather than hang the turn. Default 120.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub idle_timeout: Option<u64>,
-    /// Seconds to wait for the response and its first bytes. A local server
-    /// can read a long prompt this long in silence. Default 600.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub first_byte_timeout: Option<u64>,
-}
-
-impl ProviderConfig {
-    /// Resolve `Dialect::Auto` against `base_url`: openrouter.ai speaks
-    /// OpenRouter, any other host speaks plain OpenAI.
-    pub fn resolve_dialect(&self, base_url: &str) -> Dialect {
-        match self.dialect {
-            Dialect::Auto if host(base_url).is_some_and(|h| h == "openrouter.ai" || h.ends_with(".openrouter.ai")) => {
-                Dialect::OpenRouter
-            }
-            Dialect::Auto => Dialect::OpenAi,
-            d => d,
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Endpoint {
@@ -186,6 +145,16 @@ impl Endpoint {
         (self.provider.reasoning_effort, self.provider.template_thinking)
     }
 
+    /// Full wire configuration for this endpoint.
+    pub fn provider_config(&self) -> &ProviderConfig {
+        &self.provider
+    }
+
+    /// Whether opt-in prose/XML tool-call salvage is enabled on this endpoint.
+    pub fn salvage_tool_calls(&self) -> bool {
+        self.provider.salvage_tool_calls
+    }
+
     /// How long a request may wait for its response and first bytes.
     pub fn first_byte_timeout(&self) -> Duration {
         Duration::from_secs(self.provider.first_byte_timeout.unwrap_or(FIRST_BYTE_SECS))
@@ -237,13 +206,6 @@ impl Endpoint {
         }
         Ok(key)
     }
-}
-
-fn host(url: &str) -> Option<&str> {
-    let rest = url.split_once("://")?.1;
-    let authority = rest.split('/').next()?;
-    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
-    Some(host.split(':').next().unwrap_or(host))
 }
 
 #[cfg(test)]

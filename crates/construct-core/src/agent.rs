@@ -14,6 +14,8 @@ mod nudge;
 mod prefix;
 mod request;
 mod restore;
+mod salvage;
+mod silence;
 mod tool_ids;
 mod tools;
 mod user_turn;
@@ -127,7 +129,8 @@ impl Agent {
         let mut interrupted = false;
         // One forced cut and resend per step when the provider says the
         // prompt is too long; a second rejection ends the turn.
-        let (mut overflowed, mut nudges, mut guard) = (false, nudge::State::default(), loop_guard::Guard::default());
+        let (mut overflowed, mut nudges, mut guard, mut silence) =
+            (false, nudge::State::default(), loop_guard::Guard::default(), silence::Guard::default());
         loop {
             if self.cancelled() {
                 interrupted = true;
@@ -179,6 +182,7 @@ impl Agent {
             };
             overflowed = false;
             let mut completion = completion;
+            self.salvage_tool_calls(&mut completion.message, tx);
             self.normalize_tool_ids(&mut completion.message);
             self.account(&completion.usage, bytes, &mut turn_usage, tx);
             self.push(completion.message.clone(), tx);
@@ -192,6 +196,7 @@ impl Agent {
             {
                 break;
             }
+            self.guard_silence(&mut silence, &completion.message, tx);
         }
         self.notes.flush_suppressed(&self.journal, tx);
         self.journal.emit(
