@@ -70,6 +70,16 @@ measurement, not just a flag:
   routing, not prompt construction: one cut's summary landed on a backend that
   had never seen the prefix (the probe showed three requests on Relace, Pearl
   Research and Inceptron).
+- At n=3 per route, the cache itself held: fork-hit shares were 96.9% on
+  Qwen4, 96.6% on Haiku and 92.6% on pinned DeepSeek, with 0 fork-misses on
+  the pinned route. End-to-end is mixed: Qwen4's median wall was 118 s plain
+  vs 126 s fork; Haiku 202 s vs 175 s and $0.150 vs $0.127, but the fork arm
+  lost one run's answer checks (2/3 full success vs 3/3 plain); pinned
+  DeepSeek 78 s vs 128 s and summary cost $0.0079 vs $0.0141. The fork sends
+  the full prefix plus tools, while the plain summary sends a capped,
+  tool-less transcript, so a high cache share does not guarantee a lower
+  total. Fork coverage was partial: 8 of 23 Qwen4 cuts, 29 of 34 Haiku, 16 of
+  17 DeepSeek; the rest took the plain path.
 - Cold cache, a different summarizer model, overflow recovery, or a provider
   that does not cache all take the plain path. The feature is off by default
   because the key's contents are provider-specific.
@@ -93,8 +103,10 @@ measurement, not just a flag:
   Relace pinned kept 5 fork-hits at 90.9% and 0 misses (task 6/6), against
   59.3% and one miss unpinned. This is the lever for auto-cache routes; the
   fork cannot see that a request was routed elsewhere.
-- Revisit when there are n≥3 clean runs per route. `summary_hit` and
-  `bench/fork_report.py`'s fork-hit/fork-miss/plain split now separate a kept
+- The default stays `false` after the n=3 runs. Revisit with a smaller fork
+  payload (fork only the elided prefix, or cap the fork prompt), n≥5 per
+  route, and a post-mortem of the Haiku round-2 answer failure. `summary_hit`
+  and `bench/fork_report.py`'s fork-hit/fork-miss/plain split separate a kept
   fork that read cache from one that missed.
 
 ## Evidence
@@ -145,6 +157,16 @@ missed (the previous turn's cached boundary is the conversation's end, not an
 earlier message); `reasoning_effort: "none"` on the fork cached 0% while the
 same request without it read 97.8%; a different `max_tokens` and a different
 `temperature` both still hit ~99%.
+
+n=3 per route (`task-20261209-100430` Qwen4, `102353` Haiku, `103527` DeepSeek
+pinned to Relace): fork-hit shares 96.9% / 96.6% / 92.6%, with 0 fork-misses on
+the pinned DeepSeek. End-to-end medians: Qwen4 118 s plain vs 126 s fork;
+Haiku 202 s vs 175 s and $0.150 vs $0.127, but 3/3 plain vs 2/3 fork full
+success (the fork's round 2 failed `answer_exact`, `answer_sensor` and
+`answer_reading` while the tests passed); DeepSeek pinned 78 s vs 128 s and
+summary cost $0.0079 vs $0.0141. Fork coverage was 8/23 Qwen4 cuts, 29/34
+Haiku, 16/17 DeepSeek. The full prefix plus tools can be larger than the plain
+capped transcript; a high cache share is not a lower total.
 
 Tests: `context::compact::tests::a_fork_sends_the_live_prefix_and_tools_then_keeps_its_answer`,
 `a_fork_is_skipped_when_the_flag_cache_or_model_does_not_match`,
