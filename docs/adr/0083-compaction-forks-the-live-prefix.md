@@ -1,7 +1,8 @@
 # 0083 — Compaction forks the live prefix to reuse the provider cache
 
-Status: accepted, 2026-12-09; automatic and on by default since the miss
-backoff. Amends 0013 (compaction planner) and 0082 (per-call reasoning effort).
+Status: rejected, 2026-12-09. The long-session test failed (see Consequences);
+the default is off and the fork path should be removed. Research only.
+Amends 0013 (compaction planner) and 0082 (per-call reasoning effort).
 
 ## Context
 
@@ -122,6 +123,14 @@ measurement, not just a flag:
   automatic, with no user-facing tuning; `fork = false` is only a debug switch.
 - If the long-session comparison (many cuts, 8k window) does not beat plain,
   remove the fork path and keep the probe/report as bench tools.
+- The long-session comparison failed. DeepSeek v4.1 at an 8k window: plain
+  passed 6/6 in 170 s and $0.028 with 25 summaries; the automatic fork hit the
+  161-request cap in 432 s and $0.069 with 58 summaries and failed the answer
+  checks. Fork hits were 75.3% with 0 misses, so the backoff never engaged; the
+  fork summaries were larger and the session compacted more than twice as
+  often. Qwen4 and Haiku hit the cap in both arms at 8k, so DeepSeek is the
+  comparable route. The default is off; remove the fork path and keep
+  `fork_probe.py`/`fork_report.py` as research.
 - At n=5 with `fork_max_prompt_ratio = 1.5` (the gate has since been removed)
   the gate behaved as a size proxy,
   not an economics gate: it skipped 59 of 66 Haiku cuts but only 28 of 49

@@ -496,3 +496,11 @@ n=5 with the earlier-summary instruction and `fork_max_prompt_ratio = 1.5`. Qwen
 - `bench/results/task-20261209-110640.json`: model strata/qwen4-35b-a3b-gsq-rco-iq3s; bench c39c97b dirty; plain c39c97b dirty editor=replace router=local; fork c39c97b dirty editor=replace router=local; rounds 5; fork_max_prompt_ratio = 1.5
 - `bench/results/task-20261209-114600.json`: model anthropic/claude-haiku-5.5; bench c39c97b dirty; plain c39c97b dirty editor=replace router=local; fork c39c97b dirty editor=replace router=local; rounds 5; fork_max_prompt_ratio = 1.5
 - `bench/results/task-20261209-120721.json`: model deepseek/deepseek-v4.1-flash-1017; bench c39c97b dirty; plain c39c97b dirty editor=replace router=local; fork c39c97b dirty editor=replace router=local; rounds 5; fork_max_prompt_ratio = 1.5; provider pinned to relace
+
+## 2026-12-09 13:25 note
+
+Long-session comparison at an 8k window (many cuts per run), plain vs the automatic fork. DeepSeek v4.1 pinned: plain **passed 6/6** in 170 s / $0.028 with 25 summaries; auto hit the 161-request cap in 432 s / $0.069 with 58 summaries and failed the three answer checks. Auto had 20 fork-hits at 75.3% cache, 0 misses and 38 plain summaries, so the two-miss backoff never engaged; the fork summaries were larger and the session compacted more than twice as often. Qwen4 and Haiku hit the 161-request cap in both arms at 8k (plain 372/510 s, auto 385/542 s), so only DeepSeek is a comparable pass/fail. The auto policy is rejected: default reverted to off, ADR 0083 marked rejected, remove the fork path and keep the probe/report as research.
+
+- `bench/results/task-20261209-125735.json`: model strata/qwen4-35b-a3b-gsq-rco-iq3s; bench c39c97b dirty; plain/auto; window 8192; rounds 1
+- `bench/results/task-20261209-131513.json`: model anthropic/claude-haiku-5.5; bench c39c97b dirty; plain/auto; window 8192; rounds 1
+- `bench/results/task-20261209-132520.json`: model deepseek/deepseek-v4.1-flash-1017; bench c39c97b dirty; plain/auto; window 8192; rounds 1; provider pinned to relace
