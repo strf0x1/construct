@@ -83,6 +83,7 @@ fn title(req: &Request) -> String {
             format!("{} access to {} for {}{rerun}", p.access.word(), p.paths.join(", "), p.tool)
         }
         Request::Operation(o) => format!("{} ({})", o.operation, o.scope),
+        Request::Command(c) => format!("run flagged command ({}): {}", c.reason, c.command),
     }
 }
 
@@ -92,7 +93,7 @@ fn kind(req: &Request) -> &str {
         Request::Path(p) if p.rerun => "execute",
         Request::Path(p) if p.access == Access::Write => "edit",
         Request::Path(_) => "read",
-        Request::Operation(_) => "execute",
+        Request::Operation(_) | Request::Command(_) => "execute",
     }
 }
 

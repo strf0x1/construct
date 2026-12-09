@@ -37,6 +37,7 @@ This directory is the maintained source for the user-facing behavior of construc
 - [Resume saved sessions](./session-browser.md) — browse, name, switch and recover conversations from this directory
 - [Approved developer operations](./developer-operations.md) — approve authenticated issue, commit, push, and pull request operations
 - [Permission prompt](./permission-prompt.md) — a tool reaching past the sandbox asks the user: once, for the session, always, or deny
+- [Permission modes and command gating](./permission-mode.md) — `/mode` and `--mode` (`default`/`auto`/`strict`), deterministic `[permissions]` rules, `Request::Command` gating, and status-line badge
 - [Background jobs](./background-jobs.md) — a shell command runs in the background; its ending wakes the agent, a cancel never does
 - [Agent wakes](./agent-wakes.md) — the `wake` tool: timers, commands, files or logs that start a turn when they fire; persistent ones only with the user's yes
 - [Queued messages](./turn-queue.md) — a message typed while a turn runs waits and runs next; the TUI settles when the queue empties

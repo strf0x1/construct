@@ -137,12 +137,20 @@ pub fn transcript(entries: &[Entry]) -> String {
                     let _ = writeln!(out, "{}\n", indent(&truncate(output, 600)));
                 }
             }
-            Event::Access { tool, access, paths, decision, agent } => {
+            Event::Access { tool, access, paths, decision, agent, source, reason } => {
                 let who = if agent.is_empty() { String::new() } else { format!(" [{agent}]") };
-                let _ = writeln!(out, "!! access {decision}: {tool}{who} wants {access} {}\n", paths.join(", "));
+                let why = match (source, reason) {
+                    (Some(s), Some(r)) => format!(" ({s}: {r})"),
+                    (Some(s), None) => format!(" ({s})"),
+                    _ => String::new(),
+                };
+                let _ = writeln!(out, "!! access {decision}: {tool}{who} wants {access} {}{why}\n", paths.join(", "));
             }
             Event::Operation { operation, scope, decision, .. } => {
                 let _ = writeln!(out, "!! operation {decision}: {operation} ({scope})\n");
+            }
+            Event::PermissionMode { mode } => {
+                let _ = writeln!(out, "!! permission mode -> {mode}\n");
             }
             Event::Permission(p) => {
                 let _ = writeln!(out, "!! permission {} ({}): {}\n", p.decision, p.scope, p.title);

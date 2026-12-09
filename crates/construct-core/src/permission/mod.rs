@@ -18,12 +18,16 @@ mod operation;
 mod paths;
 mod perms;
 mod persist;
+pub mod risk;
+mod rules;
 
 pub use grants::protected;
 pub use named::{Outside, PolicyTools, outside};
 pub use paths::blocked_in;
-pub use perms::Perms;
+pub use perms::{Perms, ShellReadSplit};
 pub use persist::add_wake;
+pub use risk::{Bucket, Risk};
+pub use rules::{RuleOutcome, Rules};
 
 use serde::{Deserialize, Serialize};
 
@@ -79,20 +83,32 @@ pub struct OperationAsk {
     pub headline: Option<String>,
 }
 
+/// A shell command flagged by the risk analyzer or a `[permissions] ask` rule (#451).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommandAsk {
+    pub command: String,
+    /// Why the command was flagged (e.g. `"git reset --hard"`, `"matched ask rule: ..."`).
+    pub reason: String,
+    /// Triage bucket (`"catastrophic"`, `"gray"`, `"strict"`, `"rule"`).
+    pub bucket: String,
+    pub cwd: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Request {
     Path(PathAsk),
     Operation(OperationAsk),
+    Command(CommandAsk),
 }
 
 impl Request {
     /// The answers on offer, in the order shown. Nothing is offered that the
-    /// answer couldn't deliver: an operation's grant is never written down.
+    /// answer couldn't deliver: an operation's or command's grant is never written down.
     pub fn offers(&self) -> Vec<Verdict> {
         use Verdict::{Always, Deny, Once, Session};
         match self {
-            Request::Operation(_) => vec![Once, Session, Deny],
+            Request::Operation(_) | Request::Command(_) => vec![Once, Session, Deny],
             Request::Path(_) => vec![Once, Session, Always, Deny],
         }
     }
@@ -101,7 +117,7 @@ impl Request {
     pub fn folder(&self) -> Option<&str> {
         match self {
             Request::Path(p) => p.folder.as_deref(),
-            Request::Operation(_) => None,
+            Request::Operation(_) | Request::Command(_) => None,
         }
     }
 }

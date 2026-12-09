@@ -22,6 +22,7 @@ pub(crate) enum Cmd {
     Rename(String),
     Model(String),
     Effort(construct_core::config::Effort),
+    Mode(construct_core::config::PermissionMode),
     LearnNow,
 }
 
@@ -206,6 +207,11 @@ pub(crate) async fn agent_task(
             Cmd::Effort(e) => {
                 if let Some((a, tx)) = &mut active {
                     a.set_effort(e, tx);
+                }
+            }
+            Cmd::Mode(m) => {
+                if let Some((a, tx)) = &mut active {
+                    a.set_permission_mode(m, tx);
                 }
             }
             Cmd::Rename(title) => {

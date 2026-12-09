@@ -105,6 +105,13 @@ impl App {
                     self.transcript.push(Item::Notice(theme::ACCENT, format!("model → {what} · {ctx} ctx")));
                 }
             }
+            Event::PermissionMode { mode } => {
+                if let Ok(m) = construct_core::config::PermissionMode::parse(&mode) {
+                    self.permission_mode = m;
+                    self.cfg.permissions.mode = m;
+                }
+                self.transcript.push(Item::Notice(theme::ACCENT, format!("permission mode → {mode}")));
+            }
             Event::TurnEnd { steps, ms, interrupted, .. } => {
                 self.turn.end();
                 // The turn may have written a skill: list it if `/` is up.

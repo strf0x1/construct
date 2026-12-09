@@ -142,8 +142,18 @@ impl App {
         {
             extras.push(sp);
         }
+        let mode_badge = match self.permission_mode {
+            construct_core::config::PermissionMode::Default => None,
+            construct_core::config::PermissionMode::Auto => {
+                Some((Span::styled(" · ", theme::faint()), Span::styled("[auto]", Style::new().fg(theme::CYAN))))
+            }
+            construct_core::config::PermissionMode::Strict => {
+                Some((Span::styled(" · ", theme::faint()), Span::styled("[strict]", Style::new().fg(theme::YELLOW))))
+            }
+        };
+        let badge_w = mode_badge.as_ref().map_or(0, |(a, b)| a.content.width() + b.content.width());
         let right_w = w(&extras) + must_w;
-        let model_room = width.saturating_sub(right_w + 3 + 1);
+        let model_room = width.saturating_sub(right_w + 3 + 1 + badge_w);
         let model = self.cfg.qualified_model();
         let model = if model.width() <= model_room {
             model
@@ -153,7 +163,11 @@ impl App {
             m.push('…');
             m
         };
-        let left = vec![Span::styled(" ◆ ", Style::new().fg(theme::ACCENT2)), Span::styled(model, theme::dim())];
+        let mut left = vec![Span::styled(" ◆ ", Style::new().fg(theme::ACCENT2)), Span::styled(model, theme::dim())];
+        if let Some((sep, badge)) = mode_badge {
+            left.push(sep);
+            left.push(badge);
+        }
         let lw = w(&left);
         let mut spans = left;
         spans.push(Span::raw(" ".repeat(width.saturating_sub(lw + right_w))));

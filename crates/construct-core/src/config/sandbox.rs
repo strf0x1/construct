@@ -9,6 +9,14 @@ use serde::{Deserialize, Serialize};
 /// What `memory_max` is when the config doesn't say.
 pub const MEMORY_MAX_DEFAULT: &str = "50%";
 
+fn default_network() -> String {
+    "on".into()
+}
+
+fn is_network_on(v: &str) -> bool {
+    v.eq_ignore_ascii_case("on") || v.is_empty()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SandboxConfig {
@@ -25,6 +33,10 @@ pub struct SandboxConfig {
     /// exempt). Only read from `$CONSTRUCT_HOME/config.toml` (#450).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub deny_read: Vec<String>,
+    /// "on" (default): shell calls keep network access (#451).
+    /// "off": opt-in network block wired to `Policy.no_network`.
+    #[serde(default = "default_network", skip_serializing_if = "is_network_on")]
+    pub network: String,
     /// The most memory one shell call's process tree (or one MCP server's)
     /// may hold before it is killed: a share of RAM (`"50%"`), a size
     /// (`"8G"`, `"512M"`, bytes), or `"off"`. Applies with any `mode`.
@@ -38,6 +50,7 @@ impl Default for SandboxConfig {
             allow_read: vec![],
             allow_write: vec![],
             deny_read: vec![],
+            network: default_network(),
             memory_max: MEMORY_MAX_DEFAULT.into(),
         }
     }
@@ -64,6 +77,19 @@ impl SandboxConfig {
                 .map_err(|e| format!("[sandbox] deny_read pattern {raw:?}: {e}"))?;
         }
         Ok(())
+    }
+
+    /// Check that `[sandbox] network` is `"on"` or `"off"`.
+    pub fn validate_network(&self) -> Result<(), String> {
+        match self.network.trim().to_ascii_lowercase().as_str() {
+            "on" | "off" | "" => Ok(()),
+            other => Err(format!("[sandbox] network = {other:?}: expected \"on\" or \"off\"")),
+        }
+    }
+
+    /// Whether shell commands run without network access (`[sandbox] network = "off"`).
+    pub fn no_network(&self) -> bool {
+        self.network.trim().eq_ignore_ascii_case("off")
     }
 }
 

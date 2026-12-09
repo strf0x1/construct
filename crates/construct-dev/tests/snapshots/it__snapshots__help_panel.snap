@@ -7,7 +7,6 @@ expression: "screen(&env, &d)"
 
 
 
-
   ╭─ commands ─────────────────────────────────────────────────────────────────╮
   │ /resume [id]           browse saved sessions in this directory, or resume  │
   │                        by id                                               │
@@ -16,6 +15,7 @@ expression: "screen(&env, &d)"
   │ /model [id]            pick from the catalog, or switch to any id          │
   │ /models [query]        search the endpoint's model list: window and price  │
   │ /effort [level]        reasoning effort: none/low/medium/high/default      │
+  │ /mode [mode]           permission mode: default/auto/strict                │
   │ /skills [name]         list the skill library, or run one (also /<name>    │
   │                        <request>)                                          │
   │ /memory                show what construct remembers                       │
