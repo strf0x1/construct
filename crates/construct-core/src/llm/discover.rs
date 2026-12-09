@@ -22,10 +22,14 @@ const SHOW_AT_MOST: usize = 50;
 const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 
 impl Client {
-    /// `GET {base_url}/models`. The list is public on OpenRouter, so no key
-    /// goes with it.
+    /// `GET {base_url}/models`. Sends `api_key` when the caller attached one
+    /// (OpenRouter's list is public so `overlay` passes `None`; keyed local
+    /// vLLM and OpenAI endpoints expect bearer auth).
     pub async fn list_models(&self) -> Result<Vec<ModelInfo>> {
         let mut rb = self.http.get(format!("{}/models", self.base_url)).timeout(PROBE_TIMEOUT);
+        if let Some(k) = &self.api_key {
+            rb = rb.bearer_auth(k);
+        }
         for (k, v) in &self.headers {
             rb = rb.header(k, v);
         }

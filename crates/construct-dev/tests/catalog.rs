@@ -157,13 +157,13 @@ fn model_picker_matches_aliases_and_shows_them_on_the_canonical_row() {
 /// `n` rounds that each read a ~8 KB file, then an answer.
 fn reads(n: usize) -> Value {
     let mut steps: Vec<Value> =
-        (0..n).map(|i| json!({ "call": "read", "args": { "path": format!("big{}.txt", i % 3) } })).collect();
+        (0..n).map(|i| json!({ "call": "read", "args": { "path": format!("big{i}.txt") } })).collect();
     steps.push(json!({ "text": "done reading" }));
     json!({ "steps": steps })
 }
 
 fn big_files(env: &Env) {
-    for i in 0..3 {
+    for i in 0..12 {
         let body: String = (0..200).map(|l| format!("file {i} line {l:03}: some ordinary content here\n")).collect();
         std::fs::write(env.work.join(format!("big{i}.txt")), body).unwrap();
     }

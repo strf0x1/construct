@@ -47,6 +47,7 @@ impl Agent {
             Fit::Changed(event) => {
                 self.journal.emit(*event, tx);
                 self.last_prompt_tokens = 0;
+                self.prefix.note_compaction();
                 true
             }
             Fit::Unchanged => false,

@@ -5,12 +5,16 @@
 
 mod compaction;
 mod deck;
+mod dedup;
+mod groups;
 mod learn;
 mod limits;
 mod loop_guard;
 mod nudge;
+mod prefix;
 mod request;
 mod restore;
+mod tool_ids;
 mod tools;
 mod user_turn;
 mod view;
@@ -23,7 +27,7 @@ use crate::llm::{self, Delta, Message, Usage};
 use crate::manifest::Manifest;
 use crate::tools::{Catalog, Ctx, ENABLE_TOOLS, Group, ToolSources};
 use anyhow::Result;
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Instant;
@@ -63,6 +67,8 @@ pub struct Agent {
     cancel_tx: watch::Sender<bool>,
     /// What the provider client recorded without failing, until the model call ends.
     notes: Coalescer,
+    /// Tracks what invalidated the prompt prefix between consecutive model calls.
+    prefix: prefix::Tracker,
 }
 
 impl Agent {
@@ -93,44 +99,6 @@ impl Agent {
 
     fn cancelled(&self) -> bool {
         *self.cancel_tx.borrow()
-    }
-
-    fn tool_defs(&self) -> Vec<Value> {
-        let mut defs = self.catalog.model_definitions(&self.groups);
-        defs.extend(self.context.tools());
-        let offer: Vec<(String, String)> =
-            self.catalog.offerable(&self.groups).into_iter().map(|(g, d)| (g.label(), d)).collect();
-        if !offer.is_empty() {
-            let desc = format!(
-                "Switch on more tools for this session when you need them: {}.",
-                offer.iter().map(|(k, d)| format!("{k} ({d})")).collect::<Vec<_>>().join("; ")
-            );
-            defs.push(json!({
-                "type": "function",
-                "function": {
-                    "name": ENABLE_TOOLS,
-                    "description": desc,
-                    "parameters": {
-                        "type": "object",
-                        "properties": { "groups": { "type": "array", "items": { "type": "string", "enum": offer.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>() } } },
-                        "required": ["groups"]
-                    }
-                }
-            }));
-        }
-        defs
-    }
-
-    async fn enable(&mut self, groups: impl IntoIterator<Item = Group>, tx: &Events) {
-        for g in groups {
-            if let Group::Mcp(name) = &g
-                && let Err(e) = self.catalog.start_mcp(name).await
-            {
-                self.journal.emit(Event::Error { message: format!("MCP {name}: {e:#}") }, tx);
-                continue;
-            }
-            self.groups.insert(g);
-        }
     }
 
     /// One turn. `user` is what the user submitted; `None` is a turn that job
@@ -210,6 +178,8 @@ impl Agent {
                 }
             };
             overflowed = false;
+            let mut completion = completion;
+            self.normalize_tool_ids(&mut completion.message);
             self.account(&completion.usage, bytes, &mut turn_usage, tx);
             self.push(completion.message.clone(), tx);
             let calls = &completion.message.tool_calls;
@@ -247,6 +217,7 @@ impl Agent {
 
     /// One model call. Returns None when interrupted.
     async fn step(&mut self, body: Vec<u8>, defs: &[Value], tx: &Events) -> Result<Option<llm::Completion>> {
+        self.observe_prefix(defs);
         let (dtx, mut drx) = mpsc::unbounded_channel::<Delta>();
         self.journal.emit(
             Event::Request {

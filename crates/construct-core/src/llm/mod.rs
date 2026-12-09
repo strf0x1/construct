@@ -14,6 +14,7 @@ pub mod notes;
 pub mod overlay;
 mod stream;
 mod switch;
+mod think;
 mod usage;
 
 pub use crate::config::Effort;

@@ -6,16 +6,16 @@
 use crate::common::*;
 use serde_json::{Value, json};
 
-/// `n` rounds that each read a ~8 KB file, then an answer.
+/// `n` rounds that each read a distinct ~8 KB file, then an answer.
 fn reads(n: usize) -> Value {
     let mut steps: Vec<Value> =
-        (0..n).map(|i| json!({ "call": "read", "args": { "path": format!("big{}.txt", i % 3) } })).collect();
+        (0..n).map(|i| json!({ "call": "read", "args": { "path": format!("big{i}.txt") } })).collect();
     steps.push(json!({ "text": "done reading" }));
     json!({ "steps": steps })
 }
 
 fn big_files(env: &Env) {
-    for i in 0..3 {
+    for i in 0..12 {
         let body: String = (0..200).map(|l| format!("file {i} line {l:03}: some ordinary content here\n")).collect();
         std::fs::write(env.work.join(format!("big{i}.txt")), body).unwrap();
     }
@@ -451,4 +451,39 @@ fn a_resumed_turn_is_sized_with_the_ratio_its_last_request_measured() {
     assert!(rejected.is_empty(), "no request passed the window: {rejected:?}");
     let cuts = compactions(&env);
     assert!(cuts.iter().any(|c| c["reason"] == "threshold"), "the threshold cut before the window: {cuts:?}");
+}
+
+#[test]
+fn llama_cpp_overflow_recovers_and_learns_n_ctx() {
+    // llama.cpp returns `"exceed_context_size_error"` with `"exceeds the
+    // available context size (N tokens)"` and JSON `n_ctx` / `n_prompt_tokens`.
+    let llama_400 = json!({
+        "error": {
+            "code": 400,
+            "message": "request (9500 tokens) exceeds the available context size (8192 tokens), try increasing it",
+            "type": "exceed_context_size_error",
+            "n_prompt_tokens": 9500,
+            "n_ctx": 8192
+        }
+    })
+    .to_string();
+    let env = Env::new(
+        "compact-llamacpp-overflow",
+        json!({ "steps": [
+            { "call": "read", "args": { "path": "big0.txt" } },
+            { "call": "read", "args": { "path": "big1.txt" } },
+            { "call": "read", "args": { "path": "big2.txt" } },
+            { "status": 400, "body": llama_400 },
+            { "text": "recovered after llama.cpp overflow" }
+        ] }),
+    );
+    big_files(&env);
+    let out = env.run(&["run", "--no-learn", "read the files"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("recovered after llama.cpp overflow"), "{}", text(&out));
+    let cuts = compactions(&env);
+    let ov =
+        cuts.iter().find(|c| c["reason"] == "overflow").unwrap_or_else(|| panic!("expected overflow cut: {cuts:?}"));
+    // Learned n_ctx = 8192 -> budget = 8192 - 1024 reserve = 7168.
+    assert_eq!(ov["budget"], 7168, "{ov:?}");
 }

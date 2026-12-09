@@ -6,14 +6,17 @@
 //! bytes and decodes whole lines only, so a chunk boundary inside a
 //! multibyte character never reaches the decoder.
 
+mod calls;
+
 use super::loop_detect::{self, Detector};
 use super::message::{DETAILS, REASONING_KEYS};
 use super::notes::{self, Notes};
-use super::{Completion, Delta, FunctionCall, Message, THINKING_LOOP, ToolCall, Usage};
+use super::think::ThinkGate;
+use super::{Completion, Delta, Message, THINKING_LOOP, Usage};
 use crate::text::truncate;
 use anyhow::{Result, anyhow, bail};
+use calls::CallSlots;
 use serde_json::Value;
-use std::collections::BTreeMap;
 use tokio::sync::mpsc;
 
 /// SSE framing: bytes in, the payload of each complete `data:` line out.
@@ -42,9 +45,6 @@ impl Sse {
     }
 }
 
-/// The key of provider data on a tool call (Gemini's thought signature).
-const EXTRA: &str = "extra_content";
-
 /// The string fields of a `reasoning_details` block that stream in pieces.
 const DETAIL_TEXT: [&str; 3] = ["text", "summary", "data"];
 
@@ -54,9 +54,8 @@ pub(super) struct Accumulator {
     reasoning: String,
     reasoning_field: Option<&'static str>,
     details: Vec<Value>,
-    calls: BTreeMap<usize, (String, String, String)>,
-    /// A call's `extra_content`, by index, as the provider last sent it.
-    extras: BTreeMap<usize, Value>,
+    think: ThinkGate,
+    calls: CallSlots,
     usage: Usage,
     finish: String,
     model: Option<String>,
@@ -113,18 +112,12 @@ impl Accumulator {
             self.finish = f.to_string();
         }
         let Some(d) = choice.get("delta") else { return };
-        if let Some(t) = d.get("content").and_then(Value::as_str)
-            && !t.is_empty()
-        {
-            self.loop_detect.reset();
-            self.content.push_str(t);
-            if let Some(tx) = tx {
-                let _ = tx.send(Delta::Text(t.to_string()));
-            }
-        }
         let mut saw_reasoning = false;
+        let mut saw_protocol_reasoning = false;
         for key in REASONING_KEYS {
             if let Some(t) = d.get(key).and_then(Value::as_str) {
+                saw_protocol_reasoning = true;
+                self.think.lock_protocol(&mut self.content, &mut self.reasoning, tx);
                 if !t.is_empty() {
                     saw_reasoning = true;
                     self.reasoning_field.get_or_insert(key);
@@ -138,6 +131,9 @@ impl Accumulator {
             }
         }
         if let Some(blocks) = d.get(DETAILS).and_then(Value::as_array) {
+            if !blocks.is_empty() && !saw_protocol_reasoning {
+                self.think.lock_protocol(&mut self.content, &mut self.reasoning, tx);
+            }
             for b in blocks {
                 if !saw_reasoning {
                     for key in ["text", "summary"] {
@@ -151,39 +147,25 @@ impl Accumulator {
                 self.detail(b);
             }
         }
+        if let Some(t) = d.get("content").and_then(Value::as_str)
+            && !t.is_empty()
+        {
+            let (before_c, before_r) = (self.content.len(), self.reasoning.len());
+            self.think.push_content(t, &mut self.content, &mut self.reasoning, tx);
+            if self.content.len() > before_c {
+                self.loop_detect.reset();
+            }
+            if self.reasoning.len() > before_r
+                && let Some(new_r) = self.reasoning.get(before_r..).map(str::to_string)
+            {
+                self.watch_reasoning(&new_r);
+            }
+        }
         if let Some(calls) = d.get("tool_calls").and_then(Value::as_array) {
             if !calls.is_empty() {
                 self.loop_detect.reset();
             }
-            for (pos, c) in calls.iter().enumerate() {
-                let index = c.get("index").and_then(Value::as_u64).map(|i| i as usize).unwrap_or(pos);
-                let entry = self.calls.entry(index).or_default();
-                if let Some(id) = c.get("id").and_then(Value::as_str)
-                    && !id.is_empty()
-                {
-                    if !entry.0.is_empty() && entry.0 != id {
-                        notes.record(notes::INDEX_COLLISION, &format!("index {index}: {} then {id}", entry.0));
-                    }
-                    entry.0 = id.to_string();
-                }
-                if let Some(x) = c.get(EXTRA).filter(|x| !x.is_null()) {
-                    self.extras.insert(index, x.clone());
-                }
-                if let Some(f) = c.get("function") {
-                    if let Some(n) = f.get("name").and_then(Value::as_str)
-                        && !n.is_empty()
-                        && entry.1.is_empty()
-                    {
-                        entry.1 = n.to_string();
-                        if let Some(tx) = tx {
-                            let _ = tx.send(Delta::ToolStarted { name: n.to_string() });
-                        }
-                    }
-                    if let Some(a) = f.get("arguments").and_then(Value::as_str) {
-                        entry.2.push_str(a);
-                    }
-                }
-            }
+            self.calls.feed(calls, tx, notes);
         }
     }
 
@@ -225,17 +207,8 @@ impl Accumulator {
     }
 
     pub(super) fn finish(mut self) -> Result<Completion> {
-        let tool_calls: Vec<ToolCall> = self
-            .calls
-            .into_iter()
-            .filter(|(_, (_, name, _))| !name.is_empty())
-            .map(|(i, (id, name, args))| ToolCall {
-                id: if id.is_empty() { format!("call_{i}") } else { id },
-                kind: "function".into(),
-                function: FunctionCall { name, arguments: if args.trim().is_empty() { "{}".into() } else { args } },
-                extra_content: self.extras.remove(&i),
-            })
-            .collect();
+        self.think.finish(&mut self.content, &mut self.reasoning);
+        let tool_calls = self.calls.finish();
         if self.content.is_empty()
             && tool_calls.is_empty()
             && self.reasoning.is_empty()
@@ -462,5 +435,65 @@ mod tests {
         assert_eq!(c.message.reasoning_field, None, "looping reasoning must not be echoed back");
         assert_eq!(c.message.reasoning_details, None);
         assert!(c.message.tool_calls.is_empty());
+    }
+
+    #[test]
+    fn index_collision_keeps_both_calls_intact() {
+        let mut acc = Accumulator::default();
+        let mut notes = crate::journal::notes::Coalescer::default();
+        acc.feed(&call("a", r#"{"path":"one.rs"}"#), None, &mut notes);
+        acc.feed(&call("b", r#"{"path":"two.rs"}"#), None, &mut notes);
+        let calls = acc.finish().unwrap().message.tool_calls;
+        assert_eq!(calls.len(), 2);
+        assert_eq!((calls[0].id.as_str(), calls[0].function.arguments.as_str()), ("a", r#"{"path":"one.rs"}"#));
+        assert_eq!((calls[1].id.as_str(), calls[1].function.arguments.as_str()), ("b", r#"{"path":"two.rs"}"#));
+    }
+
+    #[test]
+    fn missing_index_groups_by_id_and_accepts_object_arguments() {
+        let mut acc = Accumulator::default();
+        let mut notes = crate::journal::notes::Coalescer::default();
+        acc.feed(
+            &delta(json!({ "tool_calls": [{ "id": "x1", "function": { "name": "read", "arguments": { "path": "a.rs" } } }] })),
+            None,
+            &mut notes,
+        );
+        acc.feed(
+            &delta(
+                json!({ "tool_calls": [{ "id": "x2", "function": { "name": "read", "arguments": "{\"path\":" } }] }),
+            ),
+            None,
+            &mut notes,
+        );
+        acc.feed(&delta(json!({ "tool_calls": [{ "function": { "arguments": "\"b.rs\"}" } }] })), None, &mut notes);
+        let calls = acc.finish().unwrap().message.tool_calls;
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[0].function.arguments, r#"{"path":"a.rs"}"#);
+        assert_eq!(calls[1].function.arguments, r#"{"path":"b.rs"}"#);
+    }
+
+    #[test]
+    fn raw_think_tags_split_without_setting_reasoning_field() {
+        let mut acc = Accumulator::default();
+        let mut notes = crate::journal::notes::Coalescer::default();
+        acc.feed(&delta(json!({ "content": "<th" })), None, &mut notes);
+        acc.feed(&delta(json!({ "content": "ink>plan</th" })), None, &mut notes);
+        acc.feed(&delta(json!({ "content": "ink>\nanswer" })), None, &mut notes);
+        let m = acc.finish().unwrap().message;
+        assert_eq!(m.reasoning.as_deref(), Some("plan"));
+        assert_eq!(m.reasoning_field, None, "raw tags must not invent a wire reasoning field");
+        assert_eq!(m.content.as_deref(), Some("answer"));
+    }
+
+    #[test]
+    fn structured_reasoning_disables_inline_think_splitting() {
+        let mut acc = Accumulator::default();
+        let mut notes = crate::journal::notes::Coalescer::default();
+        acc.feed(&delta(json!({ "reasoning_content": "real plan" })), None, &mut notes);
+        acc.feed(&delta(json!({ "content": "literal <think>tag</think> in docs" })), None, &mut notes);
+        let m = acc.finish().unwrap().message;
+        assert_eq!(m.reasoning.as_deref(), Some("real plan"));
+        assert_eq!(m.reasoning_field.as_deref(), Some("reasoning_content"));
+        assert_eq!(m.content.as_deref(), Some("literal <think>tag</think> in docs"));
     }
 }

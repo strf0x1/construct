@@ -7,7 +7,7 @@ use super::live::{LiveTools, Note};
 use super::{Call, Ctx, Deck, Display, ENABLE_TOOLS, Group, Output, Tool, ToolError, ToolKind, ToolSources, builtin};
 use crate::config::ToolsConfig;
 use anyhow::{Result, bail};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
 use std::sync::{Arc, Mutex, RwLock};
 
@@ -260,13 +260,16 @@ impl Catalog {
     /// `call` for a call the agent is running: `call` carries its id and the
     /// session's event stream.
     pub async fn call_with(&self, ctx: &Ctx, call: &Call, name: &str, args: &str) -> Result<Output, ToolError> {
-        let a: Value = if args.trim().is_empty() {
-            json!({})
-        } else {
-            serde_json::from_str(args).map_err(|e| {
-                ToolError::new("bad_json", format!("arguments are not valid JSON ({e}); resend the call"))
-            })?
-        };
+        let (a, repaired) = super::repair::parse_args(args)
+            .map_err(|e| ToolError::new("bad_json", format!("arguments are not valid JSON ({e}); resend the call")))?;
+        if let Some(kind) = repaired {
+            call.emit(crate::event::Event::Note {
+                class: "tools".into(),
+                kind: "args_repaired".into(),
+                detail: format!("{name}: {}", kind.as_str()),
+                count: 1,
+            });
+        }
         if let Some(t) = self.get(name) {
             return t.call_with(ctx, call, a).await;
         }
