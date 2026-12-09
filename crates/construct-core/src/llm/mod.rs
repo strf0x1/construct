@@ -8,6 +8,7 @@ pub mod catalog;
 pub mod deck;
 pub mod dialect;
 pub mod discover;
+mod learned;
 mod loop_detect;
 mod message;
 pub mod notes;
@@ -28,6 +29,7 @@ use anyhow::{Context, Result, bail};
 use futures::StreamExt;
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
 
@@ -62,6 +64,8 @@ pub struct Client {
     /// stream may then go quiet, before the call fails.
     first_byte: Duration,
     idle: Duration,
+    /// Optional wire fields this server rejected with 400 (sticky-off).
+    learned: Arc<learned::Learned>,
 }
 
 pub struct Request<'a> {
@@ -104,6 +108,7 @@ impl Client {
             prefix: ep.error_prefix(),
             first_byte: ep.first_byte_timeout(),
             idle: ep.idle_timeout(),
+            learned: Arc::new(learned::Learned::default()),
         })
     }
 
@@ -133,6 +138,7 @@ impl Client {
     pub fn body(&self, req: &Request<'_>) -> Vec<u8> {
         let mut body = dialect::standard_body(req);
         self.provider.shape(req.model, req.effort, &mut body);
+        self.learned.apply(&mut body);
         serde_json::to_vec(&body).unwrap_or_default()
     }
 
@@ -149,22 +155,20 @@ impl Client {
         let ticket = crate::budget::admit_local()
             .map_err(|s| anyhow::anyhow!("{}model budget: {s} ([budget] in config.toml)", self.prefix))?;
         let done = self.stream_inner(body, tx, notes).await;
-        let used = done.as_ref().map(|c| (c.usage.prompt_tokens + c.usage.completion_tokens, c.usage.cost));
-        let (tokens, usd) = used.unwrap_or((0, None));
+        let (tokens, usd) =
+            done.as_ref().map_or((0, None), |c| (c.usage.prompt_tokens + c.usage.completion_tokens, c.usage.cost));
         ticket.settle(tokens, usd);
         done
     }
 
     async fn stream_inner(
         &self,
-        body: Vec<u8>,
+        mut body: Vec<u8>,
         tx: Option<&mpsc::UnboundedSender<Delta>>,
         notes: &mut dyn notes::Notes,
     ) -> Result<Completion> {
         let mut attempt = 0u32;
         let (resp, first_deadline) = loop {
-            // Nothing a stalled server does may hang the turn: the response
-            // and its first bytes get one deadline, every later chunk `idle`.
             let first_deadline = tokio::time::Instant::now() + self.first_byte;
             let mut rb = self
                 .http
@@ -187,7 +191,6 @@ impl Client {
             let r = match res {
                 Ok(r) => r,
                 Err(e) => {
-                    // A transport error has no body to classify.
                     if (e.is_connect() || e.is_timeout()) && attempt < 4 {
                         attempt += 1;
                         notes.record(notes::RETRY, if e.is_timeout() { "timeout" } else { "connect error" });
@@ -201,14 +204,9 @@ impl Client {
             if status.is_success() {
                 break (r, first_deadline);
             }
-            // The body decides retryability for a Deck gateway: a 503
-            // `deck_credential_missing` is policy and must not be retried,
-            // while a provider 503 still is (ADR 0004 §5, #166).
             let retry_after =
                 r.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|s| s.parse::<u64>().ok());
             let approval = r.headers().get("x-deck-approval").and_then(|v| v.to_str().ok()).map(str::to_string);
-            // Error bodies must finish under the same deadline as the response;
-            // receiving headers alone must not leave the turn waiting forever.
             let Ok(text) = tokio::time::timeout_at(first_deadline, r.text()).await else {
                 bail!(
                     "{}model endpoint returned {status} but its error body did not finish in {}s ([provider] first_byte_timeout)",
@@ -229,10 +227,15 @@ impl Client {
                 tokio::time::sleep(Duration::from_millis(wait)).await;
                 continue;
             }
-            if status.as_u16() == 400
-                && let Some(p) = notes::PARAMS.iter().find(|p| text.contains(**p))
-            {
-                notes.record(notes::PARAM_REJECTED, &format!("{p}: {}", crate::text::truncate(&text, 200)));
+            if status.as_u16() == 400 {
+                if let Some((p, retry_body)) = self.learned.learn_from_400(&body, &text) {
+                    notes.record(notes::PARAM_REJECTED, &format!("{p}: {}", crate::text::truncate(&text, 200)));
+                    body = retry_body;
+                    continue;
+                }
+                if let Some(p) = notes::PARAMS.iter().find(|p| text.contains(**p)) {
+                    notes.record(notes::PARAM_REJECTED, &format!("{p}: {}", crate::text::truncate(&text, 200)));
+                }
             }
             if let Some(d) = denial {
                 let d = anyhow::Error::new(d);
@@ -290,11 +293,7 @@ impl Client {
 /// recover after a rate-limit backoff. Match the structured error fields
 /// only; prose and unknown bodies keep normal retries.
 fn spent(body: &str) -> bool {
-    serde_json::from_str::<Value>(body).ok().is_some_and(|v| {
-        ["/error/code", "/error/type"].iter().any(|p| {
-            v.pointer(p)
-                .and_then(Value::as_str)
-                .is_some_and(|c| c == "insufficient_quota" || c == crate::budget::SPENT_CODE)
-        })
-    })
+    let hit = |c: &str| c == "insufficient_quota" || c == crate::budget::SPENT_CODE;
+    let Ok(v) = serde_json::from_str::<Value>(body) else { return false };
+    ["/error/code", "/error/type"].iter().any(|p| v.pointer(p).and_then(Value::as_str).is_some_and(hit))
 }

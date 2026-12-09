@@ -378,3 +378,127 @@ fn segmented_dispatch_runs_mixed_read_write_batches_in_order() {
     assert!(tool_msgs[1].contains("from-b"));
     assert!(tool_msgs[3].contains("written-mid-batch"), "read wave after write sees the write: {}", tool_msgs[3]);
 }
+
+#[test]
+fn local_wire_knobs_sticky_400_fallback_and_current_turn_reasoning() {
+    use axum::http::StatusCode;
+    use std::sync::{Arc, Mutex};
+
+    let seen: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen_c = seen.clone();
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let port = rt.block_on(async {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let app = axum::Router::new().route(
+            "/v1/chat/completions",
+            axum::routing::post(move |axum::Json(req): axum::Json<Value>| {
+                let seen = seen_c.clone();
+                async move {
+                    let idx = {
+                        let mut g = seen.lock().unwrap();
+                        g.push(req.clone());
+                        g.len() - 1
+                    };
+                    if idx == 0 && req.get("prompt_cache_key").is_some() {
+                        return (
+                            StatusCode::BAD_REQUEST,
+                            [("content-type", "application/json")],
+                            r#"{"error":{"message":"Unknown parameter: prompt_cache_key"}}"#,
+                        );
+                    }
+                    let body = match idx {
+                        1 => concat!(
+                            "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"turn1-thought\",\"tool_calls\":[{\"index\":0,\"id\":\"r1\",\"function\":{\"name\":\"read\",\"arguments\":\"{\\\"path\\\":\\\"a.txt\\\"}\"}}]}}]}\n\n",
+                            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+                            "data: [DONE]\n\n",
+                        ),
+                        2 => "data: {\"choices\":[{\"delta\":{\"content\":\"turn1-done\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
+                        _ => "data: {\"choices\":[{\"delta\":{\"content\":\"turn2-done\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
+                    };
+                    (StatusCode::OK, [("content-type", "text/event-stream")], body)
+                }
+            }),
+        );
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        port
+    });
+
+    let env = Env::new("stream-local-knobs", json!({ "steps": [] }));
+    std::fs::write(env.work.join("a.txt"), "hello\n").unwrap();
+    env.config(
+        "[provider]\n\
+         reasoning = \"current_turn\"\n\
+         reasoning_effort = \"low\"\n\
+         top_p = 0.9\n\
+         min_p = 0.05\n\
+         presence_penalty = 0.1\n\
+         stream_usage = false\n\
+         prompt_cache_key = true\n\
+         [provider.extra_body.chat_template_kwargs]\n\
+         enable_thinking = false\n",
+    );
+    let url = format!("http://127.0.0.1:{port}/v1");
+    let out1 = env.run_with(&[("CONSTRUCT_BASE_URL", &url)], &["run", "--no-learn", "turn 1"]);
+    assert!(out1.status.success(), "{}", text(&out1));
+    assert!(String::from_utf8_lossy(&out1.stdout).contains("turn1-done"));
+
+    let out2 = env.run_with(&[("CONSTRUCT_BASE_URL", &url)], &["run", "--no-learn", "-c", "turn 2"]);
+    assert!(out2.status.success(), "{}", text(&out2));
+    assert!(String::from_utf8_lossy(&out2.stdout).contains("turn2-done"));
+
+    let reqs = seen.lock().unwrap().clone();
+    assert!(reqs.len() >= 4, "expected 400 retry + tool followup + turn 2: {}", reqs.len());
+    // Request 0 carried prompt_cache_key; request 1 (retry) and request 2 (same client) dropped it sticky.
+    assert!(reqs[0].get("prompt_cache_key").is_some());
+    assert!(reqs[1].get("prompt_cache_key").is_none());
+    assert!(reqs[2].get("prompt_cache_key").is_none());
+    assert!(reqs[1].get("stream_options").is_none(), "stream_usage = false omitted stream_options");
+    assert_eq!(reqs[1]["reasoning_effort"], "low");
+    assert_eq!(reqs[1]["chat_template_kwargs"]["enable_thinking"], false);
+    // Request 2 (within turn 1) kept current-turn reasoning.
+    let turn1_asst = assistants(&reqs[2]);
+    assert_eq!(turn1_asst[0]["reasoning_content"], "turn1-thought");
+    // Last request (turn 2, after a new user message) stripped turn 1's reasoning.
+    let turn2_asst = assistants(reqs.last().unwrap());
+    assert!(
+        turn2_asst.iter().all(|m| m.get("reasoning_content").is_none()),
+        "prior-turn reasoning should be stripped on turn 2: {turn2_asst:?}"
+    );
+}
+
+#[test]
+fn opt_in_prose_tool_call_salvage_executes_xml_calls() {
+    let env = Env::new(
+        "stream-salvage-xml",
+        json!({ "steps": [
+            { "text": "<function=read><parameter=path>notes.txt</parameter></function>" },
+            { "text": "salvaged ok" }
+        ] }),
+    );
+    env.config("[provider]\nsalvage_tool_calls = true\n");
+    std::fs::write(env.work.join("notes.txt"), "secret-note\n").unwrap();
+    let out = env.run(&["run", "--no-learn", "read notes"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("salvaged ok"));
+    let rows = env.journal();
+    assert!(rows.iter().any(|r| r.ty == "note" && r.payload["kind"] == "call_salvaged"));
+    let tool_end = rows.iter().find(|r| r.ty == "tool_end").expect("salvaged tool ran");
+    assert!(tool_end.payload["output"].as_str().unwrap().contains("secret-note"));
+}
+
+#[test]
+fn silence_guard_nudges_after_eight_textless_non_reasoning_tool_rounds() {
+    let mut steps: Vec<Value> =
+        (0..8).map(|i| json!({ "call": "read", "args": { "path": format!("f{i}.txt") } })).collect();
+    steps.push(json!({ "text": "diagnosed" }));
+    let env = Env::new("stream-silence-guard", json!({ "steps": steps }));
+    for i in 0..8 {
+        std::fs::write(env.work.join(format!("f{i}.txt")), format!("file {i}\n")).unwrap();
+    }
+    let out = env.run(&["run", "--no-learn", "inspect files"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let rows = env.journal();
+    let whys: Vec<&str> = rows.iter().filter(|r| r.ty == "nudge").filter_map(|r| r.payload["why"].as_str()).collect();
+    assert_eq!(whys, ["silent_hops"], "{rows:?}");
+}
