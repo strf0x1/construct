@@ -141,6 +141,11 @@ pub struct CompactionConfig {
     /// the provider's prefix cache is still warm, and the request fits; any
     /// other case falls back to the plain request. Off by default.
     pub fork: bool,
+    /// When set, skip a fork whose prompt is more than this multiple of the
+    /// plain summary's prompt. The cache key needs the whole prefix, but a
+    /// prefix much larger than the plain capped transcript can cost more than
+    /// it saves when cache reads are not cheap. None never gates on size.
+    pub fork_max_prompt_ratio: Option<f64>,
 }
 
 impl Default for CompactionConfig {
@@ -154,6 +159,7 @@ impl Default for CompactionConfig {
             model: String::new(),
             reasoning_effort: Effort::None,
             fork: false,
+            fork_max_prompt_ratio: None,
         }
     }
 }

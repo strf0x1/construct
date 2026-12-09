@@ -65,15 +65,31 @@ impl Compact {
         let model = &env.cfg.compaction.model;
         let (mut usage, mut last) = (Usage::default(), None);
 
+        let req = vec![
+            Message::system(format!("{}\nKeep it under {words} words.", compact::SUMMARY_SYSTEM)),
+            Message::user(compact::summary_request(&self.messages[1..upto], max_chars)),
+        ];
+
         if fork {
             let mut msgs = self.messages[..upto].to_vec();
             msgs.push(Message::user(format!(
-                "Summarize the conversation above; it is being compacted to fit the context window.\n\n{}\n\nKeep it under {words} words.",
+                "Summarize the conversation above; it is being compacted to fit the context window. \
+                 The first <system-reminder> message after the system prompt is the earlier summary \
+                 and the only record of work already removed; carry every fact, value, path and \
+                 answer from it into yours.\n\n{}\n\nKeep it under {words} words.",
                 compact::SUMMARY_SYSTEM
             )));
             // The fork re-sends history the live request already fit; the
-            // summary's own output is the only new room it needs.
-            if (env.size)(&msgs) + u64::from(max_tokens) <= env.budget {
+            // summary's own output is the only new room it needs. The ratio
+            // gate is a proxy: the cache key needs the whole prefix, but a
+            // prefix much larger than the plain transcript can cost more than
+            // it saves when the cache-read price is not low.
+            let ratio_ok = env.cfg.compaction.fork_max_prompt_ratio.is_none_or(|ratio| {
+                let fork_tokens = (env.size)(&msgs) as f64;
+                let plain_tokens = (env.size)(&req) as f64;
+                fork_tokens <= plain_tokens * ratio
+            });
+            if ratio_ok && (env.size)(&msgs) + u64::from(max_tokens) <= env.budget {
                 let (r, u) = env.llm.complete_fork(model, msgs, env.tools, Some(max_tokens)).await;
                 let hit = u.cached_tokens > 0;
                 usage.add(&u);
@@ -88,11 +104,6 @@ impl Compact {
                 }
             }
         }
-
-        let req = vec![
-            Message::system(format!("{}\nKeep it under {words} words.", compact::SUMMARY_SYSTEM)),
-            Message::user(compact::summary_request(&self.messages[1..upto], max_chars)),
-        ];
         // An empty answer is the model's flake (reasoning, then no text): one
         // more try is cheaper than losing the summary to a coarser cut.
         for _ in 0..2 {
@@ -818,6 +829,7 @@ mod tests {
         );
         let instruction = msgs.last().unwrap().content.as_deref().unwrap();
         assert!(instruction.contains("Summarize the conversation above"), "{instruction}");
+        assert!(instruction.contains("earlier summary"), "{instruction}");
         assert!(strategy.messages()[1].content.as_deref().is_some_and(|c| c.contains("fork summary")));
         assert!(cut.summary.is_some());
     }
@@ -845,6 +857,15 @@ mod tests {
         let mut cfg = Config::default();
         cfg.compaction.fork = true;
         cfg.compaction.model = "other/model".into();
+        let fake = ForkFake::default();
+        let mut strategy = Compact::new(rounds(&[10, 10, 10], 2400));
+        strategy.fit(&fork_env(&cfg, &fake, &[]), Reason::Threshold).await;
+        assert_eq!((fake.fork.load(Ordering::SeqCst), fake.plain.load(Ordering::SeqCst)), (0, 1));
+
+        // On and warm, but the fork prompt is too large for the ratio gate.
+        let mut cfg = Config::default();
+        cfg.compaction.fork = true;
+        cfg.compaction.fork_max_prompt_ratio = Some(0.1);
         let fake = ForkFake::default();
         let mut strategy = Compact::new(rounds(&[10, 10, 10], 2400));
         strategy.fit(&fork_env(&cfg, &fake, &[]), Reason::Threshold).await;

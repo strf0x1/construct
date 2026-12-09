@@ -52,6 +52,17 @@ measurement, not just a flag:
 - If the fork does not fit, errors, returns empty text, trips the reasoning
   loop, or hits the output limit, the plain summarizer request runs. The plain
   request sends no tools and keeps `[compaction] reasoning_effort`.
+- The fork instruction names the earlier `<system-reminder>` summary
+  explicitly and requires carrying every fact, value, path and answer from it.
+  The n=3 post-mortem showed a summary at cut 4 dropping the telemetry answer
+  (`97.31 °C`, `S-5ad8f0`); later summaries inherited the loss. The plain
+  request labels the earlier summary; the fork now does too, in appended
+  instruction bytes that do not touch the cached prefix.
+- `[compaction] fork_max_prompt_ratio` (default none) skips a fork whose prompt
+  is more than this multiple of the plain summary's prompt. It is a proxy for
+  the cache economics: the prefix must stay verbatim to hit, so the only way
+  to bound the extra prompt is to skip a cut when it is disproportionately
+  large.
 - The `compacted` event carries `summary_fork` (the kept summary came from a
   fork) and `summary_hit` (that kept attempt read cached tokens).
   `summary_cached` remains the total usage of every attempt for that cut,
@@ -109,7 +120,9 @@ measurement, not just a flag:
   transcript and skip the fork when it is not cheaper), n≥5 per route, and a
   post-mortem of the Haiku round-2 answer failure. `summary_hit`
   and `bench/fork_report.py`'s fork-hit/fork-miss/plain split separate a kept
-  fork that read cache from one that missed.
+  fork that read cache from one that missed. The post-mortem found the loss at
+  the fourth summary and the instruction now names the earlier summary;
+  `fork_max_prompt_ratio` is the opt-in size gate.
 
 ## Evidence
 
@@ -169,6 +182,14 @@ success (the fork's round 2 failed `answer_exact`, `answer_sensor` and
 summary cost $0.0079 vs $0.0141. Fork coverage was 8/23 Qwen4 cuts, 29/34
 Haiku, 16/17 DeepSeek. The full prefix plus tools can be larger than the plain
 capped transcript; a high cache share is not a lower total.
+
+Post-mortem of the Haiku round-2 failure (`102353`, fork `work-3b25a61d`,
+session `20261209-171731-0398`): the summaries at cuts 1–3 carried `97.31 °C,
+S-5ad8f0, dump-05.log`; the summary at seq 95 (`upto = 14`) dropped the
+earlier answer, and every later summary inherited the loss. The final message
+says it cannot find the peak. The plain arm retained it. The fork instruction
+now names the first `<system-reminder>` message as the earlier summary and
+requires carrying its facts; the prefix is untouched.
 
 Tests: `context::compact::tests::a_fork_sends_the_live_prefix_and_tools_then_keeps_its_answer`,
 `a_fork_is_skipped_when_the_flag_cache_or_model_does_not_match`,
