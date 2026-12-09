@@ -969,6 +969,7 @@ dependencies = [
 name = "construct-core"
 version = "0.7.0"
 dependencies = [
+ "aho-corasick",
  "anyhow",
  "async-trait",
  "construct-core",

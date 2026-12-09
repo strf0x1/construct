@@ -18,9 +18,10 @@ use crate::config::JobsConfig;
 pub use crate::event::payload::{Delivered, Info, Kind, Started, Status};
 pub use command::body as command_body;
 pub use info::{TAIL_MAX, Tail, highest_id, render, unconsumed};
-pub use spec::{Body, Finish, Run, Sink, Spec};
+pub use spec::{Body, Cancel, Finish, Run, Sink, Spec};
 
 use crate::event::{Event, Events};
+use crate::guard::Redactor;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tokio::sync::{Notify, watch};
@@ -34,6 +35,8 @@ struct Shared {
     state: Mutex<State>,
     /// Woken whenever a job ends or is delivered.
     changed: Notify,
+    /// Session-scoped tool-output secret redactor (#450).
+    redactor: Option<Arc<Redactor>>,
 }
 
 #[derive(Default)]
@@ -65,16 +68,13 @@ impl State {
     }
 }
 
-/// What `cancel` found.
-pub enum Cancel {
-    Sent,
-    Over(Status),
-    Unknown,
-}
-
 impl Jobs {
     pub fn new(cfg: &JobsConfig) -> Self {
-        Self(Arc::new(Shared { limit: cfg.limit.max(1), state: Mutex::default(), changed: Notify::new() }))
+        Self::new_with_redactor(cfg, None)
+    }
+
+    pub fn new_with_redactor(cfg: &JobsConfig, redactor: Option<Arc<Redactor>>) -> Self {
+        Self(Arc::new(Shared { limit: cfg.limit.max(1), state: Mutex::default(), changed: Notify::new(), redactor }))
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -180,7 +180,7 @@ impl Jobs {
         info.status = fin.status;
         info.exit = fin.exit;
         info.ms = took.as_millis() as u64;
-        info.tail = text;
+        info.tail = info::scrub_tail(self.0.redactor.as_ref(), id, text, Some((journal, tx)));
         journal.emit(Event::JobEnd(info.clone()), tx);
         if let Some(j) = self.state().jobs.iter_mut().find(|j| j.info.id == id) {
             j.info = info;
@@ -210,7 +210,7 @@ impl Jobs {
         let mut info = j.info.clone();
         if info.status == Status::Running {
             info.ms = j.started.elapsed().as_millis() as u64;
-            info.tail = j.tail.text();
+            info.tail = info::scrub_tail(self.0.redactor.as_ref(), id, j.tail.text(), None);
             return Some((info, false));
         }
         let consumed = info.status.wakes() && !j.delivered;

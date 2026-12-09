@@ -2,6 +2,7 @@
 
 use super::blocking_value;
 use super::fs::{display, walker};
+use crate::sandbox::Policy;
 use crate::tools::{Ctx, Display, Group, Output, Tool, ToolError, ToolKind, arg, def, obj};
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -49,12 +50,12 @@ impl Tool for Glob {
         ))
     }
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
-        ctx.can_read(Self::NAME, &a, "path").await?;
-        blocking_value(ctx, || run(ctx, &a))
+        let policy = ctx.can_read(Self::NAME, &a, "path").await?;
+        blocking_value(ctx, || run(ctx, &policy, &a))
     }
 }
 
-fn run(ctx: &Ctx, a: &Value) -> Result<(String, Value), ToolError> {
+fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<(String, Value), ToolError> {
     let pattern = arg(a, "pattern").ok_or("pattern is required")?;
     let root = arg(a, "path").map(|p| ctx.resolve_path(p)).unwrap_or_else(|| ctx.cwd().to_path_buf());
     let pat =
@@ -62,7 +63,7 @@ fn run(ctx: &Ctx, a: &Value) -> Result<(String, Value), ToolError> {
     let set =
         globset::GlobBuilder::new(&pat).literal_separator(true).build().map_err(|e| e.to_string())?.compile_matcher();
     let mut hits: Vec<(SystemTime, PathBuf)> = Vec::new();
-    for e in walker(&root, pattern.starts_with('.')).build().flatten() {
+    for e in walker(&root, pattern.starts_with('.'), policy).build().flatten() {
         if !e.file_type().is_some_and(|t| t.is_file()) {
             continue;
         }

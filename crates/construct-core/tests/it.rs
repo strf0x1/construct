@@ -20,6 +20,8 @@ mod acp_kinds;
 mod edit_contract;
 #[path = "grep_search.rs"]
 mod grep_search;
+#[path = "secret_boundary.rs"]
+mod secret_boundary;
 #[path = "symlink_farm.rs"]
 mod symlink_farm;
 #[path = "tool_contract.rs"]

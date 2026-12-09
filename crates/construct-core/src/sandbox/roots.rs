@@ -4,6 +4,48 @@
 
 use std::path::{Path, PathBuf};
 
+/// Read-only, executable everywhere a shell needs to look.
+#[cfg(target_os = "linux")]
+pub(super) const SYSTEM: &[&str] = &[
+    "/dev/fd",
+    "/usr",
+    "/bin",
+    "/sbin",
+    "/lib",
+    "/lib64",
+    "/etc",
+    "/opt",
+    "/nix",
+    "/run/current-system",
+    "/sys",
+    "/proc",
+];
+/// `/opt` covers Homebrew on Apple silicon; `/usr/local` (inside `/usr`) the
+/// Intel prefix. `/etc` and `/var` are symlinks into `/private`, resolved
+/// when the policy is built.
+#[cfg(target_os = "macos")]
+pub(super) const SYSTEM: &[&str] = &[
+    "/dev/fd",
+    "/usr",
+    "/bin",
+    "/sbin",
+    "/etc",
+    "/opt",
+    "/System",
+    "/Library/Developer",
+    "/Library/Frameworks",
+    "/Library/Apple",
+    "/Library/Preferences/com.apple.networkd.plist",
+    "/Library/Preferences/SystemConfiguration",
+    "/Applications/Xcode.app",
+    "/private/var/db",
+    "/private/var/select",
+];
+/// Writable devices the shell can't work without. Not all of /dev: /dev/shm
+/// would be a shared scratch space outside the workspace.
+pub(super) const SYSTEM_RW: &[&str] =
+    &["/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom", "/dev/tty", "/dev/pts", "/dev/ptmx"];
+
 /// Toolchains, caches and config files under `$HOME`. Read-only unless listed in `WRITE`.
 /// `~/.local/bin/cargo` points into `.local/share/mbx/bin`, so that target is
 /// granted too: Landlock checks the resolved path of a link.

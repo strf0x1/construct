@@ -36,6 +36,13 @@ pub trait Sink: Send + Sync {
 
 pub type Body = Box<dyn FnOnce(Run) -> BoxFuture<'static, Finish> + Send>;
 
+/// What `cancel` found.
+pub enum Cancel {
+    Sent,
+    Over(Status),
+    Unknown,
+}
+
 pub struct Spec {
     pub kind: Kind,
     pub label: String,

@@ -22,4 +22,11 @@ impl Policy {
             self.read.first().map(|p| p.display().to_string()).unwrap_or_default()
         )
     }
+
+    pub(super) fn secret_denied(&self, p: &Path, what: &str) -> String {
+        format!(
+            "blocked by the sandbox: {} is a secret file ({what}). Secret files are denied to keep credentials out of context; to override, add an explicit path to [sandbox] allow_{what} or a !pattern to [sandbox] deny_read in construct's config.toml.",
+            p.display()
+        )
+    }
 }

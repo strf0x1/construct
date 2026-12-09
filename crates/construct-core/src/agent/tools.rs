@@ -175,13 +175,40 @@ impl Agent {
                 let call = Call::new(&c.id, journal.clone(), tx.clone()).with_catalog(catalog.clone());
                 let r = catalog.call_from_model(&ctx, &call, &c.function.name, &c.function.arguments).await;
                 let ms = t.elapsed().as_millis() as u64;
-                let (ok, mut out, kind, data, code) = match r {
+                let (ok, mut out, kind, mut data, code) = match r {
                     Ok(o) => (true, o.text, o.kind, o.data, None),
                     Err(e) => {
                         (false, format!("Error: {}", e.message), e.kind, e.data.map(|d| *d), Some(e.code.to_string()))
                     }
                 };
                 deck::after_tool(boundary.as_ref(), before, &mut out).await;
+                let scrubbed = ctx.redact(&out);
+                if scrubbed.count > 0 {
+                    out = scrubbed.text;
+                    data = match data {
+                        Some(Value::Object(mut m)) => {
+                            let prev = m.get("redacted").and_then(Value::as_u64).unwrap_or(0);
+                            m.insert("redacted".into(), serde_json::json!(prev + scrubbed.count as u64));
+                            Some(Value::Object(m))
+                        }
+                        None => Some(serde_json::json!({ "redacted": scrubbed.count })),
+                        other => other,
+                    };
+                    journal.emit(
+                        Event::Note {
+                            class: "sandbox".into(),
+                            kind: "secret_redacted".into(),
+                            detail: format!(
+                                "{}: redacted {} secret{}",
+                                c.function.name,
+                                scrubbed.count,
+                                if scrubbed.count == 1 { "" } else { "s" }
+                            ),
+                            count: scrubbed.count as u32,
+                        },
+                        &tx,
+                    );
+                }
                 // What scorers read back from the journal: codes and data,
                 // never the prose.
                 journal.emit(

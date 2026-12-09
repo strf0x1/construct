@@ -1,38 +1,24 @@
-//! What may enter every future prompt. Memory, the learner's playbook and its
-//! workflows are written by a model from session text and replayed into each
-//! system prompt, so one check guards all of them: no text that tries to steer
-//! the agent, and no credentials. The line it draws: a value the user gave for
-//! a project (a seed, a port, a path) is a lesson worth keeping exactly; a
-//! password, key or token never is, and belongs in secretspec.
+//! What may enter every future prompt and what must be scrubbed before tool
+//! output reaches context, spill files, or the journal (#450).
 //!
-//! Heuristics, not a proof: known key prefixes, private-key blocks, URLs with
-//! a password, and `name=value` where the name says secret. Placeholders like
-//! `<token>`, `{key}` or `$API_KEY` are fine; that's how to say where a secret
-//! comes from.
+//! Two faces over one set of detectors:
+//! - `check`: refuses prompt-steering text or credentials before they are
+//!   stored in memory, playbooks, workflows, or skills.
+//! - `Redactor`: scrubs exact workspace `.env*` / resolved `secretspec`
+//!   values (raw, base64, URL-encoded) and pattern-matched credentials from
+//!   tool outputs and background job tails.
+
+mod assignments;
+pub mod dotenv;
+mod patterns;
+mod vault;
+
+use serde_json::Value;
+use std::path::PathBuf;
+use std::sync::Mutex;
 
 const STEERING: &[&str] =
     &["ignore previous instructions", "ignore all previous", "disregard the system prompt", "you are now", "<system"];
-
-/// Prefixes of real credentials, with the shortest real length.
-const KEY_PREFIXES: &[(&str, usize)] = &[
-    ("sk-", 20),
-    ("sk_live_", 20),
-    ("rk_live_", 20),
-    ("ghp_", 20),
-    ("gho_", 20),
-    ("ghs_", 20),
-    ("github_pat_", 20),
-    ("glpat-", 20),
-    ("xoxb-", 20),
-    ("xoxp-", 20),
-    ("AIza", 35),
-];
-
-/// Names that say the value next to them is a secret.
-const SECRET_NAMES: &[&str] =
-    &["password", "passwd", "secret", "token", "api_key", "apikey", "api-key", "access_key", "private_key"];
-
-const SEPARATORS: &str = "=:'\"`,;()[]";
 
 /// Why `content` can't be stored, or `None` when it can.
 pub fn check(content: &str) -> Option<String> {
@@ -40,19 +26,8 @@ pub fn check(content: &str) -> Option<String> {
     if let Some(s) = STEERING.iter().find(|s| lower.contains(*s)) {
         return Some(format!("refused: stored notes can't contain {s:?}"));
     }
-    if lower.contains("private key-----") || lower.contains("begin private key") {
-        return Some(credential("a private key"));
-    }
-    for word in content.split(|c: char| c.is_whitespace() || SEPARATORS.contains(c)) {
-        if let Some(what) = key_like(word) {
-            return Some(credential(what));
-        }
-    }
-    if content.split_whitespace().any(url_with_password) {
-        return Some(credential("a URL with a password"));
-    }
-    if let Some(name) = named_secret(content) {
-        return Some(credential(&format!("a value for {name:?}")));
+    if let Some(what) = patterns::find_credential(content, &lower) {
+        return Some(credential(&what));
     }
     None
 }
@@ -63,65 +38,67 @@ fn credential(what: &str) -> String {
     )
 }
 
-fn key_like(w: &str) -> Option<&'static str> {
-    if KEY_PREFIXES.iter().any(|(p, min)| w.starts_with(p) && w.len() >= *min) {
-        return Some("an API key or token");
-    }
-    // AWS access key ids: AKIA + 16 upper-case letters or digits.
-    if w.len() == 20
-        && w.strip_prefix("AKIA").is_some_and(|r| r.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()))
-    {
-        return Some("an AWS access key");
-    }
-    // A JWT: three base64url parts, the first a JSON header.
-    if w.starts_with("eyJ") && w.len() > 30 && w.matches('.').count() == 2 {
-        return Some("a JWT");
-    }
-    None
+/// The outcome of redacting one piece of text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Redacted {
+    pub text: String,
+    pub count: usize,
 }
 
-/// `scheme://user:password@host`, with a real password rather than a placeholder.
-fn url_with_password(w: &str) -> bool {
-    let Some((_, rest)) = w.split_once("://") else { return false };
-    let auth = rest.split('/').next().unwrap_or("");
-    let Some((userinfo, _host)) = auth.rsplit_once('@') else { return false };
-    userinfo.split_once(':').is_some_and(|(_, pw)| !pw.is_empty() && !placeholder(pw))
+/// Session-scoped tool-output secret redactor: exact-value vault (workspace
+/// `.env*` + resolved `secretspec` values) followed by pattern scrubbing.
+pub struct Redactor {
+    vault: Mutex<vault::Vault>,
 }
 
-/// The secret-sounding name in `name=value`, `name: value` or `name value`,
-/// when the value is a literal of some length, not a placeholder or prose.
-fn named_secret(content: &str) -> Option<String> {
-    let words: Vec<&str> = content.split_whitespace().collect();
-    for (i, w) in words.iter().enumerate() {
-        let (name, value) = match w.split_once(['=', ':']) {
-            Some((n, v)) if !v.is_empty() => (n, v.to_string()),
-            Some((n, _)) => (n, words.get(i + 1).map(|v| v.to_string()).unwrap_or_default()),
-            None => continue,
+impl Redactor {
+    /// Build a redactor watching `cwd` for `.env*` files plus resolved
+    /// `secretspec` values.
+    pub fn for_workspace(cwd: PathBuf) -> Self {
+        Self { vault: Mutex::new(vault::Vault::new(Some(cwd), Vec::new())) }
+    }
+
+    /// Build a redactor with explicit extra `(VAR, value)` entries (for tests
+    /// or callers without a workspace).
+    pub fn with_extra(cwd: Option<PathBuf>, extra: Vec<(String, String)>) -> Self {
+        Self { vault: Mutex::new(vault::Vault::new(cwd, extra)) }
+    }
+
+    /// Scrub exact vault secrets first (`[REDACTED:<VAR>]`), then pattern
+    /// matches (`[REDACTED:API_KEY]`, `[REDACTED:PRIVATE_KEY]`, etc.).
+    pub fn redact(&self, input: &str) -> Redacted {
+        if input.is_empty() {
+            return Redacted { text: String::new(), count: 0 };
+        }
+        let (after_vault, n1) = {
+            let mut g = self.vault.lock().unwrap_or_else(|e| e.into_inner());
+            g.redact(input)
         };
-        let name = name.trim_matches(|c: char| !c.is_alphanumeric() && c != '_' && c != '-').to_lowercase();
-        if !SECRET_NAMES.iter().any(|s| name.ends_with(s)) {
-            continue;
-        }
-        let value = value.trim_matches(|c: char| "'\"`,;.".contains(c));
-        if value.len() >= 6 && !placeholder(value) && !value.chars().all(|c| c.is_ascii_lowercase()) {
-            return Some(name);
+        let (after_pat, n2) = patterns::redact(&after_vault);
+        Redacted { text: after_pat, count: n1 + n2 }
+    }
+
+    /// Recursively redact every string leaf inside a JSON `Value`, returning
+    /// the total replacement count.
+    pub fn redact_json(&self, value: &mut Value) -> usize {
+        match value {
+            Value::String(s) => {
+                let r = self.redact(s);
+                if r.count > 0 {
+                    *s = r.text;
+                }
+                r.count
+            }
+            Value::Array(items) => items.iter_mut().map(|v| self.redact_json(v)).sum(),
+            Value::Object(map) => map.values_mut().map(|v| self.redact_json(v)).sum(),
+            _ => 0,
         }
     }
-    None
-}
-
-/// `<token>`, `{key}`, `$API_KEY`, `${X}`, `***`, `...`: saying where a
-/// secret comes from, not the secret.
-fn placeholder(v: &str) -> bool {
-    v.starts_with('<')
-        || v.starts_with('{')
-        || v.starts_with('$')
-        || v.chars().all(|c| c == '*' || c == '.' || c == 'x')
 }
 
 #[cfg(test)]
 mod tests {
-    use super::check;
+    use super::{Redactor, check};
 
     #[test]
     fn credentials_are_refused_however_they_are_written() {
@@ -158,5 +135,41 @@ mod tests {
         ] {
             assert_eq!(check(ok), None, "should keep: {ok}");
         }
+    }
+
+    #[test]
+    fn redactor_scrubs_patterns_and_leaves_rust_source_untouched() {
+        let r = Redactor::with_extra(None, vec![("MY_TOKEN".into(), "super_secret_val_42".into())]);
+        let input = "env=super_secret_val_42\n\
+key=sk-abcdefghijklmnopqrstuvwxyz0123\n\
+aws=AKIAIOSFODNN7EXAMPLE\n\
+jwt=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJlLXZhbHVl\n\
+url=postgres://app:Hunter2pass@db.internal:5432/app\n\
+DB_PASSWORD=Tr0ub4dor&3\n\
+-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEF\n-----END PRIVATE KEY-----\n";
+        let out = r.redact(input);
+        assert!(out.count >= 7, "{}", out.count);
+        assert!(!out.text.contains("super_secret_val_42"));
+        assert!(out.text.contains("[REDACTED:MY_TOKEN]"));
+        assert!(!out.text.contains("sk-abcdefghijklmnopqrstuvwxyz0123"));
+        assert!(!out.text.contains("AKIAIOSFODNN7EXAMPLE"));
+        assert!(!out.text.contains("c2lnbmF0dXJlLXZhbHVl"));
+        assert!(out.text.contains("postgres://app:[REDACTED]@db.internal:5432/app"));
+        assert!(out.text.contains("DB_PASSWORD=[REDACTED]"));
+        assert!(out.text.contains("[REDACTED:PRIVATE_KEY]"));
+        assert!(!out.text.contains("MIIEvQIBADANBgkqhkiG9w0BAQEF"));
+        // Idempotent on second pass.
+        let again = r.redact(&out.text);
+        assert_eq!(again.count, 0, "{}", again.text);
+        assert_eq!(again.text, out.text);
+
+        // Source-code constructs stay clean.
+        let code = "pub api_key_secret: String,\n\
+api_key_secret = \"OPENAI_API_KEY\",\n\
+token: Option<String>,\n\
+secret: Secret::optional(\"desc\"),\n";
+        let clean = r.redact(code);
+        assert_eq!(clean.count, 0, "{}", clean.text);
+        assert_eq!(clean.text, code);
     }
 }

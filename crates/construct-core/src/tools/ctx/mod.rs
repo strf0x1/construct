@@ -13,10 +13,12 @@ mod knowledge;
 
 pub(in crate::tools) use access::SHELL_STOP_AFTER;
 
-use super::SHELL_NAME;
+use super::{Call, Output, SHELL_NAME, ToolError};
 use crate::config::Paths;
+use crate::guard::{Redacted, Redactor};
 use crate::permission::{Perms, PolicyTools};
 use crate::skills::Stack;
+use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -47,6 +49,10 @@ pub struct Ctx {
     /// What one result may hold now: `OUTPUT_MAX`, or less on a small
     /// window (`size_results`).
     output_max: AtomicUsize,
+    /// Session-scoped tool-output secret redactor (#450).
+    redactor: Arc<Redactor>,
+    /// Secrets scrubbed while writing spill files since the last drain.
+    spill_redacted: AtomicUsize,
 }
 
 impl Ctx {
@@ -71,6 +77,7 @@ impl Ctx {
         perms: Arc<Perms>,
     ) -> Self {
         let skills = memory.skills(&paths);
+        let redactor = Arc::new(Redactor::for_workspace(cwd.clone()));
         Self {
             cwd,
             paths,
@@ -81,7 +88,71 @@ impl Ctx {
             read_files: Mutex::new(HashSet::new()),
             shell_blocked: Default::default(),
             output_max: OUTPUT_MAX.into(),
+            redactor,
+            spill_redacted: AtomicUsize::new(0),
         }
+    }
+
+    /// Share one session `Redactor` with the background jobs registry (#450).
+    pub(crate) fn with_redactor(mut self, redactor: Arc<Redactor>) -> Self {
+        self.redactor = redactor;
+        self
+    }
+
+    /// Scrub secrets from `text` using this session's redactor (#450).
+    pub fn redact(&self, text: &str) -> Redacted {
+        self.redactor.redact(text)
+    }
+
+    /// Scrub secrets from a finished tool result (`text`, `value`, `message`),
+    /// folding in any redactions performed while spilling, updating `data`,
+    /// and emitting an observable `Event::Note` when anything was scrubbed.
+    pub(in crate::tools) fn redact_call_result(
+        &self,
+        tool: &str,
+        call: &Call,
+        res: Result<Output, ToolError>,
+    ) -> Result<Output, ToolError> {
+        let mut total = self.spill_redacted.swap(0, Ordering::Relaxed);
+        let out = match res {
+            Ok(mut o) => {
+                let r = self.redactor.redact(&o.text);
+                if r.count > 0 {
+                    o.text = r.text;
+                    total += r.count;
+                }
+                if let Some(v) = o.value.as_mut() {
+                    total += self.redactor.redact_json(v);
+                }
+                if total > 0 {
+                    o.data = merge_redacted(o.data, total);
+                }
+                Ok(o)
+            }
+            Err(mut e) => {
+                let r = self.redactor.redact(&e.message);
+                if r.count > 0 {
+                    e.message = r.text;
+                    total += r.count;
+                }
+                if let Some(v) = e.value.as_deref_mut() {
+                    total += self.redactor.redact_json(v);
+                }
+                if total > 0 {
+                    e.data = Some(Box::new(merge_redacted(e.data.map(|d| *d), total).unwrap_or_default()));
+                }
+                Err(e)
+            }
+        };
+        if total > 0 {
+            call.emit(crate::event::Event::Note {
+                class: "sandbox".into(),
+                kind: "secret_redacted".into(),
+                detail: format!("{tool}: redacted {total} secret{}", if total == 1 { "" } else { "s" }),
+                count: total as u32,
+            });
+        }
+        out
     }
 
     /// The session's working directory.
@@ -153,8 +224,17 @@ impl Ctx {
 
     /// Keep tool output inside the context budget. Long output keeps its head
     /// and tail; the whole thing is spilled to a file the model can read or grep.
+    /// Secrets are redacted before writing any spill file or slicing (#450).
     pub fn cap_output(&self, kind: &str, text: &str) -> String {
         let max = self.output_max();
+        if text.len() <= max {
+            return text.to_string();
+        }
+        let redacted = self.redactor.redact(text);
+        if redacted.count > 0 {
+            self.spill_redacted.fetch_add(redacted.count, Ordering::Relaxed);
+        }
+        let text = redacted.text.as_str();
         if text.len() <= max {
             return text.to_string();
         }
@@ -195,5 +275,17 @@ impl Ctx {
     #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
     pub(in crate::tools) fn was_read(&self, p: &Path) -> bool {
         self.read_files.lock().unwrap().contains(p)
+    }
+}
+
+fn merge_redacted(data: Option<Value>, count: usize) -> Option<Value> {
+    match data {
+        Some(Value::Object(mut map)) => {
+            let prev = map.get("redacted").and_then(Value::as_u64).unwrap_or(0);
+            map.insert("redacted".into(), json!(prev + count as u64));
+            Some(Value::Object(map))
+        }
+        None => Some(json!({ "redacted": count })),
+        other => other,
     }
 }

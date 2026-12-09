@@ -2,6 +2,7 @@
 //! Path resolution and display relative to `cwd` live on `Ctx`, so this module
 //! carries no dependency on `Ctx` or `shell`.
 
+use crate::sandbox::Policy;
 use crate::tools::{SHELL_NAME, ToolError};
 use ignore::WalkBuilder;
 use std::path::Path;
@@ -33,14 +34,24 @@ pub(super) fn encoding_error(shown: &str, utf16: bool) -> ToolError {
     }
 }
 
-/// A walk below `root` that never follows a link: not out of the root, not
-/// into a directory swapped for one. (Opening what it finds goes through
+/// A walk below `root` that never follows a link and skips `.git` and any
+/// secret file denied by `policy` (#450). (Opening what it finds goes through
 /// `sandbox::open`, which is the check that holds against a swap.)
-pub(super) fn walker(root: &Path, hidden: bool) -> WalkBuilder {
+pub(super) fn walker(root: &Path, hidden: bool, policy: &Policy) -> WalkBuilder {
     let mut w = WalkBuilder::new(root);
     w.follow_links(false);
     w.hidden(!hidden).git_ignore(true).git_global(true).git_exclude(true).parents(true).require_git(false);
-    w.filter_entry(|e| e.file_name() != ".git");
+    let policy = policy.clone();
+    w.filter_entry(move |e| {
+        if e.file_name() == ".git" {
+            return false;
+        }
+        // Keep directories (other than `.git`); skip secret files and links to them.
+        if e.file_type().is_some_and(|t| t.is_dir()) {
+            return true;
+        }
+        !policy.is_secret_denied(e.path())
+    });
     w
 }
 

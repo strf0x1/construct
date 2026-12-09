@@ -245,7 +245,7 @@ fn search_tree(
 ) -> Found {
     let top = Mutex::new(Top::default());
     let (total, files) = (AtomicUsize::new(0), AtomicUsize::new(0));
-    walker(root, false).build_parallel().run(|| {
+    walker(root, false, policy).build_parallel().run(|| {
         let mut searcher = searcher();
         let (top, total, files) = (&top, &total, &files);
         Box::new(move |e| {

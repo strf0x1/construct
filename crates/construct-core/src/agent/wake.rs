@@ -39,7 +39,23 @@ impl Agent {
             return false;
         }
         let ids: Vec<String> = ended.iter().map(|j| j.id.clone()).collect();
-        let message = Message::user(jobs::render(&ended));
+        let rendered = self.ctx.redact(&jobs::render(&ended));
+        if rendered.count > 0 {
+            self.journal.emit(
+                Event::Note {
+                    class: "sandbox".into(),
+                    kind: "secret_redacted".into(),
+                    detail: format!(
+                        "jobs: redacted {} secret{}",
+                        rendered.count,
+                        if rendered.count == 1 { "" } else { "s" }
+                    ),
+                    count: rendered.count as u32,
+                },
+                tx,
+            );
+        }
+        let message = Message::user(rendered.text);
         let delivery = jobs::Delivered { ids: ids.clone(), via: "turn".into(), message: Some(message.clone()) };
         self.journal.emit(Event::JobsDelivered(delivery), tx);
         self.context.push(message);

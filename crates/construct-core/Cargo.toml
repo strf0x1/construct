@@ -34,6 +34,7 @@ path = "tests/it.rs"
 workspace = true
 
 [dependencies]
+aho-corasick = "1"
 anyhow.workspace = true
 async-trait.workspace = true
 sha2.workspace = true
