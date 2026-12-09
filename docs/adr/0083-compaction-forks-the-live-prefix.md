@@ -114,15 +114,21 @@ measurement, not just a flag:
   Relace pinned kept 5 fork-hits at 90.9% and 0 misses (task 6/6), against
   59.3% and one miss unpinned. This is the lever for auto-cache routes; the
   fork cannot see that a request was routed elsewhere.
-- The default stays `false` after the n=3 runs. The cache key needs the live
-  prefix verbatim, so trimming the fork would lose the hit; revisit with an
-  economics gate (compare the cached-prefix cost against the plain capped
-  transcript and skip the fork when it is not cheaper), n≥5 per route, and a
-  post-mortem of the Haiku round-2 answer failure. `summary_hit`
-  and `bench/fork_report.py`'s fork-hit/fork-miss/plain split separate a kept
-  fork that read cache from one that missed. The post-mortem found the loss at
-  the fourth summary and the instruction now names the earlier summary;
-  `fork_max_prompt_ratio` is the opt-in size gate.
+- The default stays `false` after n=3 and n=5. The ratio gate is opt-in but
+  too blunt: at 1.5 it skipped 59/66 Haiku cuts (where the cache is reliable)
+  and still kept most Qwen4/DeepSeek forks, where 10/21 missed on Qwen4. The
+  next lever is an adaptive fork backoff driven by `summary_hit` (stop forking
+  after consecutive misses and resume on context growth), or enabling the fork
+  only on explicit-cache routes. The cache key still needs the prefix
+  verbatim, so trimming is not an option.
+- At n=5 with `fork_max_prompt_ratio = 1.5` the gate behaved as a size proxy,
+  not an economics gate: it skipped 59 of 66 Haiku cuts but only 28 of 49
+  Qwen4 and 22 of 39 DeepSeek. Cache hits stayed high (96.7% Qwen4, 95.7%
+  Haiku, 89.8% DeepSeek), but Qwen4 had 10 fork-misses in 21 forks. End-to-end:
+  Qwen4 144 s plain vs 157 s fork, all 10 runs pass; Haiku 240 s / $0.353 vs
+  154 s / $0.251, but 5/5 plain vs 4/5 fork; DeepSeek 77 s / $0.081 vs 124 s /
+  $0.106, 4/5 plain vs 5/5 fork. The answer-check failure is not fork-specific:
+  Haiku's fork failed round 3 and DeepSeek's plain arm also failed round 3.
 
 ## Evidence
 
@@ -190,6 +196,14 @@ earlier answer, and every later summary inherited the loss. The final message
 says it cannot find the peak. The plain arm retained it. The fork instruction
 now names the first `<system-reminder>` message as the earlier summary and
 requires carrying its facts; the prefix is untouched.
+
+n=5 with the ratio gate at 1.5 (`task-20261209-110640` Qwen4, `114600` Haiku,
+`120721` DeepSeek pinned): fork-hit shares 96.7% / 95.7% / 89.8%; coverage
+21/49 Qwen4, 7/66 Haiku, 17/39 DeepSeek. Qwen4 had 10 fork-misses in 21 forks
+and 144 s plain vs 157 s fork, all 10 runs passing. Haiku 240 s / $0.353 plain
+vs 154 s / $0.251 fork, but 5/5 vs 4/5 full success. DeepSeek 77 s / $0.081
+plain vs 124 s / $0.106 fork, 4/5 vs 5/5. The answer-check failure is not
+fork-specific: Haiku's fork failed round 3 and DeepSeek's plain failed round 3.
 
 Tests: `context::compact::tests::a_fork_sends_the_live_prefix_and_tools_then_keeps_its_answer`,
 `a_fork_is_skipped_when_the_flag_cache_or_model_does_not_match`,
