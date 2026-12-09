@@ -137,15 +137,10 @@ pub struct CompactionConfig {
     pub reasoning_effort: Effort,
     /// Fork the summary request onto the live conversation's own prefix — same
     /// system prompt, same tools, same messages — instead of sending a fresh
-    /// summarizer prompt. Only runs when the summary model is the run's model,
-    /// the provider's prefix cache is still warm, and the request fits; any
-    /// other case falls back to the plain request. Off by default.
+    /// summarizer prompt. Automatic: on when the summary model is the run's
+    /// model and the provider's prefix is warm, with a two-miss backoff that
+    /// waits for context growth. Set `false` only to disable it for debugging.
     pub fork: bool,
-    /// When set, skip a fork whose prompt is more than this multiple of the
-    /// plain summary's prompt. The cache key needs the whole prefix, but a
-    /// prefix much larger than the plain capped transcript can cost more than
-    /// it saves when cache reads are not cheap. None never gates on size.
-    pub fork_max_prompt_ratio: Option<f64>,
 }
 
 impl Default for CompactionConfig {
@@ -158,8 +153,7 @@ impl Default for CompactionConfig {
             age_rounds: 0,
             model: String::new(),
             reasoning_effort: Effort::None,
-            fork: false,
-            fork_max_prompt_ratio: None,
+            fork: true,
         }
     }
 }

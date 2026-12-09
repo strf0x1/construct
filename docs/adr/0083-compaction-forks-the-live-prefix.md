@@ -1,7 +1,7 @@
 # 0083 — Compaction forks the live prefix to reuse the provider cache
 
-Status: accepted, 2026-12-09. Off by default. Amends 0013 (compaction
-planner) and 0082 (per-call reasoning effort).
+Status: accepted, 2026-12-09; automatic and on by default since the miss
+backoff. Amends 0013 (compaction planner) and 0082 (per-call reasoning effort).
 
 ## Context
 
@@ -34,11 +34,16 @@ measurement, not just a flag:
 
 ## Decision
 
-- `[compaction] fork` is a boolean, default `false`.
-- A cut forks only when `cfg.compaction.fork`, the provider's prefix is warm,
-  and the summarizer model is the run's model (`compaction.model` empty or
-  equal to `cfg.model`). Warm means the main loop made a request less than 240
-  seconds ago and the reason is not `Overflow`.
+- `[compaction] fork` is automatic and default `true`; `false` is a debug
+  kill switch, not a tuning knob. A cut forks when the provider's prefix is
+  warm, the summarizer model is the run's model (`compaction.model` empty or
+  equal to `cfg.model`), and the fork is not in a miss backoff. Warm means the
+  main loop made a request less than 240 seconds ago and the reason is not
+  `Overflow`.
+- A fork is tried until two consecutive kept forks miss the cache. Then forks
+  are skipped until the context has grown by `budget/4` (at least 2,048 tokens)
+  from the post-cut size; a hit resets the backoff. The first tries are the
+  probe: the harness learns the route's behavior instead of asking the user.
 - The fork request is `messages[..upto]` verbatim, plus a user instruction that
   contains `SUMMARY_SYSTEM` and the word limit. It sends the live tool
   definitions and uses the run's effort, so the provider's key matches the
@@ -58,11 +63,6 @@ measurement, not just a flag:
   (`97.31 °C`, `S-5ad8f0`); later summaries inherited the loss. The plain
   request labels the earlier summary; the fork now does too, in appended
   instruction bytes that do not touch the cached prefix.
-- `[compaction] fork_max_prompt_ratio` (default none) skips a fork whose prompt
-  is more than this multiple of the plain summary's prompt. It is a proxy for
-  the cache economics: the prefix must stay verbatim to hit, so the only way
-  to bound the extra prompt is to skip a cut when it is disproportionately
-  large.
 - The `compacted` event carries `summary_fork` (the kept summary came from a
   fork) and `summary_hit` (that kept attempt read cached tokens).
   `summary_cached` remains the total usage of every attempt for that cut,
@@ -114,14 +114,16 @@ measurement, not just a flag:
   Relace pinned kept 5 fork-hits at 90.9% and 0 misses (task 6/6), against
   59.3% and one miss unpinned. This is the lever for auto-cache routes; the
   fork cannot see that a request was routed elsewhere.
-- The default stays `false` after n=3 and n=5. The ratio gate is opt-in but
-  too blunt: at 1.5 it skipped 59/66 Haiku cuts (where the cache is reliable)
-  and still kept most Qwen4/DeepSeek forks, where 10/21 missed on Qwen4. The
-  next lever is an adaptive fork backoff driven by `summary_hit` (stop forking
-  after consecutive misses and resume on context growth), or enabling the fork
-  only on explicit-cache routes. The cache key still needs the prefix
-  verbatim, so trimming is not an option.
-- At n=5 with `fork_max_prompt_ratio = 1.5` the gate behaved as a size proxy,
+- The ratio gate was removed after n=5: it skipped 59/66 Haiku cuts (where the
+  cache is reliable) and kept most Qwen4/DeepSeek forks, where 10/21 Qwen4
+  forks missed. A static size ratio cannot see provider behavior. The
+  two-miss backoff is the replacement: Qwen4 stops after two misses; Haiku
+  and pinned DeepSeek keep hitting; unpinned DeepSeek stops. Forking is
+  automatic, with no user-facing tuning; `fork = false` is only a debug switch.
+- If the long-session comparison (many cuts, 8k window) does not beat plain,
+  remove the fork path and keep the probe/report as bench tools.
+- At n=5 with `fork_max_prompt_ratio = 1.5` (the gate has since been removed)
+  the gate behaved as a size proxy,
   not an economics gate: it skipped 59 of 66 Haiku cuts but only 28 of 49
   Qwen4 and 22 of 39 DeepSeek. Cache hits stayed high (96.7% Qwen4, 95.7%
   Haiku, 89.8% DeepSeek), but Qwen4 had 10 fork-misses in 21 forks. End-to-end:

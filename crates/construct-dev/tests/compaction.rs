@@ -177,7 +177,7 @@ fn rounds_too_big_to_elide_are_summarized_with_the_request_pinned() {
     );
     // A catalog price, so the summaries are priced as the loop's requests are.
     env.config(
-        "context_window = 16384\nmodel = \"test/priced\"\n[models.\"test/priced\"]\npricing = { prompt = 1.0, completion = 2.0 }\n",
+        "context_window = 16384\nmodel = \"test/priced\"\n[compaction]\nfork = false\n[models.\"test/priced\"]\npricing = { prompt = 1.0, completion = 2.0 }\n",
     );
     let out = env.run(&["run", "--no-learn", "write ten files of w"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -223,6 +223,10 @@ fn summarized(name: &str, config: &str, side: Value) -> Env {
         .collect();
     steps.push(json!({ "text": "all written" }));
     let env = Env::with_window(name, json!({ "steps": steps, "side": side }), Some(16_384));
+    // The fork is automatic now; tests that are not about it keep the plain
+    // summary unless they set `fork` themselves.
+    let config =
+        if config.contains("fork") { config.to_string() } else { format!("[compaction]\nfork = false\n{config}") };
     env.config(&format!("context_window = 16384\n{config}"));
     let out = env.run(&["run", "--no-learn", "write ten files of w"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -248,7 +252,7 @@ fn a_compaction_fork_reuses_the_cached_prefix_and_the_plain_request_does_not() {
     // Same run twice: the only difference is where the summary request's
     // prefix comes from. The mock caches tools-then-messages by bytes, as a
     // provider does, and journals the summarizer's cached tokens either way.
-    let plain = summarized("fork-off", "", json!(vec!["## Goal\nSUMMARY-PLAIN"; 3]));
+    let plain = summarized("fork-off", "[compaction]\nfork = false\n", json!(vec!["## Goal\nSUMMARY-PLAIN"; 3]));
     let plain_cuts = compactions(&plain);
     let plain_summary = plain_cuts
         .iter()

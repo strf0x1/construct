@@ -12,6 +12,11 @@ use std::time::Instant;
 pub struct Compact {
     messages: Vec<Message>,
     summary_backoff: Option<SummaryBackoff>,
+    /// Consecutive fork summaries that missed the cache. Two turn the fork
+    /// off until the context grows enough for the cache to be rebuilt.
+    fork_misses: u32,
+    /// The context size at which a backed-off fork may be tried again.
+    fork_skip_until: u64,
 }
 
 /// Growth-gated cooldown after a refused summary (#453): while `remaining` > 0,
@@ -24,7 +29,28 @@ struct SummaryBackoff {
 
 impl Compact {
     pub fn new(messages: Vec<Message>) -> Self {
-        Self { messages, summary_backoff: None }
+        Self { messages, summary_backoff: None, fork_misses: 0, fork_skip_until: 0 }
+    }
+
+    /// A fork is tried until two consecutive summaries miss; after that it
+    /// waits until the context has grown past `fork_skip_until`.
+    fn fork_allowed(&self, tokens_before: u64) -> bool {
+        tokens_before >= self.fork_skip_until
+    }
+
+    /// Record one kept fork's outcome. A hit resets the backoff; a miss starts
+    /// it after the second consecutive one, measured from the post-cut size.
+    fn note_fork(&mut self, hit: bool, tokens_after: u64, budget: u64) {
+        if hit {
+            self.fork_misses = 0;
+            self.fork_skip_until = 0;
+            return;
+        }
+        self.fork_misses += 1;
+        if self.fork_misses >= 2 {
+            let cooldown = (budget / 4).max(2048);
+            self.fork_skip_until = tokens_after.saturating_add(cooldown);
+        }
     }
 
     /// Account for prompt growth since the last cut; returns whether the
@@ -80,16 +106,8 @@ impl Compact {
                 compact::SUMMARY_SYSTEM
             )));
             // The fork re-sends history the live request already fit; the
-            // summary's own output is the only new room it needs. The ratio
-            // gate is a proxy: the cache key needs the whole prefix, but a
-            // prefix much larger than the plain transcript can cost more than
-            // it saves when the cache-read price is not low.
-            let ratio_ok = env.cfg.compaction.fork_max_prompt_ratio.is_none_or(|ratio| {
-                let fork_tokens = (env.size)(&msgs) as f64;
-                let plain_tokens = (env.size)(&req) as f64;
-                fork_tokens <= plain_tokens * ratio
-            });
-            if ratio_ok && (env.size)(&msgs) + u64::from(max_tokens) <= env.budget {
+            // summary's own output is the only new room it needs.
+            if (env.size)(&msgs) + u64::from(max_tokens) <= env.budget {
                 let (r, u) = env.llm.complete_fork(model, msgs, env.tools, Some(max_tokens)).await;
                 let hit = u.cached_tokens > 0;
                 usage.add(&u);
@@ -219,16 +237,18 @@ impl Context for Compact {
         let in_backoff = self.advance_backoff(plan.tokens_before);
         // A fork only shares a prefix with the same model on the same route.
         let same_model = env.cfg.compaction.model.trim().is_empty() || env.cfg.compaction.model == env.cfg.model;
-        let fork = env.cfg.compaction.fork && env.warm && same_model;
+        let fork = env.cfg.compaction.fork && env.warm && same_model && self.fork_allowed(plan.tokens_before);
         let (mut summary, mut fallback, mut summary_refusal, mut usage) = (None, None, None, Usage::default());
         let mut summary_fork = false;
         let mut summary_hit = false;
+        let mut fork_attempted = false;
         let mut refused = false;
         if let Some(upto) = plan.upto {
             if in_backoff {
                 let remaining = self.summary_backoff.map_or(0, |b| b.remaining);
                 fallback = Some(format!("summary backoff ({remaining} tokens of growth remaining)"));
             } else {
+                fork_attempted = fork;
                 let (r, u, forked, hit) = self.summarize(env, upto, budget, fork).await;
                 usage = u;
                 summary_fork = forked;
@@ -265,6 +285,9 @@ impl Context for Compact {
         let before = self.messages.len();
         self.messages = compact::apply(std::mem::take(&mut self.messages), &cut);
         let tokens_after = (env.size)(&self.messages);
+        if fork_attempted {
+            self.note_fork(summary_fork && summary_hit, tokens_after, env.budget);
+        }
         if refused {
             let gap =
                 ((env.cfg.compaction.threshold - env.cfg.compaction.target).max(0.0) as f64 * budget as f64) as u64;
@@ -834,10 +857,28 @@ mod tests {
         assert!(cut.summary.is_some());
     }
 
+    #[test]
+    fn a_fork_backoff_needs_two_misses_and_resets_on_a_hit() {
+        let mut strategy = Compact::new(vec![]);
+        assert!(strategy.fork_allowed(0));
+        strategy.note_fork(false, 100, 10_000);
+        assert_eq!(strategy.fork_misses, 1);
+        assert!(strategy.fork_allowed(101), "one miss does not back off");
+        strategy.note_fork(false, 100, 10_000);
+        assert_eq!(strategy.fork_misses, 2);
+        assert!(!strategy.fork_allowed(100 + 2_500 - 1), "two misses wait for growth");
+        assert!(strategy.fork_allowed(100 + 2_500));
+        strategy.note_fork(true, 100, 10_000);
+        assert_eq!(strategy.fork_misses, 0);
+        assert_eq!(strategy.fork_skip_until, 0);
+        assert!(strategy.fork_allowed(0), "a hit resets the backoff");
+    }
+
     #[tokio::test]
     async fn a_fork_is_skipped_when_the_flag_cache_or_model_does_not_match() {
-        // Off by default.
-        let cfg = Config::default();
+        // The debug switch can turn the automatic policy off.
+        let mut cfg = Config::default();
+        cfg.compaction.fork = false;
         let fake = ForkFake::default();
         let mut strategy = Compact::new(rounds(&[10, 10, 10], 2400));
         strategy.fit(&fork_env(&cfg, &fake, &[]), Reason::Threshold).await;
@@ -857,15 +898,6 @@ mod tests {
         let mut cfg = Config::default();
         cfg.compaction.fork = true;
         cfg.compaction.model = "other/model".into();
-        let fake = ForkFake::default();
-        let mut strategy = Compact::new(rounds(&[10, 10, 10], 2400));
-        strategy.fit(&fork_env(&cfg, &fake, &[]), Reason::Threshold).await;
-        assert_eq!((fake.fork.load(Ordering::SeqCst), fake.plain.load(Ordering::SeqCst)), (0, 1));
-
-        // On and warm, but the fork prompt is too large for the ratio gate.
-        let mut cfg = Config::default();
-        cfg.compaction.fork = true;
-        cfg.compaction.fork_max_prompt_ratio = Some(0.1);
         let fake = ForkFake::default();
         let mut strategy = Compact::new(rounds(&[10, 10, 10], 2400));
         strategy.fit(&fork_env(&cfg, &fake, &[]), Reason::Threshold).await;
