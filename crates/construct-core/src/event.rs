@@ -184,6 +184,12 @@ pub enum Event {
         /// prefix (same model, tools and messages) rather than a fresh prompt.
         #[serde(default)]
         summary_fork: bool,
+        /// Whether the kept summary's own request read prompt tokens from the
+        /// provider's cache. A fork can be kept and still miss; a plain
+        /// fallback always has this false, though its `summary_cached` total
+        /// may include an earlier fork attempt.
+        #[serde(default)]
+        summary_hit: bool,
         /// What the summary cost, provider-reported or priced from the catalog.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         summary_cost: Option<f64>,

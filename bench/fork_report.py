@@ -1,10 +1,10 @@
-"""Summarizer cache reuse from a bench run's journals, per arm.
+"""Summarizer cache reuse from a bench run's journals, per arm and outcome.
 
 Compaction forks send the summary request on the conversation's own prefix, so
 the provider serves it from cache; the plain request shares nothing. The
 `compacted` event records the summarizer's own usage (`summary_prompt`,
-`summary_cached`) and whether the kept summary came from a fork
-(`summary_fork`), which is exactly what this report reads.
+`summary_cached`), whether the kept summary came from a fork (`summary_fork`),
+and whether that kept attempt actually read cache (`summary_hit`).
 
     python3 bench/fork_report.py bench/results/journals/task-20261208-...
     python3 bench/fork_report.py --latest          # newest run under results/
@@ -13,6 +13,11 @@ the provider serves it from cache; the plain request shares nothing. The
 A run dir holds one subdirectory per arm, each with `projects/*/journal.sqlite`.
 `--latest` picks the newest `task-*` (or `curve-*`) run; a bare home with
 `projects/` is read as one arm named after the directory.
+
+Rows: `fork-hit` kept a forked summary that read cache; `fork-miss` kept a
+forked summary with no cache read; `plain` kept a fallback (its
+`summary_cached` total may still include an earlier fork attempt, so its share
+is not a cache-reuse figure). `total` is the old per-arm aggregate.
 """
 
 import argparse
@@ -22,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 JOURNALS = ROOT / "bench" / "results" / "journals"
+KINDS = ("fork-hit", "fork-miss", "plain", "total")
 
 
 def compacted(path: Path) -> list[dict]:
@@ -40,6 +46,16 @@ def compacted(path: Path) -> list[dict]:
     return out
 
 
+def kind(s: dict) -> str:
+    """Which attempt produced the kept summary. Old journals lack summary_hit."""
+    if not s.get("summary_fork"):
+        return "plain"
+    hit = s.get("summary_hit")
+    if hit is None:
+        hit = int(s.get("summary_cached") or 0) > 0
+    return "fork-hit" if hit else "fork-miss"
+
+
 def homes(run: Path) -> dict[str, list[Path]]:
     """Arm name -> its journal files. A single home is one arm."""
     if (run / "projects").is_dir():
@@ -56,21 +72,21 @@ def summarize(run: Path) -> dict:
     rows = []
     for arm, files in homes(run).items():
         summaries = [c for f in files for c in compacted(f) if c.get("mode") == "summarize"]
-        prompt = sum(int(s.get("summary_prompt") or 0) for s in summaries)
-        cached = sum(int(s.get("summary_cached") or 0) for s in summaries)
-        forked = sum(1 for s in summaries if s.get("summary_fork"))
-        cost = sum(float(s.get("summary_cost") or 0.0) for s in summaries)
-        rows.append(
-            {
-                "arm": arm,
-                "summaries": len(summaries),
-                "forked": forked,
-                "prompt_tokens": prompt,
-                "cached_tokens": cached,
-                "cached_share": (cached / prompt) if prompt else None,
-                "summary_cost_usd": cost,
-            }
-        )
+        for want in KINDS:
+            sample = summaries if want == "total" else [s for s in summaries if kind(s) == want]
+            prompt = sum(int(s.get("summary_prompt") or 0) for s in sample)
+            cached = sum(int(s.get("summary_cached") or 0) for s in sample)
+            rows.append(
+                {
+                    "arm": arm,
+                    "kind": want,
+                    "summaries": len(sample),
+                    "prompt_tokens": prompt,
+                    "cached_tokens": cached,
+                    "cached_share": (cached / prompt) if prompt else None,
+                    "summary_cost_usd": sum(float(s.get("summary_cost") or 0.0) for s in sample),
+                }
+            )
     return {"run": str(run), "arms": rows}
 
 
@@ -79,15 +95,20 @@ def show(report: dict) -> None:
     if not report["arms"]:
         print("  no journals with compacted events")
         return
-    print(f"\n{'arm':<22} {'summaries':>9} {'forked':>7} {'prompt':>10} {'cached':>10} {'share':>7} {'$':>8}")
+    print(
+        f"\n{'arm':<22} {'kind':<10} {'summaries':>9} {'prompt':>10} "
+        f"{'cached':>10} {'share':>7} {'$':>8}"
+    )
     for r in report["arms"]:
         share = "-" if r["cached_share"] is None else f"{r['cached_share'] * 100:.1f}%"
         print(
-            f"{r['arm']:<22} {r['summaries']:>9} {r['forked']:>7} "
-            f"{r['prompt_tokens']:>10,} {r['cached_tokens']:>10,} {share:>7} {r['summary_cost_usd']:>8.4f}"
+            f"{r['arm']:<22} {r['kind']:<10} {r['summaries']:>9} "
+            f"{r['prompt_tokens']:>10,} {r['cached_tokens']:>10,} {share:>7} "
+            f"{r['summary_cost_usd']:>8.4f}"
         )
-    print("\nshare = summary_cached / summary_prompt over kept summaries.")
-    print("A plain arm should be 0%; a forked arm should reuse the history the cut replaces.")
+    print("\nshare = summary_cached / summary_prompt within the row.")
+    print("fork-hit is the clean reuse figure; fork-miss was kept but read no cache.")
+    print("A plain row's cached total may include an earlier fork attempt; summary_hit describes the kept one.")
 
 
 def main() -> None:

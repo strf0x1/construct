@@ -58,7 +58,7 @@ impl Compact {
         upto: usize,
         budget: u64,
         fork: bool,
-    ) -> (Result<String, Refused>, Usage, bool) {
+    ) -> (Result<String, Refused>, Usage, bool, bool) {
         let max_chars = (budget as f64 * 0.6 * env.bytes_per_token) as usize;
         let words = compact::summary_allowance(budget) * 3 / 4;
         let max_tokens = compact::summary_max_tokens(budget);
@@ -75,10 +75,11 @@ impl Compact {
             // summary's own output is the only new room it needs.
             if (env.size)(&msgs) + u64::from(max_tokens) <= env.budget {
                 let (r, u) = env.llm.complete_fork(model, msgs, env.tools, Some(max_tokens)).await;
+                let hit = u.cached_tokens > 0;
                 usage.add(&u);
                 if let Ok(c) = r {
                     match outcome(c) {
-                        Outcome::Ok(text) => return (Ok(text), usage, true),
+                        Outcome::Ok(text) => return (Ok(text), usage, true, hit),
                         Outcome::Retry(refusal) => last = refusal,
                         // A fork that trips a loop or the output limit is not
                         // worth a second try; the plain request may not.
@@ -96,18 +97,19 @@ impl Compact {
         // more try is cheaper than losing the summary to a coarser cut.
         for _ in 0..2 {
             let (r, u) = env.llm.complete(model, req.clone(), Some(max_tokens)).await;
+            let hit = u.cached_tokens > 0;
             usage.add(&u);
             let c = match r {
                 Ok(c) => c,
-                Err(e) => return (Err(Refused { why: e, refusal: None }), usage, false),
+                Err(e) => return (Err(Refused { why: e, refusal: None }), usage, false, false),
             };
             match outcome(c) {
-                Outcome::Ok(text) => return (Ok(text), usage, false),
+                Outcome::Ok(text) => return (Ok(text), usage, false, hit),
                 Outcome::Retry(refusal) => last = refusal,
-                Outcome::Refuse(e) => return (Err(e), usage, false),
+                Outcome::Refuse(e) => return (Err(e), usage, false, false),
             }
         }
-        (Err(Refused { why: "the summarizer returned nothing, twice".into(), refusal: last }), usage, false)
+        (Err(Refused { why: "the summarizer returned nothing, twice".into(), refusal: last }), usage, false, false)
     }
 }
 
@@ -209,15 +211,17 @@ impl Context for Compact {
         let fork = env.cfg.compaction.fork && env.warm && same_model;
         let (mut summary, mut fallback, mut summary_refusal, mut usage) = (None, None, None, Usage::default());
         let mut summary_fork = false;
+        let mut summary_hit = false;
         let mut refused = false;
         if let Some(upto) = plan.upto {
             if in_backoff {
                 let remaining = self.summary_backoff.map_or(0, |b| b.remaining);
                 fallback = Some(format!("summary backoff ({remaining} tokens of growth remaining)"));
             } else {
-                let (r, u, forked) = self.summarize(env, upto, budget, fork).await;
+                let (r, u, forked, hit) = self.summarize(env, upto, budget, fork).await;
                 usage = u;
                 summary_fork = forked;
+                summary_hit = hit;
                 match r {
                     Ok(text) => summary = Some(text),
                     Err(e) => {
@@ -271,6 +275,7 @@ impl Context for Compact {
             summary_completion: usage.completion_tokens,
             summary_cached: usage.cached_tokens,
             summary_fork,
+            summary_hit,
             summary_cost: usage.cost,
             fallback,
             summary_refusal,

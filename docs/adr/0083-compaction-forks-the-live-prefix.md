@@ -52,21 +52,24 @@ measurement, not just a flag:
 - If the fork does not fit, errors, returns empty text, trips the reasoning
   loop, or hits the output limit, the plain summarizer request runs. The plain
   request sends no tools and keeps `[compaction] reasoning_effort`.
-- The `compacted` event carries `summary_fork`: whether the summary that was
-  kept came from the fork. `summary_cached` remains the total usage of every
-  attempt for that cut, including a fallback, so the forked-only share is
-  `summary_cached / summary_prompt` over cuts with `summary_fork = true`.
+- The `compacted` event carries `summary_fork` (the kept summary came from a
+  fork) and `summary_hit` (that kept attempt read cached tokens).
+  `summary_cached` remains the total usage of every attempt for that cut,
+  including a fallback, so the clean forked share is
+  `summary_cached / summary_prompt` over rows with `summary_fork` and
+  `summary_hit`.
 - Tool calls in a summary answer are not executed. A tool-call answer with no
   text is treated as empty and falls back; the plain request has no tools.
 
 ## Consequences
 
-- Same-route summaries reuse the conversation's own bytes. Measured forked-only
-  cache shares: 96.5% on Haiku 5.5, 84.8% on a local Qwen4, 59.3% on DeepSeek
-  v4.1 through OpenRouter. The DeepSeek number is routing, not prompt
-  construction: one cut's summary landed on a backend that had never seen the
-  prefix (the probe showed three requests on Relace, Pearl Research and
-  Inceptron).
+- Same-route summaries reuse the conversation's own bytes. Haiku 5.5 kept 9
+  forked summaries, all hits, 96.5% of their prompt cached; local Qwen4 kept 5,
+  of which 4 hit at 97.2% and one missed (84.8% aggregate); DeepSeek v4.1 kept
+  3, of which two hit and one missed (59.3% aggregate). The DeepSeek miss is
+  routing, not prompt construction: one cut's summary landed on a backend that
+  had never seen the prefix (the probe showed three requests on Relace, Pearl
+  Research and Inceptron).
 - Cold cache, a different summarizer model, overflow recovery, or a provider
   that does not cache all take the plain path. The feature is off by default
   because the key's contents are provider-specific.
@@ -84,10 +87,12 @@ measurement, not just a flag:
   are a larger fraction of a 4k prompt than of an 8k one. A later change can
   skip forks below roughly 5k prompt tokens, where a miss costs more latency
   than the prefix saves.
-- Revisit when there are n≥3 clean runs per route, a `summary_hit` metric
-  separate from the fallback usage, and provider pinning for auto-cache routes.
-  Provider pinning is the next lever for DeepSeek; the 240-second warm check
-  cannot see that a request was routed to another backend.
+- Revisit when there are n≥3 clean runs per route and provider pinning for
+  auto-cache routes. `summary_hit` and `bench/fork_report.py`'s
+  fork-hit/fork-miss/plain split now separate a kept fork that read cache from
+  one that missed. Provider pinning is the next lever for DeepSeek; the
+  240-second warm check cannot see that a request was routed to another
+  backend.
 
 ## Evidence
 
@@ -114,7 +119,7 @@ Agent runs (`compact-recall`, `context_window = 16384`, one round, no learning):
 |---|---|---|---|---|
 | Haiku 5.5 | 31 summaries, 0 cached (231840) | 13 summaries, 9 forked, 82.4% aggregate, 96.5% forked-only (233058) | 444 s → 244 s | $0.120 → $0.051 |
 | DeepSeek v4.1 | 4 summaries, 0 cached (233510) | 3 summaries, 3 forked, 59.3% (233510) | 133 s → 101 s | $0.021 → $0.014 |
-| local Qwen4 | 11 summaries, 0 cached (091824) | 5 summaries, 5 forked, 84.8% (091824) | 129 s → 79 s | not priced |
+| local Qwen4 | 11 summaries, 0 cached (091824) | 5 forked: 4 hit (97.2%), 1 miss; 84.8% aggregate (091824) | 129 s → 79 s | not priced |
 
 The Haiku plain and fork arms are separate runs on the same task and window;
 the DeepSeek and Qwen4 rows are paired runs. All runs passed the task's six

@@ -257,6 +257,7 @@ fn a_compaction_fork_reuses_the_cached_prefix_and_the_plain_request_does_not() {
     assert!(plain_summary["summary_prompt"].as_u64().unwrap() > 0);
     assert_eq!(plain_summary["summary_cached"], 0, "a fresh prompt shares no prefix: {plain_summary:?}");
     assert_eq!(plain_summary["summary_fork"], false, "{plain_summary:?}");
+    assert_eq!(plain_summary["summary_hit"], false, "{plain_summary:?}");
 
     let fork = summarized("fork-on", "[compaction]\nfork = true\n", json!(vec!["## Goal\nSUMMARY-FORK"; 3]));
     let fork_cuts = compactions(&fork);
@@ -267,6 +268,7 @@ fn a_compaction_fork_reuses_the_cached_prefix_and_the_plain_request_does_not() {
     assert!(fork_summary["summary_prompt"].as_u64().unwrap() > 0);
     assert!(fork_summary["summary_cached"].as_u64().unwrap() > 0, "the fork reused the live prefix: {fork_summary:?}");
     assert_eq!(fork_summary["summary_fork"], true, "{fork_summary:?}");
+    assert_eq!(fork_summary["summary_hit"], true, "{fork_summary:?}");
 
     // The fork is the request carrying the live tools and ending on the
     // instruction; nothing else about the run changed.
