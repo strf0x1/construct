@@ -142,6 +142,20 @@ impl Client {
         serde_json::to_vec(&body).unwrap_or_default()
     }
 
+    /// A compaction fork's body: identical to [`Client::body`] except that an
+    /// Anthropic-route cache breakpoint moves to the last message before the
+    /// appended instruction, so the fork reads the conversation's prefix
+    /// instead of writing it again.
+    pub fn body_fork(&self, req: &Request<'_>) -> Vec<u8> {
+        let mut body = dialect::standard_body(req);
+        self.provider.shape(req.model, req.effort, &mut body);
+        self.learned.apply(&mut body);
+        if matches!(self.provider.breakpoint(req.model), dialect::Breakpoint::Request) {
+            dialect::fork_breakpoint(&mut body);
+        }
+        serde_json::to_vec(&body).unwrap_or_default()
+    }
+
     /// Stream a request already serialized with [`Client::body`], so the caller can
     /// record its size without serializing it twice. What went wrong without
     /// failing the call (retries, skipped chunks, a cut stream) goes to `notes`.

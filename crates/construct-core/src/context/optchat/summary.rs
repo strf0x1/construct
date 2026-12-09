@@ -207,7 +207,7 @@ mod tests {
     }
 
     fn env<'a>(cfg: &'a Config, llm: &'a dyn Complete) -> Env<'a> {
-        Env { size: &|_: &[Message]| 0, budget: 1000, bytes_per_token: 4.0, cfg, llm }
+        Env { size: &|_: &[Message]| 0, budget: 1000, bytes_per_token: 4.0, cfg, llm, tools: &[], warm: false }
     }
 
     #[tokio::test]

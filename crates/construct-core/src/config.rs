@@ -135,6 +135,12 @@ pub struct CompactionConfig {
     /// How hard the summarizer thinks: `"none"` by default, since a thinking
     /// model can spend the whole summary limit reasoning (#452, ADR 0082).
     pub reasoning_effort: Effort,
+    /// Fork the summary request onto the live conversation's own prefix — same
+    /// system prompt, same tools, same messages — instead of sending a fresh
+    /// summarizer prompt. Only runs when the summary model is the run's model,
+    /// the provider's prefix cache is still warm, and the request fits; any
+    /// other case falls back to the plain request. Off by default.
+    pub fork: bool,
 }
 
 impl Default for CompactionConfig {
@@ -147,6 +153,7 @@ impl Default for CompactionConfig {
             age_rounds: 0,
             model: String::new(),
             reasoning_effort: Effort::None,
+            fork: false,
         }
     }
 }

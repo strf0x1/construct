@@ -34,9 +34,14 @@ impl Agent {
             let req = llm::Request::turn(&model, messages, defs, max_tokens, temperature);
             (client.body(&req).len() as f64 / ratio) as u64
         };
-        let llm = Llm { client: &self.client, cfg: &self.cfg, rejected: Mutex::new(None) };
+        let llm = Llm { client: &self.client, cfg: &self.cfg, rejected: Mutex::new(None), effort: self.effort };
+        // The provider still holds the prefix only if this agent made a request
+        // recently on the same route. An overflow recovery never forks: the
+        // request it is recovering from did not fit.
+        let warm = reason != Reason::Overflow
+            && self.last_request_at.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(240));
         let fit = {
-            let env = Env { size: &size, budget, bytes_per_token: ratio, cfg: &self.cfg, llm: &llm };
+            let env = Env { size: &size, budget, bytes_per_token: ratio, cfg: &self.cfg, llm: &llm, tools: defs, warm };
             self.context.fit(&env, reason).await
         };
         if let Some(detail) = llm.rejected.into_inner().ok().flatten() {
@@ -78,6 +83,9 @@ struct Llm<'a> {
     client: &'a llm::Client,
     cfg: &'a Config,
     rejected: Mutex<Option<String>>,
+    /// The run's own effort. A fork must send it so the provider's cache key
+    /// matches the normal turn; the plain summary keeps the compaction effort.
+    effort: Effort,
 }
 
 #[async_trait::async_trait]
@@ -88,16 +96,46 @@ impl Complete for Llm<'_> {
         messages: Vec<Message>,
         max_tokens: Option<u32>,
     ) -> (Result<llm::Completion, String>, Usage) {
+        self.send(model, messages, &[], max_tokens, false).await
+    }
+
+    /// The compaction fork: the conversation's own tools go with the request so
+    /// the provider serves the shared prefix from cache.
+    async fn complete_fork(
+        &self,
+        model: &str,
+        messages: Vec<Message>,
+        tools: &[Value],
+        max_tokens: Option<u32>,
+    ) -> (Result<llm::Completion, String>, Usage) {
+        self.send(model, messages, tools, max_tokens, true).await
+    }
+}
+
+impl Llm<'_> {
+    async fn send(
+        &self,
+        model: &str,
+        messages: Vec<Message>,
+        tools: &[Value],
+        max_tokens: Option<u32>,
+        fork: bool,
+    ) -> (Result<llm::Completion, String>, Usage) {
         let selector = if model.is_empty() { &self.cfg.model } else { model };
         let (client, wire) = match self.client.for_model(self.cfg, selector) {
             Ok(v) => v,
             Err(e) => return (Err(format!("{e:#}")), Usage::default()),
         };
-        let mut effort = self.cfg.compaction.reasoning_effort;
+        let mut effort = if fork { self.effort } else { self.cfg.compaction.reasoning_effort };
         loop {
-            let req =
-                llm::Request { model: &wire, messages: &messages, tools: &[], max_tokens, temperature: None, effort };
-            match client.complete(req).await {
+            let req = llm::Request { model: &wire, messages: &messages, tools, max_tokens, temperature: None, effort };
+            let result = if fork {
+                let body = client.body_fork(&req);
+                client.stream_body(body, None, &mut llm::notes::Discard).await
+            } else {
+                client.complete(req).await
+            };
+            match result {
                 Ok(mut c) => {
                     super::limits::price(self.cfg, selector, &mut c.usage);
                     let usage = c.usage.clone();

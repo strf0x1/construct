@@ -257,6 +257,34 @@ fn cap_reasoning(body: &mut Value, cap: usize) {
 
 /// Remove the `cache_control` of every marked content part, keeping only the
 /// last marked one when `keep_last`. Returns whether the body had any.
+/// Move a fork's Anthropic breakpoint off the top level and onto the last
+/// message before the appended instruction. A top-level `cache_control` sits
+/// after that instruction, so the fork writes the whole prefix instead of
+/// reading it; a breakpoint on the pre-instruction message reads it.
+pub(crate) fn fork_breakpoint(body: &mut Value) {
+    let Some(obj) = body.as_object_mut() else { return };
+    obj.remove("cache_control");
+    let Some(msgs) = obj.get_mut("messages").and_then(Value::as_array_mut) else { return };
+    // The instruction is last. The breakpoint belongs on the message just
+    // before it — a tool result can carry one as a text content part, and that
+    // is the token boundary the previous turn's top-level breakpoint cached.
+    let Some(prev) = msgs.iter_mut().rev().nth(1) else { return };
+    match prev.get_mut("content") {
+        Some(Value::String(text)) => {
+            let text = std::mem::take(text);
+            prev["content"] = json!([{ "type": "text", "text": text, "cache_control": ephemeral() }]);
+        }
+        Some(Value::Array(parts)) => {
+            if let Some(last) = parts.last_mut()
+                && last.get("cache_control").is_none()
+            {
+                last["cache_control"] = ephemeral();
+            }
+        }
+        _ => {}
+    }
+}
+
 fn shape_part_marks(body: &mut Value, keep_last: bool) -> bool {
     let Some(msgs) = body["messages"].as_array_mut() else { return false };
     let mut marks = Vec::new();
@@ -535,5 +563,31 @@ mod tests {
         assert!(b["prompt_cache_key"].as_str().is_some_and(|k| k.starts_with("construct-")));
         assert_eq!(b["messages"][0]["reasoning_content"], "short");
         assert!(b["messages"][1].get("reasoning_content").is_none());
+    }
+
+    #[test]
+    fn a_fork_moves_the_breakpoint_before_the_instruction() {
+        let mut b = json!({
+            "cache_control": { "type": "ephemeral" },
+            "messages": [
+                { "role": "system", "content": "sys" },
+                { "role": "user", "content": "the conversation" },
+                { "role": "user", "content": "Summarize the conversation above." }
+            ]
+        });
+        fork_breakpoint(&mut b);
+        assert!(b.get("cache_control").is_none(), "the top-level breakpoint is gone");
+        assert_eq!(b["messages"][1]["content"][0]["cache_control"], ephemeral());
+        assert_eq!(b["messages"][1]["content"][0]["text"], "the conversation");
+        assert!(b["messages"][2]["content"].is_string(), "the instruction stays plain");
+
+        let mut parts = json!({
+            "messages": [
+                { "role": "user", "content": [ { "type": "text", "text": "a" } ] },
+                { "role": "user", "content": "instruction" }
+            ]
+        });
+        fork_breakpoint(&mut parts);
+        assert_eq!(parts["messages"][0]["content"][0]["cache_control"], ephemeral());
     }
 }

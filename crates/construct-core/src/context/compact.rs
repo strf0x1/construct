@@ -47,43 +47,92 @@ impl Compact {
     /// summarizer model. Its input is capped to fit the same budget; its
     /// output limit leaves room for reasoning, and a summary cut off by that
     /// limit is refused rather than kept half-written.
+    /// When `fork` is set the request is the conversation's own prefix plus an
+    /// instruction, so the provider serves the shared bytes from cache; the
+    /// plain request is the fallback for every fork failure.
     /// The usage is returned either way: a refused summary was still paid for,
     /// and a refusal carries the reasoning that spent it (#454).
-    async fn summarize(&self, env: &Env<'_>, upto: usize, budget: u64) -> (Result<String, Refused>, Usage) {
+    async fn summarize(
+        &self,
+        env: &Env<'_>,
+        upto: usize,
+        budget: u64,
+        fork: bool,
+    ) -> (Result<String, Refused>, Usage, bool) {
         let max_chars = (budget as f64 * 0.6 * env.bytes_per_token) as usize;
         let words = compact::summary_allowance(budget) * 3 / 4;
+        let max_tokens = compact::summary_max_tokens(budget);
+        let model = &env.cfg.compaction.model;
+        let (mut usage, mut last) = (Usage::default(), None);
+
+        if fork {
+            let mut msgs = self.messages[..upto].to_vec();
+            msgs.push(Message::user(format!(
+                "Summarize the conversation above; it is being compacted to fit the context window.\n\n{}\n\nKeep it under {words} words.",
+                compact::SUMMARY_SYSTEM
+            )));
+            // The fork re-sends history the live request already fit; the
+            // summary's own output is the only new room it needs.
+            if (env.size)(&msgs) + u64::from(max_tokens) <= env.budget {
+                let (r, u) = env.llm.complete_fork(model, msgs, env.tools, Some(max_tokens)).await;
+                usage.add(&u);
+                if let Ok(c) = r {
+                    match outcome(c) {
+                        Outcome::Ok(text) => return (Ok(text), usage, true),
+                        Outcome::Retry(refusal) => last = refusal,
+                        // A fork that trips a loop or the output limit is not
+                        // worth a second try; the plain request may not.
+                        Outcome::Refuse(_) => {}
+                    }
+                }
+            }
+        }
+
         let req = vec![
             Message::system(format!("{}\nKeep it under {words} words.", compact::SUMMARY_SYSTEM)),
             Message::user(compact::summary_request(&self.messages[1..upto], max_chars)),
         ];
-        let (mut usage, mut last) = (Usage::default(), None);
         // An empty answer is the model's flake (reasoning, then no text): one
         // more try is cheaper than losing the summary to a coarser cut.
         for _ in 0..2 {
-            let model = &env.cfg.compaction.model;
-            let (r, u) = env.llm.complete(model, req.clone(), Some(compact::summary_max_tokens(budget))).await;
+            let (r, u) = env.llm.complete(model, req.clone(), Some(max_tokens)).await;
             usage.add(&u);
             let c = match r {
                 Ok(c) => c,
-                Err(e) => return (Err(Refused { why: e, refusal: None }), usage),
+                Err(e) => return (Err(Refused { why: e, refusal: None }), usage, false),
             };
-            let reasoning = c.message.reasoning.as_deref().map(refusal);
-            let text = c.message.content.unwrap_or_default();
-            if c.finish_reason == crate::llm::THINKING_LOOP {
-                let why = format!("the summary entered a reasoning loop after {} chars", text.len());
-                return (Err(Refused { why, refusal: reasoning }), usage);
+            match outcome(c) {
+                Outcome::Ok(text) => return (Ok(text), usage, false),
+                Outcome::Retry(refusal) => last = refusal,
+                Outcome::Refuse(e) => return (Err(e), usage, false),
             }
-            if c.finish_reason == "length" {
-                let why = format!("the summary hit the output limit after {} chars", text.len());
-                return (Err(Refused { why, refusal: reasoning }), usage);
-            }
-            if !text.trim().is_empty() {
-                return (Ok(text), usage);
-            }
-            last = reasoning;
         }
-        (Err(Refused { why: "the summarizer returned nothing, twice".into(), refusal: last }), usage)
+        (Err(Refused { why: "the summarizer returned nothing, twice".into(), refusal: last }), usage, false)
     }
+}
+
+/// What one summarizer answer was.
+enum Outcome {
+    /// Usable text.
+    Ok(String),
+    /// Empty: the model reasoned and wrote nothing, and one more try is cheap.
+    Retry(Option<SummaryRefusal>),
+    /// A loop or the output limit; another try wastes money.
+    Refuse(Refused),
+}
+
+fn outcome(c: crate::llm::Completion) -> Outcome {
+    let reasoning = c.message.reasoning.as_deref().map(refusal);
+    let text = c.message.content.unwrap_or_default();
+    if c.finish_reason == crate::llm::THINKING_LOOP {
+        let why = format!("the summary entered a reasoning loop after {} chars", text.len());
+        return Outcome::Refuse(Refused { why, refusal: reasoning });
+    }
+    if c.finish_reason == "length" {
+        let why = format!("the summary hit the output limit after {} chars", text.len());
+        return Outcome::Refuse(Refused { why, refusal: reasoning });
+    }
+    if !text.trim().is_empty() { Outcome::Ok(text) } else { Outcome::Retry(reasoning) }
 }
 
 /// Why a summary was not kept, and what reasoning the last attempt spent.
@@ -155,15 +204,20 @@ impl Context for Compact {
             return if reason == Reason::Overflow { Fit::NothingToCut } else { Fit::Unchanged };
         };
         let in_backoff = self.advance_backoff(plan.tokens_before);
+        // A fork only shares a prefix with the same model on the same route.
+        let same_model = env.cfg.compaction.model.trim().is_empty() || env.cfg.compaction.model == env.cfg.model;
+        let fork = env.cfg.compaction.fork && env.warm && same_model;
         let (mut summary, mut fallback, mut summary_refusal, mut usage) = (None, None, None, Usage::default());
+        let mut summary_fork = false;
         let mut refused = false;
         if let Some(upto) = plan.upto {
             if in_backoff {
                 let remaining = self.summary_backoff.map_or(0, |b| b.remaining);
                 fallback = Some(format!("summary backoff ({remaining} tokens of growth remaining)"));
             } else {
-                let (r, u) = self.summarize(env, upto, budget).await;
+                let (r, u, forked) = self.summarize(env, upto, budget, fork).await;
                 usage = u;
+                summary_fork = forked;
                 match r {
                     Ok(text) => summary = Some(text),
                     Err(e) => {
@@ -216,6 +270,7 @@ impl Context for Compact {
             summary_prompt: usage.prompt_tokens,
             summary_completion: usage.completion_tokens,
             summary_cached: usage.cached_tokens,
+            summary_fork,
             summary_cost: usage.cost,
             fallback,
             summary_refusal,
@@ -231,6 +286,7 @@ mod tests {
     use crate::config::Config;
     use crate::context::Complete;
     use crate::llm::Completion;
+    use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     struct Fake {
@@ -315,7 +371,18 @@ mod tests {
         let mut strategy = Compact::new(rounds(&[2000, 2000, 2000], 10));
         let before = strategy.messages().to_vec();
         let fit = strategy
-            .fit(&Env { size: &size, budget: budget(), bytes_per_token: 4.0, cfg: &cfg, llm: &fake }, Reason::Threshold)
+            .fit(
+                &Env {
+                    size: &size,
+                    budget: budget(),
+                    bytes_per_token: 4.0,
+                    cfg: &cfg,
+                    llm: &fake,
+                    tools: &[],
+                    warm: false,
+                },
+                Reason::Threshold,
+            )
             .await;
         let cut = match fit {
             Fit::Changed(event) => match *event {
@@ -338,7 +405,18 @@ mod tests {
         let mut strategy = Compact::new(rounds(&[10, 10, 10], 2000));
         let before = strategy.messages().to_vec();
         let fit = strategy
-            .fit(&Env { size: &size, budget: budget(), bytes_per_token: 4.0, cfg: &cfg, llm: &fake }, Reason::Threshold)
+            .fit(
+                &Env {
+                    size: &size,
+                    budget: budget(),
+                    bytes_per_token: 4.0,
+                    cfg: &cfg,
+                    llm: &fake,
+                    tools: &[],
+                    warm: false,
+                },
+                Reason::Threshold,
+            )
             .await;
         let cut = match fit {
             Fit::Changed(event) => match *event {
@@ -362,7 +440,18 @@ mod tests {
         let messages = vec![Message::system("system"), Message::user("short")];
         let mut strategy = Compact::new(messages.clone());
         let fit = strategy
-            .fit(&Env { size: &size, budget: 100_000, bytes_per_token: 4.0, cfg: &cfg, llm: &fake }, Reason::Threshold)
+            .fit(
+                &Env {
+                    size: &size,
+                    budget: 100_000,
+                    bytes_per_token: 4.0,
+                    cfg: &cfg,
+                    llm: &fake,
+                    tools: &[],
+                    warm: false,
+                },
+                Reason::Threshold,
+            )
             .await;
         assert!(matches!(fit, Fit::Unchanged), "{fit:?}");
         assert_eq!(strategy.messages(), messages.as_slice());
@@ -375,7 +464,18 @@ mod tests {
         let fake = Fake::new(Ok("unused"));
         let mut strategy = Compact::new(vec![Message::system("system"), Message::user("short")]);
         let fit = strategy
-            .fit(&Env { size: &size, budget: budget(), bytes_per_token: 4.0, cfg: &cfg, llm: &fake }, Reason::Overflow)
+            .fit(
+                &Env {
+                    size: &size,
+                    budget: budget(),
+                    bytes_per_token: 4.0,
+                    cfg: &cfg,
+                    llm: &fake,
+                    tools: &[],
+                    warm: false,
+                },
+                Reason::Overflow,
+            )
             .await;
         assert!(matches!(fit, Fit::NothingToCut), "{fit:?}");
         assert_eq!(fake.calls.load(Ordering::SeqCst), 0);
@@ -479,7 +579,18 @@ mod tests {
         let initial = rounds(&[10, 10, 10], 2000);
         let mut strategy = Compact::new(initial.clone());
         let fit = strategy
-            .fit(&Env { size: &size, budget: budget(), bytes_per_token: 4.0, cfg: &cfg, llm: &fake }, Reason::Threshold)
+            .fit(
+                &Env {
+                    size: &size,
+                    budget: budget(),
+                    bytes_per_token: 4.0,
+                    cfg: &cfg,
+                    llm: &fake,
+                    tools: &[],
+                    warm: false,
+                },
+                Reason::Threshold,
+            )
             .await;
         let event = match fit {
             Fit::Changed(event) => *event,
@@ -507,7 +618,18 @@ mod tests {
         let fake = Fake::length_refusal("", &reasoning);
         let mut strategy = Compact::new(rounds(&[10; 10], 900));
         let fit = strategy
-            .fit(&Env { size: &size, budget: 10_000, bytes_per_token: 1.0, cfg: &cfg, llm: &fake }, Reason::Threshold)
+            .fit(
+                &Env {
+                    size: &size,
+                    budget: 10_000,
+                    bytes_per_token: 1.0,
+                    cfg: &cfg,
+                    llm: &fake,
+                    tools: &[],
+                    warm: false,
+                },
+                Reason::Threshold,
+            )
             .await;
         let Fit::Changed(event) = fit else {
             panic!("expected a digest cut, got {fit:?}");
@@ -538,7 +660,15 @@ mod tests {
 
         let fit1 = strategy
             .fit(
-                &Env { size: &size, budget: 10_000, bytes_per_token: 1.0, cfg: &cfg, llm: &refusing },
+                &Env {
+                    size: &size,
+                    budget: 10_000,
+                    bytes_per_token: 1.0,
+                    cfg: &cfg,
+                    llm: &refusing,
+                    tools: &[],
+                    warm: false,
+                },
                 Reason::Threshold,
             )
             .await;
@@ -549,7 +679,15 @@ mod tests {
         strategy.push(Message::tool("next-1", "ok"));
         let fit2 = strategy
             .fit(
-                &Env { size: &size, budget: 10_000, bytes_per_token: 1.0, cfg: &cfg, llm: &refusing },
+                &Env {
+                    size: &size,
+                    budget: 10_000,
+                    bytes_per_token: 1.0,
+                    cfg: &cfg,
+                    llm: &refusing,
+                    tools: &[],
+                    warm: false,
+                },
                 Reason::Threshold,
             )
             .await;
@@ -566,7 +704,15 @@ mod tests {
         }
         let fit3 = strategy
             .fit(
-                &Env { size: &size, budget: 10_000, bytes_per_token: 1.0, cfg: &cfg, llm: &working },
+                &Env {
+                    size: &size,
+                    budget: 10_000,
+                    bytes_per_token: 1.0,
+                    cfg: &cfg,
+                    llm: &working,
+                    tools: &[],
+                    warm: false,
+                },
                 Reason::Threshold,
             )
             .await;
@@ -588,5 +734,135 @@ mod tests {
         assert!(!fresh.set_system(Message::system("new")));
         assert_eq!(fresh.messages()[0].content.as_deref(), Some("new"));
         assert_eq!(fresh.messages().len(), 2);
+    }
+
+    /// Records which of the two request shapes the summarizer used, and what a
+    /// fork sent.
+    #[derive(Default)]
+    struct ForkFake {
+        fork: AtomicUsize,
+        plain: AtomicUsize,
+        seen: Mutex<Option<(Vec<Message>, Vec<serde_json::Value>)>>,
+        fail_fork: bool,
+    }
+
+    #[async_trait::async_trait]
+    impl Complete for ForkFake {
+        async fn complete(&self, _: &str, _: Vec<Message>, _: Option<u32>) -> (Result<Completion, String>, Usage) {
+            self.plain.fetch_add(1, Ordering::SeqCst);
+            let c = Completion {
+                message: Message::text("assistant", "plain summary"),
+                usage: Usage::default(),
+                finish_reason: "stop".into(),
+            };
+            (Ok(c), Usage::default())
+        }
+
+        async fn complete_fork(
+            &self,
+            _: &str,
+            msgs: Vec<Message>,
+            tools: &[serde_json::Value],
+            _: Option<u32>,
+        ) -> (Result<Completion, String>, Usage) {
+            self.fork.fetch_add(1, Ordering::SeqCst);
+            *self.seen.lock().unwrap() = Some((msgs, tools.to_vec()));
+            if self.fail_fork {
+                return (Err("the provider rejected the fork".into()), Usage::default());
+            }
+            let c = Completion {
+                message: Message::text("assistant", "fork summary"),
+                usage: Usage::default(),
+                finish_reason: "stop".into(),
+            };
+            (Ok(c), Usage::default())
+        }
+    }
+
+    fn fork_env<'a>(cfg: &'a Config, fake: &'a ForkFake, tools: &'a [serde_json::Value]) -> Env<'a> {
+        Env { size: &size, budget: 10_000, bytes_per_token: 1.0, cfg, llm: fake, tools, warm: true }
+    }
+
+    #[tokio::test]
+    async fn a_fork_sends_the_live_prefix_and_tools_then_keeps_its_answer() {
+        let mut cfg = Config::default();
+        cfg.compaction.fork = true;
+        let fake = ForkFake::default();
+        let tools = vec![serde_json::json!({ "type": "function", "function": { "name": "shell" } })];
+        let mut strategy = Compact::new(rounds(&[10, 10, 10], 2400));
+        let before = strategy.messages().to_vec();
+
+        let fit = strategy.fit(&fork_env(&cfg, &fake, &tools), Reason::Threshold).await;
+        let Fit::Changed(event) = fit else { panic!("expected a summary cut, got {fit:?}") };
+        let Event::Compacted { mode, cut: Some(cut), summary_fork, .. } = *event else {
+            panic!("expected a compacted cut")
+        };
+        assert_eq!(mode, "summarize");
+        assert!(summary_fork, "the kept summary came from the fork");
+
+        assert_eq!(fake.fork.load(Ordering::SeqCst), 1, "the fork is the first shape tried");
+        assert_eq!(fake.plain.load(Ordering::SeqCst), 0, "a working fork never falls back");
+        let (msgs, seen_tools) = fake.seen.lock().unwrap().clone().expect("the fork was recorded");
+        assert_eq!(seen_tools, tools, "the live tools go with the fork");
+        assert_eq!(msgs[0].role, "system");
+        assert_eq!(msgs[0].content.as_deref(), before[0].content.as_deref(), "the live system prompt");
+        assert_eq!(
+            &msgs[..msgs.len() - 1],
+            &before[..msgs.len() - 1],
+            "every message before the instruction is verbatim"
+        );
+        let instruction = msgs.last().unwrap().content.as_deref().unwrap();
+        assert!(instruction.contains("Summarize the conversation above"), "{instruction}");
+        assert!(strategy.messages()[1].content.as_deref().is_some_and(|c| c.contains("fork summary")));
+        assert!(cut.summary.is_some());
+    }
+
+    #[tokio::test]
+    async fn a_fork_is_skipped_when_the_flag_cache_or_model_does_not_match() {
+        // Off by default.
+        let cfg = Config::default();
+        let fake = ForkFake::default();
+        let mut strategy = Compact::new(rounds(&[10, 10, 10], 2400));
+        strategy.fit(&fork_env(&cfg, &fake, &[]), Reason::Threshold).await;
+        assert_eq!((fake.fork.load(Ordering::SeqCst), fake.plain.load(Ordering::SeqCst)), (0, 1));
+
+        // On, but the cache is cold.
+        let mut cfg = Config::default();
+        cfg.compaction.fork = true;
+        let fake = ForkFake::default();
+        let mut e = fork_env(&cfg, &fake, &[]);
+        e.warm = false;
+        let mut strategy = Compact::new(rounds(&[10, 10, 10], 2400));
+        strategy.fit(&e, Reason::Threshold).await;
+        assert_eq!((fake.fork.load(Ordering::SeqCst), fake.plain.load(Ordering::SeqCst)), (0, 1));
+
+        // On and warm, but the summarizer is a different model.
+        let mut cfg = Config::default();
+        cfg.compaction.fork = true;
+        cfg.compaction.model = "other/model".into();
+        let fake = ForkFake::default();
+        let mut strategy = Compact::new(rounds(&[10, 10, 10], 2400));
+        strategy.fit(&fork_env(&cfg, &fake, &[]), Reason::Threshold).await;
+        assert_eq!((fake.fork.load(Ordering::SeqCst), fake.plain.load(Ordering::SeqCst)), (0, 1));
+    }
+
+    #[tokio::test]
+    async fn a_failed_fork_falls_back_to_the_plain_request() {
+        let mut cfg = Config::default();
+        cfg.compaction.fork = true;
+        let fake = ForkFake { fail_fork: true, ..ForkFake::default() };
+        let mut strategy = Compact::new(rounds(&[10, 10, 10], 2400));
+
+        let fit = strategy.fit(&fork_env(&cfg, &fake, &[]), Reason::Threshold).await;
+        let Fit::Changed(event) = fit else { panic!("expected a summary cut, got {fit:?}") };
+        let Event::Compacted { mode, cut: Some(cut), summary_fork, .. } = *event else {
+            panic!("expected a compacted cut")
+        };
+        assert_eq!(mode, "summarize");
+        assert!(!summary_fork, "the fallback summary is not a fork");
+        assert_eq!(fake.fork.load(Ordering::SeqCst), 1);
+        assert_eq!(fake.plain.load(Ordering::SeqCst), 1, "one plain attempt after the failed fork");
+        assert!(strategy.messages()[1].content.as_deref().is_some_and(|c| c.contains("plain summary")));
+        assert!(cut.summary.is_some());
     }
 }

@@ -295,7 +295,7 @@ mod tests {
         fake: &'a Fake,
         size: &'a (dyn Fn(&[Message]) -> u64 + Send + Sync),
     ) -> Env<'a> {
-        Env { size, budget: 1000, bytes_per_token: 4.0, cfg, llm: fake }
+        Env { size, budget: 1000, bytes_per_token: 4.0, cfg, llm: fake, tools: &[], warm: false }
     }
 
     fn long(role: &str, n: usize) -> Message {

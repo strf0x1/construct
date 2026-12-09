@@ -52,6 +52,12 @@ pub struct Env<'a> {
     pub bytes_per_token: f64,
     pub cfg: &'a Config,
     pub llm: &'a dyn Complete,
+    /// The live tool definitions, so a strategy can fork a request onto the
+    /// conversation's own prefix instead of sending a fresh prompt.
+    pub tools: &'a [Value],
+    /// The provider's prefix cache still holds this conversation's prefix
+    /// (same route, request recent enough). A strategy may only fork then.
+    pub warm: bool,
 }
 
 /// One tool-less completion, for a strategy's own model calls. Usage is
@@ -65,6 +71,20 @@ pub trait Complete: Send + Sync {
         messages: Vec<Message>,
         max_tokens: Option<u32>,
     ) -> (Result<llm::Completion, String>, Usage);
+
+    /// One completion that may carry the conversation's own tool definitions,
+    /// so a compaction fork keeps the provider's cached prefix byte-identical.
+    /// The default ignores `tools` and calls [`Complete::complete`].
+    async fn complete_fork(
+        &self,
+        model: &str,
+        messages: Vec<Message>,
+        tools: &[Value],
+        max_tokens: Option<u32>,
+    ) -> (Result<llm::Completion, String>, Usage) {
+        let _ = tools;
+        self.complete(model, messages, max_tokens).await
+    }
 }
 
 /// The message list the model is sent, and the policy that keeps it in budget.

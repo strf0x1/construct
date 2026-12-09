@@ -59,6 +59,9 @@ pub struct Agent {
     unsent: Vec<Event>,
     usage: Usage,
     last_prompt_tokens: u64,
+    /// When this agent last began a model request; the compaction fork's
+    /// cache-warm check reads it.
+    last_request_at: Option<Instant>,
     /// The window a provider stated when it rejected a prompt, if smaller than configured.
     window_seen: Option<u64>,
     /// What the main loop asks for (`/effort`); `Default` is the provider's.
@@ -150,6 +153,7 @@ impl Agent {
             steps += 1;
             let body = self.body(self.context.messages(), &defs);
             let bytes = body.len() as u64;
+            self.last_request_at = Some(Instant::now());
             let completion = match self.step(body, &defs, tx).await {
                 Ok(Some(mut c)) => {
                     self.price(&self.cfg.model, &mut c.usage);

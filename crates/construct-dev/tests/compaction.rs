@@ -233,6 +233,56 @@ fn side_requests(env: &Env) -> Vec<Value> {
     env.requests().into_iter().filter(|r| r["tools"].as_array().is_none_or(|t| t.is_empty())).collect()
 }
 
+/// A compaction fork carries the conversation's tools, so it is not "tool-less";
+/// it is the request whose last message appends the summarize instruction.
+fn is_fork(req: &Value) -> bool {
+    req["messages"]
+        .as_array()
+        .and_then(|m| m.last())
+        .and_then(|m| m["content"].as_str())
+        .is_some_and(|c| c.starts_with("Summarize the conversation above"))
+}
+
+#[test]
+fn a_compaction_fork_reuses_the_cached_prefix_and_the_plain_request_does_not() {
+    // Same run twice: the only difference is where the summary request's
+    // prefix comes from. The mock caches tools-then-messages by bytes, as a
+    // provider does, and journals the summarizer's cached tokens either way.
+    let plain = summarized("fork-off", "", json!(vec!["## Goal\nSUMMARY-PLAIN"; 3]));
+    let plain_cuts = compactions(&plain);
+    let plain_summary = plain_cuts
+        .iter()
+        .find(|c| c["mode"] == "summarize")
+        .unwrap_or_else(|| panic!("a plain summary cut: {plain_cuts:?}"));
+    assert!(plain_summary["summary_prompt"].as_u64().unwrap() > 0);
+    assert_eq!(plain_summary["summary_cached"], 0, "a fresh prompt shares no prefix: {plain_summary:?}");
+    assert_eq!(plain_summary["summary_fork"], false, "{plain_summary:?}");
+
+    let fork = summarized("fork-on", "[compaction]\nfork = true\n", json!(vec!["## Goal\nSUMMARY-FORK"; 3]));
+    let fork_cuts = compactions(&fork);
+    let fork_summary = fork_cuts
+        .iter()
+        .find(|c| c["mode"] == "summarize")
+        .unwrap_or_else(|| panic!("a forked summary cut: {fork_cuts:?}"));
+    assert!(fork_summary["summary_prompt"].as_u64().unwrap() > 0);
+    assert!(fork_summary["summary_cached"].as_u64().unwrap() > 0, "the fork reused the live prefix: {fork_summary:?}");
+    assert_eq!(fork_summary["summary_fork"], true, "{fork_summary:?}");
+
+    // The fork is the request carrying the live tools and ending on the
+    // instruction; nothing else about the run changed.
+    let forked: Vec<Value> = fork.requests().into_iter().filter(is_fork).collect();
+    assert_eq!(forked.len(), fork_cuts.iter().filter(|c| c["mode"] == "summarize").count());
+    assert!(forked[0]["tools"].as_array().is_some_and(|t| !t.is_empty()), "the fork carries the live tools");
+    let last = forked[0]["messages"].as_array().unwrap().last().unwrap();
+    assert!(last["content"].as_str().unwrap().starts_with("Summarize the conversation above"));
+    // The plain run never sends such a request.
+    assert!(plain.requests().into_iter().filter(is_fork).next().is_none());
+
+    // And the summary actually reached the model either way.
+    let head = agent_requests(&fork).last().unwrap()["messages"][1]["content"].as_str().unwrap().to_string();
+    assert!(head.contains("SUMMARY-FORK"), "{head}");
+}
+
 #[test]
 fn summaries_ask_for_no_reasoning_and_the_main_loop_for_the_providers_effort() {
     // #455: a thinking model spent whole summary limits reasoning (#452).

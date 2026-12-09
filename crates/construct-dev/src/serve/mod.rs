@@ -185,7 +185,14 @@ async fn chat(State(s): State<Arc<Shared>>, headers: HeaderMap, uri: axum::http:
     }
     let mut rec = summarize(&req);
     // A tool-less request is a summary or another side call, not an agent step.
-    rec["side"] = json!(req["tools"].as_array().is_none_or(|t| t.is_empty()));
+    // A compaction fork carries the conversation's tools, so the instruction
+    // its last message appends is what marks it as a side call.
+    let fork = req["messages"]
+        .as_array()
+        .and_then(|m| m.last())
+        .and_then(|m| m["content"].as_str())
+        .is_some_and(|c| c.starts_with("Summarize the conversation above"));
+    rec["side"] = json!(fork || req["tools"].as_array().is_none_or(|t| t.is_empty()));
     rec["i"] = json!(idx);
     rec["t_arrive"] = json!(t_arrive);
     rec["req_bytes"] = json!(body.len());

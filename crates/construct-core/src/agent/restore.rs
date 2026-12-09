@@ -253,6 +253,7 @@ impl Agent {
             unsent,
             usage: totals.billed().clone(),
             last_prompt_tokens: totals.last_prompt,
+            last_request_at: None,
             window_seen: None,
             effort,
             bytes_per_token,

@@ -180,6 +180,10 @@ pub enum Event {
         summary_completion: u64,
         #[serde(default)]
         summary_cached: u64,
+        /// Whether the kept summary came from a fork of the conversation's own
+        /// prefix (same model, tools and messages) rather than a fresh prompt.
+        #[serde(default)]
+        summary_fork: bool,
         /// What the summary cost, provider-reported or priced from the catalog.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         summary_cost: Option<f64>,

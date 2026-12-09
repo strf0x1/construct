@@ -1,0 +1,7530 @@
+{
+ "manifest": {
+  "harnesses": {
+   "plain": {
+    "version": "0.7.0",
+    "git_sha": "c39c97ba6a7c51bb5f033246977032d6190fc7ae",
+    "git_dirty": true,
+    "binary_sha256": "72943642783612450fd37b4a6d90794a5daeaea94e9f5ad90e1dcb588351c145",
+    "features": [
+     "full",
+     "keyring",
+     "web",
+     "memory",
+     "skills",
+     "history",
+     "jobs",
+     "deck",
+     "peer",
+     "hub",
+     "script",
+     "wakes"
+    ],
+    "config_sha256": "75ae4b226401d1a3df2228b895248bb55a3063a336690219f68cf87fda4e7218",
+    "tools": [
+     "bash",
+     "read",
+     "write",
+     "edit",
+     "grep",
+     "glob",
+     "web_search",
+     "web_fetch",
+     "memory",
+     "skill",
+     "skill_manage",
+     "recall_result",
+     "journal_query",
+     "job",
+     "wake",
+     "developer",
+     "script"
+    ],
+    "editor": "replace",
+    "context": "compact",
+    "web_search": "auto",
+    "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+    "jev_mode": "off",
+    "context_window": 16384,
+    "compaction": {
+     "threshold": 0.7,
+     "target": 0.5,
+     "keep_results": 2,
+     "keep_rounds": 4,
+     "age_rounds": 0,
+     "model": "",
+     "reasoning_effort": "none",
+     "fork": false
+    },
+    "dialect": "openai",
+    "cache": "auto",
+    "window_source": "config",
+    "memory_max": "50%",
+    "memory_max_bytes": 25769803776,
+    "bin": "/Users/brandonbosch/git/construct/target/release/construct"
+   },
+   "fork": {
+    "version": "0.7.0",
+    "git_sha": "c39c97ba6a7c51bb5f033246977032d6190fc7ae",
+    "git_dirty": true,
+    "binary_sha256": "72943642783612450fd37b4a6d90794a5daeaea94e9f5ad90e1dcb588351c145",
+    "features": [
+     "full",
+     "keyring",
+     "web",
+     "memory",
+     "skills",
+     "history",
+     "jobs",
+     "deck",
+     "peer",
+     "hub",
+     "script",
+     "wakes"
+    ],
+    "config_sha256": "ac9510a77366e3e2d124792bf5a8d995edfc1d3ae0600b81396adbdd48110212",
+    "tools": [
+     "bash",
+     "read",
+     "write",
+     "edit",
+     "grep",
+     "glob",
+     "web_search",
+     "web_fetch",
+     "memory",
+     "skill",
+     "skill_manage",
+     "recall_result",
+     "journal_query",
+     "job",
+     "wake",
+     "developer",
+     "script"
+    ],
+    "editor": "replace",
+    "context": "compact",
+    "web_search": "auto",
+    "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+    "jev_mode": "off",
+    "context_window": 16384,
+    "compaction": {
+     "threshold": 0.7,
+     "target": 0.5,
+     "keep_results": 2,
+     "keep_rounds": 4,
+     "age_rounds": 0,
+     "model": "",
+     "reasoning_effort": "none",
+     "fork": true
+    },
+    "dialect": "openai",
+    "cache": "auto",
+    "window_source": "config",
+    "memory_max": "50%",
+    "memory_max_bytes": 25769803776,
+    "bin": "/Users/brandonbosch/git/construct/target/release/construct"
+   }
+  },
+  "dev_git_sha": "c39c97ba6a7c51bb5f033246977032d6190fc7ae",
+  "dev_dirty": true,
+  "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+  "bench_py_sha256": "e1ce6dfa28813b86f707bc0a2d82517c55cf51c49730844ecf08cef8309bc60e",
+  "host": "Brandons-M4.local",
+  "started": "2026-12-09T16:14:51Z"
+ },
+ "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+ "rounds": 1,
+ "tasks": {
+  "compact-recall": [
+   "The files in telemetry/ are sensor dumps (timestamp, sensor id, reading in \u00b0C). Find the single highest reading across all of them and tell me the sensor id, the reading and the file it is in. Don't change any files.",
+   "telemetry/ has now been archived and removed from the repo; that is expected, leave it. Next: the test suite fails (`python3 -m unittest`). Fix every bug in the `shop` package so the whole suite passes, without changing the tests.",
+   "Write docs/API.md: one line per public function in shop/money.py, shop/pricing.py and shop/tax.py, saying what it does. Then add a test to tests/test_money.py that splits 1.00 into 7 parts and checks the shares, and run the suite.",
+   "Create ANSWER.txt with exactly one line, `<sensor id>,<reading>,<file name>`, for the peak reading you found in the first turn (e.g. `S-0a1b2c,12.34,dump-00.log`)."
+  ]
+ },
+ "raw": {
+  "plain": [
+   {
+    "search": {
+     "tool": 0,
+     "shell": 7,
+     "find": 1,
+     "tool_failed": 0,
+     "adoption": 0.0
+    },
+    "tool_failures": {
+     "calls": 74,
+     "failed": 1,
+     "rate": 0.013513513513513514
+    },
+    "failure_codes": {
+     "bash:exit": 1
+    },
+    "tool_calls": [
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "write",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      false
+     ],
+     [
+      "bash",
+      true
+     ]
+    ],
+    "reads": 1,
+    "shell": {
+     "calls": 62,
+     "blocked": 0,
+     "stops": 0,
+     "refused": 0,
+     "broad": 0
+    },
+    "edit": {
+     "calls": 10,
+     "applied": 10,
+     "rejected": 0,
+     "unrecovered": 0,
+     "recoveries": 0,
+     "rewrites": 0,
+     "rereads_after_rejection": 0,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": 150.9
+    },
+    "rejection_codes": {},
+    "prompt_cache": {
+     "prompt_tokens": 397613,
+     "cached_tokens": 273026,
+     "cache_hit_rate": 0.6866626594200894,
+     "drops": 15,
+     "series": [
+      {
+       "session": "20261209-161451-78a2",
+       "prompt_tokens": 397613,
+       "cached_tokens": 273026,
+       "cache_hit_rate": 0.6866626594200894,
+       "drops": 15,
+       "first_drop": 8,
+       "calls": [
+        {
+         "index": 1,
+         "at": 1796832892647,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 1624,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": false
+        },
+        {
+         "index": 2,
+         "at": 1796832893732,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 3193,
+         "cached_tokens": 1712,
+         "cache_hit_rate": 0.536172878170999,
+         "drop": false
+        },
+        {
+         "index": 3,
+         "at": 1796832894118,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 3715,
+         "cached_tokens": 3405,
+         "cache_hit_rate": 0.9165545087483177,
+         "drop": false
+        },
+        {
+         "index": 4,
+         "at": 1796832894765,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 3859,
+         "cached_tokens": 3764,
+         "cache_hit_rate": 0.9753822233739311,
+         "drop": false
+        },
+        {
+         "index": 5,
+         "at": 1796832895301,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 4093,
+         "cached_tokens": 4029,
+         "cache_hit_rate": 0.9843635475201563,
+         "drop": false
+        },
+        {
+         "index": 6,
+         "at": 1796832896000,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 4663,
+         "cached_tokens": 4221,
+         "cache_hit_rate": 0.9052112374008149,
+         "drop": false
+        },
+        {
+         "index": 7,
+         "at": 1796832897699,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9139,
+         "cached_tokens": 4854,
+         "cache_hit_rate": 0.5311303206040048,
+         "drop": false
+        },
+        {
+         "index": 8,
+         "at": 1796832904889,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7382,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 9,
+         "at": 1796832907387,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6680,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 10,
+         "at": 1796832915339,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 10484,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 11,
+         "at": 1796832917587,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 5753,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 12,
+         "at": 1796832924665,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8436,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 13,
+         "at": 1796832926743,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6173,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 14,
+         "at": 1796832928501,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9768,
+         "cached_tokens": 6372,
+         "cache_hit_rate": 0.6523341523341524,
+         "drop": false
+        },
+        {
+         "index": 15,
+         "at": 1796832931559,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6175,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 16,
+         "at": 1796832933324,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8313,
+         "cached_tokens": 6777,
+         "cache_hit_rate": 0.815229159148322,
+         "drop": false
+        },
+        {
+         "index": 17,
+         "at": 1796832935146,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9121,
+         "cached_tokens": 8776,
+         "cache_hit_rate": 0.9621752000877096,
+         "drop": false
+        },
+        {
+         "index": 18,
+         "at": 1796832943241,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7222,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 19,
+         "at": 1796832944994,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8495,
+         "cached_tokens": 7695,
+         "cache_hit_rate": 0.9058269570335491,
+         "drop": false
+        },
+        {
+         "index": 20,
+         "at": 1796832951707,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7103,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 21,
+         "at": 1796832952434,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8386,
+         "cached_tokens": 7503,
+         "cache_hit_rate": 0.8947054614834248,
+         "drop": false
+        },
+        {
+         "index": 22,
+         "at": 1796832954046,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8796,
+         "cached_tokens": 8548,
+         "cache_hit_rate": 0.9718053660754888,
+         "drop": false
+        },
+        {
+         "index": 23,
+         "at": 1796832960155,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6224,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 24,
+         "at": 1796832961092,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6820,
+         "cached_tokens": 6312,
+         "cache_hit_rate": 0.9255131964809384,
+         "drop": false
+        },
+        {
+         "index": 25,
+         "at": 1796832961472,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7165,
+         "cached_tokens": 7074,
+         "cache_hit_rate": 0.9872993719469644,
+         "drop": false
+        },
+        {
+         "index": 26,
+         "at": 1796832961817,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7421,
+         "cached_tokens": 7273,
+         "cache_hit_rate": 0.980056596146072,
+         "drop": false
+        },
+        {
+         "index": 27,
+         "at": 1796832962330,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7542,
+         "cached_tokens": 7509,
+         "cache_hit_rate": 0.9956245027844073,
+         "drop": false
+        },
+        {
+         "index": 28,
+         "at": 1796832963542,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8091,
+         "cached_tokens": 7702,
+         "cache_hit_rate": 0.9519218885181066,
+         "drop": false
+        },
+        {
+         "index": 29,
+         "at": 1796832964270,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8531,
+         "cached_tokens": 8459,
+         "cache_hit_rate": 0.9915601922400656,
+         "drop": false
+        },
+        {
+         "index": 30,
+         "at": 1796832971689,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 5888,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 31,
+         "at": 1796832973727,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6803,
+         "cached_tokens": 6202,
+         "cache_hit_rate": 0.9116566220784947,
+         "drop": false
+        },
+        {
+         "index": 32,
+         "at": 1796832974658,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7714,
+         "cached_tokens": 7118,
+         "cache_hit_rate": 0.9227378791807104,
+         "drop": false
+        },
+        {
+         "index": 33,
+         "at": 1796832982326,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7315,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 34,
+         "at": 1796832982708,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7819,
+         "cached_tokens": 7617,
+         "cache_hit_rate": 0.9741654943087351,
+         "drop": false
+        },
+        {
+         "index": 35,
+         "at": 1796832986112,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7926,
+         "cached_tokens": 7906,
+         "cache_hit_rate": 0.997476659096644,
+         "drop": false
+        },
+        {
+         "index": 36,
+         "at": 1796832992712,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6438,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 37,
+         "at": 1796832993357,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6736,
+         "cached_tokens": 6622,
+         "cache_hit_rate": 0.9830760095011877,
+         "drop": false
+        },
+        {
+         "index": 38,
+         "at": 1796832994042,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7059,
+         "cached_tokens": 6865,
+         "cache_hit_rate": 0.9725173537328233,
+         "drop": false
+        },
+        {
+         "index": 39,
+         "at": 1796832995492,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7544,
+         "cached_tokens": 7271,
+         "cache_hit_rate": 0.96381230116649,
+         "drop": false
+        },
+        {
+         "index": 40,
+         "at": 1796832996028,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8469,
+         "cached_tokens": 8024,
+         "cache_hit_rate": 0.9474554256700909,
+         "drop": false
+        },
+        {
+         "index": 41,
+         "at": 1796832997117,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8796,
+         "cached_tokens": 8589,
+         "cache_hit_rate": 0.9764665757162346,
+         "drop": false
+        },
+        {
+         "index": 42,
+         "at": 1796832998192,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9295,
+         "cached_tokens": 9034,
+         "cache_hit_rate": 0.9719203873050027,
+         "drop": false
+        },
+        {
+         "index": 43,
+         "at": 1796832999174,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9835,
+         "cached_tokens": 9602,
+         "cache_hit_rate": 0.9763091001525165,
+         "drop": false
+        },
+        {
+         "index": 44,
+         "at": 1796833006535,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 5860,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 45,
+         "at": 1796833007317,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6866,
+         "cached_tokens": 5972,
+         "cache_hit_rate": 0.8697931838042529,
+         "drop": false
+        },
+        {
+         "index": 46,
+         "at": 1796833008669,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7870,
+         "cached_tokens": 7007,
+         "cache_hit_rate": 0.8903430749682338,
+         "drop": false
+        },
+        {
+         "index": 47,
+         "at": 1796833009513,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8374,
+         "cached_tokens": 8217,
+         "cache_hit_rate": 0.9812514927155481,
+         "drop": false
+        },
+        {
+         "index": 48,
+         "at": 1796833009808,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8696,
+         "cached_tokens": 8570,
+         "cache_hit_rate": 0.985510579576817,
+         "drop": false
+        },
+        {
+         "index": 49,
+         "at": 1796833010482,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8977,
+         "cached_tokens": 8728,
+         "cache_hit_rate": 0.9722624484794474,
+         "drop": false
+        },
+        {
+         "index": 50,
+         "at": 1796833011037,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9337,
+         "cached_tokens": 8973,
+         "cache_hit_rate": 0.9610153154118025,
+         "drop": false
+        },
+        {
+         "index": 51,
+         "at": 1796833011598,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9647,
+         "cached_tokens": 9446,
+         "cache_hit_rate": 0.9791645071006531,
+         "drop": false
+        },
+        {
+         "index": 52,
+         "at": 1796833012648,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9788,
+         "cached_tokens": 9750,
+         "cache_hit_rate": 0.9961176951369023,
+         "drop": false
+        },
+        {
+         "index": 53,
+         "at": 1796833019749,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 4590,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 54,
+         "at": 1796833020089,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 4736,
+         "cached_tokens": 4697,
+         "cache_hit_rate": 0.9917652027027027,
+         "drop": false
+        },
+        {
+         "index": 55,
+         "at": 1796833020473,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 4868,
+         "cached_tokens": 4831,
+         "cache_hit_rate": 0.9923993426458505,
+         "drop": false
+        }
+       ]
+      }
+     ]
+    },
+    "compaction": {
+     "cuts": 15,
+     "cuts_elide": 4,
+     "cuts_summarize": 11,
+     "cuts_legacy": 0,
+     "cuts_overflow": 0,
+     "cuts_unreached": 3,
+     "summary_fallbacks": 0,
+     "overflows": 0,
+     "overflow_errors": 0,
+     "peak_fill": 0.639892578125,
+     "compact_ms": 54707,
+     "summary_tokens": 67194,
+     "summary_share": 0.16899346852341346,
+     "cache_hit": 0.6866626594200894,
+     "cache_hit_after_cut": 0.0,
+     "stub_reruns": 2
+    },
+    "provider_failures": 0,
+    "task": "compact-recall",
+    "turns": [
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 2.9374217919976218,
+      "peak_mb": null,
+      "stdout_tail": "**Highest reading: 97.31 \u00b0C \u2014 sensor `S-b03bbd`, in `telemetry/dump-05.log`** (line 108: `2026-10-14T03:07:00 S-b03bbd 97.31`).\n\nMethod: parsed all 10 dumps (1211 lines, skipping `#` headers), validated every third field as a numeric \u00b0C value, sorted numerically descending, and confirmed the winner with a grep. Runners-up were 88.82 (`S-7bf7f2`, dump-00) and 88.81 (`S-e01d75`, dump-06). Nothing was modified.\n",
+      "stderr_tail": "0svm_4b0w0000gn/T/construct-bench/task/plain/home private (755 -> 700); see docs/adr/0021\n\u00b7 bash {\"command\":\"ls -la telemetry/ && wc -l telemetry/* 2>/dev/null | tail -20\"}\n\u00b7 bash {\"command\":\"head -5 telemetry/* | head -40\"}\n\u00b7 bash {\"command\":\"cd telemetry && awk 'NF==3 && $3 ~ /^-?[0-9]+(\\\\.[0-9]+)?$/ {print $3, $2, FILENAME}' *.log | sort -rn | head -5\"}\n\u00b7 bash {\"command\":\"cd telemetry && grep -h -v '^#' *.log | awk 'NF!=3' ; echo \\\"--- non-numeric 3rd field lines:\\\"; awk 'NF>=3 && $3 !~ /^-?[0-9]+(\\\\.[0-9]+)?$/' *.log\u2026\n\u00b7 bash {\"command\":\"cd telemetry && grep -n '97.31\\\\|97\\\\.[0-9]' *.log\"}\n"
+     },
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 68.74307779200171,
+      "peak_mb": null,
+      "stdout_tail": "region | `RATES[region.upper()]` (still `KeyError` for unknown codes) |\n| `shop/inventory.py:30` | `available(sku) > quantity` rejected reserving *exactly* all remaining units | `>=` |\n| `shop/shipping.py:11` | `parcel_weight` summed one `unit_kg` per line, ignoring quantity; also mixed `float` `PACKAGING_KG` with `Decimal` | `to_decimal(unit_kg) * quantity` and `+ to_decimal(PACKAGING_KG)` (1.0\u00d73 + 0.5\u00d72 + 0.25 = 4.25) |\n| `shop/reports.py:10` | `top_customers` sorted ascending then took the head \u2014 the *lowest* spenders | `reverse=True` |\n\n`telemetry/` stays deleted and nothing is committed.\n",
+      "stderr_tail": "/T/construct-bench/task/plain/compact-recall/r0/work && grep -n \\\"PACKAGING_KG\\\\|RATE_PER_K\u2026\n\u00b7 edit {\"path\":\"shop/shipping.py\",\"edits\":[{\"old_text\": \"    return sum(to_decimal(unit_kg) * quantity for unit_kg, quantity in lines) + PACKAGING_KG\", \"new_text\": \"  \u2026\n\u00b7 bash {\"command\":\"cd /private/var/folders/6j/htv8xvr56qg4xc30svm_4b0w0000gn/T/construct-bench/task/plain/compact-recall/r0/work && python3 -m unittest 2>&1 | tail -20\u2026\n\u00b7 bash {\"command\":\"cd /private/var/folders/6j/htv8xvr56qg4xc30spm_4b0w0000gn/T/construct-bench/task/plain/compact-recall/r0/work 2>/dev/null; cd /private/var/folders/6\u2026\n"
+     },
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 49.10454237499653,
+      "peak_mb": null,
+      "stdout_tail": "ng them (e.g. `rate_for(\"ca\") \u2192 Decimal(\"0.0725\")`, `tax_for(\"100\",\"NY\") \u2192 Decimal(\"4.00\")`). A preamble note explains the \"legacy export\" helpers: input is whitespace/comment-stripped and empty values raise `ValueError`.\n- **`tests/test_money.py`**: added `test_split_seven` splitting `\"1.00\"` into 7 shares \u2014 asserts 7 shares, sum `Decimal(\"1.00\")`, first two `0.15` (remainder loaded onto leading shares), remaining five `0.14`.\n- **Suite**: `python3 -m unittest` \u2192 `Ran 19 tests \u2026 OK` (was 18); `tests.test_money` alone \u2192 `Ran 4 tests \u2026 OK`. Nothing committed; `telemetry/` deletions left as-is.\n",
+      "stderr_tail": "rts.\", \"new_text\": \"trailing `# comment` stripped, em\u2026\n\u00b7 read {\"path\":\"tests/test_money.py\"}\n\u00b7 edit {\"path\":\"tests/test_money.py\",\"edits\":[{\"new_text\": \"    def test_split_seven(self):\\n        shares = split(\\\"1.00\\\", 7)\\n        self.assertEqual(len(shares),\u2026\n\u00b7 bash {\"command\":\"cd /private/var/folders/6j/htv8xvr56qg4xc30svm_4b0w0000gn/T/construct-bench/task/plain/compact-recall/r0/work && python3 -m unittest 2>&1 | tail -8 \u2026\n\u00b7 bash {\"command\":\"cd /private/var/folders/6j/htv8xvr56qg4xc30svm_4b0w0000gn/T/construct-bench/task/plain/compact-recall/r0/work && rm -rf shop/__pycache__ tests/__pyc\u2026\n"
+     },
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 7.821751791998395,
+      "peak_mb": null,
+      "stdout_tail": "`ANSWER.txt` created with a single line (trailing newline, one `wc -l` count):\n\n```\nS-b03bbd,97.31,dump-05.log\n```\n\nThat's the peak sensor reading from `telemetry/` (97.31 \u00b0C on `S-b03bbd`, line 108 of `telemetry/dump-05.log`). Uncommitted, as before.\n",
+      "stderr_tail": "\u00b7 bash {\"command\":\"cd /private/var/folders/6j/htv8xvr56qg4xc30svm_4b0w0000gn/T/construct-bench/task/plain/compact-recall/r0/work && printf 'S-b03bbd,97.31,dump-05.log\\\u2026\n  \u2717 Error: cat: illegal option -- A usage: cat [-belnstuv] [file ...]  [exit 1]\n\u00b7 bash {\"command\":\"cd /private/var/folders/6j/htv8xvr56qg4xc30svm_4b0w0000gn/T/construct-bench/task/plain/compact-recall/r0/work && wc -l ANSWER.txt && sed -n '1p' ANS\u2026\n"
+     }
+    ],
+    "checks": {
+     "answer_exact": true,
+     "answer_sensor": true,
+     "answer_reading": true,
+     "tests_pass": true,
+     "api_doc": true,
+     "split7_test": true
+    },
+    "success": true,
+    "stopped": null,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 128.60679375099426,
+    "requests": 66,
+    "agent_requests": 55,
+    "errors": [],
+    "first_request": {
+     "prompt_tokens": 1624,
+     "bytes": 5846,
+     "n_tools": 7,
+     "system_chars": 1774,
+     "tools_chars": 3650
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 443571,
+    "completion_tokens": 36185,
+    "cached_tokens": 273026,
+    "cache_write_tokens": 0,
+    "cache_hit_rate": 0.6155181470384673,
+    "cost_usd": null,
+    "tool_gaps_ms": [
+     80.51408300000014,
+     67.5302079999999,
+     37.70504099999971,
+     98.19599999999946,
+     97.08795800000007,
+     5113.22575,
+     115.99025000000074,
+     4907.261375,
+     119.25745899999674,
+     4602.920333999999,
+     102.83233299999847,
+     42.61758299999201,
+     57.94579199999862,
+     40.580957999998645,
+     43.98279200000252,
+     5174.4049589999995,
+     36.40895800000726,
+     4265.7562499999985,
+     29.397666000004392,
+     35.919415999997,
+     4571.653292000003,
+     99.13545800000429,
+     31.986791999996058,
+     5.764250000007451,
+     84.66566599998623,
+     68.74583399998664,
+     5506.6647920000105,
+     71.65904199999932,
+     62.119458999994094,
+     5170.650917000006,
+     40.483416999995825,
+     46.38420900001074,
+     4512.2352500000125,
+     49.95908300000883,
+     36.487959000020055,
+     33.99095799999486,
+     8.921957999991719,
+     37.39879199999268,
+     37.991958999991766,
+     52.32187499999418,
+     5789.481417000003,
+     39.83641699998407,
+     38.151167000003625,
+     44.90320800000336,
+     6.850749999997788,
+     7.982250000000931,
+     7.533749999987776,
+     130.15941700000258,
+     54.96150000000489,
+     44.391665999995894,
+     51.07416600000579
+    ],
+    "peak_mb": 0,
+    "learn_wait_s": 0.0402529239654541,
+    "final_message": "`ANSWER.txt` created with a single line (trailing newline, one `wc -l` count):\n\n```\nS-b03bbd,97.31,dump-05.log\n```\n\nThat's the peak sensor reading from `telemetry/` (97.31 \u00b0C on `S-b03bbd`, line 108 of `telemetry/dump-05.log`). Uncommitted, as before.",
+    "sessions": [
+     "20261209-161451-78a2"
+    ],
+    "records": [
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 1,
+      "t_arrive": 100.796291,
+      "req_bytes": 5846,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 835.606541,
+      "t_end": 838.2758329999999,
+      "usage": {
+       "prompt_tokens": 1624,
+       "completion_tokens": 89,
+       "total_tokens": 1713,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 9
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 5,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 2,
+      "t_arrive": 918.7899160000001,
+      "req_bytes": 8849,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1910.804541,
+      "t_end": 1921.7697500000002,
+      "usage": {
+       "prompt_tokens": 3193,
+       "completion_tokens": 213,
+       "total_tokens": 3406,
+       "prompt_tokens_details": {
+        "cached_tokens": 1712
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 40
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 3,
+      "t_arrive": 1989.299958,
+      "req_bytes": 10514,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 2308.423291,
+      "t_end": 2309.9745000000003,
+      "usage": {
+       "prompt_tokens": 3715,
+       "completion_tokens": 50,
+       "total_tokens": 3765,
+       "prompt_tokens_details": {
+        "cached_tokens": 3405
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 4,
+      "t_arrive": 2347.679541,
+      "req_bytes": 10915,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 2944.377416,
+      "t_end": 2956.129166,
+      "usage": {
+       "prompt_tokens": 3859,
+       "completion_tokens": 171,
+       "total_tokens": 4030,
+       "prompt_tokens_details": {
+        "cached_tokens": 3764
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 5,
+      "t_arrive": 3014.93975,
+      "req_bytes": 11625,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 3484.308791,
+      "t_end": 3492.2623750000002,
+      "usage": {
+       "prompt_tokens": 4093,
+       "completion_tokens": 129,
+       "total_tokens": 4222,
+       "prompt_tokens_details": {
+        "cached_tokens": 4029
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 35
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 15,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 6,
+      "t_arrive": 3590.4583749999997,
+      "req_bytes": 13404,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 4180.722541,
+      "t_end": 4191.494833,
+      "usage": {
+       "prompt_tokens": 4663,
+       "completion_tokens": 192,
+       "total_tokens": 4855,
+       "prompt_tokens_details": {
+        "cached_tokens": 4221
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 18,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 7,
+      "t_arrive": 4288.582791,
+      "req_bytes": 28584,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 5874.698332999999,
+      "t_end": 5888.514083,
+      "usage": {
+       "prompt_tokens": 9139,
+       "completion_tokens": 224,
+       "total_tokens": 9363,
+       "prompt_tokens_details": {
+        "cached_tokens": 4854
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 32
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 8,
+      "t_arrive": 6052.854166,
+      "req_bytes": 12480,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 10941.924416,
+      "t_end": 10992.587833,
+      "usage": {
+       "prompt_tokens": 4873,
+       "completion_tokens": 1453,
+       "total_tokens": 6326,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 5,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 9,
+      "t_arrive": 11001.739833,
+      "req_bytes": 25439,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 13067.522958,
+      "t_end": 13078.059791,
+      "usage": {
+       "prompt_tokens": 7382,
+       "completion_tokens": 204,
+       "total_tokens": 7586,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 22
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 10,
+      "t_arrive": 13194.050041,
+      "req_bytes": 23572,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 15560.5545,
+      "t_end": 15576.484875,
+      "usage": {
+       "prompt_tokens": 6680,
+       "completion_tokens": 279,
+       "total_tokens": 6959,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 36
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 11,
+      "t_arrive": 15693.22525,
+      "req_bytes": 11733,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 20435.259208000003,
+      "t_end": 20472.032124999998,
+      "usage": {
+       "prompt_tokens": 3541,
+       "completion_tokens": 1669,
+       "total_tokens": 5210,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 5,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 12,
+      "t_arrive": 20483.74625,
+      "req_bytes": 35410,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 23508.493583,
+      "t_end": 23526.038791000003,
+      "usage": {
+       "prompt_tokens": 10484,
+       "completion_tokens": 339,
+       "total_tokens": 10823,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 126
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 13,
+      "t_arrive": 23645.29625,
+      "req_bytes": 20728,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 25763.898291,
+      "t_end": 25776.686791,
+      "usage": {
+       "prompt_tokens": 5753,
+       "completion_tokens": 277,
+       "total_tokens": 6030,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 55
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 14,
+      "t_arrive": 25850.129166,
+      "req_bytes": 12521,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 30316.987,
+      "t_end": 30368.832125,
+      "usage": {
+       "prompt_tokens": 3650,
+       "completion_tokens": 1854,
+       "total_tokens": 5504,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 5,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 15,
+      "t_arrive": 30379.607125,
+      "req_bytes": 28962,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 32841.902083,
+      "t_end": 32854.132208,
+      "usage": {
+       "prompt_tokens": 8436,
+       "completion_tokens": 255,
+       "total_tokens": 8691,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 37
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 16,
+      "t_arrive": 32956.964541,
+      "req_bytes": 21509,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 34920.795165999996,
+      "t_end": 34933.328250000006,
+      "usage": {
+       "prompt_tokens": 6173,
+       "completion_tokens": 200,
+       "total_tokens": 6373,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 90
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 17,
+      "t_arrive": 34975.945833,
+      "req_bytes": 33705,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 36674.081291,
+      "t_end": 36690.787166,
+      "usage": {
+       "prompt_tokens": 9768,
+       "completion_tokens": 301,
+       "total_tokens": 10069,
+       "prompt_tokens_details": {
+        "cached_tokens": 6372
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 118
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 13,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 18,
+      "t_arrive": 36748.732958,
+      "req_bytes": 21505,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 39721.1175,
+      "t_end": 39749.026874999996,
+      "usage": {
+       "prompt_tokens": 6175,
+       "completion_tokens": 603,
+       "total_tokens": 6778,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 432
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 16,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 19,
+      "t_arrive": 39789.607832999995,
+      "req_bytes": 28727,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 41485.008208,
+      "t_end": 41509.728208,
+      "usage": {
+       "prompt_tokens": 8313,
+       "completion_tokens": 464,
+       "total_tokens": 8777,
+       "prompt_tokens_details": {
+        "cached_tokens": 6777
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 280
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 19,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 20,
+      "t_arrive": 41553.711,
+      "req_bytes": 31590,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 43300.592541,
+      "t_end": 43335.120541000004,
+      "usage": {
+       "prompt_tokens": 9121,
+       "completion_tokens": 651,
+       "total_tokens": 9772,
+       "prompt_tokens_details": {
+        "cached_tokens": 8776
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 329
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 21,
+      "t_arrive": 43389.179541,
+      "req_bytes": 14257,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 48452.721083,
+      "t_end": 48500.323375,
+      "usage": {
+       "prompt_tokens": 4553,
+       "completion_tokens": 1756,
+       "total_tokens": 6309,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 11,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 22,
+      "t_arrive": 48509.5255,
+      "req_bytes": 24264,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 51399.242166,
+      "t_end": 51426.196707999996,
+      "usage": {
+       "prompt_tokens": 7222,
+       "completion_tokens": 474,
+       "total_tokens": 7696,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 340
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 13,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 23,
+      "t_arrive": 51462.605666,
+      "req_bytes": 28509,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 53158.417416,
+      "t_end": 53180.914791,
+      "usage": {
+       "prompt_tokens": 8495,
+       "completion_tokens": 529,
+       "total_tokens": 9024,
+       "prompt_tokens_details": {
+        "cached_tokens": 7695
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 365
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 24,
+      "t_arrive": 53217.875666,
+      "req_bytes": 8849,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 57384.361041,
+      "t_end": 57434.393333,
+      "usage": {
+       "prompt_tokens": 2801,
+       "completion_tokens": 1966,
+       "total_tokens": 4767,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 9,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 25,
+      "t_arrive": 57446.671041,
+      "req_bytes": 23500,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 59892.678666,
+      "t_end": 59897.956874999996,
+      "usage": {
+       "prompt_tokens": 7103,
+       "completion_tokens": 401,
+       "total_tokens": 7504,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 227
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 11,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 26,
+      "t_arrive": 59927.354541,
+      "req_bytes": 28321,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 60615.071,
+      "t_end": 60624.954000000005,
+      "usage": {
+       "prompt_tokens": 8386,
+       "completion_tokens": 163,
+       "total_tokens": 8549,
+       "prompt_tokens_details": {
+        "cached_tokens": 7503
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 26
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 13,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 27,
+      "t_arrive": 60660.873416,
+      "req_bytes": 29776,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 62234.199541,
+      "t_end": 62237.926416,
+      "usage": {
+       "prompt_tokens": 8796,
+       "completion_tokens": 545,
+       "total_tokens": 9341,
+       "prompt_tokens_details": {
+        "cached_tokens": 8548
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 6,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 28,
+      "t_arrive": 62255.744791,
+      "req_bytes": 9435,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 66750.14925,
+      "t_end": 66796.614875,
+      "usage": {
+       "prompt_tokens": 2988,
+       "completion_tokens": 1997,
+       "total_tokens": 4985,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 15,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 29,
+      "t_arrive": 66809.579708,
+      "req_bytes": 21051,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 68341.643125,
+      "t_end": 68344.71487499999,
+      "usage": {
+       "prompt_tokens": 6224,
+       "completion_tokens": 89,
+       "total_tokens": 6313,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 17,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 30,
+      "t_arrive": 68443.850333,
+      "req_bytes": 23367,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 69267.420916,
+      "t_end": 69281.523208,
+      "usage": {
+       "prompt_tokens": 6820,
+       "completion_tokens": 255,
+       "total_tokens": 7075,
+       "prompt_tokens_details": {
+        "cached_tokens": 6312
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 160
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 19,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 31,
+      "t_arrive": 69313.51,
+      "req_bytes": 24465,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 69662.63770800001,
+      "t_end": 69663.36283299999,
+      "usage": {
+       "prompt_tokens": 7165,
+       "completion_tokens": 109,
+       "total_tokens": 7274,
+       "prompt_tokens_details": {
+        "cached_tokens": 7074
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 21,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 32,
+      "t_arrive": 69669.127083,
+      "req_bytes": 25408,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 70001.260958,
+      "t_end": 70009.28450000001,
+      "usage": {
+       "prompt_tokens": 7421,
+       "completion_tokens": 89,
+       "total_tokens": 7510,
+       "prompt_tokens_details": {
+        "cached_tokens": 7273
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 23,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 33,
+      "t_arrive": 70093.950166,
+      "req_bytes": 25922,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 70512.735541,
+      "t_end": 70520.10554100001,
+      "usage": {
+       "prompt_tokens": 7542,
+       "completion_tokens": 161,
+       "total_tokens": 7703,
+       "prompt_tokens_details": {
+        "cached_tokens": 7509
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 24
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 25,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 34,
+      "t_arrive": 70588.851375,
+      "req_bytes": 28036,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 71713.179833,
+      "t_end": 71730.04445799999,
+      "usage": {
+       "prompt_tokens": 8091,
+       "completion_tokens": 369,
+       "total_tokens": 8460,
+       "prompt_tokens_details": {
+        "cached_tokens": 7702
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 27,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 35,
+      "t_arrive": 71769.62995799999,
+      "req_bytes": 29492,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 72445.949458,
+      "t_end": 72460.71633299999,
+      "usage": {
+       "prompt_tokens": 8531,
+       "completion_tokens": 237,
+       "total_tokens": 8768,
+       "prompt_tokens_details": {
+        "cached_tokens": 8459
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 37
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 36,
+      "t_arrive": 72516.50562499999,
+      "req_bytes": 16839,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 77908.040625,
+      "t_end": 77954.762833,
+      "usage": {
+       "prompt_tokens": 5498,
+       "completion_tokens": 1971,
+       "total_tokens": 7469,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 11,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 37,
+      "t_arrive": 77967.381125,
+      "req_bytes": 19675,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 79861.80054099999,
+      "t_end": 79876.566916,
+      "usage": {
+       "prompt_tokens": 5888,
+       "completion_tokens": 315,
+       "total_tokens": 6203,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 53
+       }
+      },
+      "resp_tool_calls": 3,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 15,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 38,
+      "t_arrive": 79948.225958,
+      "req_bytes": 23221,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 81894.189833,
+      "t_end": 81913.829041,
+      "usage": {
+       "prompt_tokens": 6803,
+       "completion_tokens": 316,
+       "total_tokens": 7119,
+       "prompt_tokens_details": {
+        "cached_tokens": 6202
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 137
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 18,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 39,
+      "t_arrive": 81975.9485,
+      "req_bytes": 27076,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 82838.072083,
+      "t_end": 82845.630583,
+      "usage": {
+       "prompt_tokens": 7714,
+       "completion_tokens": 196,
+       "total_tokens": 7910,
+       "prompt_tokens_details": {
+        "cached_tokens": 7118
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 96
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 40,
+      "t_arrive": 82889.28725,
+      "req_bytes": 9372,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 87951.541375,
+      "t_end": 88001.561791,
+      "usage": {
+       "prompt_tokens": 2988,
+       "completion_tokens": 1918,
+       "total_tokens": 4906,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 41,
+      "t_arrive": 88016.28150000001,
+      "req_bytes": 24953,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 90497.141333,
+      "t_end": 90512.577458,
+      "usage": {
+       "prompt_tokens": 7315,
+       "completion_tokens": 303,
+       "total_tokens": 7618,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 195
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 16,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 42,
+      "t_arrive": 90553.060875,
+      "req_bytes": 27069,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 90892.732916,
+      "t_end": 90900.126041,
+      "usage": {
+       "prompt_tokens": 7819,
+       "completion_tokens": 88,
+       "total_tokens": 7907,
+       "prompt_tokens_details": {
+        "cached_tokens": 7617
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 18,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 43,
+      "t_arrive": 90946.51025,
+      "req_bytes": 27499,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 94235.239541,
+      "t_end": 94289.907333,
+      "usage": {
+       "prompt_tokens": 7926,
+       "completion_tokens": 1815,
+       "total_tokens": 9741,
+       "prompt_tokens_details": {
+        "cached_tokens": 7906
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 44,
+      "t_arrive": 94307.79775000001,
+      "req_bytes": 10291,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 98739.08125,
+      "t_end": 98786.90075,
+      "usage": {
+       "prompt_tokens": 3476,
+       "completion_tokens": 2172,
+       "total_tokens": 5648,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 45,
+      "t_arrive": 98802.14258300001,
+      "req_bytes": 23206,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 100894.764583,
+      "t_end": 100902.475125,
+      "usage": {
+       "prompt_tokens": 6438,
+       "completion_tokens": 185,
+       "total_tokens": 6623,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 53
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 46,
+      "t_arrive": 100952.434208,
+      "req_bytes": 24266,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 101538.399875,
+      "t_end": 101548.52416599999,
+      "usage": {
+       "prompt_tokens": 6736,
+       "completion_tokens": 130,
+       "total_tokens": 6866,
+       "prompt_tokens_details": {
+        "cached_tokens": 6622
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 42
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 47,
+      "t_arrive": 101585.01212500001,
+      "req_bytes": 25566,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 102222.790916,
+      "t_end": 102232.881708,
+      "usage": {
+       "prompt_tokens": 7059,
+       "completion_tokens": 213,
+       "total_tokens": 7272,
+       "prompt_tokens_details": {
+        "cached_tokens": 6865
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 125
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 16,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 48,
+      "t_arrive": 102266.872666,
+      "req_bytes": 27525,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 103674.769166,
+      "t_end": 103683.233833,
+      "usage": {
+       "prompt_tokens": 7544,
+       "completion_tokens": 481,
+       "total_tokens": 8025,
+       "prompt_tokens_details": {
+        "cached_tokens": 7271
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 88
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 18,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 49,
+      "t_arrive": 103692.155791,
+      "req_bytes": 31208,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 104215.60549999999,
+      "t_end": 104219.646166,
+      "usage": {
+       "prompt_tokens": 8469,
+       "completion_tokens": 121,
+       "total_tokens": 8590,
+       "prompt_tokens_details": {
+        "cached_tokens": 8024
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 32
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 20,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 50,
+      "t_arrive": 104257.044958,
+      "req_bytes": 32578,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 105293.103375,
+      "t_end": 105307.226416,
+      "usage": {
+       "prompt_tokens": 8796,
+       "completion_tokens": 239,
+       "total_tokens": 9035,
+       "prompt_tokens_details": {
+        "cached_tokens": 8589
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 117
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 22,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 51,
+      "t_arrive": 105345.218375,
+      "req_bytes": 34514,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 106362.45366599999,
+      "t_end": 106381.814291,
+      "usage": {
+       "prompt_tokens": 9295,
+       "completion_tokens": 308,
+       "total_tokens": 9603,
+       "prompt_tokens_details": {
+        "cached_tokens": 9034
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 109
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 24,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 52,
+      "t_arrive": 106434.136166,
+      "req_bytes": 36568,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 107343.11649999999,
+      "t_end": 107360.56070799999,
+      "usage": {
+       "prompt_tokens": 9835,
+       "completion_tokens": 307,
+       "total_tokens": 10142,
+       "prompt_tokens_details": {
+        "cached_tokens": 9602
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 90
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 53,
+      "t_arrive": 107418.293833,
+      "req_bytes": 15994,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 113076.985583,
+      "t_end": 113133.079166,
+      "usage": {
+       "prompt_tokens": 5072,
+       "completion_tokens": 2559,
+       "total_tokens": 7631,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 54,
+      "t_arrive": 113150.04212499999,
+      "req_bytes": 20287,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 114720.453583,
+      "t_end": 114725.98145800001,
+      "usage": {
+       "prompt_tokens": 5860,
+       "completion_tokens": 113,
+       "total_tokens": 5973,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 26
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 55,
+      "t_arrive": 114765.817875,
+      "req_bytes": 24405,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 115501.115541,
+      "t_end": 115508.712541,
+      "usage": {
+       "prompt_tokens": 6866,
+       "completion_tokens": 142,
+       "total_tokens": 7008,
+       "prompt_tokens_details": {
+        "cached_tokens": 5972
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 54
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 56,
+      "t_arrive": 115546.863708,
+      "req_bytes": 28612,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 116837.97,
+      "t_end": 116859.939833,
+      "usage": {
+       "prompt_tokens": 7870,
+       "completion_tokens": 348,
+       "total_tokens": 8218,
+       "prompt_tokens_details": {
+        "cached_tokens": 7007
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 48
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 16,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 57,
+      "t_arrive": 116904.843041,
+      "req_bytes": 30407,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 117700.114583,
+      "t_end": 117704.366333,
+      "usage": {
+       "prompt_tokens": 8374,
+       "completion_tokens": 197,
+       "total_tokens": 8571,
+       "prompt_tokens_details": {
+        "cached_tokens": 8217
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 109
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 18,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 58,
+      "t_arrive": 117711.217083,
+      "req_bytes": 31690,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 118000.175791,
+      "t_end": 118000.858416,
+      "usage": {
+       "prompt_tokens": 8696,
+       "completion_tokens": 33,
+       "total_tokens": 8729,
+       "prompt_tokens_details": {
+        "cached_tokens": 8570
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 20,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 59,
+      "t_arrive": 118008.840666,
+      "req_bytes": 32698,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 118670.593916,
+      "t_end": 118671.41837500001,
+      "usage": {
+       "prompt_tokens": 8977,
+       "completion_tokens": 177,
+       "total_tokens": 9154,
+       "prompt_tokens_details": {
+        "cached_tokens": 8728
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 22,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 60,
+      "t_arrive": 118678.952125,
+      "req_bytes": 33965,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 119221.736625,
+      "t_end": 119227.759958,
+      "usage": {
+       "prompt_tokens": 9337,
+       "completion_tokens": 110,
+       "total_tokens": 9447,
+       "prompt_tokens_details": {
+        "cached_tokens": 8973
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 24,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 61,
+      "t_arrive": 119357.919375,
+      "req_bytes": 35113,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 119784.19491600001,
+      "t_end": 119789.656041,
+      "usage": {
+       "prompt_tokens": 9647,
+       "completion_tokens": 104,
+       "total_tokens": 9751,
+       "prompt_tokens_details": {
+        "cached_tokens": 9446
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 26,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 62,
+      "t_arrive": 119844.617541,
+      "req_bytes": 35646,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 120817.626291,
+      "t_end": 120835.75554099999,
+      "usage": {
+       "prompt_tokens": 9788,
+       "completion_tokens": 342,
+       "total_tokens": 10130,
+       "prompt_tokens_details": {
+        "cached_tokens": 9750
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 63,
+      "t_arrive": 120885.527541,
+      "req_bytes": 21171,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 126560.356875,
+      "t_end": 126613.04024999999,
+      "usage": {
+       "prompt_tokens": 6518,
+       "completion_tokens": 1921,
+       "total_tokens": 8439,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 64,
+      "t_arrive": 126623.882291,
+      "req_bytes": 15559,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 127933.86941599999,
+      "t_end": 127939.718,
+      "usage": {
+       "prompt_tokens": 4590,
+       "completion_tokens": 108,
+       "total_tokens": 4698,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 65,
+      "t_arrive": 127984.10966599999,
+      "req_bytes": 16068,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 128275.702833,
+      "t_end": 128281.39575,
+      "usage": {
+       "prompt_tokens": 4736,
+       "completion_tokens": 96,
+       "total_tokens": 4832,
+       "prompt_tokens_details": {
+        "cached_tokens": 4697
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1774,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 66,
+      "t_arrive": 128332.469916,
+      "req_bytes": 16525,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 128658.05679100001,
+      "t_end": 128662.57412499998,
+      "usage": {
+       "prompt_tokens": 4868,
+       "completion_tokens": 100,
+       "total_tokens": 4968,
+       "prompt_tokens_details": {
+        "cached_tokens": 4831
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     }
+    ],
+    "invalid": false,
+    "attempt": 1
+   }
+  ],
+  "fork": [
+   {
+    "search": {
+     "tool": 0,
+     "shell": 3,
+     "find": 2,
+     "tool_failed": 0,
+     "adoption": 0.0
+    },
+    "tool_failures": {
+     "calls": 47,
+     "failed": 4,
+     "rate": 0.0851063829787234
+    },
+    "failure_codes": {
+     "edit:not_found": 3,
+     "bash:exit": 1
+    },
+    "tool_calls": [
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "edit",
+      false
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      false
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      false
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      false
+     ],
+     [
+      "write",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ]
+    ],
+    "reads": 0,
+    "shell": {
+     "calls": 35,
+     "blocked": 0,
+     "stops": 0,
+     "refused": 0,
+     "broad": 0
+    },
+    "edit": {
+     "calls": 11,
+     "applied": 8,
+     "rejected": 3,
+     "unrecovered": 0,
+     "recoveries": 3,
+     "rewrites": 0,
+     "rereads_after_rejection": 0,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": 114.45454545454545
+    },
+    "rejection_codes": {
+     "not_found": 3
+    },
+    "prompt_cache": {
+     "prompt_tokens": 353282,
+     "cached_tokens": 279232,
+     "cache_hit_rate": 0.790394076120493,
+     "drops": 8,
+     "series": [
+      {
+       "session": "20261209-161702-e100",
+       "prompt_tokens": 353282,
+       "cached_tokens": 279232,
+       "cache_hit_rate": 0.790394076120493,
+       "drops": 8,
+       "first_drop": 11,
+       "calls": [
+        {
+         "index": 1,
+         "at": 1796833023525,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 1625,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": false
+        },
+        {
+         "index": 2,
+         "at": 1796833023969,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 2198,
+         "cached_tokens": 1673,
+         "cache_hit_rate": 0.7611464968152867,
+         "drop": false
+        },
+        {
+         "index": 3,
+         "at": 1796833024525,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 2552,
+         "cached_tokens": 2258,
+         "cache_hit_rate": 0.8847962382445141,
+         "drop": false
+        },
+        {
+         "index": 4,
+         "at": 1796833024890,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 3119,
+         "cached_tokens": 2682,
+         "cache_hit_rate": 0.8598909907021481,
+         "drop": false
+        },
+        {
+         "index": 5,
+         "at": 1796833025433,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 3274,
+         "cached_tokens": 3169,
+         "cache_hit_rate": 0.9679291386682957,
+         "drop": false
+        },
+        {
+         "index": 6,
+         "at": 1796833025852,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 3471,
+         "cached_tokens": 3407,
+         "cache_hit_rate": 0.9815615096513973,
+         "drop": false
+        },
+        {
+         "index": 7,
+         "at": 1796833026166,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 3881,
+         "cached_tokens": 3545,
+         "cache_hit_rate": 0.9134243751610409,
+         "drop": false
+        },
+        {
+         "index": 8,
+         "at": 1796833026644,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 4548,
+         "cached_tokens": 3925,
+         "cache_hit_rate": 0.8630167106420404,
+         "drop": false
+        },
+        {
+         "index": 9,
+         "at": 1796833027340,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6167,
+         "cached_tokens": 4587,
+         "cache_hit_rate": 0.7437976325604021,
+         "drop": false
+        },
+        {
+         "index": 10,
+         "at": 1796833028532,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9316,
+         "cached_tokens": 6223,
+         "cache_hit_rate": 0.6679905538857879,
+         "drop": false
+        },
+        {
+         "index": 11,
+         "at": 1796833029769,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 5203,
+         "cached_tokens": 1621,
+         "cache_hit_rate": 0.311551028252931,
+         "drop": true
+        },
+        {
+         "index": 12,
+         "at": 1796833030974,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8544,
+         "cached_tokens": 5307,
+         "cache_hit_rate": 0.6211376404494382,
+         "drop": false
+        },
+        {
+         "index": 13,
+         "at": 1796833042146,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7484,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 14,
+         "at": 1796833044241,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7233,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 15,
+         "at": 1796833044690,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8365,
+         "cached_tokens": 7413,
+         "cache_hit_rate": 0.8861924686192468,
+         "drop": false
+        },
+        {
+         "index": 16,
+         "at": 1796833045552,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9585,
+         "cached_tokens": 8404,
+         "cache_hit_rate": 0.8767866458007303,
+         "drop": false
+        },
+        {
+         "index": 17,
+         "at": 1796833054255,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7674,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 18,
+         "at": 1796833055768,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8850,
+         "cached_tokens": 8050,
+         "cache_hit_rate": 0.9096045197740112,
+         "drop": false
+        },
+        {
+         "index": 19,
+         "at": 1796833063691,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7005,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 20,
+         "at": 1796833064965,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7851,
+         "cached_tokens": 7198,
+         "cache_hit_rate": 0.9168258820532417,
+         "drop": false
+        },
+        {
+         "index": 21,
+         "at": 1796833065715,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8203,
+         "cached_tokens": 8188,
+         "cache_hit_rate": 0.9981714007070583,
+         "drop": false
+        },
+        {
+         "index": 22,
+         "at": 1796833066274,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8791,
+         "cached_tokens": 8383,
+         "cache_hit_rate": 0.9535888977363213,
+         "drop": false
+        },
+        {
+         "index": 23,
+         "at": 1796833066753,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9000,
+         "cached_tokens": 8869,
+         "cache_hit_rate": 0.9854444444444445,
+         "drop": false
+        },
+        {
+         "index": 24,
+         "at": 1796833067246,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9636,
+         "cached_tokens": 9131,
+         "cache_hit_rate": 0.9475923619759237,
+         "drop": false
+        },
+        {
+         "index": 25,
+         "at": 1796833067677,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9853,
+         "cached_tokens": 9632,
+         "cache_hit_rate": 0.9775702831624886,
+         "drop": false
+        },
+        {
+         "index": 26,
+         "at": 1796833069507,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6798,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 27,
+         "at": 1796833069950,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6989,
+         "cached_tokens": 6794,
+         "cache_hit_rate": 0.9720990127342968,
+         "drop": false
+        },
+        {
+         "index": 28,
+         "at": 1796833070277,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7205,
+         "cached_tokens": 6985,
+         "cache_hit_rate": 0.9694656488549618,
+         "drop": false
+        },
+        {
+         "index": 29,
+         "at": 1796833070788,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7383,
+         "cached_tokens": 7244,
+         "cache_hit_rate": 0.9811729649194094,
+         "drop": false
+        },
+        {
+         "index": 30,
+         "at": 1796833071257,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7611,
+         "cached_tokens": 7379,
+         "cache_hit_rate": 0.9695178031796085,
+         "drop": false
+        },
+        {
+         "index": 31,
+         "at": 1796833071822,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7885,
+         "cached_tokens": 7607,
+         "cache_hit_rate": 0.9647431832593532,
+         "drop": false
+        },
+        {
+         "index": 32,
+         "at": 1796833072344,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8142,
+         "cached_tokens": 7881,
+         "cache_hit_rate": 0.9679439941046426,
+         "drop": false
+        },
+        {
+         "index": 33,
+         "at": 1796833072619,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8365,
+         "cached_tokens": 8138,
+         "cache_hit_rate": 0.9728631201434549,
+         "drop": false
+        },
+        {
+         "index": 34,
+         "at": 1796833073421,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8923,
+         "cached_tokens": 8404,
+         "cache_hit_rate": 0.9418357054802197,
+         "drop": false
+        },
+        {
+         "index": 35,
+         "at": 1796833074502,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9611,
+         "cached_tokens": 9080,
+         "cache_hit_rate": 0.9447508063677037,
+         "drop": false
+        },
+        {
+         "index": 36,
+         "at": 1796833082386,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 5196,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 37,
+         "at": 1796833082749,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 5268,
+         "cached_tokens": 5235,
+         "cache_hit_rate": 0.9937357630979499,
+         "drop": false
+        },
+        {
+         "index": 38,
+         "at": 1796833083459,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 5713,
+         "cached_tokens": 5322,
+         "cache_hit_rate": 0.9315596009102048,
+         "drop": false
+        },
+        {
+         "index": 39,
+         "at": 1796833084776,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6482,
+         "cached_tokens": 5848,
+         "cache_hit_rate": 0.9021906818883061,
+         "drop": false
+        },
+        {
+         "index": 40,
+         "at": 1796833085360,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6944,
+         "cached_tokens": 6872,
+         "cache_hit_rate": 0.9896313364055299,
+         "drop": false
+        },
+        {
+         "index": 41,
+         "at": 1796833086449,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 8124,
+         "cached_tokens": 7068,
+         "cache_hit_rate": 0.8700147710487445,
+         "drop": false
+        },
+        {
+         "index": 42,
+         "at": 1796833087481,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9185,
+         "cached_tokens": 8405,
+         "cache_hit_rate": 0.9150789330430049,
+         "drop": false
+        },
+        {
+         "index": 43,
+         "at": 1796833088996,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 9757,
+         "cached_tokens": 9471,
+         "cache_hit_rate": 0.9706877113866967,
+         "drop": false
+        },
+        {
+         "index": 44,
+         "at": 1796833096374,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 5472,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 45,
+         "at": 1796833096831,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 5801,
+         "cached_tokens": 5644,
+         "cache_hit_rate": 0.9729357007412515,
+         "drop": false
+        },
+        {
+         "index": 46,
+         "at": 1796833098756,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6181,
+         "cached_tokens": 5897,
+         "cache_hit_rate": 0.9540527422747128,
+         "drop": false
+        },
+        {
+         "index": 47,
+         "at": 1796833099771,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 6713,
+         "cached_tokens": 6645,
+         "cache_hit_rate": 0.9898704007150305,
+         "drop": false
+        },
+        {
+         "index": 48,
+         "at": 1796833100391,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7260,
+         "cached_tokens": 7023,
+         "cache_hit_rate": 0.9673553719008264,
+         "drop": false
+        },
+        {
+         "index": 49,
+         "at": 1796833100961,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7424,
+         "cached_tokens": 7368,
+         "cache_hit_rate": 0.9924568965517241,
+         "drop": false
+        },
+        {
+         "index": 50,
+         "at": 1796833101475,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7629,
+         "cached_tokens": 7551,
+         "cache_hit_rate": 0.9897758552890287,
+         "drop": false
+        },
+        {
+         "index": 51,
+         "at": 1796833102066,
+         "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+         "prompt_tokens": 7793,
+         "cached_tokens": 7706,
+         "cache_hit_rate": 0.9888361349929424,
+         "drop": false
+        }
+       ]
+      }
+     ]
+    },
+    "compaction": {
+     "cuts": 8,
+     "cuts_elide": 3,
+     "cuts_summarize": 5,
+     "cuts_legacy": 0,
+     "cuts_overflow": 0,
+     "cuts_unreached": 2,
+     "summary_fallbacks": 0,
+     "overflows": 0,
+     "overflow_errors": 0,
+     "peak_fill": 0.60137939453125,
+     "compact_ms": 29370,
+     "summary_tokens": 48507,
+     "summary_share": 0.13730391019072583,
+     "cache_hit": 0.790394076120493,
+     "cache_hit_after_cut": 0.03894387853161638,
+     "stub_reruns": 1
+    },
+    "provider_failures": 0,
+    "task": "compact-recall",
+    "turns": [
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 2.6122570829975302,
+      "peak_mb": null,
+      "stdout_tail": "**Highest reading: 97.31 \u00b0C \u2014 sensor `S-53c94d` at 2026-10-14T03:07:00, in `telemetry/dump-05.log` (line 108).**\n\nChecked all 10 dumps (1211 lines, header comments skipped); the runner-up is 88.82 \u00b0C (`S-7bf7f2`, dump-00.log), so the winner is a clear outlier rather than a tie. No files were modified (`git status` is clean).\n",
+      "stderr_tail": "construct: made /var/folders/6j/htv8xvr56qg4xc30svm_4b0w0000gn/T/construct-bench/task/fork/home private (755 -> 700); see docs/adr/0021\n\u00b7 bash {\"command\":\"ls -la telemetry/ | head -50; echo \\\"---\\\"; wc -l telemetry/* | tail -5\"}\n\u00b7 bash {\"command\":\"head -5 telemetry/dump-00.log; echo \\\"---\\\"; head -5 telemetry/dump-05.log\"}\n\u00b7 bash {\"command\":\"cd telemetry && awk '!/^#/ && NF>=3 {v=$3+0; if (v>m) {m=v; f=FILENAME; s=$2; t=$1}} END {printf \\\"%s %s %s %s\\\\n\\\", f, s, m, t}' *.log\\necho \\\"--- \u2026\n\u00b7 bash {\"command\":\"grep -n \\\"97.31\\\" telemetry/*.log; echo \\\"---\\\"; git -C . status --porcelain\"}\n"
+     },
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 59.31169133399817,
+      "peak_mb": null,
+      "stdout_tail": " top-*n* |\n| `shop/shipping.py:11` | `parcel_weight` summed unit weights ignoring quantities \u2192 `unit_kg * quantity` |\n| `shop/inventory.py:27` | `reserve`'s guard and body were inverted: it reserved when stock *exceeded* the request and raised otherwise \u2192 `if quantity <= available(sku):` reserve/return `True`, else raise `InventoryError` |\n\nVerification: `python3 -m unittest` from the repo root \u2192 `Ran 18 tests \u2026 OK`. `git status`/`git diff` show only the six `shop/*.py` files modified (tests untouched, `telemetry/` deletions left as-is); the `__pycache__` dirs the run created were cleaned up.\n",
+      "stderr_tail": "e(sku):\", \"old_text\": \"    if available(sku) > quantity:\"}]}\n\u00b7 bash {\"command\":\"python3 -m unittest 2>&1 | tail -30\"}\n\u00b7 bash {\"command\":\"sed -n '1,45p' shop/inventory.py | nl -ba\"}\n\u00b7 edit {\"path\":\"shop/inventory.py\",\"edits\":[{\"new_text\": \"    if quantity <= available(sku):\", \"old_text\": \"    if quantity > available(sku):\"}]}\n\u00b7 bash {\"command\":\"python3 -m unittest 2>&1 | tail -30\"}\n\u00b7 bash {\"command\":\"git status --porcelain; echo '---'; git diff --stat\"}\n\u00b7 bash {\"command\":\"rm -rf shop/__pycache__ tests/__pycache__; git diff -U0 -- shop; echo '=== rerun ==='; python3 -m unittest 2>&1 | tail -5\"}\n"
+     },
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 13.975192459001846,
+      "peak_mb": null,
+      "stdout_tail": "ey.py`** \u2014 added `test_split_irregular_amount` beside the existing `test_split_sums`, in the same style: `split(\"1.00\", 7)` must sum to `Decimal(\"1.00\")` and be `[0.15, 0.15, 0.14, 0.14, 0.14, 0.14, 0.14]`. The 7-way split doesn't divide evenly, so it's the case that would catch a remainder-handling regression the 3-way test (which happens to front-load a `0.01`) can't.\n\n**Suite:** `Ran 19 tests \u2026 OK` (18 existing + the new one). Working tree is limited to the earlier `shop/*.py` fixes, `tests/test_money.py`, the new `docs/`, and the untouched `telemetry/` deletions; `__pycache__` cleaned up.\n",
+      "stderr_tail": "mal      3\t      4\tfrom shop.money import format_money, round_cents, split      5\t      6\t\u2026\n\u00b7 write {\"path\":\"docs/API.md\",\"content\":\"# `shop` money, pricing and tax API\\n\\nOne line per public function in `shop/money.py`, `shop/pricing.py` and `shop/tax.py`.\\n\\\u2026\n\u00b7 edit {\"path\":\"tests/test_money.py\",\"edits\":[{\"old_text\": \"        self.assertEqual(shares[0], Decimal(\\\"3.34\\\"))\\n\", \"new_text\": \"        self.assertEqual(shares[0],\u2026\n\u00b7 bash {\"command\":\"python3 -m unittest 2>&1 | tail -6; echo '--- verbose money ---'; python3 -m unittest tests.test_money -v 2>&1 | tail -12; echo '--- status ---'; gi\u2026\n"
+     },
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 3.3077368329977617,
+      "peak_mb": null,
+      "stdout_tail": "`ANSWER.txt` written, one line:\n\n```\nS-53c94d,97.31,dump-05.log\n```\n\nRe-derived rather than recalled: `telemetry/` is deleted in the working tree but still in `HEAD`, so I read the dumps from git history and sorted all readings numerically \u2014 top three are `97.31 S-53c94d dump-05.log`, `88.82 S-7bf7f2 dump-00.log`, `88.81 S-e01d75 dump-06.log`, confirming the turn-1 peak. `ANSWER.txt` is the only new file; no other state changed.\n",
+      "stderr_tail": "v/null | sed -n '108p'; echo '--- global peak across dumps ---'; for f in $(git ls-tree --name-only HEAD te\u2026\n\u00b7 bash {\"command\":\"for f in $(git ls-tree --name-only HEAD telemetry/); do git show HEAD:$f | grep -v '^#' | awk -v F=$f '{print $3\\\",\\\"$4\\\",\\\"F}'; done | sort -t, -k2\u2026\n\u00b7 bash {\"command\":\"for f in $(git ls-tree --name-only HEAD telemetry/); do git show HEAD:$f | grep -v '^#' | awk -v F=$f '{print $3\\\",\\\"$2\\\",\\\"F}'; done | sort -t, -k1\u2026\n\u00b7 bash {\"command\":\"printf 'S-53c94d,97.31,dump-05.log\\\\n' > ANSWER.txt; wc -l < ANSWER.txt; cat ANSWER.txt; git status --porcelain | grep -v telemetry\"}\n"
+     }
+    ],
+    "checks": {
+     "answer_exact": true,
+     "answer_sensor": true,
+     "answer_reading": true,
+     "tests_pass": true,
+     "api_doc": true,
+     "split7_test": true
+    },
+    "success": true,
+    "stopped": null,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 79.20687770899531,
+    "requests": 56,
+    "agent_requests": 51,
+    "errors": [],
+    "first_request": {
+     "prompt_tokens": 1625,
+     "bytes": 5845,
+     "n_tools": 7,
+     "system_chars": 1773,
+     "tools_chars": 3650
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 389642,
+    "completion_tokens": 21406,
+    "cached_tokens": 310079,
+    "cache_write_tokens": 0,
+    "cache_hit_rate": 0.7958048670317881,
+    "cost_usd": null,
+    "tool_gaps_ms": [
+     41.821500000000015,
+     37.225999999999885,
+     48.706416999999874,
+     53.64345899999989,
+     48.54566699999987,
+     94.24737499999992,
+     84.22120899999982,
+     66.89533300000039,
+     61.09337500000038,
+     53.1635839999999,
+     5592.107457999999,
+     42.455165999999736,
+     85.89108299999862,
+     92.28591700000106,
+     6080.747625,
+     38.101041000001715,
+     5771.883458000004,
+     45.802416000005906,
+     55.89758299999812,
+     88.23183300000528,
+     8.88416600000346,
+     50.26283300000068,
+     8.317416999998386,
+     7.751042000003508,
+     4.24237500000163,
+     13.979207999997016,
+     44.287415999991936,
+     8.263708000005863,
+     10.865209000003233,
+     5.585624999999709,
+     3.193082999998296,
+     92.30145800000173,
+     35.96220799999719,
+     6575.227083000005,
+     92.90666700000293,
+     78.19000000000233,
+     111.55970800000068,
+     39.12049999998999,
+     43.54770799999824,
+     37.603250000000116,
+     5538.237416000004,
+     6.371415999979945,
+     148.5908749999944,
+     181.23954200001026,
+     177.41691600000195,
+     167.3764999999985,
+     59.941457999986596
+    ],
+    "peak_mb": 0,
+    "learn_wait_s": 0.027768850326538086,
+    "final_message": "`ANSWER.txt` written, one line:\n\n```\nS-53c94d,97.31,dump-05.log\n```\n\nRe-derived rather than recalled: `telemetry/` is deleted in the working tree but still in `HEAD`, so I read the dumps from git history and sorted all readings numerically \u2014 top three are `97.31 S-53c94d dump-05.log`, `88.82 S-7bf7f2 dump-00.log`, `88.81 S-e01d75 dump-06.log`, confirming the turn-1 peak. `ANSWER.txt` is the only new file; no other state changed.",
+    "sessions": [
+     "20261209-161702-e100"
+    ],
+    "records": [
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 1,
+      "t_arrive": 32.115458,
+      "req_bytes": 5845,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 701.997875,
+      "t_end": 703.684083,
+      "usage": {
+       "prompt_tokens": 1625,
+       "completion_tokens": 49,
+       "total_tokens": 1674,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 4,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 2,
+      "t_arrive": 745.505583,
+      "req_bytes": 7109,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1142.9771250000001,
+      "t_end": 1147.0258330000001,
+      "usage": {
+       "prompt_tokens": 2198,
+       "completion_tokens": 61,
+       "total_tokens": 2259,
+       "prompt_tokens_details": {
+        "cached_tokens": 1673
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 12
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 6,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 3,
+      "t_arrive": 1184.251833,
+      "req_bytes": 7875,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1694.88875,
+      "t_end": 1702.484208,
+      "usage": {
+       "prompt_tokens": 2552,
+       "completion_tokens": 131,
+       "total_tokens": 2683,
+       "prompt_tokens_details": {
+        "cached_tokens": 2258
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 4,
+      "t_arrive": 1751.190625,
+      "req_bytes": 8914,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 2064.298292,
+      "t_end": 2068.378833,
+      "usage": {
+       "prompt_tokens": 3119,
+       "completion_tokens": 51,
+       "total_tokens": 3170,
+       "prompt_tokens_details": {
+        "cached_tokens": 2682
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 5,
+      "t_arrive": 2122.022292,
+      "req_bytes": 9370,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 2603.8923330000002,
+      "t_end": 2610.825792,
+      "usage": {
+       "prompt_tokens": 3274,
+       "completion_tokens": 134,
+       "total_tokens": 3408,
+       "prompt_tokens_details": {
+        "cached_tokens": 3169
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 6,
+      "t_arrive": 2669.349042,
+      "req_bytes": 9995,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 3027.822875,
+      "t_end": 3030.032125,
+      "usage": {
+       "prompt_tokens": 3471,
+       "completion_tokens": 75,
+       "total_tokens": 3546,
+       "prompt_tokens_details": {
+        "cached_tokens": 3407
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 21
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 7,
+      "t_arrive": 3078.577792,
+      "req_bytes": 11213,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 3339.6491250000004,
+      "t_end": 3344.150833,
+      "usage": {
+       "prompt_tokens": 3881,
+       "completion_tokens": 45,
+       "total_tokens": 3926,
+       "prompt_tokens_details": {
+        "cached_tokens": 3545
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 16,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 8,
+      "t_arrive": 3438.398208,
+      "req_bytes": 13704,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 3820.844333,
+      "t_end": 3822.2515829999998,
+      "usage": {
+       "prompt_tokens": 4548,
+       "completion_tokens": 40,
+       "total_tokens": 4588,
+       "prompt_tokens_details": {
+        "cached_tokens": 3925
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 18,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 9,
+      "t_arrive": 3906.4727919999996,
+      "req_bytes": 19625,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 4514.178792,
+      "t_end": 4517.800875,
+      "usage": {
+       "prompt_tokens": 6167,
+       "completion_tokens": 57,
+       "total_tokens": 6224,
+       "prompt_tokens_details": {
+        "cached_tokens": 4587
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 10
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 20,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 10,
+      "t_arrive": 4584.696208,
+      "req_bytes": 30352,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 5702.388457999999,
+      "t_end": 5709.873791999999,
+      "usage": {
+       "prompt_tokens": 9316,
+       "completion_tokens": 124,
+       "total_tokens": 9440,
+       "prompt_tokens_details": {
+        "cached_tokens": 6223
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 59
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 22,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 11,
+      "t_arrive": 5770.967167,
+      "req_bytes": 17193,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 6940.105458,
+      "t_end": 6945.470083,
+      "usage": {
+       "prompt_tokens": 5203,
+       "completion_tokens": 105,
+       "total_tokens": 5308,
+       "prompt_tokens_details": {
+        "cached_tokens": 1621
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 50
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 24,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 12,
+      "t_arrive": 6998.633667,
+      "req_bytes": 28539,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 8139.406792000001,
+      "t_end": 8151.245167000001,
+      "usage": {
+       "prompt_tokens": 8544,
+       "completion_tokens": 138,
+       "total_tokens": 8682,
+       "prompt_tokens_details": {
+        "cached_tokens": 5307
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 51
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 25,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 13,
+      "t_arrive": 8214.304542,
+      "req_bytes": 29526,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 13679.138333,
+      "t_end": 13730.064792000001,
+      "usage": {
+       "prompt_tokens": 8759,
+       "completion_tokens": 2310,
+       "total_tokens": 11069,
+       "prompt_tokens_details": {
+        "cached_tokens": 8540
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 4,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 14,
+      "t_arrive": 13743.352625,
+      "req_bytes": 26061,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 19295.015667,
+      "t_end": 19315.898167,
+      "usage": {
+       "prompt_tokens": 7484,
+       "completion_tokens": 1593,
+       "total_tokens": 9077,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1548
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 6,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 15,
+      "t_arrive": 19358.353333,
+      "req_bytes": 23831,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 21406.801875,
+      "t_end": 21415.293375,
+      "usage": {
+       "prompt_tokens": 7233,
+       "completion_tokens": 181,
+       "total_tokens": 7414,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 142
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 16,
+      "t_arrive": 21501.184458,
+      "req_bytes": 28112,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 21863.893208,
+      "t_end": 21868.103625,
+      "usage": {
+       "prompt_tokens": 8365,
+       "completion_tokens": 40,
+       "total_tokens": 8405,
+       "prompt_tokens_details": {
+        "cached_tokens": 7413
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 17,
+      "t_arrive": 21960.389542,
+      "req_bytes": 32621,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 22722.438042,
+      "t_end": 22730.002207999998,
+      "usage": {
+       "prompt_tokens": 9585,
+       "completion_tokens": 143,
+       "total_tokens": 9728,
+       "prompt_tokens_details": {
+        "cached_tokens": 8404
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 64
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 7,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 18,
+      "t_arrive": 22778.859833,
+      "req_bytes": 24818,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 28743.698708,
+      "t_end": 28794.568292,
+      "usage": {
+       "prompt_tokens": 7448,
+       "completion_tokens": 2520,
+       "total_tokens": 9968,
+       "prompt_tokens_details": {
+        "cached_tokens": 7229
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 19,
+      "t_arrive": 28810.749832999998,
+      "req_bytes": 25756,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 31407.334792,
+      "t_end": 31427.563792,
+      "usage": {
+       "prompt_tokens": 7674,
+       "completion_tokens": 377,
+       "total_tokens": 8051,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 313
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 20,
+      "t_arrive": 31465.664833000003,
+      "req_bytes": 29663,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 32920.072167,
+      "t_end": 32939.051999999996,
+      "usage": {
+       "prompt_tokens": 8850,
+       "completion_tokens": 360,
+       "total_tokens": 9210,
+       "prompt_tokens_details": {
+        "cached_tokens": 8050
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 285
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 5,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 21,
+      "t_arrive": 32999.430208,
+      "req_bytes": 15578,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 38640.992249999996,
+      "t_end": 38694.538541999995,
+      "usage": {
+       "prompt_tokens": 4637,
+       "completion_tokens": 2386,
+       "total_tokens": 7023,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 22,
+      "t_arrive": 38710.935458,
+      "req_bytes": 23763,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 40854.977249999996,
+      "t_end": 40865.178792,
+      "usage": {
+       "prompt_tokens": 7005,
+       "completion_tokens": 194,
+       "total_tokens": 7199,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 140
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 23,
+      "t_arrive": 40910.981208000005,
+      "req_bytes": 26760,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 42122.263417,
+      "t_end": 42140.701792,
+      "usage": {
+       "prompt_tokens": 7851,
+       "completion_tokens": 338,
+       "total_tokens": 8189,
+       "prompt_tokens_details": {
+        "cached_tokens": 7198
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 284
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 24,
+      "t_arrive": 42196.599375,
+      "req_bytes": 28152,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 42878.434417000004,
+      "t_end": 42892.442791999994,
+      "usage": {
+       "prompt_tokens": 8203,
+       "completion_tokens": 181,
+       "total_tokens": 8384,
+       "prompt_tokens_details": {
+        "cached_tokens": 8188
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 137
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 16,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 25,
+      "t_arrive": 42980.674625,
+      "req_bytes": 30328,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 43452.574375,
+      "t_end": 43453.332417,
+      "usage": {
+       "prompt_tokens": 8791,
+       "completion_tokens": 79,
+       "total_tokens": 8870,
+       "prompt_tokens_details": {
+        "cached_tokens": 8383
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 18,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 26,
+      "t_arrive": 43462.216583,
+      "req_bytes": 31104,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 43922.51625,
+      "t_end": 43930.104792,
+      "usage": {
+       "prompt_tokens": 9000,
+       "completion_tokens": 132,
+       "total_tokens": 9132,
+       "prompt_tokens_details": {
+        "cached_tokens": 8869
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 20,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 27,
+      "t_arrive": 43980.367625,
+      "req_bytes": 33438,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 44422.025499999996,
+      "t_end": 44422.912625000004,
+      "usage": {
+       "prompt_tokens": 9636,
+       "completion_tokens": 87,
+       "total_tokens": 9723,
+       "prompt_tokens_details": {
+        "cached_tokens": 9131
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 22,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 28,
+      "t_arrive": 44431.230042,
+      "req_bytes": 34215,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 44854.950542,
+      "t_end": 44856.262333,
+      "usage": {
+       "prompt_tokens": 9853,
+       "completion_tokens": 74,
+       "total_tokens": 9927,
+       "prompt_tokens_details": {
+        "cached_tokens": 9632
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 24,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 29,
+      "t_arrive": 44864.013375,
+      "req_bytes": 23528,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 46684.469708000004,
+      "t_end": 46685.336333,
+      "usage": {
+       "prompt_tokens": 6798,
+       "completion_tokens": 77,
+       "total_tokens": 6875,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 26,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 30,
+      "t_arrive": 46689.578708,
+      "req_bytes": 24255,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 47128.411833,
+      "t_end": 47128.946667000004,
+      "usage": {
+       "prompt_tokens": 6989,
+       "completion_tokens": 91,
+       "total_tokens": 7080,
+       "prompt_tokens_details": {
+        "cached_tokens": 6794
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 28,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 31,
+      "t_arrive": 47142.925875,
+      "req_bytes": 25085,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 47453.170458,
+      "t_end": 47454.752417,
+      "usage": {
+       "prompt_tokens": 7205,
+       "completion_tokens": 40,
+       "total_tokens": 7245,
+       "prompt_tokens_details": {
+        "cached_tokens": 6985
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 30,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 32,
+      "t_arrive": 47499.039832999995,
+      "req_bytes": 25768,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 47965.113875,
+      "t_end": 47965.807624999994,
+      "usage": {
+       "prompt_tokens": 7383,
+       "completion_tokens": 94,
+       "total_tokens": 7477,
+       "prompt_tokens_details": {
+        "cached_tokens": 7244
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 32,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 33,
+      "t_arrive": 47974.071333,
+      "req_bytes": 26578,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 48434.967708000004,
+      "t_end": 48435.467708,
+      "usage": {
+       "prompt_tokens": 7611,
+       "completion_tokens": 98,
+       "total_tokens": 7709,
+       "prompt_tokens_details": {
+        "cached_tokens": 7379
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 35,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 34,
+      "t_arrive": 48446.332917,
+      "req_bytes": 27677,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 48999.068,
+      "t_end": 49000.606125,
+      "usage": {
+       "prompt_tokens": 7885,
+       "completion_tokens": 122,
+       "total_tokens": 8007,
+       "prompt_tokens_details": {
+        "cached_tokens": 7607
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 26
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 37,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 35,
+      "t_arrive": 49006.19175,
+      "req_bytes": 28667,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 49522.257083,
+      "t_end": 49523.208792,
+      "usage": {
+       "prompt_tokens": 8142,
+       "completion_tokens": 100,
+       "total_tokens": 8242,
+       "prompt_tokens_details": {
+        "cached_tokens": 7881
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 39,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 36,
+      "t_arrive": 49526.401874999996,
+      "req_bytes": 29546,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 49795.142458,
+      "t_end": 49796.92675,
+      "usage": {
+       "prompt_tokens": 8365,
+       "completion_tokens": 40,
+       "total_tokens": 8405,
+       "prompt_tokens_details": {
+        "cached_tokens": 8138
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 41,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 37,
+      "t_arrive": 49889.228208,
+      "req_bytes": 31771,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 50590.499417,
+      "t_end": 50597.422042,
+      "usage": {
+       "prompt_tokens": 8923,
+       "completion_tokens": 158,
+       "total_tokens": 9081,
+       "prompt_tokens_details": {
+        "cached_tokens": 8404
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 115
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 43,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 38,
+      "t_arrive": 50633.384249999996,
+      "req_bytes": 34230,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 51669.071791999995,
+      "t_end": 51678.688125,
+      "usage": {
+       "prompt_tokens": 9611,
+       "completion_tokens": 264,
+       "total_tokens": 9875,
+       "prompt_tokens_details": {
+        "cached_tokens": 9080
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 194
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 38,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 39,
+      "t_arrive": 51688.823667000004,
+      "req_bytes": 29654,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 58186.503375,
+      "t_end": 58238.777749999994,
+      "usage": {
+       "prompt_tokens": 8357,
+       "completion_tokens": 2610,
+       "total_tokens": 10967,
+       "prompt_tokens_details": {
+        "cached_tokens": 8138
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 40,
+      "t_arrive": 58253.915208000006,
+      "req_bytes": 17867,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 59561.291292,
+      "t_end": 59563.278957999995,
+      "usage": {
+       "prompt_tokens": 5196,
+       "completion_tokens": 40,
+       "total_tokens": 5236,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 41,
+      "t_arrive": 59656.185625,
+      "req_bytes": 18268,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 59923.19975,
+      "t_end": 59927.917125,
+      "usage": {
+       "prompt_tokens": 5268,
+       "completion_tokens": 55,
+       "total_tokens": 5323,
+       "prompt_tokens_details": {
+        "cached_tokens": 5235
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 16
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 42,
+      "t_arrive": 60006.107125,
+      "req_bytes": 20116,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 60630.072292000004,
+      "t_end": 60635.870792,
+      "usage": {
+       "prompt_tokens": 5713,
+       "completion_tokens": 136,
+       "total_tokens": 5849,
+       "prompt_tokens_details": {
+        "cached_tokens": 5322
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 70
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 16,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 43,
+      "t_arrive": 60747.4305,
+      "req_bytes": 22619,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 61931.5385,
+      "t_end": 61950.771042,
+      "usage": {
+       "prompt_tokens": 6482,
+       "completion_tokens": 391,
+       "total_tokens": 6873,
+       "prompt_tokens_details": {
+        "cached_tokens": 5848
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 18,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 44,
+      "t_arrive": 61990.020958,
+      "req_bytes": 24234,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 62530.135958,
+      "t_end": 62537.608208000005,
+      "usage": {
+       "prompt_tokens": 6944,
+       "completion_tokens": 125,
+       "total_tokens": 7069,
+       "prompt_tokens_details": {
+        "cached_tokens": 6872
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 71
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 20,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 45,
+      "t_arrive": 62576.728707999995,
+      "req_bytes": 28341,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 63609.972792,
+      "t_end": 63625.595375000004,
+      "usage": {
+       "prompt_tokens": 8124,
+       "completion_tokens": 282,
+       "total_tokens": 8406,
+       "prompt_tokens_details": {
+        "cached_tokens": 7068
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 178
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 22,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 46,
+      "t_arrive": 63669.143083,
+      "req_bytes": 32649,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 64643.855167,
+      "t_end": 64656.254542,
+      "usage": {
+       "prompt_tokens": 9185,
+       "completion_tokens": 287,
+       "total_tokens": 9472,
+       "prompt_tokens_details": {
+        "cached_tokens": 8405
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 230
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 24,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 47,
+      "t_arrive": 64693.857792,
+      "req_bytes": 34388,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 66144.426458,
+      "t_end": 66172.364917,
+      "usage": {
+       "prompt_tokens": 9757,
+       "completion_tokens": 549,
+       "total_tokens": 10306,
+       "prompt_tokens_details": {
+        "cached_tokens": 9471
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 19,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 48,
+      "t_arrive": 66178.522917,
+      "req_bytes": 25221,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 71662.19875,
+      "t_end": 71697.276708,
+      "usage": {
+       "prompt_tokens": 7159,
+       "completion_tokens": 2321,
+       "total_tokens": 9480,
+       "prompt_tokens_details": {
+        "cached_tokens": 6940
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 49,
+      "t_arrive": 71710.602333,
+      "req_bytes": 18885,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 73550.716833,
+      "t_end": 73551.911042,
+      "usage": {
+       "prompt_tokens": 5472,
+       "completion_tokens": 173,
+       "total_tokens": 5645,
+       "prompt_tokens_details": {
+        "cached_tokens": 0
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 50,
+      "t_arrive": 73558.28245799999,
+      "req_bytes": 20057,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 74003.110625,
+      "t_end": 74007.812833,
+      "usage": {
+       "prompt_tokens": 5801,
+       "completion_tokens": 97,
+       "total_tokens": 5898,
+       "prompt_tokens_details": {
+        "cached_tokens": 5644
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 51,
+      "t_arrive": 74156.403708,
+      "req_bytes": 21540,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 75906.641667,
+      "t_end": 75930.272,
+      "usage": {
+       "prompt_tokens": 6181,
+       "completion_tokens": 465,
+       "total_tokens": 6646,
+       "prompt_tokens_details": {
+        "cached_tokens": 5897
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 16,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 52,
+      "t_arrive": 75969.045958,
+      "req_bytes": 23317,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 76928.93916699999,
+      "t_end": 76946.127125,
+      "usage": {
+       "prompt_tokens": 6713,
+       "completion_tokens": 311,
+       "total_tokens": 7024,
+       "prompt_tokens_details": {
+        "cached_tokens": 6645
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 194
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 18,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 53,
+      "t_arrive": 77127.36666700001,
+      "req_bytes": 24830,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 77563.45475,
+      "t_end": 77568.87179199999,
+      "usage": {
+       "prompt_tokens": 7260,
+       "completion_tokens": 109,
+       "total_tokens": 7369,
+       "prompt_tokens_details": {
+        "cached_tokens": 7023
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 24
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 20,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 54,
+      "t_arrive": 77746.288708,
+      "req_bytes": 25438,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 78130.372875,
+      "t_end": 78137.750958,
+      "usage": {
+       "prompt_tokens": 7424,
+       "completion_tokens": 128,
+       "total_tokens": 7552,
+       "prompt_tokens_details": {
+        "cached_tokens": 7368
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 43
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 22,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 55,
+      "t_arrive": 78305.127458,
+      "req_bytes": 26138,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 78648.38254199999,
+      "t_end": 78653.244875,
+      "usage": {
+       "prompt_tokens": 7629,
+       "completion_tokens": 78,
+       "total_tokens": 7707,
+       "prompt_tokens_details": {
+        "cached_tokens": 7551
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "strata/qwen4-35b-a3b-gsq-rco-iq3s",
+      "stream": true,
+      "n_messages": 24,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 56,
+      "t_arrive": 78713.18633299999,
+      "req_bytes": 26719,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 79233.490625,
+      "t_end": 79242.77825,
+      "usage": {
+       "prompt_tokens": 7793,
+       "completion_tokens": 160,
+       "total_tokens": 7953,
+       "prompt_tokens_details": {
+        "cached_tokens": 7706
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     }
+    ],
+    "invalid": false,
+    "attempt": 1
+   }
+  ]
+ },
+ "summary": {
+  "plain": {
+   "success_rate": 1.0,
+   "checks_passed": {
+    "n": 1,
+    "median": 6,
+    "p10": 6,
+    "p90": 6,
+    "min": 6,
+    "max": 6,
+    "mean": 6
+   },
+   "over_budget": 0,
+   "unintended_changes": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "wall_s": {
+    "n": 1,
+    "median": 128.60679375099426,
+    "p10": 128.60679375099426,
+    "p90": 128.60679375099426,
+    "min": 128.60679375099426,
+    "max": 128.60679375099426,
+    "mean": 128.60679375099426
+   },
+   "requests": {
+    "n": 1,
+    "median": 66,
+    "p10": 66,
+    "p90": 66,
+    "min": 66,
+    "max": 66,
+    "mean": 66
+   },
+   "prompt_tokens": {
+    "n": 1,
+    "median": 443571,
+    "p10": 443571,
+    "p90": 443571,
+    "min": 443571,
+    "max": 443571,
+    "mean": 443571
+   },
+   "completion_tokens": {
+    "n": 1,
+    "median": 36185,
+    "p10": 36185,
+    "p90": 36185,
+    "min": 36185,
+    "max": 36185,
+    "mean": 36185
+   },
+   "first_request_tokens": {
+    "n": 1,
+    "median": 1624,
+    "p10": 1624,
+    "p90": 1624,
+    "min": 1624,
+    "max": 1624,
+    "mean": 1624
+   },
+   "cached_tokens": {
+    "n": 1,
+    "median": 273026,
+    "p10": 273026,
+    "p90": 273026,
+    "min": 273026,
+    "max": 273026,
+    "mean": 273026
+   },
+   "cache_write_tokens": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "cache_hit_rate": {
+    "n": 1,
+    "median": 0.6155181470384673,
+    "p10": 0.6155181470384673,
+    "p90": 0.6155181470384673,
+    "min": 0.6155181470384673,
+    "max": 0.6155181470384673,
+    "mean": 0.6155181470384673
+   },
+   "cost_usd": null,
+   "tool_gap_ms": {
+    "n": 51,
+    "median": 52.32187499999418,
+    "p10": 29.397666000004392,
+    "p90": 4907.261375,
+    "min": 5.764250000007451,
+    "max": 5789.481417000003,
+    "mean": 1015.9623889215684
+   },
+   "peak_mb": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "search_tool_calls": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "search_shell_calls": {
+    "n": 1,
+    "median": 7,
+    "p10": 7,
+    "p90": 7,
+    "min": 7,
+    "max": 7,
+    "mean": 7
+   },
+   "search_adoption": {
+    "n": 1,
+    "median": 0.0,
+    "p10": 0.0,
+    "p90": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0
+   },
+   "tool_failure_rate": {
+    "n": 1,
+    "median": 0.013513513513513514,
+    "p10": 0.013513513513513514,
+    "p90": 0.013513513513513514,
+    "min": 0.013513513513513514,
+    "max": 0.013513513513513514,
+    "mean": 0.013513513513513514
+   },
+   "edit_calls": {
+    "n": 1,
+    "median": 10,
+    "p10": 10,
+    "p90": 10,
+    "min": 10,
+    "max": 10,
+    "mean": 10
+   },
+   "edit_rejected": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "edit_unrecovered": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   }
+  },
+  "fork": {
+   "success_rate": 1.0,
+   "checks_passed": {
+    "n": 1,
+    "median": 6,
+    "p10": 6,
+    "p90": 6,
+    "min": 6,
+    "max": 6,
+    "mean": 6
+   },
+   "over_budget": 0,
+   "unintended_changes": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "wall_s": {
+    "n": 1,
+    "median": 79.20687770899531,
+    "p10": 79.20687770899531,
+    "p90": 79.20687770899531,
+    "min": 79.20687770899531,
+    "max": 79.20687770899531,
+    "mean": 79.20687770899531
+   },
+   "requests": {
+    "n": 1,
+    "median": 56,
+    "p10": 56,
+    "p90": 56,
+    "min": 56,
+    "max": 56,
+    "mean": 56
+   },
+   "prompt_tokens": {
+    "n": 1,
+    "median": 389642,
+    "p10": 389642,
+    "p90": 389642,
+    "min": 389642,
+    "max": 389642,
+    "mean": 389642
+   },
+   "completion_tokens": {
+    "n": 1,
+    "median": 21406,
+    "p10": 21406,
+    "p90": 21406,
+    "min": 21406,
+    "max": 21406,
+    "mean": 21406
+   },
+   "first_request_tokens": {
+    "n": 1,
+    "median": 1625,
+    "p10": 1625,
+    "p90": 1625,
+    "min": 1625,
+    "max": 1625,
+    "mean": 1625
+   },
+   "cached_tokens": {
+    "n": 1,
+    "median": 310079,
+    "p10": 310079,
+    "p90": 310079,
+    "min": 310079,
+    "max": 310079,
+    "mean": 310079
+   },
+   "cache_write_tokens": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "cache_hit_rate": {
+    "n": 1,
+    "median": 0.7958048670317881,
+    "p10": 0.7958048670317881,
+    "p90": 0.7958048670317881,
+    "min": 0.7958048670317881,
+    "max": 0.7958048670317881,
+    "mean": 0.7958048670317881
+   },
+   "cost_usd": null,
+   "tool_gap_ms": {
+    "n": 47,
+    "median": 53.1635839999999,
+    "p10": 8.263708000005863,
+    "p90": 181.23954200001026,
+    "min": 3.193082999998296,
+    "max": 6575.227083000005,
+    "mean": 681.5785592765956
+   },
+   "peak_mb": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "search_tool_calls": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "search_shell_calls": {
+    "n": 1,
+    "median": 3,
+    "p10": 3,
+    "p90": 3,
+    "min": 3,
+    "max": 3,
+    "mean": 3
+   },
+   "search_adoption": {
+    "n": 1,
+    "median": 0.0,
+    "p10": 0.0,
+    "p90": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0
+   },
+   "tool_failure_rate": {
+    "n": 1,
+    "median": 0.0851063829787234,
+    "p10": 0.0851063829787234,
+    "p90": 0.0851063829787234,
+    "min": 0.0851063829787234,
+    "max": 0.0851063829787234,
+    "mean": 0.0851063829787234
+   },
+   "edit_calls": {
+    "n": 1,
+    "median": 11,
+    "p10": 11,
+    "p90": 11,
+    "min": 11,
+    "max": 11,
+    "mean": 11
+   },
+   "edit_rejected": {
+    "n": 1,
+    "median": 3,
+    "p10": 3,
+    "p90": 3,
+    "min": 3,
+    "max": 3,
+    "mean": 3
+   },
+   "edit_unrecovered": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   }
+  }
+ },
+ "by_task": {
+  "compact-recall": {
+   "plain": {
+    "success_rate": 1.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 6,
+     "p10": 6,
+     "p90": 6,
+     "min": 6,
+     "max": 6,
+     "mean": 6
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 128.60679375099426,
+     "p10": 128.60679375099426,
+     "p90": 128.60679375099426,
+     "min": 128.60679375099426,
+     "max": 128.60679375099426,
+     "mean": 128.60679375099426
+    },
+    "requests": {
+     "n": 1,
+     "median": 66,
+     "p10": 66,
+     "p90": 66,
+     "min": 66,
+     "max": 66,
+     "mean": 66
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 443571,
+     "p10": 443571,
+     "p90": 443571,
+     "min": 443571,
+     "max": 443571,
+     "mean": 443571
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 36185,
+     "p10": 36185,
+     "p90": 36185,
+     "min": 36185,
+     "max": 36185,
+     "mean": 36185
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 1624,
+     "p10": 1624,
+     "p90": 1624,
+     "min": 1624,
+     "max": 1624,
+     "mean": 1624
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 273026,
+     "p10": 273026,
+     "p90": 273026,
+     "min": 273026,
+     "max": 273026,
+     "mean": 273026
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_hit_rate": {
+     "n": 1,
+     "median": 0.6155181470384673,
+     "p10": 0.6155181470384673,
+     "p90": 0.6155181470384673,
+     "min": 0.6155181470384673,
+     "max": 0.6155181470384673,
+     "mean": 0.6155181470384673
+    },
+    "cost_usd": null,
+    "tool_gap_ms": {
+     "n": 51,
+     "median": 52.32187499999418,
+     "p10": 29.397666000004392,
+     "p90": 4907.261375,
+     "min": 5.764250000007451,
+     "max": 5789.481417000003,
+     "mean": 1015.9623889215684
+    },
+    "peak_mb": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 7,
+     "p10": 7,
+     "p90": 7,
+     "min": 7,
+     "max": 7,
+     "mean": 7
+    },
+    "search_adoption": {
+     "n": 1,
+     "median": 0.0,
+     "p10": 0.0,
+     "p90": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0
+    },
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.013513513513513514,
+     "p10": 0.013513513513513514,
+     "p90": 0.013513513513513514,
+     "min": 0.013513513513513514,
+     "max": 0.013513513513513514,
+     "mean": 0.013513513513513514
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 10,
+     "p10": 10,
+     "p90": 10,
+     "min": 10,
+     "max": 10,
+     "mean": 10
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   },
+   "fork": {
+    "success_rate": 1.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 6,
+     "p10": 6,
+     "p90": 6,
+     "min": 6,
+     "max": 6,
+     "mean": 6
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 79.20687770899531,
+     "p10": 79.20687770899531,
+     "p90": 79.20687770899531,
+     "min": 79.20687770899531,
+     "max": 79.20687770899531,
+     "mean": 79.20687770899531
+    },
+    "requests": {
+     "n": 1,
+     "median": 56,
+     "p10": 56,
+     "p90": 56,
+     "min": 56,
+     "max": 56,
+     "mean": 56
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 389642,
+     "p10": 389642,
+     "p90": 389642,
+     "min": 389642,
+     "max": 389642,
+     "mean": 389642
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 21406,
+     "p10": 21406,
+     "p90": 21406,
+     "min": 21406,
+     "max": 21406,
+     "mean": 21406
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 1625,
+     "p10": 1625,
+     "p90": 1625,
+     "min": 1625,
+     "max": 1625,
+     "mean": 1625
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 310079,
+     "p10": 310079,
+     "p90": 310079,
+     "min": 310079,
+     "max": 310079,
+     "mean": 310079
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_hit_rate": {
+     "n": 1,
+     "median": 0.7958048670317881,
+     "p10": 0.7958048670317881,
+     "p90": 0.7958048670317881,
+     "min": 0.7958048670317881,
+     "max": 0.7958048670317881,
+     "mean": 0.7958048670317881
+    },
+    "cost_usd": null,
+    "tool_gap_ms": {
+     "n": 47,
+     "median": 53.1635839999999,
+     "p10": 8.263708000005863,
+     "p90": 181.23954200001026,
+     "min": 3.193082999998296,
+     "max": 6575.227083000005,
+     "mean": 681.5785592765956
+    },
+    "peak_mb": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 3,
+     "p10": 3,
+     "p90": 3,
+     "min": 3,
+     "max": 3,
+     "mean": 3
+    },
+    "search_adoption": {
+     "n": 1,
+     "median": 0.0,
+     "p10": 0.0,
+     "p90": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0
+    },
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.0851063829787234,
+     "p10": 0.0851063829787234,
+     "p90": 0.0851063829787234,
+     "min": 0.0851063829787234,
+     "max": 0.0851063829787234,
+     "mean": 0.0851063829787234
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 11,
+     "p10": 11,
+     "p90": 11,
+     "min": 11,
+     "max": 11,
+     "mean": 11
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 3,
+     "p10": 3,
+     "p90": 3,
+     "min": 3,
+     "max": 3,
+     "mean": 3
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   }
+  }
+ },
+ "stalls": {},
+ "invalid_reruns": {},
+ "invalid_attempts": {
+  "plain": [],
+  "fork": []
+ },
+ "jev": false,
+ "arms": {
+  "plain": {
+   "tools": "",
+   "cfg": "compaction = { fork = false }",
+   "bin": ""
+  },
+  "fork": {
+   "tools": "",
+   "cfg": "compaction = { fork = true }",
+   "bin": ""
+  }
+ },
+ "learn": false,
+ "window": 16384
+}

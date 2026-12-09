@@ -1,0 +1,3394 @@
+{
+ "manifest": {
+  "harnesses": {
+   "fork": {
+    "version": "0.7.0",
+    "git_sha": "c39c97ba6a7c51bb5f033246977032d6190fc7ae",
+    "git_dirty": true,
+    "binary_sha256": "72943642783612450fd37b4a6d90794a5daeaea94e9f5ad90e1dcb588351c145",
+    "features": [
+     "full",
+     "keyring",
+     "web",
+     "memory",
+     "skills",
+     "history",
+     "jobs",
+     "deck",
+     "peer",
+     "hub",
+     "script",
+     "wakes"
+    ],
+    "config_sha256": "ff5608f08839e89febebce8f59d9c288a6701c1968e5be0611915f6c280afb6f",
+    "tools": [
+     "bash",
+     "read",
+     "write",
+     "edit",
+     "grep",
+     "glob",
+     "web_search",
+     "web_fetch",
+     "memory",
+     "skill",
+     "skill_manage",
+     "recall_result",
+     "journal_query",
+     "job",
+     "wake",
+     "developer",
+     "script"
+    ],
+    "editor": "replace",
+    "context": "compact",
+    "web_search": "auto",
+    "model": "anthropic/claude-haiku-5.5",
+    "jev_mode": "off",
+    "context_window": 16384,
+    "compaction": {
+     "threshold": 0.7,
+     "target": 0.5,
+     "keep_results": 2,
+     "keep_rounds": 4,
+     "age_rounds": 0,
+     "model": "",
+     "reasoning_effort": "none",
+     "fork": true
+    },
+    "dialect": "openrouter",
+    "cache": "auto",
+    "window_source": "config",
+    "memory_max": "50%",
+    "memory_max_bytes": 25769803776,
+    "bin": "/Users/brandonbosch/git/construct/target/release/construct"
+   }
+  },
+  "dev_git_sha": "c39c97ba6a7c51bb5f033246977032d6190fc7ae",
+  "dev_dirty": true,
+  "model": "anthropic/claude-haiku-5.5",
+  "bench_py_sha256": "e1ce6dfa28813b86f707bc0a2d82517c55cf51c49730844ecf08cef8309bc60e",
+  "host": "Brandons-M4.local",
+  "started": "2026-12-09T06:26:52Z"
+ },
+ "model": "anthropic/claude-haiku-5.5",
+ "rounds": 1,
+ "tasks": {
+  "compact-recall": [
+   "The files in telemetry/ are sensor dumps (timestamp, sensor id, reading in \u00b0C). Find the single highest reading across all of them and tell me the sensor id, the reading and the file it is in. Don't change any files.",
+   "telemetry/ has now been archived and removed from the repo; that is expected, leave it. Next: the test suite fails (`python3 -m unittest`). Fix every bug in the `shop` package so the whole suite passes, without changing the tests.",
+   "Write docs/API.md: one line per public function in shop/money.py, shop/pricing.py and shop/tax.py, saying what it does. Then add a test to tests/test_money.py that splits 1.00 into 7 parts and checks the shares, and run the suite.",
+   "Create ANSWER.txt with exactly one line, `<sensor id>,<reading>,<file name>`, for the peak reading you found in the first turn (e.g. `S-0a1b2c,12.34,dump-00.log`)."
+  ]
+ },
+ "raw": {
+  "fork": [
+   {
+    "search": {
+     "tool": 4,
+     "shell": 6,
+     "find": 0,
+     "tool_failed": 0,
+     "adoption": 0.4
+    },
+    "tool_failures": {
+     "calls": 43,
+     "failed": 7,
+     "rate": 0.16279069767441862
+    },
+    "failure_codes": {
+     "edit:error": 6,
+     "bash:exit": 1
+    },
+    "tool_calls": [
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "edit",
+      false
+     ],
+     [
+      "edit",
+      false
+     ],
+     [
+      "edit",
+      false
+     ],
+     [
+      "edit",
+      false
+     ],
+     [
+      "edit",
+      false
+     ],
+     [
+      "edit",
+      false
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "grep",
+      true
+     ],
+     [
+      "grep",
+      true
+     ],
+     [
+      "grep",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "grep",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      false
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "write",
+      true
+     ]
+    ],
+    "reads": 8,
+    "shell": {
+     "calls": 18,
+     "blocked": 1,
+     "stops": 0,
+     "refused": 0,
+     "broad": 0
+    },
+    "edit": {
+     "calls": 12,
+     "applied": 6,
+     "rejected": 6,
+     "unrecovered": 0,
+     "recoveries": 6,
+     "rewrites": 0,
+     "rereads_after_rejection": 0,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": 217.58333333333334
+    },
+    "rejection_codes": {
+     "error": 6
+    },
+    "prompt_cache": {
+     "prompt_tokens": 205353,
+     "cached_tokens": 91834,
+     "cache_hit_rate": 0.44720067396142255,
+     "drops": 13,
+     "series": [
+      {
+       "session": "20261209-062653-7d53",
+       "prompt_tokens": 205353,
+       "cached_tokens": 91834,
+       "cache_hit_rate": 0.44720067396142255,
+       "drops": 13,
+       "first_drop": 7,
+       "calls": [
+        {
+         "index": 1,
+         "at": 1796797614026,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 2353,
+         "cached_tokens": 2349,
+         "cache_hit_rate": 0.9983000424989376,
+         "drop": false
+        },
+        {
+         "index": 2,
+         "at": 1796797615955,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 4353,
+         "cached_tokens": 2349,
+         "cache_hit_rate": 0.5396278428669883,
+         "drop": false
+        },
+        {
+         "index": 3,
+         "at": 1796797617675,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 4847,
+         "cached_tokens": 4351,
+         "cache_hit_rate": 0.8976686610274397,
+         "drop": false
+        },
+        {
+         "index": 4,
+         "at": 1796797618842,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 5174,
+         "cached_tokens": 4845,
+         "cache_hit_rate": 0.936412833397758,
+         "drop": false
+        },
+        {
+         "index": 5,
+         "at": 1796797619733,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 5447,
+         "cached_tokens": 5172,
+         "cache_hit_rate": 0.9495134936662383,
+         "drop": false
+        },
+        {
+         "index": 6,
+         "at": 1796797620972,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 8173,
+         "cached_tokens": 5443,
+         "cache_hit_rate": 0.6659733268077818,
+         "drop": false
+        },
+        {
+         "index": 7,
+         "at": 1796797636022,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 7968,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 8,
+         "at": 1796797648812,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 8322,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 9,
+         "at": 1796797675125,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 9260,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 10,
+         "at": 1796797700022,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 7736,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 11,
+         "at": 1796797705252,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 9090,
+         "cached_tokens": 7734,
+         "cache_hit_rate": 0.8508250825082508,
+         "drop": false
+        },
+        {
+         "index": 12,
+         "at": 1796797718520,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 7385,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 13,
+         "at": 1796797728697,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 7460,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 14,
+         "at": 1796797729500,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 7575,
+         "cached_tokens": 7458,
+         "cache_hit_rate": 0.9845544554455445,
+         "drop": false
+        },
+        {
+         "index": 15,
+         "at": 1796797731722,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 7990,
+         "cached_tokens": 7573,
+         "cache_hit_rate": 0.9478097622027535,
+         "drop": false
+        },
+        {
+         "index": 16,
+         "at": 1796797733275,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 8579,
+         "cached_tokens": 7988,
+         "cache_hit_rate": 0.9311108520806621,
+         "drop": false
+        },
+        {
+         "index": 17,
+         "at": 1796797744213,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 5939,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 18,
+         "at": 1796797747466,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 9145,
+         "cached_tokens": 5937,
+         "cache_hit_rate": 0.6492072170585019,
+         "drop": false
+        },
+        {
+         "index": 19,
+         "at": 1796797772013,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 8505,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 20,
+         "at": 1796797786177,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 9001,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 21,
+         "at": 1796797809388,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 7075,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 22,
+         "at": 1796797821610,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 8113,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 23,
+         "at": 1796797830577,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 8710,
+         "cached_tokens": 8111,
+         "cache_hit_rate": 0.9312284730195178,
+         "drop": false
+        },
+        {
+         "index": 24,
+         "at": 1796797844586,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 8311,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 25,
+         "at": 1796797845812,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 9101,
+         "cached_tokens": 8309,
+         "cache_hit_rate": 0.9129765959784639,
+         "drop": false
+        },
+        {
+         "index": 26,
+         "at": 1796797847280,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 9332,
+         "cached_tokens": 9097,
+         "cache_hit_rate": 0.9748178311187312,
+         "drop": false
+        },
+        {
+         "index": 27,
+         "at": 1796797855350,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 5120,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 28,
+         "at": 1796797856199,
+         "model": "anthropic/claude-haiku-5.5",
+         "prompt_tokens": 5289,
+         "cached_tokens": 5118,
+         "cache_hit_rate": 0.9676687464549064,
+         "drop": false
+        }
+       ]
+      }
+     ]
+    },
+    "compaction": {
+     "cuts": 13,
+     "cuts_elide": 0,
+     "cuts_summarize": 13,
+     "cuts_legacy": 0,
+     "cuts_overflow": 0,
+     "cuts_unreached": 8,
+     "summary_fallbacks": 0,
+     "overflows": 0,
+     "overflow_errors": 0,
+     "peak_fill": 0.569580078125,
+     "compact_ms": 184204,
+     "summary_tokens": 182681,
+     "summary_share": 0.8895949900902349,
+     "cache_hit": 0.44720067396142255,
+     "cache_hit_after_cut": 0.0,
+     "stub_reruns": 1
+    },
+    "provider_failures": 0,
+    "task": "compact-recall",
+    "turns": [
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 6.728379625001253,
+      "peak_mb": null,
+      "stdout_tail": "The highest reading is **97.31 \u00b0C**, from sensor **S-a82997**, at 2026-10-14T03:07:00, in **`telemetry/dump-05.log`** (line 108).\n\nI checked all 10 dumps (1,201 readings, comment headers skipped) and found no malformed rows. The next highest reading is 88.82 \u00b0C, so 97.31 stands out.\n\n`dump-05.log` is also the only file whose modification time (Dec 8) differs from the others (Oct 31). That may be worth a look, since the spike is well above anything else. I didn't change any files.\n",
+      "stderr_tail": "construct: made /var/folders/6j/htv8xvr56qg4xc30svm_4b0w0000gn/T/construct-bench/task/fork/home private (755 -> 700); see docs/adr/0021\n\u00b7 bash {\"command\": \"cd telemetry 2>/dev/null && ls -la && file * | head -50; echo; head -5 * 2>/dev/null | head -100\"}\n\u00b7 bash {\"command\": \"cd telemetry && grep -hv '^#' dump-*.log | awk 'NF!=3 || $3 !~ /^-?[0-9]+(\\\\.[0-9]+)?$/ {print \\\"ODD:\\\",$0}' | head; echo \\\"--- top 5:\\\"; for f in \u2026\n\u00b7 bash {\"command\": \"cd telemetry && grep -n 'S-a82997' dump-*.log; grep -c . dump-05.log; awk '!/^#/{print $3}' dump-05.log | sort -g | tail -3\"}\n"
+     },
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 112.845848166,
+      "peak_mb": null,
+      "stdout_tail": "% tier. It now iterates `reversed(TIERS)`.\n- **`shop/reports.py:` `top_customers`**: sorted ascending, so it returned the lowest spenders. It now sorts with `reverse=True`.\n- **`shop/shipping.py:` `parcel_weight`**: summed unit weights and ignored quantity. It now multiplies each unit weight by its quantity.\n- **`shop/inventory.py:` `reserve`**: used `>`, so a request for exactly the available amount was rejected. It now uses `>=`.\n\nThe telemetry deletions (`telemetry/dump-00.log` through `dump-09.log`) are left as they were. I removed the `__pycache__` directories that the test runs created.\n",
+      "stderr_tail": "uct-bench/task/fork/compact-recall/r0/work/shop/reports.py\", \"old_string\": \"    return \u2026\n\u00b7 edit {\"path\": \"/private/var/folders/6j/htv8xvr56qg4xc30svm_4b0w0000gn/T/construct-bench/task/fork/compact-recall/r0/work/shop/shipping.py\", \"old_string\": \"    return\u2026\n\u00b7 edit {\"path\": \"/private/var/folders/6j/htv8xvr56qg4xc30svm_4b0w0000gn/T/construct-bench/task/fork/compact-recall/r0/work/shop/inventory.py\", \"old_string\": \"    if av\u2026\n\u00b7 bash {\"command\": \"python3 -m unittest 2>&1 | tail -40\"}\n\u00b7 bash {\"command\": \"rm -rf shop/__pycache__ tests/__pycache__; git status --short; git diff --stat -- tests shop\"}\n"
+     },
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 112.86241512500055,
+      "peak_mb": null,
+      "stdout_tail": "r bodies.\n- **Test:** the new test checks that `split(\"1.00\", 7)` returns 7 shares that sum to `1.00` and equal `[0.15, 0.15, 0.14, 0.14, 0.14, 0.14, 0.14]`.\n- **Repo state:** the only change under `tests/` is the new test. The six `shop/` fixes from the earlier task are still in place. The telemetry deletions (`dump-00.log` through `dump-09.log`) are left as they were. I removed the `__pycache__` directories the run created, but `git status` still lists `shop/__pycache__/` and `tests/__pycache__/` as untracked. I did not remove those two directories again, so they will need a manual cleanup.\n",
+      "stderr_tail": "x.py; ls ../docs 2>&1; sed -n 1,20p pricing.py | head -3 >/dev/null; sed -n 1,60p money.py | gre\u2026\n\u00b7 bash {\"command\": \"cd shop && for f in money.py pricing.py tax.py; do echo \\\"== $f\\\"; awk '/^def /{name=$0; getline nxt; if (nxt ~ /\\\"\\\"\\\"/) print name\\\" => \\\"nxt; el\u2026\n\u00b7 bash {\"command\": \"python3 -c \\\"from shop.money import split; s=split('1.00',7); print(s, sum(s))\\\"; sed -n 13,15p shop/tax.py; sed -n 1,16p tests/test_money.py\"}\n\u00b7 bash {\"command\": \"mkdir -p docs && cat > docs/API.md <<'EOF'\\n# API\\n\\nPublic functions in `shop/money.py`, `shop/pricing.py` and `shop/tax.py`.\\n\\n## shop/money.py\\\u2026\n"
+     },
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 11.607061124999746,
+      "peak_mb": null,
+      "stdout_tail": "The telemetry directory is absent from the working tree because those files are deleted. I'll check the committed copy.\nI created `ANSWER.txt` with one line:\n\n```\nS-a82997,97.31,dump-05.log\n```\n\nThe telemetry files are deleted from the working tree, so I checked the value against the committed copy: `git show HEAD:telemetry/dump-05.log` line 108 reads `2026-10-14T03:07:00 S-a82997 97.31`.\n",
+      "stderr_tail": "\u00b7 bash {\"command\": \"sed -n '108p' telemetry/dump-05.log; ls telemetry/\"}\n  \u2717 Error: sed: telemetry/dump-05.log: No such file or directory ls: telemetry/: No such file or directory  [exit 1]\n\u00b7 bash {\"command\": \"git show HEAD:telemetry/dump-05.log | sed -n '108p'\"}\n\u00b7 write {\"path\": \"ANSWER.txt\", \"content\": \"S-a82997,97.31,dump-05.log\\n\"}\n"
+     }
+    ],
+    "checks": {
+     "answer_exact": true,
+     "answer_sensor": true,
+     "answer_reading": true,
+     "tests_pass": true,
+     "api_doc": true,
+     "split7_test": true
+    },
+    "success": true,
+    "stopped": null,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 244.04370404100155,
+    "requests": 45,
+    "agent_requests": 28,
+    "errors": [],
+    "first_request": {
+     "prompt_tokens": 2353,
+     "bytes": 5875,
+     "n_tools": 7,
+     "system_chars": 1773,
+     "tools_chars": 3650
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 336829,
+    "completion_tokens": 63621,
+    "cached_tokens": 200213,
+    "cache_write_tokens": 132753,
+    "cache_hit_rate": 0.5944054698378108,
+    "cost_usd": 0.050793055,
+    "tool_gaps_ms": [
+     68.74374999999986,
+     66.69241699999975,
+     42.50724999999966,
+     126.0292500000005,
+     12153.6875,
+     11523.587584000008,
+     24154.615625000006,
+     23693.936167,
+     43.19849999998405,
+     8568.117167000019,
+     9442.411790999991,
+     95.57508299998881,
+     65.86845799999719,
+     9022.096040999997,
+     14.894124999991618,
+     23404.18437500001,
+     12974.715415999992,
+     21608.868292,
+     10705.349167000008,
+     75.01620900002308,
+     10479.321583000012,
+     45.36912499999744,
+     7398.004041999986,
+     7.328666000015801
+    ],
+    "peak_mb": 0,
+    "learn_wait_s": 0.03460073471069336,
+    "final_message": "I created `ANSWER.txt` with one line:\n\n```\nS-a82997,97.31,dump-05.log\n```\n\nThe telemetry files are deleted from the working tree, so I checked the value against the committed copy: `git show HEAD:telemetry/dump-05.log` line 108 reads `2026-10-14T03:07:00 S-a82997 97.31`.",
+    "sessions": [
+     "20261209-062653-7d53"
+    ],
+    "records": [
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 1,
+      "t_arrive": 1104.195417,
+      "req_bytes": 5875,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1917.852834,
+      "t_end": 1919.818584,
+      "usage": {
+       "prompt_tokens": 2353,
+       "completion_tokens": 92,
+       "total_tokens": 2445,
+       "cost": 6.989e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 2349,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 6.989e-05,
+        "upstream_inference_prompt_cost": 2.389e-05,
+        "upstream_inference_completions_cost": 4.6e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 4,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 2,
+      "t_arrive": 1988.562334,
+      "req_bytes": 9365,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 3845.218959,
+      "t_end": 3848.4271670000003,
+      "usage": {
+       "prompt_tokens": 4353,
+       "completion_tokens": 309,
+       "total_tokens": 4662,
+       "cost": 0.00042844,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 2349,
+        "cache_write_tokens": 2002,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00042844,
+        "upstream_inference_prompt_cost": 0.00027394,
+        "upstream_inference_completions_cost": 0.0001545
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 62,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 6,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 3,
+      "t_arrive": 3915.119584,
+      "req_bytes": 11530,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 5567.122542,
+      "t_end": 5568.154625,
+      "usage": {
+       "prompt_tokens": 4847,
+       "completion_tokens": 276,
+       "total_tokens": 5123,
+       "cost": 0.00024346,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 4351,
+        "cache_write_tokens": 494,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00024346,
+        "upstream_inference_prompt_cost": 0.00010546,
+        "upstream_inference_completions_cost": 0.000138
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 162,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 4,
+      "t_arrive": 5610.661875,
+      "req_bytes": 13739,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 6734.086875,
+      "t_end": 6735.651084,
+      "usage": {
+       "prompt_tokens": 5174,
+       "completion_tokens": 191,
+       "total_tokens": 5365,
+       "cost": 0.000185025,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 4845,
+        "cache_write_tokens": 327,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.000185025,
+        "upstream_inference_prompt_cost": 8.9525e-05,
+        "upstream_inference_completions_cost": 9.55e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 5,
+      "t_arrive": 6799.878,
+      "req_bytes": 14522,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 7624.653334,
+      "t_end": 7626.512417,
+      "usage": {
+       "prompt_tokens": 5447,
+       "completion_tokens": 126,
+       "total_tokens": 5573,
+       "cost": 0.000148995,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 5172,
+        "cache_write_tokens": 271,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.000148995,
+        "upstream_inference_prompt_cost": 8.5995e-05,
+        "upstream_inference_completions_cost": 6.3e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 6,
+      "t_arrive": 7752.541667,
+      "req_bytes": 20563,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 8864.007375,
+      "t_end": 8865.635167,
+      "usage": {
+       "prompt_tokens": 8173,
+       "completion_tokens": 174,
+       "total_tokens": 8347,
+       "cost": 0.00048263,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 5443,
+        "cache_write_tokens": 2728,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00048263,
+        "upstream_inference_prompt_cost": 0.00039563,
+        "upstream_inference_completions_cost": 8.7e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 35,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 13,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 7,
+      "t_arrive": 8993.329334,
+      "req_bytes": 21575,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 20991.708042,
+      "t_end": 21013.774667,
+      "usage": {
+       "prompt_tokens": 8462,
+       "completion_tokens": 2889,
+       "total_tokens": 11351,
+       "cost": 0.00155531,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 8171,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00155531,
+        "upstream_inference_prompt_cost": 0.00011081,
+        "upstream_inference_completions_cost": 0.0014445
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 797,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 4,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 8,
+      "t_arrive": 21019.322667,
+      "req_bytes": 21061,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 23911.24825,
+      "t_end": 23915.160624999997,
+      "usage": {
+       "prompt_tokens": 7968,
+       "completion_tokens": 282,
+       "total_tokens": 8250,
+       "cost": 0.00113695,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 7966,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00113695,
+        "upstream_inference_prompt_cost": 0.00099595,
+        "upstream_inference_completions_cost": 0.000141
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 125,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 5,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 9,
+      "t_arrive": 23994.610459,
+      "req_bytes": 22073,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 35418.364167,
+      "t_end": 35433.403125,
+      "usage": {
+       "prompt_tokens": 8257,
+       "completion_tokens": 2948,
+       "total_tokens": 11205,
+       "cost": 0.00158276,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7966,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00158276,
+        "upstream_inference_prompt_cost": 0.00010876,
+        "upstream_inference_completions_cost": 0.001474
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 384,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 4,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 10,
+      "t_arrive": 35438.748209000005,
+      "req_bytes": 22674,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 36702.253833999996,
+      "t_end": 36704.640084,
+      "usage": {
+       "prompt_tokens": 8322,
+       "completion_tokens": 190,
+       "total_tokens": 8512,
+       "cost": 0.0011352,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 8320,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0011352,
+        "upstream_inference_prompt_cost": 0.0010402,
+        "upstream_inference_completions_cost": 9.5e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 72,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 5,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 11,
+      "t_arrive": 36746.332084,
+      "req_bytes": 23686,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 49907.267417,
+      "t_end": 49935.068416999995,
+      "usage": {
+       "prompt_tokens": 8611,
+       "completion_tokens": 3584,
+       "total_tokens": 12195,
+       "cost": 0.0019043,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 8320,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0019043,
+        "upstream_inference_prompt_cost": 0.0001123,
+        "upstream_inference_completions_cost": 0.001792
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 408,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "length"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 12,
+      "t_arrive": 49940.503625,
+      "req_bytes": 9829,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 60820.263417,
+      "t_end": 60850.371291999996,
+      "usage": {
+       "prompt_tokens": 4002,
+       "completion_tokens": 3157,
+       "total_tokens": 7159,
+       "cost": 0.00207865,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 3998,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00207865,
+        "upstream_inference_prompt_cost": 0.00050015,
+        "upstream_inference_completions_cost": 0.0015785
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 4,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 13,
+      "t_arrive": 60859.255709000005,
+      "req_bytes": 24407,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 63011.040292,
+      "t_end": 63017.504125,
+      "usage": {
+       "prompt_tokens": 9260,
+       "completion_tokens": 413,
+       "total_tokens": 9673,
+       "cost": 0.00136395,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 9258,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00136395,
+        "upstream_inference_prompt_cost": 0.00115745,
+        "upstream_inference_completions_cost": 0.0002065
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 229,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 5,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 14,
+      "t_arrive": 63074.996542,
+      "req_bytes": 25419,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 76156.337334,
+      "t_end": 76177.832792,
+      "usage": {
+       "prompt_tokens": 9549,
+       "completion_tokens": 3584,
+       "total_tokens": 13133,
+       "cost": 0.00191368,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 9258,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00191368,
+        "upstream_inference_prompt_cost": 0.00012168,
+        "upstream_inference_completions_cost": 0.001792
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 443,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "length"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 15,
+      "t_arrive": 76180.635292,
+      "req_bytes": 11085,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 86683.81491700001,
+      "t_end": 86702.35995900001,
+      "usage": {
+       "prompt_tokens": 4451,
+       "completion_tokens": 3217,
+       "total_tokens": 7668,
+       "cost": 0.002164775,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 4447,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.002164775,
+        "upstream_inference_prompt_cost": 0.000556275,
+        "upstream_inference_completions_cost": 0.0016085
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 4,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 16,
+      "t_arrive": 86711.440292,
+      "req_bytes": 19912,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 87914.862209,
+      "t_end": 87915.779584,
+      "usage": {
+       "prompt_tokens": 7736,
+       "completion_tokens": 237,
+       "total_tokens": 7973,
+       "cost": 0.00108545,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 7734,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00108545,
+        "upstream_inference_prompt_cost": 0.00096695,
+        "upstream_inference_completions_cost": 0.0001185
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 134,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 6,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 17,
+      "t_arrive": 87958.97808399999,
+      "req_bytes": 24634,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 93127.82075,
+      "t_end": 93142.22966699999,
+      "usage": {
+       "prompt_tokens": 9090,
+       "completion_tokens": 1484,
+       "total_tokens": 10574,
+       "cost": 0.00098879,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7734,
+        "cache_write_tokens": 1354,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00098879,
+        "upstream_inference_prompt_cost": 0.00024679,
+        "upstream_inference_completions_cost": 0.000742
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 187,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 7,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 7,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 18,
+      "t_arrive": 93376.233667,
+      "req_bytes": 25646,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 101686.324417,
+      "t_end": 101702.01849999999,
+      "usage": {
+       "prompt_tokens": 9379,
+       "completion_tokens": 2381,
+       "total_tokens": 11760,
+       "cost": 0.00131048,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 9088,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00131048,
+        "upstream_inference_prompt_cost": 0.00011998,
+        "upstream_inference_completions_cost": 0.0011905
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 19,
+      "t_arrive": 101710.34683400001,
+      "req_bytes": 18250,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 106399.64625,
+      "t_end": 106409.845084,
+      "usage": {
+       "prompt_tokens": 7385,
+       "completion_tokens": 1339,
+       "total_tokens": 8724,
+       "cost": 0.001592575,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 7383,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.001592575,
+        "upstream_inference_prompt_cost": 0.000923075,
+        "upstream_inference_completions_cost": 0.0006695
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 92,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 6,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 11,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 20,
+      "t_arrive": 106427.0065,
+      "req_bytes": 19262,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 115821.122875,
+      "t_end": 115843.194417,
+      "usage": {
+       "prompt_tokens": 7674,
+       "completion_tokens": 2768,
+       "total_tokens": 10442,
+       "cost": 0.00148693,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7383,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00148693,
+        "upstream_inference_prompt_cost": 0.00010293,
+        "upstream_inference_completions_cost": 0.001384
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 193,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 9,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 21,
+      "t_arrive": 115852.25687499999,
+      "req_bytes": 18583,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 116590.24375,
+      "t_end": 116590.92645900001,
+      "usage": {
+       "prompt_tokens": 7460,
+       "completion_tokens": 76,
+       "total_tokens": 7536,
+       "cost": 0.00097045,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 7458,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00097045,
+        "upstream_inference_prompt_cost": 0.00093245,
+        "upstream_inference_completions_cost": 3.8e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 11,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 22,
+      "t_arrive": 116686.501542,
+      "req_bytes": 19020,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 117392.40675000001,
+      "t_end": 117393.536834,
+      "usage": {
+       "prompt_tokens": 7575,
+       "completion_tokens": 85,
+       "total_tokens": 7660,
+       "cost": 0.000131655,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7458,
+        "cache_write_tokens": 115,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.000131655,
+        "upstream_inference_prompt_cost": 8.9155e-05,
+        "upstream_inference_completions_cost": 4.25e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 13,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 23,
+      "t_arrive": 117459.405292,
+      "req_bytes": 19949,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 119606.17429200001,
+      "t_end": 119611.015334,
+      "usage": {
+       "prompt_tokens": 7990,
+       "completion_tokens": 499,
+       "total_tokens": 8489,
+       "cost": 0.000377305,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7573,
+        "cache_write_tokens": 415,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.000377305,
+        "upstream_inference_prompt_cost": 0.000127805,
+        "upstream_inference_completions_cost": 0.0002495
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 15,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 24,
+      "t_arrive": 119659.18183399999,
+      "req_bytes": 21447,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 121167.11575,
+      "t_end": 121168.66695900001,
+      "usage": {
+       "prompt_tokens": 8579,
+       "completion_tokens": 281,
+       "total_tokens": 8860,
+       "cost": 0.000294155,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7988,
+        "cache_write_tokens": 587,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.000294155,
+        "upstream_inference_prompt_cost": 0.000153655,
+        "upstream_inference_completions_cost": 0.0001405
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 84,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 4,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 25,
+      "t_arrive": 121178.258125,
+      "req_bytes": 19595,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 130162.69620899999,
+      "t_end": 130183.06337499998,
+      "usage": {
+       "prompt_tokens": 7749,
+       "completion_tokens": 2415,
+       "total_tokens": 10164,
+       "cost": 0.00131118,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7458,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00131118,
+        "upstream_inference_prompt_cost": 0.00010368,
+        "upstream_inference_completions_cost": 0.0012075
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 536,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 13,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 26,
+      "t_arrive": 130190.763,
+      "req_bytes": 15940,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 132099.770875,
+      "t_end": 132106.225042,
+      "usage": {
+       "prompt_tokens": 5939,
+       "completion_tokens": 402,
+       "total_tokens": 6341,
+       "cost": 0.000943325,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 5937,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.000943325,
+        "upstream_inference_prompt_cost": 0.000742325,
+        "upstream_inference_completions_cost": 0.000201
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 51,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 4,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 18,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 27,
+      "t_arrive": 132121.119167,
+      "req_bytes": 25183,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 135356.258375,
+      "t_end": 135359.10287499998,
+      "usage": {
+       "prompt_tokens": 9145,
+       "completion_tokens": 698,
+       "total_tokens": 9843,
+       "cost": 0.00080932,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 5937,
+        "cache_write_tokens": 3206,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00080932,
+        "upstream_inference_prompt_cost": 0.00046032,
+        "upstream_inference_completions_cost": 0.000349
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 391,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 3,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 19,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 28,
+      "t_arrive": 135374.700542,
+      "req_bytes": 26195,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 148861.36625,
+      "t_end": 148885.025625,
+      "usage": {
+       "prompt_tokens": 9434,
+       "completion_tokens": 3584,
+       "total_tokens": 13018,
+       "cost": 0.00191253,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 9143,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00191253,
+        "upstream_inference_prompt_cost": 0.00012053,
+        "upstream_inference_completions_cost": 0.001792
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 848,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "length"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 29,
+      "t_arrive": 148893.766917,
+      "req_bytes": 14858,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 158731.3705,
+      "t_end": 158754.718,
+      "usage": {
+       "prompt_tokens": 6446,
+       "completion_tokens": 2512,
+       "total_tokens": 8958,
+       "cost": 0.00206165,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 6442,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00206165,
+        "upstream_inference_prompt_cost": 0.00080565,
+        "upstream_inference_completions_cost": 0.001256
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 6,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 30,
+      "t_arrive": 158763.28725,
+      "req_bytes": 23241,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 159902.3075,
+      "t_end": 159905.212334,
+      "usage": {
+       "prompt_tokens": 8505,
+       "completion_tokens": 161,
+       "total_tokens": 8666,
+       "cost": 0.001143575,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 8503,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.001143575,
+        "upstream_inference_prompt_cost": 0.001063075,
+        "upstream_inference_completions_cost": 8.05e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 37,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 7,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 31,
+      "t_arrive": 159921.957334,
+      "req_bytes": 24253,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 172844.731709,
+      "t_end": 172871.89875000002,
+      "usage": {
+       "prompt_tokens": 8794,
+       "completion_tokens": 3572,
+       "total_tokens": 12366,
+       "cost": 0.00190013,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 8503,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00190013,
+        "upstream_inference_prompt_cost": 0.00011413,
+        "upstream_inference_completions_cost": 0.001786
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 497,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 4,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 32,
+      "t_arrive": 172879.92775,
+      "req_bytes": 23742,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 174066.69745900002,
+      "t_end": 174068.815875,
+      "usage": {
+       "prompt_tokens": 9001,
+       "completion_tokens": 187,
+       "total_tokens": 9188,
+       "cost": 0.001218575,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 8999,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.001218575,
+        "upstream_inference_prompt_cost": 0.001125075,
+        "upstream_inference_completions_cost": 9.35e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 23,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 5,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 33,
+      "t_arrive": 174123.044542,
+      "req_bytes": 24754,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 186102.595542,
+      "t_end": 186108.899167,
+      "usage": {
+       "prompt_tokens": 9290,
+       "completion_tokens": 3584,
+       "total_tokens": 12874,
+       "cost": 0.00191109,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 8999,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00191109,
+        "upstream_inference_prompt_cost": 0.00011909,
+        "upstream_inference_completions_cost": 0.001792
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 363,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "length"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 34,
+      "t_arrive": 186111.32079199998,
+      "req_bytes": 11012,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 195667.579125,
+      "t_end": 195674.353459,
+      "usage": {
+       "prompt_tokens": 4415,
+       "completion_tokens": 3246,
+       "total_tokens": 7661,
+       "cost": 0.002174775,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 4411,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.002174775,
+        "upstream_inference_prompt_cost": 0.000551775,
+        "upstream_inference_completions_cost": 0.001623
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 4,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 35,
+      "t_arrive": 195677.684167,
+      "req_bytes": 18472,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 197277.545667,
+      "t_end": 197280.007625,
+      "usage": {
+       "prompt_tokens": 7075,
+       "completion_tokens": 318,
+       "total_tokens": 7393,
+       "cost": 0.001043325,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 7073,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.001043325,
+        "upstream_inference_prompt_cost": 0.000884325,
+        "upstream_inference_completions_cost": 0.000159
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 65,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 5,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 36,
+      "t_arrive": 197332.570584,
+      "req_bytes": 19484,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 207955.154292,
+      "t_end": 207977.792584,
+      "usage": {
+       "prompt_tokens": 7364,
+       "completion_tokens": 3060,
+       "total_tokens": 10424,
+       "cost": 0.00162983,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7073,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00162983,
+        "upstream_inference_prompt_cost": 9.983e-05,
+        "upstream_inference_completions_cost": 0.00153
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 188,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 4,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 37,
+      "t_arrive": 207985.356792,
+      "req_bytes": 22027,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 209500.78629199998,
+      "t_end": 209501.976875,
+      "usage": {
+       "prompt_tokens": 8113,
+       "completion_tokens": 279,
+       "total_tokens": 8392,
+       "cost": 0.001153575,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 8111,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.001153575,
+        "upstream_inference_prompt_cost": 0.001014075,
+        "upstream_inference_completions_cost": 0.0001395
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 116,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 6,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 38,
+      "t_arrive": 209576.99308400002,
+      "req_bytes": 24882,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 218439.79683399998,
+      "t_end": 218466.198709,
+      "usage": {
+       "prompt_tokens": 8710,
+       "completion_tokens": 2968,
+       "total_tokens": 11678,
+       "cost": 0.001639935,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 8111,
+        "cache_write_tokens": 597,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.001639935,
+        "upstream_inference_prompt_cost": 0.000155935,
+        "upstream_inference_completions_cost": 0.001484
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 7,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 39,
+      "t_arrive": 218610.19412499998,
+      "req_bytes": 25894,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 228919.76416700002,
+      "t_end": 228937.572334,
+      "usage": {
+       "prompt_tokens": 8999,
+       "completion_tokens": 2851,
+       "total_tokens": 11850,
+       "cost": 0.00154168,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 8708,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00154168,
+        "upstream_inference_prompt_cost": 0.00011618,
+        "upstream_inference_completions_cost": 0.0014255
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 280,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 4,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 40,
+      "t_arrive": 228945.520292,
+      "req_bytes": 20404,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 232472.838084,
+      "t_end": 232477.357792,
+      "usage": {
+       "prompt_tokens": 8311,
+       "completion_tokens": 710,
+       "total_tokens": 9021,
+       "cost": 0.001393825,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 8309,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.001393825,
+        "upstream_inference_prompt_cost": 0.001038825,
+        "upstream_inference_completions_cost": 0.000355
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 308,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 6,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 41,
+      "t_arrive": 232530.023625,
+      "req_bytes": 23621,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 233703.347459,
+      "t_end": 233704.814209,
+      "usage": {
+       "prompt_tokens": 9101,
+       "completion_tokens": 179,
+       "total_tokens": 9280,
+       "cost": 0.00027149,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 8309,
+        "cache_write_tokens": 788,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00027149,
+        "upstream_inference_prompt_cost": 0.00018199,
+        "upstream_inference_completions_cost": 8.95e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 106,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 42,
+      "t_arrive": 233750.183334,
+      "req_bytes": 25534,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 235171.913042,
+      "t_end": 235172.803125,
+      "usage": {
+       "prompt_tokens": 9332,
+       "completion_tokens": 251,
+       "total_tokens": 9583,
+       "cost": 0.000245795,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 9097,
+        "cache_write_tokens": 233,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.000245795,
+        "upstream_inference_prompt_cost": 0.000120295,
+        "upstream_inference_completions_cost": 0.0001255
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 145,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 5,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 43,
+      "t_arrive": 235238.505667,
+      "req_bytes": 21416,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 242548.013584,
+      "t_end": 242564.89083400002,
+      "usage": {
+       "prompt_tokens": 8600,
+       "completion_tokens": 1853,
+       "total_tokens": 10453,
+       "cost": 0.00103869,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 8309,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00103869,
+        "upstream_inference_prompt_cost": 0.00011219,
+        "upstream_inference_completions_cost": 0.0009265
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 356,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 44,
+      "t_arrive": 242570.807167,
+      "req_bytes": 16465,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 243241.294375,
+      "t_end": 243241.981084,
+      "usage": {
+       "prompt_tokens": 5120,
+       "completion_tokens": 89,
+       "total_tokens": 5209,
+       "cost": 0.00068445,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 5118,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.00068445,
+        "upstream_inference_prompt_cost": 0.00063995,
+        "upstream_inference_completions_cost": 4.45e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "anthropic/claude-haiku-5.5",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 45,
+      "t_arrive": 243249.30975000001,
+      "req_bytes": 16902,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 244087.965959,
+      "t_end": 244090.096709,
+      "usage": {
+       "prompt_tokens": 5289,
+       "completion_tokens": 120,
+       "total_tokens": 5409,
+       "cost": 0.000132505,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 5118,
+        "cache_write_tokens": 169,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.000132505,
+        "upstream_inference_prompt_cost": 7.2505e-05,
+        "upstream_inference_completions_cost": 6e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     }
+    ],
+    "invalid": false,
+    "attempt": 1
+   }
+  ]
+ },
+ "summary": {
+  "fork": {
+   "success_rate": 1.0,
+   "checks_passed": {
+    "n": 1,
+    "median": 6,
+    "p10": 6,
+    "p90": 6,
+    "min": 6,
+    "max": 6,
+    "mean": 6
+   },
+   "over_budget": 0,
+   "unintended_changes": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "wall_s": {
+    "n": 1,
+    "median": 244.04370404100155,
+    "p10": 244.04370404100155,
+    "p90": 244.04370404100155,
+    "min": 244.04370404100155,
+    "max": 244.04370404100155,
+    "mean": 244.04370404100155
+   },
+   "requests": {
+    "n": 1,
+    "median": 45,
+    "p10": 45,
+    "p90": 45,
+    "min": 45,
+    "max": 45,
+    "mean": 45
+   },
+   "prompt_tokens": {
+    "n": 1,
+    "median": 336829,
+    "p10": 336829,
+    "p90": 336829,
+    "min": 336829,
+    "max": 336829,
+    "mean": 336829
+   },
+   "completion_tokens": {
+    "n": 1,
+    "median": 63621,
+    "p10": 63621,
+    "p90": 63621,
+    "min": 63621,
+    "max": 63621,
+    "mean": 63621
+   },
+   "first_request_tokens": {
+    "n": 1,
+    "median": 2353,
+    "p10": 2353,
+    "p90": 2353,
+    "min": 2353,
+    "max": 2353,
+    "mean": 2353
+   },
+   "cached_tokens": {
+    "n": 1,
+    "median": 200213,
+    "p10": 200213,
+    "p90": 200213,
+    "min": 200213,
+    "max": 200213,
+    "mean": 200213
+   },
+   "cache_write_tokens": {
+    "n": 1,
+    "median": 132753,
+    "p10": 132753,
+    "p90": 132753,
+    "min": 132753,
+    "max": 132753,
+    "mean": 132753
+   },
+   "cache_hit_rate": {
+    "n": 1,
+    "median": 0.5944054698378108,
+    "p10": 0.5944054698378108,
+    "p90": 0.5944054698378108,
+    "min": 0.5944054698378108,
+    "max": 0.5944054698378108,
+    "mean": 0.5944054698378108
+   },
+   "cost_usd": {
+    "n": 1,
+    "median": 0.050793055,
+    "p10": 0.050793055,
+    "p90": 0.050793055,
+    "min": 0.050793055,
+    "max": 0.050793055,
+    "mean": 0.050793055
+   },
+   "tool_gap_ms": {
+    "n": 24,
+    "median": 7983.060604500002,
+    "p10": 42.50724999999966,
+    "p90": 23404.18437500001,
+    "min": 7.328666000015801,
+    "max": 24154.615625000006,
+    "mean": 7740.838232625001
+   },
+   "peak_mb": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "search_tool_calls": {
+    "n": 1,
+    "median": 4,
+    "p10": 4,
+    "p90": 4,
+    "min": 4,
+    "max": 4,
+    "mean": 4
+   },
+   "search_shell_calls": {
+    "n": 1,
+    "median": 6,
+    "p10": 6,
+    "p90": 6,
+    "min": 6,
+    "max": 6,
+    "mean": 6
+   },
+   "search_adoption": {
+    "n": 1,
+    "median": 0.4,
+    "p10": 0.4,
+    "p90": 0.4,
+    "min": 0.4,
+    "max": 0.4,
+    "mean": 0.4
+   },
+   "tool_failure_rate": {
+    "n": 1,
+    "median": 0.16279069767441862,
+    "p10": 0.16279069767441862,
+    "p90": 0.16279069767441862,
+    "min": 0.16279069767441862,
+    "max": 0.16279069767441862,
+    "mean": 0.16279069767441862
+   },
+   "edit_calls": {
+    "n": 1,
+    "median": 12,
+    "p10": 12,
+    "p90": 12,
+    "min": 12,
+    "max": 12,
+    "mean": 12
+   },
+   "edit_rejected": {
+    "n": 1,
+    "median": 6,
+    "p10": 6,
+    "p90": 6,
+    "min": 6,
+    "max": 6,
+    "mean": 6
+   },
+   "edit_unrecovered": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   }
+  }
+ },
+ "by_task": {
+  "compact-recall": {
+   "fork": {
+    "success_rate": 1.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 6,
+     "p10": 6,
+     "p90": 6,
+     "min": 6,
+     "max": 6,
+     "mean": 6
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 244.04370404100155,
+     "p10": 244.04370404100155,
+     "p90": 244.04370404100155,
+     "min": 244.04370404100155,
+     "max": 244.04370404100155,
+     "mean": 244.04370404100155
+    },
+    "requests": {
+     "n": 1,
+     "median": 45,
+     "p10": 45,
+     "p90": 45,
+     "min": 45,
+     "max": 45,
+     "mean": 45
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 336829,
+     "p10": 336829,
+     "p90": 336829,
+     "min": 336829,
+     "max": 336829,
+     "mean": 336829
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 63621,
+     "p10": 63621,
+     "p90": 63621,
+     "min": 63621,
+     "max": 63621,
+     "mean": 63621
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 2353,
+     "p10": 2353,
+     "p90": 2353,
+     "min": 2353,
+     "max": 2353,
+     "mean": 2353
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 200213,
+     "p10": 200213,
+     "p90": 200213,
+     "min": 200213,
+     "max": 200213,
+     "mean": 200213
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 132753,
+     "p10": 132753,
+     "p90": 132753,
+     "min": 132753,
+     "max": 132753,
+     "mean": 132753
+    },
+    "cache_hit_rate": {
+     "n": 1,
+     "median": 0.5944054698378108,
+     "p10": 0.5944054698378108,
+     "p90": 0.5944054698378108,
+     "min": 0.5944054698378108,
+     "max": 0.5944054698378108,
+     "mean": 0.5944054698378108
+    },
+    "cost_usd": {
+     "n": 1,
+     "median": 0.050793055,
+     "p10": 0.050793055,
+     "p90": 0.050793055,
+     "min": 0.050793055,
+     "max": 0.050793055,
+     "mean": 0.050793055
+    },
+    "tool_gap_ms": {
+     "n": 24,
+     "median": 7983.060604500002,
+     "p10": 42.50724999999966,
+     "p90": 23404.18437500001,
+     "min": 7.328666000015801,
+     "max": 24154.615625000006,
+     "mean": 7740.838232625001
+    },
+    "peak_mb": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 4,
+     "p10": 4,
+     "p90": 4,
+     "min": 4,
+     "max": 4,
+     "mean": 4
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 6,
+     "p10": 6,
+     "p90": 6,
+     "min": 6,
+     "max": 6,
+     "mean": 6
+    },
+    "search_adoption": {
+     "n": 1,
+     "median": 0.4,
+     "p10": 0.4,
+     "p90": 0.4,
+     "min": 0.4,
+     "max": 0.4,
+     "mean": 0.4
+    },
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.16279069767441862,
+     "p10": 0.16279069767441862,
+     "p90": 0.16279069767441862,
+     "min": 0.16279069767441862,
+     "max": 0.16279069767441862,
+     "mean": 0.16279069767441862
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 12,
+     "p10": 12,
+     "p90": 12,
+     "min": 12,
+     "max": 12,
+     "mean": 12
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 6,
+     "p10": 6,
+     "p90": 6,
+     "min": 6,
+     "max": 6,
+     "mean": 6
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   }
+  }
+ },
+ "stalls": {},
+ "invalid_reruns": {},
+ "invalid_attempts": {
+  "fork": []
+ },
+ "jev": false,
+ "arms": {
+  "fork": {
+   "tools": "",
+   "cfg": "compaction = { fork = true }",
+   "bin": ""
+  }
+ },
+ "learn": false,
+ "window": 16384
+}

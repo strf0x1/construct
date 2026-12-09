@@ -239,7 +239,7 @@ mod tests {
         llm: &'a dyn Complete,
         size: &'a (dyn Fn(&[Message]) -> u64 + Send + Sync),
     ) -> Env<'a> {
-        Env { size, budget: 100_000, bytes_per_token: 4.0, cfg, llm }
+        Env { size, budget: 100_000, bytes_per_token: 4.0, cfg, llm, tools: &[], warm: false }
     }
 
     fn memory(leaves: Vec<MemoryNode>, merges: Vec<MemoryNode>, view: Option<Vec<(u32, u64)>>) -> Event {
