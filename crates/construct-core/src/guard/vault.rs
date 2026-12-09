@@ -246,15 +246,11 @@ pub(super) fn is_trivial_value(val: &str) -> bool {
         return true;
     }
     // Obvious filesystem paths without credentials.
-    if trimmed.starts_with("./")
+    trimmed.starts_with("./")
         || trimmed.starts_with("../")
         || ["/usr/", "/bin/", "/etc/", "/var/", "/tmp/", "/opt/", "/home/", "/Users/"]
             .iter()
             .any(|p| trimmed.starts_with(p))
-    {
-        return true;
-    }
-    false
 }
 
 /// Standard Base64 encoder (RFC 4648) with no extra crate dependency.
