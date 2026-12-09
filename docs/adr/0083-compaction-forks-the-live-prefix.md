@@ -87,12 +87,15 @@ measurement, not just a flag:
   are a larger fraction of a 4k prompt than of an 8k one. A later change can
   skip forks below roughly 5k prompt tokens, where a miss costs more latency
   than the prefix saves.
-- Revisit when there are n≥3 clean runs per route and provider pinning for
-  auto-cache routes. `summary_hit` and `bench/fork_report.py`'s
-  fork-hit/fork-miss/plain split now separate a kept fork that read cache from
-  one that missed. Provider pinning is the next lever for DeepSeek; the
-  240-second warm check cannot see that a request was routed to another
-  backend.
+- OpenRouter routes need pinning: `[provider.extra_body.provider]` with
+  `only = ["relace"]` and `allow_fallbacks = false` (or another backend) keeps
+  the main loop and the summary on one instance. A fork-only DeepSeek run with
+  Relace pinned kept 5 fork-hits at 90.9% and 0 misses (task 6/6), against
+  59.3% and one miss unpinned. This is the lever for auto-cache routes; the
+  fork cannot see that a request was routed elsewhere.
+- Revisit when there are n≥3 clean runs per route. `summary_hit` and
+  `bench/fork_report.py`'s fork-hit/fork-miss/plain split now separate a kept
+  fork that read cache from one that missed.
 
 ## Evidence
 
@@ -126,6 +129,14 @@ the DeepSeek and Qwen4 rows are paired runs. All runs passed the task's six
 checks. The Haiku fork's aggregate is below its forked-only share because
 `summary_cached` sums the usage of a fork attempt that missed before the plain
 fallback was kept.
+
+A fork-only DeepSeek run with the backend pinned
+(`--provider-extra 'extra_body = { provider = { only = ["relace"],
+allow_fallbacks = false } }'`, `task-20261209-095039.json`) kept 5 fork-hits
+at 90.9%, 0 fork-misses and 2 plain skips, and passed 6/6 in 178 s. The probe
+with the same pin put all three requests on Relace and read 94.4% (6,656 /
+7,048) of the fork prompt. The pin is a provider setting, not a fork rule:
+`[provider.extra_body.provider]` in the construct config.
 
 The negative results are part of the evidence: a top-level breakpoint on the
 fork wrote the whole prefix (0% read); moving the breakpoint before the

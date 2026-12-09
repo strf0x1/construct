@@ -297,6 +297,10 @@ class Construct(Harness):
     tools = ""
     # An arm's top-level config overlay (`cfg:` arms), TOML.
     overlay = ""
+    # A fragment written inside the generated [provider] table, e.g.
+    # `extra_body = { provider = { only = ["relace"] } }` to pin an OpenRouter
+    # backend for every request in the run.
+    provider_extra = ""
     # The binary under test; an arm may name another (NAME@BIN), e.g. main's build.
     bin = CONSTRUCT
     # Per run: the task's vars, filled into the arm's overlay as {{name}}
@@ -336,6 +340,8 @@ class Construct(Harness):
             # The proxy hides the host, so name the dialect: it decides the
             # cache breakpoints.
             cfg += '\n[provider]\ndialect = "openrouter"\n'
+            if self.provider_extra:
+                cfg += self.provider_extra + "\n"
         (self.home / "config.toml").write_text(cfg)
         skills = self.home / "skills"
         if self.seed_skills and not skills.exists():
@@ -1757,6 +1763,8 @@ def main():
     ap.add_argument("--harness", nargs="+", default=None, help="default: all three, or none when --arm is given")
     ap.add_argument("--arm", action="append", default=[], metavar="NAME[@BIN]:OVERLAY",
                     help="a construct arm: a [tools] overlay, e.g. ddg:'web={search=\"ddg\"}', or cfg:TOML for top-level config; @BIN runs another build; repeat for each arm")
+    ap.add_argument("--provider-extra", default="", metavar="TOML",
+                    help="a fragment inside the generated [provider] table, e.g. 'extra_body = { provider = { only = [\"relace\"] } }'")
     ap.add_argument("--sessions", type=int, default=None, help="curriculum: run only the first N sessions")
     ap.add_argument("--no-learn", action="store_true", help="[learn] enabled = false in every construct home")
     ap.add_argument("--invalid-retries", type=int, default=2, help="re-run a task run the provider failed under (task suite) up to N times")
@@ -1767,6 +1775,14 @@ def main():
     args.tasks = [t for x in args.tasks for t in x.split(",") if t]
     ARMS.update(parse_arm(a) for a in args.arm)
     Construct.learn = not args.no_learn
+    if args.provider_extra:
+        import tomllib
+
+        try:
+            tomllib.loads("[provider]\n" + args.provider_extra)
+        except Exception as e:
+            sys.exit(f"--provider-extra is not valid TOML inside [provider]: {e}")
+    Construct.provider_extra = args.provider_extra
     competitors = args.harness if args.harness is not None else ([] if ARMS else list(HARNESSES))
     args.harness = list(ARMS) + competitors
     Construct.jev = Construct.jev or args.jev

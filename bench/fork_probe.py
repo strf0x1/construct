@@ -144,6 +144,7 @@ def main() -> None:
     ap.add_argument("--fork-temperature", type=float, default=None, help="add temperature to the fork body only")
     ap.add_argument("--fork-tool-choice", default=None, help="set tool_choice on the fork only (e.g. none)")
     ap.add_argument("--fork-prompt", default=None, help="override the fork instruction (to tempt a tool call)")
+    ap.add_argument("--provider-only", default=None, help="OpenRouter provider slug(s), comma-separated, pinned for all three requests")
     args = ap.parse_args()
 
     if not DEV.exists():
@@ -248,7 +249,10 @@ def main() -> None:
             )
 
             results = []
+            only = [p.strip() for p in args.provider_only.split(",")] if args.provider_only else None
             for name, payload in (("prime", prime), ("fork", fork), ("plain", plain)):
+                if only:
+                    payload["provider"] = {"only": only, "allow_fallbacks": False}
                 started = time.perf_counter()
                 r = post(url, payload)
                 elapsed = (time.perf_counter() - started) * 1000

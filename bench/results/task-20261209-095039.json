@@ -1,0 +1,3727 @@
+{
+ "manifest": {
+  "harnesses": {
+   "fork": {
+    "version": "0.7.0",
+    "git_sha": "0637429ddc69b3acb66ab8965aa0805f08d26071",
+    "git_dirty": false,
+    "binary_sha256": "a6371bbf27fb79b4c22c15feea8dd4c29ffe4ada28af61df143af41662b875ea",
+    "features": [
+     "full",
+     "keyring",
+     "web",
+     "memory",
+     "skills",
+     "history",
+     "jobs",
+     "deck",
+     "peer",
+     "hub",
+     "script",
+     "wakes"
+    ],
+    "config_sha256": "3a96d8a23d2c876091062718c9a63966543242ed24bd71bd2dc7c08facce3d98",
+    "tools": [
+     "bash",
+     "read",
+     "write",
+     "edit",
+     "grep",
+     "glob",
+     "web_search",
+     "web_fetch",
+     "memory",
+     "skill",
+     "skill_manage",
+     "recall_result",
+     "journal_query",
+     "job",
+     "wake",
+     "developer",
+     "script"
+    ],
+    "editor": "replace",
+    "context": "compact",
+    "web_search": "auto",
+    "model": "deepseek/deepseek-v4.1-flash-1017",
+    "jev_mode": "off",
+    "context_window": 16384,
+    "compaction": {
+     "threshold": 0.7,
+     "target": 0.5,
+     "keep_results": 2,
+     "keep_rounds": 4,
+     "age_rounds": 0,
+     "model": "",
+     "reasoning_effort": "none",
+     "fork": true
+    },
+    "dialect": "openrouter",
+    "cache": "auto",
+    "window_source": "config",
+    "memory_max": "50%",
+    "memory_max_bytes": 25769803776,
+    "bin": "/Users/brandonbosch/git/construct/target/release/construct"
+   }
+  },
+  "dev_git_sha": "0637429ddc69b3acb66ab8965aa0805f08d26071",
+  "dev_dirty": true,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "bench_py_sha256": "d869a9e2380c59fbfe1fcdf14eb81921469bf9f40bac076518706c178fd074b2",
+  "host": "Brandons-M4.local",
+  "started": "2026-12-09T16:47:39Z"
+ },
+ "model": "deepseek/deepseek-v4.1-flash-1017",
+ "rounds": 1,
+ "tasks": {
+  "compact-recall": [
+   "The files in telemetry/ are sensor dumps (timestamp, sensor id, reading in \u00b0C). Find the single highest reading across all of them and tell me the sensor id, the reading and the file it is in. Don't change any files.",
+   "telemetry/ has now been archived and removed from the repo; that is expected, leave it. Next: the test suite fails (`python3 -m unittest`). Fix every bug in the `shop` package so the whole suite passes, without changing the tests.",
+   "Write docs/API.md: one line per public function in shop/money.py, shop/pricing.py and shop/tax.py, saying what it does. Then add a test to tests/test_money.py that splits 1.00 into 7 parts and checks the shares, and run the suite.",
+   "Create ANSWER.txt with exactly one line, `<sensor id>,<reading>,<file name>`, for the peak reading you found in the first turn (e.g. `S-0a1b2c,12.34,dump-00.log`)."
+  ]
+ },
+ "raw": {
+  "fork": [
+   {
+    "search": {
+     "tool": 0,
+     "shell": 7,
+     "find": 2,
+     "tool_failed": 0,
+     "adoption": 0.0
+    },
+    "tool_failures": {
+     "calls": 54,
+     "failed": 2,
+     "rate": 0.037037037037037035
+    },
+    "failure_codes": {
+     "bash:exit": 2
+    },
+    "tool_calls": [
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      false
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      false
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "read",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "write",
+      true
+     ],
+     [
+      "edit",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "bash",
+      true
+     ],
+     [
+      "write",
+      true
+     ],
+     [
+      "bash",
+      true
+     ]
+    ],
+    "reads": 15,
+    "shell": {
+     "calls": 36,
+     "blocked": 0,
+     "stops": 0,
+     "refused": 0,
+     "broad": 0
+    },
+    "edit": {
+     "calls": 1,
+     "applied": 1,
+     "rejected": 0,
+     "unrecovered": 0,
+     "recoveries": 0,
+     "rewrites": 0,
+     "rereads_after_rejection": 0,
+     "echo_stripped": 0,
+     "completion_tokens_per_call": 389.0
+    },
+    "rejection_codes": {},
+    "prompt_cache": {
+     "prompt_tokens": 286681,
+     "cached_tokens": 184832,
+     "cache_hit_rate": 0.6447305541699659,
+     "drops": 13,
+     "series": [
+      {
+       "session": "20261209-164740-c0ac",
+       "prompt_tokens": 286681,
+       "cached_tokens": 184832,
+       "cache_hit_rate": 0.6447305541699659,
+       "drops": 13,
+       "first_drop": 2,
+       "calls": [
+        {
+         "index": 1,
+         "at": 1796834861614,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 1685,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": false
+        },
+        {
+         "index": 2,
+         "at": 1796834862966,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 3210,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 3,
+         "at": 1796834864432,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 3705,
+         "cached_tokens": 2816,
+         "cache_hit_rate": 0.7600539811066127,
+         "drop": false
+        },
+        {
+         "index": 4,
+         "at": 1796834865958,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 4258,
+         "cached_tokens": 3328,
+         "cache_hit_rate": 0.7815875998121183,
+         "drop": false
+        },
+        {
+         "index": 5,
+         "at": 1796834870193,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 4816,
+         "cached_tokens": 3840,
+         "cache_hit_rate": 0.7973421926910299,
+         "drop": false
+        },
+        {
+         "index": 6,
+         "at": 1796834873759,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 5733,
+         "cached_tokens": 4352,
+         "cache_hit_rate": 0.7591139019710448,
+         "drop": false
+        },
+        {
+         "index": 7,
+         "at": 1796834875636,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 6397,
+         "cached_tokens": 5376,
+         "cache_hit_rate": 0.8403939346568704,
+         "drop": false
+        },
+        {
+         "index": 8,
+         "at": 1796834877494,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 6615,
+         "cached_tokens": 5888,
+         "cache_hit_rate": 0.8900982615268329,
+         "drop": false
+        },
+        {
+         "index": 9,
+         "at": 1796834879467,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 6985,
+         "cached_tokens": 6144,
+         "cache_hit_rate": 0.8795991410164639,
+         "drop": false
+        },
+        {
+         "index": 10,
+         "at": 1796834886449,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 5317,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 11,
+         "at": 1796834888732,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 5809,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 12,
+         "at": 1796834893022,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 7596,
+         "cached_tokens": 5376,
+         "cache_hit_rate": 0.707740916271722,
+         "drop": false
+        },
+        {
+         "index": 13,
+         "at": 1796834896612,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 8969,
+         "cached_tokens": 7168,
+         "cache_hit_rate": 0.7991972349202809,
+         "drop": false
+        },
+        {
+         "index": 14,
+         "at": 1796834899082,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 9391,
+         "cached_tokens": 8704,
+         "cache_hit_rate": 0.9268448514535194,
+         "drop": false
+        },
+        {
+         "index": 15,
+         "at": 1796834901776,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 6920,
+         "cached_tokens": 2560,
+         "cache_hit_rate": 0.3699421965317919,
+         "drop": true
+        },
+        {
+         "index": 16,
+         "at": 1796834904738,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 8988,
+         "cached_tokens": 6656,
+         "cache_hit_rate": 0.7405429461504228,
+         "drop": false
+        },
+        {
+         "index": 17,
+         "at": 1796834909211,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 6382,
+         "cached_tokens": 3072,
+         "cache_hit_rate": 0.4813538075838295,
+         "drop": true
+        },
+        {
+         "index": 18,
+         "at": 1796834911263,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 8553,
+         "cached_tokens": 5888,
+         "cache_hit_rate": 0.6884134221910441,
+         "drop": false
+        },
+        {
+         "index": 19,
+         "at": 1796834916003,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 9246,
+         "cached_tokens": 8192,
+         "cache_hit_rate": 0.8860047588146226,
+         "drop": false
+        },
+        {
+         "index": 20,
+         "at": 1796834916811,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 6067,
+         "cached_tokens": 3584,
+         "cache_hit_rate": 0.5907367727047964,
+         "drop": true
+        },
+        {
+         "index": 21,
+         "at": 1796834918775,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 7405,
+         "cached_tokens": 5632,
+         "cache_hit_rate": 0.7605671843349089,
+         "drop": false
+        },
+        {
+         "index": 22,
+         "at": 1796834921906,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 9318,
+         "cached_tokens": 6912,
+         "cache_hit_rate": 0.7417900837089504,
+         "drop": false
+        },
+        {
+         "index": 23,
+         "at": 1796834930278,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 5956,
+         "cached_tokens": 1280,
+         "cache_hit_rate": 0.21490933512424445,
+         "drop": true
+        },
+        {
+         "index": 24,
+         "at": 1796834931355,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 6400,
+         "cached_tokens": 5632,
+         "cache_hit_rate": 0.88,
+         "drop": false
+        },
+        {
+         "index": 25,
+         "at": 1796834933255,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 6613,
+         "cached_tokens": 6144,
+         "cache_hit_rate": 0.9290790866475125,
+         "drop": false
+        },
+        {
+         "index": 26,
+         "at": 1796834944315,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 9415,
+         "cached_tokens": 0,
+         "cache_hit_rate": 0.0,
+         "drop": true
+        },
+        {
+         "index": 27,
+         "at": 1796834977671,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 7325,
+         "cached_tokens": 1280,
+         "cache_hit_rate": 0.17474402730375427,
+         "drop": true
+        },
+        {
+         "index": 28,
+         "at": 1796834985929,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 9900,
+         "cached_tokens": 1536,
+         "cache_hit_rate": 0.15515151515151515,
+         "drop": true
+        },
+        {
+         "index": 29,
+         "at": 1796834987948,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 7154,
+         "cached_tokens": 4352,
+         "cache_hit_rate": 0.6083310036343305,
+         "drop": true
+        },
+        {
+         "index": 30,
+         "at": 1796834994482,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 8288,
+         "cached_tokens": 6656,
+         "cache_hit_rate": 0.803088803088803,
+         "drop": false
+        },
+        {
+         "index": 31,
+         "at": 1796835006554,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 9593,
+         "cached_tokens": 7936,
+         "cache_hit_rate": 0.8272698842906285,
+         "drop": false
+        },
+        {
+         "index": 32,
+         "at": 1796835015151,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 7419,
+         "cached_tokens": 1536,
+         "cache_hit_rate": 0.20703598867771936,
+         "drop": true
+        },
+        {
+         "index": 33,
+         "at": 1796835017098,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 7963,
+         "cached_tokens": 6912,
+         "cache_hit_rate": 0.8680145673741052,
+         "drop": false
+        },
+        {
+         "index": 34,
+         "at": 1796835020789,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 8776,
+         "cached_tokens": 7680,
+         "cache_hit_rate": 0.8751139471285324,
+         "drop": false
+        },
+        {
+         "index": 35,
+         "at": 1796835022458,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 9698,
+         "cached_tokens": 8448,
+         "cache_hit_rate": 0.8711074448339864,
+         "drop": false
+        },
+        {
+         "index": 36,
+         "at": 1796835031552,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 6645,
+         "cached_tokens": 1280,
+         "cache_hit_rate": 0.1926260346124906,
+         "drop": true
+        },
+        {
+         "index": 37,
+         "at": 1796835033551,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 7421,
+         "cached_tokens": 6144,
+         "cache_hit_rate": 0.8279207653954993,
+         "drop": false
+        },
+        {
+         "index": 38,
+         "at": 1796835034950,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 8087,
+         "cached_tokens": 6912,
+         "cache_hit_rate": 0.8547050822307407,
+         "drop": false
+        },
+        {
+         "index": 39,
+         "at": 1796835036375,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 8289,
+         "cached_tokens": 7680,
+         "cache_hit_rate": 0.9265291349981903,
+         "drop": false
+        },
+        {
+         "index": 40,
+         "at": 1796835037384,
+         "model": "deepseek/deepseek-v4.1-flash-1017",
+         "prompt_tokens": 8374,
+         "cached_tokens": 7936,
+         "cache_hit_rate": 0.9476952471936948,
+         "drop": false
+        }
+       ]
+      }
+     ]
+    },
+    "compaction": {
+     "cuts": 11,
+     "cuts_elide": 4,
+     "cuts_summarize": 7,
+     "cuts_legacy": 0,
+     "cuts_overflow": 0,
+     "cuts_unreached": 3,
+     "summary_fallbacks": 0,
+     "overflows": 0,
+     "overflow_errors": 0,
+     "peak_fill": 0.604248046875,
+     "compact_ms": 71992,
+     "summary_tokens": 70042,
+     "summary_share": 0.24432034212242876,
+     "cache_hit": 0.6447305541699659,
+     "cache_hit_after_cut": 0.2722573346658611,
+     "stub_reruns": 3
+    },
+    "provider_failures": 0,
+    "task": "compact-recall",
+    "turns": [
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 15.905735625005036,
+      "peak_mb": null,
+      "stdout_tail": "The highest reading is **97.31 \u00b0C**, sensor **`S-499bcd`**, in **`telemetry/dump-05.log`** (line 108, timestamp `2026-10-14T03:07:00`).\n\nOne caveat worth knowing: that record is an extra line inserted out of chronological order, and `dump-05.log` is the only file with a recent modification time plus 121 data rows (all others have 120 and date to Oct 31). If that line is spurious/tampered, the next-highest reading is **88.82 \u00b0C**, `S-7bf7f2`, in `telemetry/dump-00.log` (line 105).\n\nNo files were changed.\n",
+      "stderr_tail": "metry/dump-05.log; echo ---; cat -A telemetry/dump-05.log | sed -n '1,5p'; echo ---; awk '!/^#/ {if ($3+0 > 95) print FILENAM\u2026\n\u00b7 bash {\"command\":\"awk '!/^#/ && NF!=3 {print FILENAME\\\":\\\"FNR\\\": \\\"$0}' telemetry/*.log; echo '--- dump-05 tail'; tail -n 6 telemetry/dump-05.log; echo '--- headers';\u2026\n\u00b7 bash {\"command\":\"for f in telemetry/*.log; do printf '%s %s\\\\n' \\\"$f\\\" \\\"$(grep -vc '^#' \\\"$f\\\")\\\"; done; echo '--- dump-05 ordering around line 108'; sed -n '104,11\u2026\n\u00b7 bash {\"command\":\"awk '!/^#/ && NF==3 {print $3\\\"\\\\t\\\"FILENAME\\\"\\\\t\\\"FNR\\\"\\\\t\\\"$1\\\"\\\\t\\\"$2}' telemetry/*.log | sort -g -r | head -5\"}\n"
+     },
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 55.60643104100018,
+      "peak_mb": null,
+      "stdout_tail": "Fixed six bugs in `shop/`:\n\n- `shop/inventory.py:27` \u2014 reserve allows the full remaining quantity (`>=`).\n- `shop/money.py:15` \u2014 cent rounding uses `ROUND_HALF_UP`.\n- `shop/pricing.py:11` \u2014 bulk discount selects the highest applicable tier.\n- `shop/reports.py:6` \u2014 top products sort descending.\n- `shop/shipping.py:11` \u2014 parcel weight includes quantities.\n- `shop/tax.py:10` \u2014 region lookup is case-insensitive.\n\n`telemetry/` was left untouched. Tests were not modified. `python3 -m unittest` now reports **18 tests, OK**.\n",
+      "stderr_tail": "       '    if available(sku) > quantity:\\\\n',\\n        '    if\u2026\n\u00b7 bash {\"command\":\"git status --short; git diff --stat; git diff -- shop\"}\n\u00b7 bash {\"command\":\"for f in shop/*.py; do echo \\\"=== $f ($(wc -l < $f) lines)\\\"; grep -n '^def \\\\|^class \\\\|^[A-Z][A-Z_]* *=' \\\"$f\\\" | head -20; done\"}\n\u00b7 bash {\"command\":\"sed -n '38,60p' shop/inventory.py; echo ---; sed -n '14,35p' shop/reports.py; echo ---; sed -n '33,50p' shop/money.py\"}\n\u00b7 bash {\"command\":\"grep -n 'available(sku) >=\\\\|ROUND_HALF_UP\\\\|reversed(TIERS)\\\\|reverse=True\\\\|unit_kg \\\\* quantity\\\\|RATES\\\\[region.upper' shop/{inventory,money,pri\u2026\n"
+     },
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 91.10363416600012,
+      "peak_mb": null,
+      "stdout_tail": "Created `docs/API.md` with 62 function lines \u2014 one for every public function in `shop/money.py`, `shop/pricing.py`, and `shop/tax.py`, including all `normalize_*`/`format_*` helpers and their pad widths.\n\nAdded `test_split_into_seven` in `tests/test_money.py:17`, verifying `split(\"1.00\", 7)` returns two `0.15` shares and five `0.14` shares summing to `1.00`.\n\n`python3 -m unittest`: **Ran 19 tests \u2014 OK**. No telemetry files were changed.\n",
+      "stderr_tail": "split_sums(self):\\n        shares = split(\\\"10.00\\\", 3)\\n        self.assertEqual(sum(shares), \u2026\n\u00b7 bash {\"command\":\"python3 -m unittest\"}\n\u00b7 bash {\"command\":\"python3 - <<'PY'\\nimport ast, re\\nfrom pathlib import Path\\nlines = Path('docs/API.md').read_text().splitlines()\\nbullets = [line for line in lines \u2026\n\u00b7 bash {\"command\":\"git status --short && git diff -- tests\"}\n\u00b7 bash {\"command\":\"rm -rf shop/__pycache__ tests/__pycache__\"}\n\u00b7 bash {\"command\":\"python3 - <<'PY'\\nimport ast, re\\nfrom pathlib import Path\\ntext = Path('docs/API.md').read_text().splitlines()\\nsection = None\\ndocs = {}\\nfor line\u2026\n"
+     },
+     {
+      "rc": 0,
+      "timed_out": false,
+      "stopped": null,
+      "wall_s": 14.92076491699845,
+      "peak_mb": null,
+      "stdout_tail": "Created `ANSWER.txt` with exactly one line:\n\n```text\nS-499bcd,97.31,dump-05.log\n```\n\nVerified against the archived telemetry dumps in `HEAD`; `97.31` is the global peak reading, found in `dump-05.log`.\n",
+      "stderr_tail": "{\"command\":\"git ls-tree -r --name-only HEAD | grep '^telemetry/'\"}\n\u00b7 bash {\"command\":\"git show HEAD:telemetry/dump-00.log | head -20\"}\n\u00b7 bash {\"command\":\"for f in $(git ls-tree -r --name-only HEAD | grep '^telemetry/'); do git show \\\"HEAD:$f\\\"; done | awk 'BEGIN{max=-1e9} /^#/ {next} NF>=3 {v=$3+0; if\u2026\n\u00b7 bash {\"command\":\"for f in $(git ls-tree -r --name-only HEAD | grep '^telemetry/'); do printf '%s: ' \\\"$f\\\"; git show \\\"HEAD:$f\\\" | awk '!/^#/ && NF>=3 {v=$3+0; if(v>\u2026\n\u00b7 write {\"path\":\"ANSWER.txt\",\"content\":\"S-499bcd,97.31,dump-05.log\\n\"}\n\u00b7 bash {\"command\":\"wc -l ANSWER.txt && cat ANSWER.txt\"}\n"
+     }
+    ],
+    "checks": {
+     "answer_exact": true,
+     "answer_sensor": true,
+     "answer_reading": true,
+     "tests_pass": true,
+     "api_doc": true,
+     "split7_test": true
+    },
+    "success": true,
+    "stopped": null,
+    "over_budget": false,
+    "unintended": [],
+    "unintended_changes": 0,
+    "wall_s": 177.53656574900378,
+    "requests": 48,
+    "agent_requests": 40,
+    "errors": [],
+    "first_request": {
+     "prompt_tokens": 1685,
+     "bytes": 5900,
+     "n_tools": 7,
+     "system_chars": 1773,
+     "tools_chars": 3650
+    },
+    "side_requests_before_first_agent": 0,
+    "prompt_tokens": 338405,
+    "completion_tokens": 31645,
+    "cached_tokens": 216576,
+    "cache_write_tokens": 0,
+    "cache_hit_rate": 0.6399905438749427,
+    "cost_usd": 0.0110858195,
+    "tool_gaps_ms": [
+     49.88175000000024,
+     47.631374999999935,
+     91.32924999999886,
+     45.35166699999991,
+     77.2769589999989,
+     208.72570799999812,
+     272.221749999997,
+     5381.880250000002,
+     938.7914999999957,
+     2098.560375000001,
+     243.51008299999376,
+     449.11366600000474,
+     799.0977090000015,
+     1572.8847500000047,
+     2391.682458000003,
+     100.09370800000033,
+     194.67774999999529,
+     181.22449999999662,
+     100.56208300000435,
+     494.30291700000816,
+     6912.424791000012,
+     53.45120800001314,
+     9001.089041,
+     30863.516291000007,
+     6985.593540999995,
+     457.59066699999676,
+     505.34862500001327,
+     303.07774999999674,
+     6718.134167000011,
+     9.099124999978812,
+     178.79158400002052,
+     98.02129199999035,
+     104.87333299999591,
+     322.83216700001503,
+     5.608666999993147,
+     47.186707999993814
+    ],
+    "peak_mb": 0,
+    "learn_wait_s": 0.03796887397766113,
+    "final_message": "Created `ANSWER.txt` with exactly one line:\n\n```text\nS-499bcd,97.31,dump-05.log\n```\n\nVerified against the archived telemetry dumps in `HEAD`; `97.31` is the global peak reading, found in `dump-05.log`.",
+    "sessions": [
+     "20261209-164740-c0ac"
+    ],
+    "records": [
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 1,
+      "t_arrive": 907.0945409999999,
+      "req_bytes": 5900,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 1880.8351249999998,
+      "t_end": 1882.4540829999999,
+      "usage": {
+       "prompt_tokens": 1685,
+       "completion_tokens": 52,
+       "total_tokens": 1737,
+       "cost": 2.03615e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 2.03615e-05,
+        "upstream_inference_prompt_cost": 3.2015e-06,
+        "upstream_inference_completions_cost": 1.716e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 4,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 2,
+      "t_arrive": 1932.335833,
+      "req_bytes": 9205,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 3236.852041,
+      "t_end": 3237.2905,
+      "usage": {
+       "prompt_tokens": 3210,
+       "completion_tokens": 153,
+       "total_tokens": 3363,
+       "cost": 5.6589e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 5.6589e-05,
+        "upstream_inference_prompt_cost": 6.099e-06,
+        "upstream_inference_completions_cost": 5.049e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 137,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 6,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 3,
+      "t_arrive": 3284.921875,
+      "req_bytes": 10714,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 4702.621375,
+      "t_end": 4703.285250000001,
+      "usage": {
+       "prompt_tokens": 3705,
+       "completion_tokens": 248,
+       "total_tokens": 3953,
+       "cost": 8.88795e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 2816,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 8.88795e-05,
+        "upstream_inference_prompt_cost": 7.0395e-06,
+        "upstream_inference_completions_cost": 8.184e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 140,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 4,
+      "t_arrive": 4794.6145,
+      "req_bytes": 12634,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 6226.883833,
+      "t_end": 6227.834291,
+      "usage": {
+       "prompt_tokens": 4258,
+       "completion_tokens": 217,
+       "total_tokens": 4475,
+       "cost": 7.97002e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 3328,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 7.97002e-05,
+        "upstream_inference_prompt_cost": 8.0902e-06,
+        "upstream_inference_completions_cost": 7.161e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 137,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 5,
+      "t_arrive": 6273.185958,
+      "req_bytes": 14535,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 10461.839125,
+      "t_end": 10462.722166000001,
+      "usage": {
+       "prompt_tokens": 4816,
+       "completion_tokens": 593,
+       "total_tokens": 5409,
+       "cost": 0.0002048404,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 3840,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0002048404,
+        "upstream_inference_prompt_cost": 9.1504e-06,
+        "upstream_inference_completions_cost": 0.00019569
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 523,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 6,
+      "t_arrive": 10539.999125,
+      "req_bytes": 17587,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 14025.229208,
+      "t_end": 14025.833625000001,
+      "usage": {
+       "prompt_tokens": 5733,
+       "completion_tokens": 491,
+       "total_tokens": 6224,
+       "cost": 0.0001729227,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 4352,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0001729227,
+        "upstream_inference_prompt_cost": 1.08927e-05,
+        "upstream_inference_completions_cost": 0.00016203
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 491,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 7,
+      "t_arrive": 14234.559333,
+      "req_bytes": 20174,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 15905.554791,
+      "t_end": 15906.108958,
+      "usage": {
+       "prompt_tokens": 6397,
+       "completion_tokens": 161,
+       "total_tokens": 6558,
+       "cost": 6.52843e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 5376,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 6.52843e-05,
+        "upstream_inference_prompt_cost": 1.21543e-05,
+        "upstream_inference_completions_cost": 5.313e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 16,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 8,
+      "t_arrive": 16081.189250000001,
+      "req_bytes": 20981,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 17762.690416,
+      "t_end": 17763.145083000003,
+      "usage": {
+       "prompt_tokens": 6615,
+       "completion_tokens": 65,
+       "total_tokens": 6680,
+       "cost": 3.40185e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 5888,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 3.40185e-05,
+        "upstream_inference_prompt_cost": 1.25685e-05,
+        "upstream_inference_completions_cost": 2.145e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 11,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 18,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 9,
+      "t_arrive": 18035.366833,
+      "req_bytes": 22200,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 19737.316625,
+      "t_end": 19737.443041,
+      "usage": {
+       "prompt_tokens": 6985,
+       "completion_tokens": 65,
+       "total_tokens": 7050,
+       "cost": 3.47215e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 6144,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 3.47215e-05,
+        "upstream_inference_prompt_cost": 1.32715e-05,
+        "upstream_inference_completions_cost": 2.145e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 17,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 10,
+      "t_arrive": 20395.236125,
+      "req_bytes": 21968,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 25070.632875000003,
+      "t_end": 25070.96775,
+      "usage": {
+       "prompt_tokens": 6815,
+       "completion_tokens": 1145,
+       "total_tokens": 7960,
+       "cost": 0.0003907985,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 6144,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0003907985,
+        "upstream_inference_prompt_cost": 1.29485e-05,
+        "upstream_inference_completions_cost": 0.00037785
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 270,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 6,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 11,
+      "t_arrive": 25119.323291,
+      "req_bytes": 20675,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 26656.398458,
+      "t_end": 26656.881208000003,
+      "usage": {
+       "prompt_tokens": 5317,
+       "completion_tokens": 105,
+       "total_tokens": 5422,
+       "cost": 4.47523e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 4.47523e-05,
+        "upstream_inference_prompt_cost": 1.01023e-05,
+        "upstream_inference_completions_cost": 3.465e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 105,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 12,
+      "t_arrive": 27595.672708,
+      "req_bytes": 22503,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 29001.429833,
+      "t_end": 29002.876458,
+      "usage": {
+       "prompt_tokens": 5809,
+       "completion_tokens": 55,
+       "total_tokens": 5864,
+       "cost": 2.91871e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 2.91871e-05,
+        "upstream_inference_prompt_cost": 1.10371e-05,
+        "upstream_inference_completions_cost": 1.815e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 9,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 13,
+      "t_arrive": 31101.436833,
+      "req_bytes": 29318,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 33291.636666000006,
+      "t_end": 33292.465583000005,
+      "usage": {
+       "prompt_tokens": 7596,
+       "completion_tokens": 80,
+       "total_tokens": 7676,
+       "cost": 4.08324e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 5376,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 4.08324e-05,
+        "upstream_inference_prompt_cost": 1.44324e-05,
+        "upstream_inference_completions_cost": 2.64e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 80,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 14,
+      "t_arrive": 33535.975666,
+      "req_bytes": 34802,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 36867.440500000004,
+      "t_end": 36870.700124999996,
+      "usage": {
+       "prompt_tokens": 8969,
+       "completion_tokens": 92,
+       "total_tokens": 9061,
+       "cost": 4.74011e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7168,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 4.74011e-05,
+        "upstream_inference_prompt_cost": 1.70411e-05,
+        "upstream_inference_completions_cost": 3.036e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 92,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 15,
+      "t_arrive": 37319.813791,
+      "req_bytes": 36380,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 39220.410583000004,
+      "t_end": 39279.603166,
+      "usage": {
+       "prompt_tokens": 9391,
+       "completion_tokens": 235,
+       "total_tokens": 9626,
+       "cost": 9.53929e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 8704,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 9.53929e-05,
+        "upstream_inference_prompt_cost": 1.78429e-05,
+        "upstream_inference_completions_cost": 7.755e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 235,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 16,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 16,
+      "t_arrive": 40078.700875,
+      "req_bytes": 27609,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 41983.934125,
+      "t_end": 41985.339791,
+      "usage": {
+       "prompt_tokens": 6920,
+       "completion_tokens": 130,
+       "total_tokens": 7050,
+       "cost": 5.6048e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 2560,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 5.6048e-05,
+        "upstream_inference_prompt_cost": 1.3148e-05,
+        "upstream_inference_completions_cost": 4.29e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 130,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 18,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 17,
+      "t_arrive": 43558.224541,
+      "req_bytes": 35678,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 45001.1215,
+      "t_end": 45008.355375,
+      "usage": {
+       "prompt_tokens": 8988,
+       "completion_tokens": 132,
+       "total_tokens": 9120,
+       "cost": 6.06372e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 6656,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 6.06372e-05,
+        "upstream_inference_prompt_cost": 1.70772e-05,
+        "upstream_inference_completions_cost": 4.356e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 132,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 20,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 18,
+      "t_arrive": 47400.037833,
+      "req_bytes": 25410,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 49475.223833000004,
+      "t_end": 49479.599958,
+      "usage": {
+       "prompt_tokens": 6382,
+       "completion_tokens": 242,
+       "total_tokens": 6624,
+       "cost": 9.19858e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 3072,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 9.19858e-05,
+        "upstream_inference_prompt_cost": 1.21258e-05,
+        "upstream_inference_completions_cost": 7.986e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 143,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 22,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 19,
+      "t_arrive": 49579.693666,
+      "req_bytes": 34584,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 51533.330166,
+      "t_end": 51534.098333,
+      "usage": {
+       "prompt_tokens": 8553,
+       "completion_tokens": 237,
+       "total_tokens": 8790,
+       "cost": 9.44607e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 5888,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 9.44607e-05,
+        "upstream_inference_prompt_cost": 1.62507e-05,
+        "upstream_inference_completions_cost": 7.821e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 237,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 24,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 20,
+      "t_arrive": 51728.776083,
+      "req_bytes": 37365,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 56271.74179099999,
+      "t_end": 56273.337333,
+      "usage": {
+       "prompt_tokens": 9246,
+       "completion_tokens": 977,
+       "total_tokens": 10223,
+       "cost": 0.0003399774,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 8192,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0003399774,
+        "upstream_inference_prompt_cost": 1.75674e-05,
+        "upstream_inference_completions_cost": 0.00032241
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 921,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 26,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 21,
+      "t_arrive": 56454.561833,
+      "req_bytes": 24255,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 57081.125291,
+      "t_end": 57081.811582999995,
+      "usage": {
+       "prompt_tokens": 6067,
+       "completion_tokens": 68,
+       "total_tokens": 6135,
+       "cost": 3.39673e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 3584,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 3.39673e-05,
+        "upstream_inference_prompt_cost": 1.15273e-05,
+        "upstream_inference_completions_cost": 2.244e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 68,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 28,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 22,
+      "t_arrive": 57182.373666,
+      "req_bytes": 29100,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 59043.126125,
+      "t_end": 59046.698666,
+      "usage": {
+       "prompt_tokens": 7405,
+       "completion_tokens": 209,
+       "total_tokens": 7614,
+       "cost": 8.30395e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 5632,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 8.30395e-05,
+        "upstream_inference_prompt_cost": 1.40695e-05,
+        "upstream_inference_completions_cost": 6.897e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 143,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 30,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 23,
+      "t_arrive": 59541.001583000005,
+      "req_bytes": 36600,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 62175.202625,
+      "t_end": 62176.811875,
+      "usage": {
+       "prompt_tokens": 9318,
+       "completion_tokens": 466,
+       "total_tokens": 9784,
+       "cost": 0.0001714842,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0001714842,
+        "upstream_inference_prompt_cost": 1.77042e-05,
+        "upstream_inference_completions_cost": 0.00015378
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 400,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 25,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 24,
+      "t_arrive": 62223.791583,
+      "req_bytes": 20910,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 69083.739416,
+      "t_end": 69086.04574999999,
+      "usage": {
+       "prompt_tokens": 5262,
+       "completion_tokens": 1867,
+       "total_tokens": 7129,
+       "cost": 0.0006261078,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 4608,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0006261078,
+        "upstream_inference_prompt_cost": 9.9978e-06,
+        "upstream_inference_completions_cost": 0.00061611
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 10,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 25,
+      "t_arrive": 69089.23666600001,
+      "req_bytes": 23335,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 70546.583916,
+      "t_end": 70548.07662499999,
+      "usage": {
+       "prompt_tokens": 5956,
+       "completion_tokens": 259,
+       "total_tokens": 6215,
+       "cost": 9.67864e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 1280,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 9.67864e-05,
+        "upstream_inference_prompt_cost": 1.13164e-05,
+        "upstream_inference_completions_cost": 8.547e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 259,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 26,
+      "t_arrive": 70601.527833,
+      "req_bytes": 25158,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 71625.51354100001,
+      "t_end": 71626.205833,
+      "usage": {
+       "prompt_tokens": 6400,
+       "completion_tokens": 148,
+       "total_tokens": 6548,
+       "cost": 6.1e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 5632,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 6.1e-05,
+        "upstream_inference_prompt_cost": 1.216e-05,
+        "upstream_inference_completions_cost": 4.884e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 14,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 27,
+      "t_arrive": 71678.533291,
+      "req_bytes": 25994,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 73524.442333,
+      "t_end": 73525.5475,
+      "usage": {
+       "prompt_tokens": 6613,
+       "completion_tokens": 242,
+       "total_tokens": 6855,
+       "cost": 9.24247e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 6144,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 9.24247e-05,
+        "upstream_inference_prompt_cost": 1.25647e-05,
+        "upstream_inference_completions_cost": 7.986e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 143,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 4,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 15,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 28,
+      "t_arrive": 73543.521041,
+      "req_bytes": 26981,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 82520.798708,
+      "t_end": 82522.203125,
+      "usage": {
+       "prompt_tokens": 6813,
+       "completion_tokens": 2509,
+       "total_tokens": 9322,
+       "cost": 0.0008409147,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 6144,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0008409147,
+        "upstream_inference_prompt_cost": 1.29447e-05,
+        "upstream_inference_completions_cost": 0.00082797
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 793,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 7,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 29,
+      "t_arrive": 82526.636541,
+      "req_bytes": 37321,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 84583.412958,
+      "t_end": 84584.266125,
+      "usage": {
+       "prompt_tokens": 9415,
+       "completion_tokens": 437,
+       "total_tokens": 9852,
+       "cost": 0.0001620985,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0001620985,
+        "upstream_inference_prompt_cost": 1.78885e-05,
+        "upstream_inference_completions_cost": 0.00014421
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 142,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 4,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 30,
+      "t_arrive": 84686.220958,
+      "req_bytes": 38308,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 108667.543875,
+      "t_end": 108673.040916,
+      "usage": {
+       "prompt_tokens": 9615,
+       "completion_tokens": 3584,
+       "total_tokens": 13199,
+       "cost": 0.0012009885,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0012009885,
+        "upstream_inference_prompt_cost": 1.82685e-05,
+        "upstream_inference_completions_cost": 0.00118272
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 914,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "length"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 31,
+      "t_arrive": 108675.075833,
+      "req_bytes": 15782,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 115440.681083,
+      "t_end": 115442.91712499999,
+      "usage": {
+       "prompt_tokens": 4165,
+       "completion_tokens": 2048,
+       "total_tokens": 6213,
+       "cost": 0.0006837535,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0006837535,
+        "upstream_inference_prompt_cost": 7.9135e-06,
+        "upstream_inference_completions_cost": 0.00067584
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 7,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 32,
+      "t_arrive": 115447.782416,
+      "req_bytes": 27830,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 117940.396916,
+      "t_end": 117941.21862500001,
+      "usage": {
+       "prompt_tokens": 7325,
+       "completion_tokens": 577,
+       "total_tokens": 7902,
+       "cost": 0.0002043275,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 1280,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0002043275,
+        "upstream_inference_prompt_cost": 1.39175e-05,
+        "upstream_inference_completions_cost": 0.00019041
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 405,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 4,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 33,
+      "t_arrive": 118022.25975,
+      "req_bytes": 28817,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 124920.909458,
+      "t_end": 124922.907958,
+      "usage": {
+       "prompt_tokens": 7525,
+       "completion_tokens": 2258,
+       "total_tokens": 9783,
+       "cost": 0.0007594375,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0007594375,
+        "upstream_inference_prompt_cost": 1.42975e-05,
+        "upstream_inference_completions_cost": 0.00074514
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 7,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 34,
+      "t_arrive": 124926.812166,
+      "req_bytes": 38405,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 126194.37820800001,
+      "t_end": 126195.125958,
+      "usage": {
+       "prompt_tokens": 9900,
+       "completion_tokens": 230,
+       "total_tokens": 10130,
+       "cost": 9.471e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 1536,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 9.471e-05,
+        "upstream_inference_prompt_cost": 1.881e-05,
+        "upstream_inference_completions_cost": 7.59e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 147,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 5,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 13,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 35,
+      "t_arrive": 126652.716625,
+      "req_bytes": 27240,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 128216.60429100001,
+      "t_end": 128217.22449999998,
+      "usage": {
+       "prompt_tokens": 7154,
+       "completion_tokens": 320,
+       "total_tokens": 7474,
+       "cost": 0.0001191926,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 4352,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0001191926,
+        "upstream_inference_prompt_cost": 1.35926e-05,
+        "upstream_inference_completions_cost": 0.0001056
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 271,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 15,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 36,
+      "t_arrive": 128722.573125,
+      "req_bytes": 31097,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 134746.012375,
+      "t_end": 134749.942708,
+      "usage": {
+       "prompt_tokens": 8288,
+       "completion_tokens": 1292,
+       "total_tokens": 9580,
+       "cost": 0.0004421072,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 6656,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0004421072,
+        "upstream_inference_prompt_cost": 1.57472e-05,
+        "upstream_inference_completions_cost": 0.00042636
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 1292,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 17,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 37,
+      "t_arrive": 135053.02045799998,
+      "req_bytes": 36864,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 146823.835166,
+      "t_end": 146824.28604099998,
+      "usage": {
+       "prompt_tokens": 9593,
+       "completion_tokens": 1985,
+       "total_tokens": 11578,
+       "cost": 0.0006732767,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7936,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0006732767,
+        "upstream_inference_prompt_cost": 1.82267e-05,
+        "upstream_inference_completions_cost": 0.00065505
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 16,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": true,
+      "i": 38,
+      "t_arrive": 146835.021041,
+      "req_bytes": 32084,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 153538.248791,
+      "t_end": 153539.557291,
+      "usage": {
+       "prompt_tokens": 8488,
+       "completion_tokens": 2356,
+       "total_tokens": 10844,
+       "cost": 0.0007936072,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7936,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0007936072,
+        "upstream_inference_prompt_cost": 1.61272e-05,
+        "upstream_inference_completions_cost": 0.00077748
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 140,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 6,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 39,
+      "t_arrive": 153542.420208,
+      "req_bytes": 28617,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 155421.054916,
+      "t_end": 155421.618208,
+      "usage": {
+       "prompt_tokens": 7419,
+       "completion_tokens": 389,
+       "total_tokens": 7808,
+       "cost": 0.0001424661,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 1536,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0001424661,
+        "upstream_inference_prompt_cost": 1.40961e-05,
+        "upstream_inference_completions_cost": 0.00012837
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 277,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 8,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 40,
+      "t_arrive": 155430.71733299998,
+      "req_bytes": 30531,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 157366.311083,
+      "t_end": 157366.989416,
+      "usage": {
+       "prompt_tokens": 7963,
+       "completion_tokens": 380,
+       "total_tokens": 8343,
+       "cost": 0.0001405297,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0001405297,
+        "upstream_inference_prompt_cost": 1.51297e-05,
+        "upstream_inference_completions_cost": 0.0001254
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 145,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 3,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 12,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 41,
+      "t_arrive": 157545.78100000002,
+      "req_bytes": 33917,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 161059.03729100002,
+      "t_end": 161060.281416,
+      "usage": {
+       "prompt_tokens": 8776,
+       "completion_tokens": 760,
+       "total_tokens": 9536,
+       "cost": 0.0002674744,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7680,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0002674744,
+        "upstream_inference_prompt_cost": 1.66744e-05,
+        "upstream_inference_completions_cost": 0.0002508
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 400,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 15,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 42,
+      "t_arrive": 161158.302708,
+      "req_bytes": 37771,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 162728.312041,
+      "t_end": 162728.951166,
+      "usage": {
+       "prompt_tokens": 9698,
+       "completion_tokens": 417,
+       "total_tokens": 10115,
+       "cost": 0.0001560362,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 8448,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0001560362,
+        "upstream_inference_prompt_cost": 1.84262e-05,
+        "upstream_inference_completions_cost": 0.00013761
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 400,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 2,
+      "last_role": "user",
+      "n_tools": 0,
+      "tools": [],
+      "system_chars": 840,
+      "tools_chars": 4,
+      "side": true,
+      "i": 43,
+      "t_arrive": 162790.56104099998,
+      "req_bytes": 10828,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 169797.88870799998,
+      "t_end": 169799.716791,
+      "usage": {
+       "prompt_tokens": 3041,
+       "completion_tokens": 2551,
+       "total_tokens": 5592,
+       "cost": 0.0008476079,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0008476079,
+        "upstream_inference_prompt_cost": 5.7779e-06,
+        "upstream_inference_completions_cost": 0.00084183
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 13,
+      "last_role": "user",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 44,
+      "t_arrive": 169803.960041,
+      "req_bytes": 24474,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 171822.245541,
+      "t_end": 171822.94687500002,
+      "usage": {
+       "prompt_tokens": 6645,
+       "completion_tokens": 244,
+       "total_tokens": 6889,
+       "cost": 9.31455e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 1280,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 9.31455e-05,
+        "upstream_inference_prompt_cost": 1.26255e-05,
+        "upstream_inference_completions_cost": 8.052e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 244,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 16,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 45,
+      "t_arrive": 171927.82020800002,
+      "req_bytes": 26758,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 173821.75195799998,
+      "t_end": 173822.509166,
+      "usage": {
+       "prompt_tokens": 7421,
+       "completion_tokens": 321,
+       "total_tokens": 7742,
+       "cost": 0.0001200299,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 6144,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 0.0001200299,
+        "upstream_inference_prompt_cost": 1.40999e-05,
+        "upstream_inference_completions_cost": 0.00010593
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 140,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 2,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 19,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 46,
+      "t_arrive": 174145.34133300002,
+      "req_bytes": 28788,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 175217.83575,
+      "t_end": 175220.637166,
+      "usage": {
+       "prompt_tokens": 8087,
+       "completion_tokens": 136,
+       "total_tokens": 8223,
+       "cost": 6.02453e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 6.02453e-05,
+        "upstream_inference_prompt_cost": 1.53653e-05,
+        "upstream_inference_completions_cost": 4.488e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 136,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 21,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 47,
+      "t_arrive": 175226.245833,
+      "req_bytes": 29547,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 176645.415416,
+      "t_end": 176645.865625,
+      "usage": {
+       "prompt_tokens": 8289,
+       "completion_tokens": 54,
+       "total_tokens": 8343,
+       "cost": 3.35691e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7680,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 3.35691e-05,
+        "upstream_inference_prompt_cost": 1.57491e-05,
+        "upstream_inference_completions_cost": 1.782e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 13,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 1,
+      "finish_reason": "tool_calls"
+     },
+     {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "stream": true,
+      "n_messages": 23,
+      "last_role": "tool",
+      "n_tools": 7,
+      "tools": [
+       "bash",
+       "read",
+       "write",
+       "edit",
+       "grep",
+       "glob",
+       "enable_tools"
+      ],
+      "system_chars": 1773,
+      "tools_chars": 3650,
+      "side": false,
+      "i": 48,
+      "t_arrive": 176693.052333,
+      "req_bytes": 30014,
+      "path": "/v1/chat/completions",
+      "auth": "Bearer via-\u2026",
+      "status": 200,
+      "t_first_byte": 177655.179208,
+      "t_end": 177655.4545,
+      "usage": {
+       "prompt_tokens": 8374,
+       "completion_tokens": 63,
+       "total_tokens": 8437,
+       "cost": 3.67006e-05,
+       "is_byok": false,
+       "prompt_tokens_details": {
+        "cached_tokens": 7936,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+       },
+       "cost_details": {
+        "upstream_inference_cost": 3.67006e-05,
+        "upstream_inference_prompt_cost": 1.59106e-05,
+        "upstream_inference_completions_cost": 2.079e-05
+       },
+       "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+       }
+      },
+      "resp_tool_calls": 0,
+      "finish_reason": "stop"
+     }
+    ],
+    "invalid": false,
+    "attempt": 1
+   }
+  ]
+ },
+ "summary": {
+  "fork": {
+   "success_rate": 1.0,
+   "checks_passed": {
+    "n": 1,
+    "median": 6,
+    "p10": 6,
+    "p90": 6,
+    "min": 6,
+    "max": 6,
+    "mean": 6
+   },
+   "over_budget": 0,
+   "unintended_changes": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "wall_s": {
+    "n": 1,
+    "median": 177.53656574900378,
+    "p10": 177.53656574900378,
+    "p90": 177.53656574900378,
+    "min": 177.53656574900378,
+    "max": 177.53656574900378,
+    "mean": 177.53656574900378
+   },
+   "requests": {
+    "n": 1,
+    "median": 48,
+    "p10": 48,
+    "p90": 48,
+    "min": 48,
+    "max": 48,
+    "mean": 48
+   },
+   "prompt_tokens": {
+    "n": 1,
+    "median": 338405,
+    "p10": 338405,
+    "p90": 338405,
+    "min": 338405,
+    "max": 338405,
+    "mean": 338405
+   },
+   "completion_tokens": {
+    "n": 1,
+    "median": 31645,
+    "p10": 31645,
+    "p90": 31645,
+    "min": 31645,
+    "max": 31645,
+    "mean": 31645
+   },
+   "first_request_tokens": {
+    "n": 1,
+    "median": 1685,
+    "p10": 1685,
+    "p90": 1685,
+    "min": 1685,
+    "max": 1685,
+    "mean": 1685
+   },
+   "cached_tokens": {
+    "n": 1,
+    "median": 216576,
+    "p10": 216576,
+    "p90": 216576,
+    "min": 216576,
+    "max": 216576,
+    "mean": 216576
+   },
+   "cache_write_tokens": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "cache_hit_rate": {
+    "n": 1,
+    "median": 0.6399905438749427,
+    "p10": 0.6399905438749427,
+    "p90": 0.6399905438749427,
+    "min": 0.6399905438749427,
+    "max": 0.6399905438749427,
+    "mean": 0.6399905438749427
+   },
+   "cost_usd": {
+    "n": 1,
+    "median": 0.0110858195,
+    "p10": 0.0110858195,
+    "p90": 0.0110858195,
+    "min": 0.0110858195,
+    "max": 0.0110858195,
+    "mean": 0.0110858195
+   },
+   "tool_gap_ms": {
+    "n": 36,
+    "median": 257.86591649999536,
+    "p10": 47.631374999999935,
+    "p90": 6912.424791000012,
+    "min": 5.608666999993147,
+    "max": 30863.516291000007,
+    "mean": 2175.1510879166676
+   },
+   "peak_mb": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "search_tool_calls": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "search_shell_calls": {
+    "n": 1,
+    "median": 7,
+    "p10": 7,
+    "p90": 7,
+    "min": 7,
+    "max": 7,
+    "mean": 7
+   },
+   "search_adoption": {
+    "n": 1,
+    "median": 0.0,
+    "p10": 0.0,
+    "p90": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "mean": 0.0
+   },
+   "tool_failure_rate": {
+    "n": 1,
+    "median": 0.037037037037037035,
+    "p10": 0.037037037037037035,
+    "p90": 0.037037037037037035,
+    "min": 0.037037037037037035,
+    "max": 0.037037037037037035,
+    "mean": 0.037037037037037035
+   },
+   "edit_calls": {
+    "n": 1,
+    "median": 1,
+    "p10": 1,
+    "p90": 1,
+    "min": 1,
+    "max": 1,
+    "mean": 1
+   },
+   "edit_rejected": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   },
+   "edit_unrecovered": {
+    "n": 1,
+    "median": 0,
+    "p10": 0,
+    "p90": 0,
+    "min": 0,
+    "max": 0,
+    "mean": 0
+   }
+  }
+ },
+ "by_task": {
+  "compact-recall": {
+   "fork": {
+    "success_rate": 1.0,
+    "checks_passed": {
+     "n": 1,
+     "median": 6,
+     "p10": 6,
+     "p90": 6,
+     "min": 6,
+     "max": 6,
+     "mean": 6
+    },
+    "over_budget": 0,
+    "unintended_changes": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "wall_s": {
+     "n": 1,
+     "median": 177.53656574900378,
+     "p10": 177.53656574900378,
+     "p90": 177.53656574900378,
+     "min": 177.53656574900378,
+     "max": 177.53656574900378,
+     "mean": 177.53656574900378
+    },
+    "requests": {
+     "n": 1,
+     "median": 48,
+     "p10": 48,
+     "p90": 48,
+     "min": 48,
+     "max": 48,
+     "mean": 48
+    },
+    "prompt_tokens": {
+     "n": 1,
+     "median": 338405,
+     "p10": 338405,
+     "p90": 338405,
+     "min": 338405,
+     "max": 338405,
+     "mean": 338405
+    },
+    "completion_tokens": {
+     "n": 1,
+     "median": 31645,
+     "p10": 31645,
+     "p90": 31645,
+     "min": 31645,
+     "max": 31645,
+     "mean": 31645
+    },
+    "first_request_tokens": {
+     "n": 1,
+     "median": 1685,
+     "p10": 1685,
+     "p90": 1685,
+     "min": 1685,
+     "max": 1685,
+     "mean": 1685
+    },
+    "cached_tokens": {
+     "n": 1,
+     "median": 216576,
+     "p10": 216576,
+     "p90": 216576,
+     "min": 216576,
+     "max": 216576,
+     "mean": 216576
+    },
+    "cache_write_tokens": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "cache_hit_rate": {
+     "n": 1,
+     "median": 0.6399905438749427,
+     "p10": 0.6399905438749427,
+     "p90": 0.6399905438749427,
+     "min": 0.6399905438749427,
+     "max": 0.6399905438749427,
+     "mean": 0.6399905438749427
+    },
+    "cost_usd": {
+     "n": 1,
+     "median": 0.0110858195,
+     "p10": 0.0110858195,
+     "p90": 0.0110858195,
+     "min": 0.0110858195,
+     "max": 0.0110858195,
+     "mean": 0.0110858195
+    },
+    "tool_gap_ms": {
+     "n": 36,
+     "median": 257.86591649999536,
+     "p10": 47.631374999999935,
+     "p90": 6912.424791000012,
+     "min": 5.608666999993147,
+     "max": 30863.516291000007,
+     "mean": 2175.1510879166676
+    },
+    "peak_mb": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_tool_calls": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "search_shell_calls": {
+     "n": 1,
+     "median": 7,
+     "p10": 7,
+     "p90": 7,
+     "min": 7,
+     "max": 7,
+     "mean": 7
+    },
+    "search_adoption": {
+     "n": 1,
+     "median": 0.0,
+     "p10": 0.0,
+     "p90": 0.0,
+     "min": 0.0,
+     "max": 0.0,
+     "mean": 0.0
+    },
+    "tool_failure_rate": {
+     "n": 1,
+     "median": 0.037037037037037035,
+     "p10": 0.037037037037037035,
+     "p90": 0.037037037037037035,
+     "min": 0.037037037037037035,
+     "max": 0.037037037037037035,
+     "mean": 0.037037037037037035
+    },
+    "edit_calls": {
+     "n": 1,
+     "median": 1,
+     "p10": 1,
+     "p90": 1,
+     "min": 1,
+     "max": 1,
+     "mean": 1
+    },
+    "edit_rejected": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    },
+    "edit_unrecovered": {
+     "n": 1,
+     "median": 0,
+     "p10": 0,
+     "p90": 0,
+     "min": 0,
+     "max": 0,
+     "mean": 0
+    }
+   }
+  }
+ },
+ "stalls": {},
+ "invalid_reruns": {},
+ "invalid_attempts": {
+  "fork": []
+ },
+ "jev": false,
+ "arms": {
+  "fork": {
+   "tools": "",
+   "cfg": "compaction = { fork = true }",
+   "bin": ""
+  }
+ },
+ "learn": false,
+ "window": 16384
+}
