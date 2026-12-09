@@ -1783,7 +1783,8 @@ fn mcp_servers_run_inside_the_sandbox_with_only_their_named_secrets() {
     assert_eq!(r.len(), 6, "{r:#?}");
     assert!(r[0].starts_with("DENIED"), "outside the workspace: {}", r[0]);
     assert_eq!(r[1], "READ inside");
-    assert!(r[2].lines().any(|l| l == "FAKE_SERVICE_TOKEN=named-secret"), "{}", r[2]);
+    assert!(r[2].lines().any(|l| l == "FAKE_SERVICE_TOKEN=[REDACTED:FAKE_SERVICE_TOKEN]"), "{}", r[2]);
+    assert!(!r[2].contains("named-secret"), "named secret leaked into context: {}", r[2]);
     for leaked in ["OTHER_SERVICE_TOKEN", "OPENAI_API_KEY", "UNSET_SERVICE_TOKEN"] {
         assert!(!r[2].contains(leaked), "{leaked} reached the server");
     }
