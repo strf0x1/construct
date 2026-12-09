@@ -103,9 +103,11 @@ measurement, not just a flag:
   Relace pinned kept 5 fork-hits at 90.9% and 0 misses (task 6/6), against
   59.3% and one miss unpinned. This is the lever for auto-cache routes; the
   fork cannot see that a request was routed elsewhere.
-- The default stays `false` after the n=3 runs. Revisit with a smaller fork
-  payload (fork only the elided prefix, or cap the fork prompt), n≥5 per
-  route, and a post-mortem of the Haiku round-2 answer failure. `summary_hit`
+- The default stays `false` after the n=3 runs. The cache key needs the live
+  prefix verbatim, so trimming the fork would lose the hit; revisit with an
+  economics gate (compare the cached-prefix cost against the plain capped
+  transcript and skip the fork when it is not cheaper), n≥5 per route, and a
+  post-mortem of the Haiku round-2 answer failure. `summary_hit`
   and `bench/fork_report.py`'s fork-hit/fork-miss/plain split separate a kept
   fork that read cache from one that missed.
 
