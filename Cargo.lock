@@ -939,7 +939,7 @@ dependencies = [
 
 [[package]]
 name = "construct"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -967,7 +967,7 @@ dependencies = [
 
 [[package]]
 name = "construct-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "aho-corasick",
  "anyhow",
@@ -1001,7 +1001,7 @@ dependencies = [
 
 [[package]]
 name = "construct-deck"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1016,7 +1016,7 @@ dependencies = [
 
 [[package]]
 name = "construct-dev"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1044,7 +1044,7 @@ dependencies = [
 
 [[package]]
 name = "construct-hub"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "construct-core",
@@ -1065,7 +1065,7 @@ dependencies = [
 
 [[package]]
 name = "construct-peer"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "construct-core",
  "curve25519-dalek",
@@ -1086,7 +1086,7 @@ dependencies = [
 
 [[package]]
 name = "construct-script"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1100,7 +1100,7 @@ dependencies = [
 
 [[package]]
 name = "construct-tools-history"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1112,7 +1112,7 @@ dependencies = [
 
 [[package]]
 name = "construct-tools-jobs"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1123,7 +1123,7 @@ dependencies = [
 
 [[package]]
 name = "construct-tools-memory"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1134,7 +1134,7 @@ dependencies = [
 
 [[package]]
 name = "construct-tools-peers"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1145,7 +1145,7 @@ dependencies = [
 
 [[package]]
 name = "construct-tools-skills"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1156,7 +1156,7 @@ dependencies = [
 
 [[package]]
 name = "construct-tools-wake"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1168,7 +1168,7 @@ dependencies = [
 
 [[package]]
 name = "construct-tools-web"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1183,7 +1183,7 @@ dependencies = [
 
 [[package]]
 name = "construct-tui"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -1203,7 +1203,7 @@ dependencies = [
 
 [[package]]
 name = "construct-wakes"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "construct-core",
