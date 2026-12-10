@@ -126,7 +126,8 @@ jobs:
 
   # The build machine has every library a developer has. These images have
   # only what a fresh install does: if the binary needs something more, or a
-  # newer glibc, this is where it shows.
+  # newer glibc, this is where it shows. The installer runs here too, against
+  # the same archive served from a local release tree.
   smoke:
     needs: build
     runs-on: ubuntu-latest
@@ -136,6 +137,26 @@ jobs:
         image: ["ubuntu:22.04", "ubuntu:24.04", "debian:12", "fedora:latest", "archlinux:latest"]
     container: ${{ matrix.image }}
     steps:
+      # The images are bare, so give them git (for checkout) plus what
+      # test-install.sh needs: python3 for its local http server and curl for
+      # the installer.
+      - name: Installer test prerequisites
+        run: |
+          if command -v git >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
+            exit 0
+          fi
+          if command -v apt-get >/dev/null 2>&1; then
+            apt-get update &&
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git python3 curl ca-certificates
+          elif command -v dnf >/dev/null 2>&1; then
+            dnf install -y git python3 curl
+          elif command -v pacman >/dev/null 2>&1; then
+            pacman -Sy --noconfirm git python3 curl
+          else
+            echo "::error::no way to install git, python3 and curl"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: dist-x86_64-unknown-linux-gnu, path: dist }
       - name: Checksum, unpack, run
@@ -145,6 +166,12 @@ jobs:
           tar -xzf construct-x86_64-unknown-linux-gnu.tar.gz
           ./construct-x86_64-unknown-linux-gnu/construct --version
           ./construct-x86_64-unknown-linux-gnu/construct --help > /dev/null
+      - name: The installer installs it
+        run: |
+          mkdir -p release/vTEST
+          cp dist/construct-x86_64-unknown-linux-gnu.tar.gz \
+            dist/construct-x86_64-unknown-linux-gnu.tar.gz.sha256 release/vTEST/
+          sh scripts/test-install.sh release --target x86_64-unknown-linux-gnu
 
   # The static builds must run where there is no glibc at all: alpine (musl
   # libc) and busybox (no libc). docker run, not a container job: the JS
@@ -161,6 +188,7 @@ jobs:
           - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, image: "alpine:latest" }
     runs-on: ${{ matrix.os }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: "dist-${{ matrix.target }}", path: dist }
       - name: Checksum, unpack, run without a libc
@@ -188,6 +216,21 @@ jobs:
             -e CONSTRUCT_HOME=/tmp/ch -e OPENAI_API_KEY=*** \
             "${{ matrix.image }}" /c/construct models --refresh > catalog.txt
           head -3 catalog.txt
+      # The installer inside the same image, so the platform detection runs
+      # where it matters: on x86-64 alpine (musl) this proves the musl branch,
+      # on arm64 that the arm64 mapping works. busybox has no package manager
+      # to add python3/curl to, so only the alpine legs run it.
+      - name: The installer installs it
+        if: matrix.image == 'alpine:latest'
+        run: |
+          mkdir -p release/vTEST
+          cp "dist/construct-${{ matrix.target }}.tar.gz" \
+            "dist/construct-${{ matrix.target }}.tar.gz.sha256" release/vTEST/
+          docker run --rm -v "$GITHUB_WORKSPACE:/w" -w /w \
+            -e TARGET="${{ matrix.target }}" "${{ matrix.image }}" sh -c '
+              apk add --no-cache python3 curl >/dev/null &&
+              sh scripts/test-install.sh release --target "$TARGET"
+            '
 
   # Unpack the archive the way the installer does (no build tree, no
   # toolchain on the path), run it, and check the Seatbelt sandbox holds:

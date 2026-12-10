@@ -5,7 +5,8 @@
 #   curl -fsSL https://construct.sprawlcommons.com/install.sh | sh -s -- --version v0.1.0
 #
 # What it does, and nothing else:
-#   1. checks this is a supported platform (Linux x86-64, macOS arm64 or x86-64)
+#   1. checks this is a supported platform (Linux x86-64 glibc or musl,
+#      Linux arm64 static musl, macOS arm64 or x86-64)
 #   2. resolves one release version: the latest, or the one you ask for
 #   3. downloads that release's archive and its SHA-256 checksum from GitHub
 #   4. verifies the checksum, and that the binary runs here, before touching
@@ -24,6 +25,11 @@ set -eu
 
 REPO="strf0x1/construct"
 
+# Test hook: scripts/test-install.sh points this at a local server holding a
+# release-shaped tree, so the installer can be exercised without publishing.
+# Unset in every real install, where the base is GitHub's release download.
+RELEASES_URL=${CONSTRUCT_RELEASES_URL:-https://github.com/$REPO/releases/download}
+
 say() { printf 'construct: %s\n' "$*" >&2; }
 err() { say "error: $*"; exit 1; }
 
@@ -39,6 +45,14 @@ usage: install.sh [--version vX.Y.Z] [--dir PATH]
                     also: CONSTRUCT_INSTALL_DIR)
   -h, --help        show this help
 
+Supported platforms:
+  Linux x86-64      glibc (x86_64-unknown-linux-gnu), or
+                    static musl on a musl system
+                    (x86_64-unknown-linux-musl)
+  Linux arm64       static musl (aarch64-unknown-linux-musl)
+  macOS arm64       aarch64-apple-darwin
+  macOS x86-64      x86_64-apple-darwin
+
 With curl | sh, pass options after `sh -s --`:
   curl -fsSL https://construct.sprawlcommons.com/install.sh | sh -s -- --version v0.1.0
 EOF
@@ -49,7 +63,14 @@ need() { command -v "$1" >/dev/null 2>&1 || err "this installer needs '$1', whic
 # fetch URL FILE
 fetch() {
     if [ "$downloader" = curl ]; then
-        curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$2" "$1"
+        if [ -n "${CONSTRUCT_RELEASES_URL:-}" ]; then
+            # The test hook serves plain http on 127.0.0.1.
+            curl -fsSL --retry 3 -o "$2" "$1"
+        else
+            curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$2" "$1"
+        fi
+    elif [ -n "${CONSTRUCT_RELEASES_URL:-}" ]; then
+        wget -q --tries=3 -O "$2" "$1"
     else
         wget --https-only -q --tries=3 -O "$2" "$1"
     fi
@@ -95,14 +116,20 @@ check_platform() {
 
 check_linux() {
     case "$arch" in
-        x86_64 | amd64) target=x86_64-unknown-linux-gnu ;;
-        aarch64 | arm64) err "Linux ARM64 builds aren't published yet; build from source: https://github.com/$REPO" ;;
+        x86_64 | amd64)
+            # Two published x86-64 builds: the glibc one, and a static musl
+            # one for systems with no glibc. Pick by what's actually here.
+            if ldd --version 2>&1 | grep -qi musl; then
+                target=x86_64-unknown-linux-musl
+            else
+                target=x86_64-unknown-linux-gnu
+            fi
+            ;;
+        # Linux arm64 ships only as a static musl build; it needs no libc
+        # check because there is nothing else to pick.
+        aarch64 | arm64) target=aarch64-unknown-linux-musl ;;
         *) err "no build for $arch yet; build from source: https://github.com/$REPO" ;;
     esac
-
-    if ldd --version 2>&1 | grep -qi musl; then
-        err "musl-based systems (such as Alpine) aren't supported yet; release builds need glibc"
-    fi
 
     # Landlock arrived in Linux 5.13. Older kernels can run the binary but not
     # the sandbox, so warn rather than stop.
@@ -168,6 +195,9 @@ main() {
     fi
 
     if [ -z "$version" ]; then
+        if [ -n "${CONSTRUCT_RELEASES_URL:-}" ]; then
+            err "CONSTRUCT_RELEASES_URL is set (a test hook) but no version was given; pass --version"
+        fi
         version=$(latest_version)
     fi
     case "$version" in
@@ -181,7 +211,7 @@ main() {
     trap 'exit 130' INT TERM
 
     asset="construct-$target.tar.gz"
-    base="https://github.com/$REPO/releases/download/$version"
+    base="$RELEASES_URL/$version"
 
     say "downloading construct $version ($target)"
     fetch "$base/$asset" "$tmp/$asset" ||
