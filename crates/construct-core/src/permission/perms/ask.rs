@@ -1,13 +1,36 @@
 //! The path questions a tool puts to `Perms`: a file tool wanting a path the
-//! sandbox refuses, and a shell command naming some. Split from `perms` only
-//! by concern; the state they read and write is `Perms`'s own.
+//! sandbox refuses, and a shell command naming some. Enforces hard invariants
+//! (construct home, protected host roots, secret files) first, then explicit
+//! `[permissions]` rules, then `auto` mode's benign outside-read relaxation,
+//! before falling back to an interactive prompt (#451).
 
 use super::super::grants::{folder_for, in_construct_home, protected};
+use super::super::rules::RuleOutcome;
 use super::super::{Access, PathAsk, Verdict};
 use super::Perms;
+use crate::config::PermissionMode;
+use crate::event::Event;
 use crate::sandbox::Policy;
 use std::path::{Path, PathBuf};
 use tokio::sync::watch;
+
+/// Partition of outside-workspace read paths named by a shell command.
+#[derive(Debug, Default)]
+pub struct ShellReadSplit {
+    pub auto_allowed: Vec<PathBuf>,
+    pub ask: Vec<PathBuf>,
+    pub denied: Vec<(PathBuf, String)>,
+}
+
+/// Whether `real` is `/` or `$HOME` (or an ancestor of `$HOME`): too broad to
+/// auto-allow in `auto` mode.
+fn is_broad_root(real: &Path) -> bool {
+    if real == Path::new("/") {
+        return true;
+    }
+    let home = std::env::var_os("HOME").map(|h| Policy::real(Path::new(&h)));
+    home.is_some_and(|h| h.starts_with(real))
+}
 
 impl Perms {
     /// Let a file tool reach `path`, asking if the sandbox says no. The error
@@ -23,9 +46,8 @@ impl Perms {
     }
 
     /// `path`, saying what the user approved: the real path when the sandbox
-    /// said no and the user said yes (possibly for this call only, so it is
-    /// not in `policy()`), None when the policy already allowed it. The file
-    /// tools open under exactly that, never under a second look at the name.
+    /// said no and the user (or policy rule / `auto` mode) said yes, None when
+    /// the policy already allowed it.
     pub async fn path_asked(
         &self,
         tool: &str,
@@ -61,6 +83,51 @@ impl Perms {
         if protected(&real) {
             return Err(format!("{msg} That place is protected; only a path typed into config.toml opens it."));
         }
+        let (mut source, mut reason) = (None, None);
+        if let Some((outcome, rule)) = self.rules.check_path(access, &real) {
+            match outcome {
+                RuleOutcome::Deny => {
+                    self.record(Event::Access {
+                        agent: String::new(),
+                        tool: tool.into(),
+                        access: access.word().into(),
+                        paths: vec![real.display().to_string()],
+                        decision: "auto_deny".into(),
+                        source: Some(outcome.source().into()),
+                        reason: Some(rule.clone()),
+                    });
+                    return Err(format!("{msg} Denied by [permissions] rule ({rule})."));
+                }
+                RuleOutcome::Allow => {
+                    self.record(Event::Access {
+                        agent: String::new(),
+                        tool: tool.into(),
+                        access: access.word().into(),
+                        paths: vec![real.display().to_string()],
+                        decision: "auto_allow".into(),
+                        source: Some(outcome.source().into()),
+                        reason: Some(rule),
+                    });
+                    return Ok(Some(real));
+                }
+                RuleOutcome::Ask => {
+                    source = Some(outcome.source().into());
+                    reason = Some(rule);
+                }
+            }
+        } else if self.mode() == PermissionMode::Auto && access == Access::Read && !is_broad_root(&real) {
+            self.record(Event::Access {
+                agent: String::new(),
+                tool: tool.into(),
+                access: access.word().into(),
+                paths: vec![real.display().to_string()],
+                decision: "auto_allow".into(),
+                source: Some("auto_mode".into()),
+                reason: Some("benign outside read".into()),
+            });
+            return Ok(Some(real));
+        }
+
         let req = PathAsk {
             tool: tool.into(),
             access,
@@ -70,11 +137,68 @@ impl Perms {
             rerun: false,
             ahead: false,
         };
-        match self.ask_paths(req, cancel).await {
+        match self.ask_paths(req, source, reason, cancel).await {
             Some((v, _)) if v.allows() => Ok(Some(real)),
             Some((Verdict::Deny, _)) => Err(format!("{msg} The user was asked and declined.")),
             _ => Err(msg),
         }
+    }
+
+    /// Partition outside-workspace read paths named by a shell command into
+    /// rule/auto-allowed, prompt-needed, and rule-denied buckets (#451).
+    pub fn partition_shell_reads(&self, paths: Vec<PathBuf>) -> ShellReadSplit {
+        let mut out = ShellReadSplit::default();
+        let mode = self.mode();
+        let policy = self.policy();
+        for p in paths {
+            let real = Policy::real(&p);
+            if protected(&real) || policy.is_secret_denied(&p) || in_construct_home(&real) {
+                continue;
+            }
+            if let Some((outcome, rule)) = self.rules.check_path(Access::Read, &real) {
+                match outcome {
+                    RuleOutcome::Deny => {
+                        self.record(Event::Access {
+                            agent: String::new(),
+                            tool: self.tools.shell.into(),
+                            access: Access::Read.word().into(),
+                            paths: vec![real.display().to_string()],
+                            decision: "auto_deny".into(),
+                            source: Some(outcome.source().into()),
+                            reason: Some(rule.clone()),
+                        });
+                        out.denied.push((real, rule));
+                    }
+                    RuleOutcome::Allow => {
+                        self.record(Event::Access {
+                            agent: String::new(),
+                            tool: self.tools.shell.into(),
+                            access: Access::Read.word().into(),
+                            paths: vec![real.display().to_string()],
+                            decision: "auto_allow".into(),
+                            source: Some(outcome.source().into()),
+                            reason: Some(rule),
+                        });
+                        out.auto_allowed.push(real);
+                    }
+                    RuleOutcome::Ask => out.ask.push(real),
+                }
+            } else if mode == PermissionMode::Auto && !is_broad_root(&real) {
+                self.record(Event::Access {
+                    agent: String::new(),
+                    tool: self.tools.shell.into(),
+                    access: Access::Read.word().into(),
+                    paths: vec![real.display().to_string()],
+                    decision: "auto_allow".into(),
+                    source: Some("auto_mode".into()),
+                    reason: Some("benign outside read".into()),
+                });
+                out.auto_allowed.push(real);
+            } else {
+                out.ask.push(real);
+            }
+        }
+        out
     }
 
     /// A shell command names paths outside the policy (`ahead`: before it
@@ -97,7 +221,7 @@ impl Perms {
             rerun: !ahead,
             ahead,
         };
-        let (verdict, roots) = self.ask_paths(req, cancel).await?;
+        let (verdict, roots) = self.ask_paths(req, None, None, cancel).await?;
         verdict.allows().then_some(roots)
     }
 }

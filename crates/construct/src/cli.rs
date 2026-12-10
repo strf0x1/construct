@@ -39,6 +39,9 @@ struct Cli {
     /// Override the model for this run.
     #[arg(short, long, global = true)]
     model: Option<String>,
+    /// Override the permission mode for this run (default, auto, strict).
+    #[arg(long = "mode", alias = "permissions", global = true, value_parser = ["default", "auto", "strict"])]
+    mode: Option<String>,
     #[command(subcommand)]
     cmd: Option<Cmd>,
 }
@@ -155,6 +158,9 @@ pub fn run() -> Result<()> {
     let mut cfg = Config::load(&paths)?;
     if let Some(m) = &cli.model {
         cfg.select_model(m).context("--model")?;
+    }
+    if let Some(m) = &cli.mode {
+        cfg.permissions.mode = construct_core::config::PermissionMode::parse(m).map_err(anyhow::Error::msg)?;
     }
     // Every model call this process makes counts against `[budget]` (#418).
     construct_core::budget::limit_this_process(&cfg.budget);

@@ -9,7 +9,7 @@ use crate::overlays::sessions::Browser;
 use crate::theme;
 use crate::transcript::Item;
 use crate::worker::Cmd;
-use construct_core::config::{Effort, Paths};
+use construct_core::config::{Effort, Paths, PermissionMode};
 use construct_core::llm::catalog::cached;
 use tokio::sync::mpsc;
 
@@ -73,6 +73,23 @@ impl App {
                     };
                     self.transcript
                         .push(Item::Notice(color, format!("reasoning effort: {now}\nusage: /effort {names}")));
+                }
+            },
+            "mode" => match PermissionMode::ALL.into_iter().find(|m| m.name() == arg) {
+                Some(m) if m == self.permission_mode => {
+                    self.transcript.push(Item::Notice(theme::DIM, format!("permission mode is already {}", m.name())));
+                }
+                Some(m) => {
+                    let _ = cmd.send(Cmd::Mode(m));
+                }
+                None => {
+                    let names = PermissionMode::ALL.map(PermissionMode::name).join("|");
+                    let (color, now) = if arg.is_empty() {
+                        (theme::DIM, self.permission_mode.name().to_string())
+                    } else {
+                        (theme::YELLOW, format!("not a mode: {arg}"))
+                    };
+                    self.transcript.push(Item::Notice(color, format!("permission mode: {now}\nusage: /mode {names}")));
                 }
             },
             "models" => {

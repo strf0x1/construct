@@ -138,6 +138,9 @@ impl Prompt {
                 format!("{} access to {target} for {}", p.access.word(), p.tool)
             }
             Request::Operation(o) => format!("{} ({})", o.operation, o.scope),
+            Request::Command(c) => {
+                format!("command ({}): {}", c.bucket, construct_core::text::truncate(&c.command, 80))
+            }
         }
     }
 }

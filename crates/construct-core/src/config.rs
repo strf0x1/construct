@@ -16,6 +16,7 @@ mod jobs;
 pub mod learn;
 mod llm;
 mod mcp;
+mod permissions;
 mod sandbox;
 pub mod stamp;
 mod tools;
@@ -24,6 +25,7 @@ pub use budget::Budget;
 pub use hub::{HubConfig, WEBHOOK_BODY_MAX, Webhook};
 pub use jobs::{JobsConfig, ShellConfig};
 pub use llm::{Llm, LlmGateway};
+pub use permissions::{PermissionMode, PermissionsConfig};
 pub use sandbox::SandboxConfig;
 pub use tools::{CodeModeConfig, SEARCH_TOOL, ToolsConfig, WebConfig};
 pub use wake::{WakeRuntimeConfig, WakeTriggerConfig, parse_duration, validate as validate_wakes};
@@ -66,6 +68,10 @@ pub struct Config {
     pub learn: LearnConfig,
     pub jev: JevConfig,
     pub sandbox: SandboxConfig,
+    /// Permission mode and deterministic allow/ask/deny rules (#451). Skipped
+    /// when default so an ordinary session's config hash stays unchanged.
+    #[serde(default, skip_serializing_if = "PermissionsConfig::is_default")]
+    pub permissions: PermissionsConfig,
     pub tools: ToolsConfig,
     /// Deck's boundary status endpoint, set by the VM runtime (`DECK_BOUNDARY_URL`).
     /// Absent outside a Deck task, which keeps the boundary tools out of the
@@ -191,6 +197,7 @@ impl Default for Config {
             learn: LearnConfig::default(),
             jev: JevConfig::default(),
             sandbox: SandboxConfig::default(),
+            permissions: PermissionsConfig::default(),
             tools: ToolsConfig::default(),
             deck: None,
             github_gateway: None,
@@ -250,6 +257,8 @@ impl Config {
         cfg.sandbox.memory_max_bytes().map_err(anyhow::Error::msg).with_context(|| format!("in {}", path.display()))?;
         cfg.sandbox
             .validate_deny_read()
+            .and_then(|()| cfg.sandbox.validate_network())
+            .and_then(|()| cfg.permissions.validate())
             .map_err(anyhow::Error::msg)
             .with_context(|| format!("in {}", path.display()))?;
         for name in cfg.mcp.keys() {

@@ -6,10 +6,11 @@
 //! report of what it stopped.
 
 mod exit;
+mod gate;
 mod job;
 
 use crate::config::ShellConfig;
-use crate::permission::{Access, blocked_in, outside};
+use crate::permission::{Access, blocked_in};
 use crate::sandbox::report::{parse_report, swept_note};
 use crate::sandbox::{GRACE, Policy, StopOnDrop};
 use crate::tools::ctx::SHELL_STOP_AFTER;
@@ -126,31 +127,7 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
         .map(|d| ctx.resolve_path(d))
         .unwrap_or_else(|| ctx.cwd().to_path_buf());
     ctx.can_path(Shell::NAME, Access::Read, &cwd).await?;
-    let mut policy = ctx.policy();
-    // A command that hides its errors (`2>/dev/null`, `|| echo missing`)
-    // leaves nothing to ask about afterwards, so the paths it names are
-    // asked about before it runs.
-    let named = outside(&policy, command, &cwd);
-    if !named.secret.is_empty() {
-        let places: Vec<String> = named.secret.iter().map(|p| p.display().to_string()).collect();
-        let verb = if places.len() == 1 { "is" } else { "are" };
-        return Err(ToolError::sandbox(format!(
-            "[sandbox: not run. {} {verb} blocked as a secret file. Use read on .env files to inspect variable names without values, or configure [sandbox] deny_read in config.toml.]",
-            places.join(", ")
-        ))
-        .with_data(json!({ "sandbox": { "secret": places, "refused": true } })));
-    }
-    let stopped = ctx.shell_guard(&named)?;
-    let mut declined = vec![];
-    if !named.ask.is_empty() && !stopped {
-        match ctx.ask_shell(command, Access::Read, named.ask.clone(), true).await {
-            Some(extra) => policy = policy.widened(&extra, &[]),
-            None => declined = named.ask.clone(),
-        }
-        if ctx.is_cancelled() {
-            return Err(ToolError::new("interrupted", "[interrupted before the command ran]"));
-        }
-    }
+    let gate::Checked { mut policy, named, stopped, declined } = gate::check(ctx, command, &cwd).await?;
     if a.get("background").and_then(Value::as_bool).unwrap_or(false) {
         let job = job::start(&shell.jobs, call, command, &cwd, &policy, shell.background_timeout, a.get("timeout"))?;
         let (text, data) = ctx.annotate_shell_sandbox(job.text, &named, &policy, false);

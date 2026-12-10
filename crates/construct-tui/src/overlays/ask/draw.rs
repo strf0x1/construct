@@ -63,6 +63,9 @@ impl Prompt {
             (Request::Operation(_), Choice::Once) => "Allow this operation".into(),
             (Request::Operation(_), Choice::Session) => "Allow this exact operation this session".into(),
             (Request::Operation(_), Choice::Always) => "Unavailable".into(),
+            (Request::Command(_), Choice::Once) => "Allow and run once".into(),
+            (Request::Command(_), Choice::Session) => "Allow this exact command this session".into(),
+            (Request::Command(_), Choice::Always) => "Unavailable".into(),
             (_, Choice::Deny) => "Deny".into(),
         };
         let color = match c {
@@ -169,6 +172,27 @@ impl Prompt {
                     format!("  rows {}-{end}/{count} · pgup/pgdn · home/end", start + 1),
                     theme::dim(),
                 )));
+            }
+            Request::Command(c) => {
+                out.push(Line::from(Span::styled(
+                    "A shell command was flagged for review:",
+                    Style::new().fg(theme::DIM),
+                )));
+                out.push(Line::default());
+                let badge = format!("{}: {}", c.bucket, c.reason);
+                let mark = Span::styled("  ▸ ", Style::new().fg(theme::ORANGE));
+                let reason_lines =
+                    wrapped(&badge, Style::new().fg(theme::YELLOW).add_modifier(Modifier::BOLD), w, mark);
+                let share = budget.div_ceil(3).max(1);
+                let reason_lines = clip(reason_lines, share);
+                budget = budget.saturating_sub(reason_lines.len());
+                out.extend(reason_lines);
+                out.push(Line::default());
+                let cmd_mark = Span::styled("  $ ", Style::new().fg(theme::CYAN).add_modifier(Modifier::BOLD));
+                out.extend(clip(
+                    wrapped(&review_text(&c.command).replace('\n', " ⏎ "), strong.fg(theme::CYAN), w, cmd_mark),
+                    budget.max(1),
+                ));
             }
         }
         out.push(Line::default());

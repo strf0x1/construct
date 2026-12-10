@@ -4,7 +4,7 @@
 //! watch and `Perms` handle so callers never wire those together by hand.
 
 use super::Ctx;
-use crate::permission::{Access, OperationAsk, Outside};
+use crate::permission::{Access, OperationAsk, Outside, ShellReadSplit};
 use crate::sandbox::Policy;
 use crate::tools::{ToolError, arg};
 use serde_json::{Value, json};
@@ -55,6 +55,21 @@ impl Ctx {
             (Some(real), Access::Read) => policy.widened(&[real], &[]),
             (Some(real), Access::Write) => policy.widened(&[], &[real]),
         })
+    }
+
+    /// Gate a shell command before spawning via `[permissions]` rules and the
+    /// 3-bucket risk analyzer (#451).
+    pub(in crate::tools) async fn check_shell_command(&self, command: &str, cwd: &Path) -> Result<(), ToolError> {
+        self.perms.command(command, cwd, self.cancel.clone()).await.map_err(|msg| {
+            let code = if self.is_cancelled() { "interrupted" } else { "permissions" };
+            ToolError::new(code, msg)
+        })
+    }
+
+    /// Partition outside-workspace shell read paths using `[permissions]` rules
+    /// and `auto` mode (#451).
+    pub(in crate::tools) fn partition_shell_reads(&self, paths: Vec<PathBuf>) -> ShellReadSplit {
+        self.perms.partition_shell_reads(paths)
     }
 
     /// Ask the user whether a shell command may access `paths`.

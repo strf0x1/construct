@@ -1,0 +1,29 @@
+# /mode auto shows the status-line badge, auto-allows benign outside reads, and
+# still gates catastrophic shell commands with a Request::Command prompt.
+wait "ask construct" 5000
+type /mode
+wait "▸ /mode" 3000
+key enter
+wait "permission mode: default" 3000
+type /mode auto
+gone "▸" 3000
+key enter
+wait "permission mode → auto" 3000
+expect-style "[auto]" fg=#7dcfff
+image {evidence}/mode-auto-badge.png
+type check the repo
+key enter
+wait "PERMISSION" 8000
+sleep 600
+snap --style command-prompt
+expect "A shell command was flagged for review:"
+expect "catastrophic: git reset --hard"
+expect "git reset --hard HEAD~1"
+expect-style "Allow and run once" fg=#9ece6a bg=#2c3048 bold
+expect-style "Deny" fg=#f7768e
+image {evidence}/command-prompt.png
+type n
+wait "denied: command (catastrophic)" 3000
+wait "finished safely" 5000
+gone "PERMISSION" 500
+snap after

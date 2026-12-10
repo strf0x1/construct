@@ -25,6 +25,7 @@ pub(super) const COMMANDS: &[Entry] = &[
     entry("/model", "[id]", "pick from the catalog, or switch to any id"),
     entry("/models", "[query]", "search the endpoint's model list: window and price"),
     entry("/effort", "[level]", "reasoning effort: none/low/medium/high/default"),
+    entry("/mode", "[mode]", "permission mode: default/auto/strict"),
     entry("/skills", "[name]", "list the skill library, or run one (also /<name> <request>)"),
     entry("/memory", "", "show what construct remembers"),
     entry("/learn", "", "run the learning pass now"),

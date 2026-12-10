@@ -1,0 +1,7 @@
+{
+  "steps": [
+    { "call": "read", "args": { "path": "{outside}/readme.txt" } },
+    { "call": "bash", "args": { "command": "git reset --hard HEAD~1" } },
+    { "text": "finished safely" }
+  ]
+}

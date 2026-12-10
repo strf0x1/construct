@@ -148,9 +148,7 @@ pub enum Event {
     /// The model or its reasoning effort changed mid-session (`/model`,
     /// `/effort`). The head row has the first model.
     Model(payload::ModelSwitch),
-    /// History was cut to fit the window. `before`/`after` count messages;
-    /// the token fields are the planner's estimates. `cut` is what the
-    /// projector replays on resume (absent in journals from before it).
+    /// History was cut to fit the window (`cut` is replayed on resume).
     Compacted {
         before: usize,
         after: usize,
@@ -164,26 +162,20 @@ pub enum Event {
         tokens_before: u64,
         #[serde(default)]
         tokens_after: u64,
-        /// The prompt budget planned against: window less output reserve.
         #[serde(default)]
         budget: u64,
-        /// Whether the cut reached the target.
         #[serde(default)]
         reached: bool,
-        /// How long the run was blocked, summarizer included.
         #[serde(default)]
         ms: u64,
-        /// The summarizer's own usage, when it ran.
         #[serde(default)]
         summary_prompt: u64,
         #[serde(default)]
         summary_completion: u64,
         #[serde(default)]
         summary_cached: u64,
-        /// What the summary cost, provider-reported or priced from the catalog.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         summary_cost: Option<f64>,
-        /// Why a summary was planned but not written (the cut fell back to eliding).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fallback: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -238,19 +230,20 @@ pub enum Event {
     /// A delegated ACP agent's permission question, answered by policy; only
     /// in journals from before delegation was removed (#294).
     Permission(payload::Permission),
-    /// The user decided whether a tool may go past the sandbox. Not recorded
-    /// for headless runs, which only ever say no. `decision` is "once",
-    /// "session", "always", "deny" or "cancelled"; `paths` are what was granted
-    /// (the folder, if the user chose that). `agent` named a delegated agent
-    /// before delegation was removed (#294); it is empty in new rows.
+    /// A permission decision for a path or flagged command (`decision`:
+    /// "once", "session", "always", "deny", "cancelled", "auto_allow", "auto_deny", "escalated").
     Access {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         agent: String,
         tool: String,
-        /// "read" or "write".
+        /// "read", "write", or "execute".
         access: String,
         paths: Vec<String>,
         decision: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
     },
     /// A decision about one frozen host-authenticated developer operation.
     Operation {
@@ -258,6 +251,14 @@ pub enum Event {
         scope: String,
         detail: String,
         decision: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
+    /// The session's permission mode changed mid-session (`/mode`, #451).
+    PermissionMode {
+        mode: String,
     },
     /// A background job started (ADR 0026, `jobs`).
     JobStart(payload::Started),

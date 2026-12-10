@@ -46,6 +46,8 @@ pub(crate) struct App {
     context_pct: u64,
     /// The session's reasoning effort, as its journal last recorded it.
     effort: construct_core::config::Effort,
+    /// The session's active permission mode (`default`, `auto`, `strict`, #451).
+    permission_mode: construct_core::config::PermissionMode,
     groups: Vec<String>,
     learning: Option<(String, Instant)>,
     /// Background jobs running, for the status line's count.
@@ -75,6 +77,7 @@ pub(crate) struct App {
 
 impl App {
     pub(crate) fn new(cfg: Config) -> Self {
+        let permission_mode = cfg.permissions.mode;
         Self {
             cfg,
             transcript: Transcript::default(),
@@ -86,6 +89,7 @@ impl App {
             totals: Default::default(),
             context_pct: 0,
             effort: Default::default(),
+            permission_mode,
             groups: vec![],
             learning: None,
             jobs_running: 0,

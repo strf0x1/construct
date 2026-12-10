@@ -10,7 +10,9 @@
 
 use super::grants::{Roots, folder_for};
 use super::persist;
+use super::rules::Rules;
 use super::{Access, Ask, Decision, NoAsk, PathAsk, Request, Verdict};
+use crate::config::{PermissionMode, PermissionsConfig};
 use crate::event::{Event, Events};
 use crate::home::Paths;
 use crate::journal::Writer;
@@ -21,9 +23,17 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc::WeakUnboundedSender;
 use tokio::sync::watch;
 
+pub use ask::ShellReadSplit;
+
 pub struct Perms {
     paths: Paths,
     pub(super) operations: Mutex<Vec<super::OperationAsk>>,
+    /// Exact shell commands approved for this session (`Request::Command`, #451).
+    pub(super) commands: Mutex<Vec<String>>,
+    /// Active session permission mode (`default`, `auto`, `strict`), switchable via `/mode`.
+    mode: Mutex<PermissionMode>,
+    /// Deterministic allow/ask/deny rules compiled from `[permissions]`.
+    pub(super) rules: Rules,
     /// The session's sandbox policy before any approval.
     base: Policy,
     ask: Mutex<Arc<dyn Ask>>,
@@ -49,18 +59,37 @@ pub(super) async fn raced(fut: impl Future<Output = Decision>, mut cancel: watch
 }
 
 mod ask;
+mod command;
 
 impl Perms {
     pub fn new(paths: &Paths, base: Policy) -> Self {
         Self {
             paths: paths.clone(),
             operations: Mutex::new(Vec::new()),
+            commands: Mutex::new(Vec::new()),
+            mode: Mutex::new(PermissionMode::Default),
+            rules: Rules::default(),
             base,
             ask: Mutex::new(Arc::new(NoAsk)),
             grants: Mutex::new(Roots::default()),
             sink: Mutex::new(None),
             tools: super::PolicyTools::default(),
         }
+    }
+
+    /// Apply `[permissions]` mode and deterministic allow/ask/deny rules (#451).
+    pub fn with_permissions(mut self, cfg: &PermissionsConfig) -> Self {
+        self.mode = Mutex::new(cfg.mode);
+        self.rules = Rules::from_config(cfg);
+        self
+    }
+
+    pub fn mode(&self) -> PermissionMode {
+        *self.mode.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn set_mode(&self, mode: PermissionMode) {
+        *self.mode.lock().unwrap_or_else(|e| e.into_inner()) = mode;
     }
 
     /// Name the tools that reach construct's home, for the denials that point at them.
@@ -141,7 +170,13 @@ impl Perms {
         None
     }
 
-    async fn ask_paths(&self, req: PathAsk, cancel: watch::Receiver<bool>) -> Option<(Verdict, Vec<PathBuf>)> {
+    async fn ask_paths(
+        &self,
+        req: PathAsk,
+        source: Option<String>,
+        reason: Option<String>,
+        cancel: watch::Receiver<bool>,
+    ) -> Option<(Verdict, Vec<PathBuf>)> {
         let ask = self.asker();
         if !ask.interactive() {
             return None;
@@ -157,6 +192,8 @@ impl Perms {
             access: req.access.word().into(),
             paths: roots.iter().map(|p| p.display().to_string()).collect(),
             decision: d.verdict.word().into(),
+            source,
+            reason,
         });
         Some((d.verdict, roots))
     }

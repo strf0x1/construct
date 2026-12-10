@@ -128,7 +128,7 @@ impl Policy {
             system: canon(system),
             tmp,
             parent: std::process::id(),
-            no_network: false,
+            no_network: cfg.no_network(),
             own_stderr: false,
             memory_max: cfg.memory_max_bytes().ok().flatten(),
             deny_read: cfg.deny_read.clone(),

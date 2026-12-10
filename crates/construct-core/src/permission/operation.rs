@@ -3,6 +3,7 @@
 //! command name or an operation kind. They never widen the shell sandbox.
 
 use super::perms::raced;
+use super::rules::RuleOutcome;
 use super::{OperationAsk, Perms, Request, Verdict};
 use crate::event::Event;
 use tokio::sync::watch;
@@ -11,6 +12,37 @@ impl Perms {
     /// Authorize this exact execution plan. Reusable grants are session-only;
     /// a different destination, input or executable requires another answer.
     pub async fn operation(&self, req: OperationAsk, cancel: watch::Receiver<bool>) -> bool {
+        let (mut source, mut reason) = (None, None);
+        if let Some((outcome, rule)) = self.rules.check_operation(&req.operation, &req.scope) {
+            match outcome {
+                RuleOutcome::Deny => {
+                    self.record(Event::Operation {
+                        operation: req.operation,
+                        scope: req.scope,
+                        detail: req.detail,
+                        decision: "auto_deny".into(),
+                        source: Some(outcome.source().into()),
+                        reason: Some(rule),
+                    });
+                    return false;
+                }
+                RuleOutcome::Allow => {
+                    self.record(Event::Operation {
+                        operation: req.operation,
+                        scope: req.scope,
+                        detail: req.detail,
+                        decision: "auto_allow".into(),
+                        source: Some(outcome.source().into()),
+                        reason: Some(rule),
+                    });
+                    return true;
+                }
+                RuleOutcome::Ask => {
+                    source = Some(outcome.source().into());
+                    reason = Some(rule);
+                }
+            }
+        }
         let granted = self.operations.lock().unwrap_or_else(|e| e.into_inner()).contains(&req);
         let verdict = if *cancel.borrow() {
             Verdict::Cancel
@@ -33,6 +65,8 @@ impl Perms {
             scope: req.scope,
             detail: req.detail,
             decision: verdict.word().into(),
+            source,
+            reason,
         });
         verdict.allows()
     }

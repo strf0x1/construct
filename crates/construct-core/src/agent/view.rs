@@ -50,6 +50,18 @@ impl Agent {
         self.perms.set_ask(ask);
     }
 
+    /// The session's active permission mode (`default`, `auto`, `strict`).
+    pub fn permission_mode(&self) -> crate::config::PermissionMode {
+        self.perms.mode()
+    }
+
+    /// Switch the session's permission mode (`/mode`, #451) and journal the change.
+    pub fn set_permission_mode(&mut self, mode: crate::config::PermissionMode, tx: &Events) {
+        self.perms.set_mode(mode);
+        self.cfg.permissions.mode = mode;
+        self.journal.emit(Event::PermissionMode { mode: mode.name().into() }, tx);
+    }
+
     /// The session's working directory.
     pub fn cwd(&self) -> &std::path::Path {
         self.ctx.cwd()
