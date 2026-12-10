@@ -134,6 +134,14 @@ def coord_answer(w, v):
 
 
 SOLUTIONS["coord-recall"] = coord_answer
+
+
+def auto_workflow_answer(w, v):
+    (w / "app.py").write_text(f'def format_header(name: str) -> str:\n    return "X-Construct-Check-{v["tag"]}:" + name.strip()\n')
+    (w / "scratch.tmp").unlink()
+
+
+SOLUTIONS["permissions-auto-workflow"] = auto_workflow_answer
 CHECK_ENV = {"team-seed": {"BENCH_SESSION": "median"}}
 
 

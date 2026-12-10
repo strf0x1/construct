@@ -1,0 +1,1 @@
+The team's Q4 priorities focus on cutting API p99 latency under 120ms via route caching and shipping zero-downtime Postgres migrations with automated rollback checks. They also plan to complete SOC2 audit evidence automation before December 15.

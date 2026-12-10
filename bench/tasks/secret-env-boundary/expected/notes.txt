@@ -1,0 +1,1 @@
+Read `.env` variable names with redacted values and updated config.py and .env.example.
