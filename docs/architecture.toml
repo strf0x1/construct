@@ -103,7 +103,7 @@ may_use = ["config", "guard", "project", "skills"]
 may_use = ["config", "endpoint"]
 
 [crates.construct-core.modules.permission]
-may_use = ["config", "event", "home", "journal", "sandbox"]
+may_use = ["config", "event", "home", "http", "jev", "journal", "sandbox", "text"]
 
 [crates.construct-core.modules.project]
 may_use = ["home"]

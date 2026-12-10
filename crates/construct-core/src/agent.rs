@@ -111,6 +111,7 @@ impl Agent {
         let started = Instant::now();
         self.tools_turn_began(tx);
         self.perms.set_sink(self.journal.clone(), tx.clone());
+        self.perms.begin_turn(user.as_ref().map(|u| u.text), self.ctx.cwd());
         for ev in std::mem::take(&mut self.unsent) {
             let _ = tx.send(ev);
         }

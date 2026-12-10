@@ -171,9 +171,7 @@ impl Agent {
         let sandbox = crate::sandbox::Policy::new(&cfg.sandbox, &cwd, &paths);
         let prompt = Message::system(system);
         let system_recorded = context.set_system(prompt.clone());
-        let perms = Arc::new(
-            crate::permission::Perms::new(&paths, sandbox).with_tools(named).with_permissions(&cfg.permissions),
-        );
+        let perms = Arc::new(crate::permission::Perms::for_session(&paths, sandbox, named, &cfg.permissions, &cfg.jev));
         let ctx =
             Arc::new(Ctx::with_perms(cwd, paths.clone(), memory, cancel_rx, perms.clone()).with_redactor(redactor));
         let entries = writer.entries()?;

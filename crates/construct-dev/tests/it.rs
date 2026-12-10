@@ -72,6 +72,8 @@ mod peer_tui;
 mod peer_wakes;
 #[path = "permission.rs"]
 mod permission;
+#[path = "permissions_classifier.rs"]
+mod permissions_classifier;
 #[path = "permissions_mode.rs"]
 mod permissions_mode;
 #[path = "providers.rs"]

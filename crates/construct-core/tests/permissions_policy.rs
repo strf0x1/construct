@@ -2,7 +2,7 @@
 //! allow/ask/deny rule precedence, 3-bucket shell risk gating via
 //! `Request::Command`, and `[sandbox] network = "off"` (#451).
 
-use construct_core::config::{Paths, PermissionMode, PermissionsConfig, SandboxConfig};
+use construct_core::config::{ClassifierMode, JevConfig, Paths, PermissionMode, PermissionsConfig, SandboxConfig};
 use construct_core::permission::{Access, Ask, Decision, OperationAsk, Perms, Request, Verdict};
 use construct_core::sandbox::Policy;
 use std::collections::VecDeque;
@@ -136,6 +136,7 @@ async fn explicit_rules_respect_precedence_and_never_open_secret_files() {
             "shell:docker ps -aq".into(),
             "op:issue_delete".into(),
         ],
+        ..Default::default()
     };
     let perms = f.perms(&cfg);
     let ask = ScriptAsk::new(&[Verdict::Session, Verdict::Once]);
@@ -181,4 +182,33 @@ fn sandbox_network_toggle_wires_policy_no_network() {
 
     let bad_cfg = SandboxConfig { network: "maybe".into(), ..Default::default() };
     assert!(bad_cfg.validate_network().is_err());
+}
+
+#[tokio::test]
+async fn enforce_classifier_fails_closed_when_jev_off_and_never_bypasses_bucket2_invariants() {
+    let f = Fixture::new("jev-failclosed");
+    let env_file = f.put(&f.work, ".env", "KEY=secret_12345678\n");
+    let cfg =
+        PermissionsConfig { mode: PermissionMode::Auto, classifier: ClassifierMode::Enforce, ..Default::default() };
+    let jev_off = JevConfig { mode: "off".into(), ..Default::default() };
+    let perms = f.perms(&cfg).with_jev(&jev_off);
+    perms.begin_turn(Some("clean up temp files"), &f.work);
+
+    // Bucket 3 gray command fails closed when Jev is off (headless -> deny).
+    let err = perms.command("rm old.txt", &f.work, no_cancel()).await.unwrap_err();
+    assert!(err.contains("jev fallback: jev mode off"), "{err}");
+
+    // Bucket 2 invariants remain hard-blocked without consulting Jev.
+    assert!(perms.path("read", Access::Read, &env_file, no_cancel()).await.is_err());
+    let cat_err = perms.command("git reset --hard", &f.work, no_cancel()).await.unwrap_err();
+    assert!(cat_err.contains("catastrophic") && !cat_err.contains("jev"), "{cat_err}");
+
+    // Persistent wake / script approvals are never Tier-2 eligible (ADR 0079).
+    let wake_op = OperationAsk {
+        operation: "wake.persist".into(),
+        scope: "config.toml".into(),
+        detail: "append wake".into(),
+        headline: None,
+    };
+    assert!(!perms.operation(wake_op, no_cancel()).await);
 }

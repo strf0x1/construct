@@ -2,7 +2,7 @@
 //! request, including executable, working directory and input, rather than a
 //! command name or an operation kind. They never widen the shell sandbox.
 
-use super::perms::raced;
+use super::perms::{raced, tier2::Tier2};
 use super::rules::RuleOutcome;
 use super::{OperationAsk, Perms, Request, Verdict};
 use crate::event::Event;
@@ -44,6 +44,40 @@ impl Perms {
             }
         }
         let granted = self.operations.lock().unwrap_or_else(|e| e.into_inner()).contains(&req);
+        // Never let Tier 2 auto-approve persistent wake writes or executable script approvals (ADR 0079).
+        let jev_eligible =
+            !granted && source.is_none() && !matches!(req.operation.as_str(), "wake.persist" | "script.approve");
+        let shadow_ctx = (!granted).then(|| {
+            self.action_context(
+                "operation",
+                &format!("{} ({}): {}", req.operation, req.scope, req.detail),
+                vec![],
+                None,
+                &format!("operation: {}", req.operation),
+            )
+        });
+        let mut escalated = false;
+        if let Some(ctx) = shadow_ctx.as_ref() {
+            match self.classify_bucket3(ctx, jev_eligible).await {
+                Tier2::Skip => {}
+                Tier2::AutoAllow { source: s, reason: r } => {
+                    self.record(Event::Operation {
+                        operation: req.operation,
+                        scope: req.scope,
+                        detail: req.detail,
+                        decision: "auto_allow".into(),
+                        source: Some(s),
+                        reason: Some(r),
+                    });
+                    return true;
+                }
+                Tier2::FailClosed { source: s, reason: r, escalated: esc } => {
+                    source = Some(s);
+                    reason = Some(r);
+                    escalated = esc;
+                }
+            }
+        }
         let verdict = if *cancel.borrow() {
             Verdict::Cancel
         } else if granted {
@@ -60,14 +94,19 @@ impl Perms {
         if verdict == Verdict::Session && !granted {
             self.operations.lock().unwrap_or_else(|e| e.into_inner()).push(req.clone());
         }
+        let decision = if !self.asker().interactive() && escalated { "escalated" } else { verdict.word() };
         self.record(Event::Operation {
             operation: req.operation,
             scope: req.scope,
             detail: req.detail,
-            decision: verdict.word().into(),
+            decision: decision.into(),
             source,
             reason,
         });
+        if let Some(ctx) = shadow_ctx {
+            let v_str = if self.asker().interactive() { verdict.word() } else { "headless_deny" };
+            self.spawn_shadow(ctx, v_str);
+        }
         verdict.allows()
     }
 }

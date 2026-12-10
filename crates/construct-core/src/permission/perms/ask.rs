@@ -8,6 +8,7 @@ use super::super::grants::{folder_for, in_construct_home, protected};
 use super::super::rules::RuleOutcome;
 use super::super::{Access, PathAsk, Verdict};
 use super::Perms;
+use super::tier2::Tier2;
 use crate::config::PermissionMode;
 use crate::event::Event;
 use crate::sandbox::Policy;
@@ -128,18 +129,70 @@ impl Perms {
             return Ok(Some(real));
         }
 
+        let real_s = real.display().to_string();
+        let broad = is_broad_root(&real);
+        let shadow_ctx = (!broad).then(|| {
+            self.action_context(
+                tool,
+                &format!("{} {real_s}", access.word()),
+                vec![real_s.clone()],
+                None,
+                &format!("outside {}", access.word()),
+            )
+        });
+        let mut escalated = false;
+        if let Some(ctx) = shadow_ctx.as_ref() {
+            match self.classify_bucket3(ctx, source.is_none()).await {
+                Tier2::Skip => {}
+                Tier2::AutoAllow { source: s, reason: r } => {
+                    self.record(Event::Access {
+                        agent: String::new(),
+                        tool: tool.into(),
+                        access: access.word().into(),
+                        paths: vec![real_s],
+                        decision: "auto_allow".into(),
+                        source: Some(s),
+                        reason: Some(r),
+                    });
+                    return Ok(Some(real));
+                }
+                Tier2::FailClosed { source: s, reason: r, escalated: esc } => {
+                    source = Some(s);
+                    reason = Some(r);
+                    escalated = esc;
+                }
+            }
+        }
+
         let req = PathAsk {
             tool: tool.into(),
             access,
             folder: folder_for(&real).map(|f| f.display().to_string()),
-            paths: vec![real.display().to_string()],
+            paths: vec![real_s.clone()],
             detail: String::new(),
             rerun: false,
             ahead: false,
         };
-        match self.ask_paths(req, source, reason, cancel).await {
+        let asked = self.ask_paths(req, source.clone(), reason.clone(), cancel).await;
+        if let Some(ctx) = shadow_ctx {
+            let verdict = asked.as_ref().map_or("headless_deny", |(v, _)| v.word());
+            self.spawn_shadow(ctx, verdict);
+        }
+        match asked {
             Some((v, _)) if v.allows() => Ok(Some(real)),
             Some((Verdict::Deny, _)) => Err(format!("{msg} The user was asked and declined.")),
+            None if escalated => {
+                self.record(Event::Access {
+                    agent: String::new(),
+                    tool: tool.into(),
+                    access: access.word().into(),
+                    paths: vec![real_s],
+                    decision: "escalated".into(),
+                    source,
+                    reason: reason.clone(),
+                });
+                Err(format!("{msg} {}. Stop retrying and ask the user.", reason.unwrap_or_default()))
+            }
             _ => Err(msg),
         }
     }
