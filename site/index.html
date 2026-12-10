@@ -49,7 +49,9 @@ a{color:inherit}
 .hero{align-self:end;min-width:0;max-width:620px;padding:0 0 4vh}
 .kicker{margin:0 0 18px;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);opacity:.85}
 .kicker::before{content:"";display:inline-block;width:28px;height:1px;background:currentColor;vertical-align:middle;margin-right:12px}
-h1{margin:0;font-weight:300;font-size:clamp(44px,8.4vw,108px);line-height:.95;letter-spacing:.14em;text-transform:uppercase;
+/* nowrap: the scramble's glyphs (/ \ [ <) are break opportunities, and a wrap
+   pushes a second line up out of the bottom-anchored hero mid-animation */
+h1{margin:0;font-weight:300;font-size:clamp(44px,8.4vw,108px);line-height:.95;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;
   text-shadow:0 0 28px rgba(var(--accent-rgb),.35)}
 h1.glitch{animation:glitch .38s steps(2) 1}
 @keyframes glitch{
@@ -85,7 +87,46 @@ h1.glitch{animation:glitch .38s steps(2) 1}
 .meter{display:inline-block;width:84px;height:6px;margin-right:8px;vertical-align:0;
   background:repeating-linear-gradient(90deg,var(--accent) 0 5px,transparent 5px 7px);
   -webkit-mask:linear-gradient(90deg,#000 var(--v,100%),rgba(0,0,0,.18) var(--v,100%));mask:linear-gradient(90deg,#000 var(--v,100%),rgba(0,0,0,.18) var(--v,100%))}
-.hint{position:fixed;z-index:3;left:50%;bottom:24px;transform:translateX(-50%);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);opacity:.45;pointer-events:none}
+.hint{position:fixed;z-index:3;left:50%;bottom:24px;transform:translateX(-50%);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);opacity:.45;pointer-events:none;transition:opacity .4s;white-space:nowrap}
+.scrolled .hint{opacity:0}
+
+/* ------------------------------------------------ the acts below the fold */
+.acts{position:relative;z-index:3;padding:0 clamp(16px,4vw,56px);pointer-events:none}
+.acts a,.acts button,.acts .card,.acts .install{pointer-events:auto}
+.step{min-height:92vh;display:flex;flex-direction:column;justify-content:center;max-width:min(540px,44vw);padding:8vh 0;
+  opacity:.28;transform:translateY(16px);transition:opacity .6s,transform .6s}
+.step.on{opacity:1;transform:none}
+/* no backdrop-filter here: over the fixed WebGL canvas it let the crystal paint through the text */
+.card{padding:22px 24px 24px;background:rgba(10,9,24,.84);
+  border:1px solid var(--faint);border-left:2px solid var(--accent);box-shadow:0 20px 60px -30px rgba(var(--accent-rgb),.3)}
+.card.bare{background:none;border:0;box-shadow:none;padding:0}
+.acts h2{margin:0 0 22px;font-weight:300;font-size:clamp(28px,3.4vw,46px);line-height:1.08;letter-spacing:.08em;text-transform:uppercase;
+  text-shadow:0 0 24px rgba(var(--accent-rgb),.3)}
+.acts p{margin:0 0 14px;color:var(--dim);font-size:14px;line-height:1.75}
+.acts p:last-child{margin-bottom:0}
+.acts b,.acts p code,.acts dd code{color:var(--ink);font:inherit;font-weight:400}
+.label{display:flex;gap:12px;align-items:baseline;margin:0 0 14px;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--accent)}
+.label span{opacity:.55}
+.cmd{display:block;margin:0 0 16px;padding:10px 12px;background:rgba(0,0,0,.35);border:1px solid var(--faint);color:var(--ink);
+  font:inherit;font-size:12.5px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.cmd::-webkit-scrollbar{display:none}
+.cmd::before{content:"$ ";color:var(--accent)}
+.layers{margin:2px 0 18px;display:grid;grid-template-columns:max-content 1fr;gap:12px 18px;font-size:13px;line-height:1.65}
+.layers dt{color:var(--accent);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;padding-top:2px}
+.layers dd{margin:0;color:var(--dim)}
+.bundles{display:flex;gap:8px;margin:0 0 16px}
+.bundles button{font:inherit;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);background:transparent;
+  border:1px solid var(--faint);padding:7px 14px;cursor:pointer;transition:border-color .2s,color .2s,box-shadow .2s}
+.bundles button:hover{color:var(--ink)}
+.bundles button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);box-shadow:0 0 14px -4px var(--accent)}
+.bundles button:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
+.readout{min-height:5.3em}
+.outro{min-height:100svh;max-width:620px;justify-content:center}
+.outro .install{margin-top:26px}
+.outro .install-links{margin-bottom:0}
+.colophon{margin-top:36px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);opacity:.7}
+.colophon a{text-decoration:none;border-bottom:1px solid var(--faint)}
+.colophon a:hover{color:var(--accent);border-color:var(--accent)}
 
 .lab{position:fixed;z-index:4;top:64px;right:clamp(16px,4vw,56px);display:none;gap:10px;padding:14px;font-size:11px;color:var(--dim);background:rgba(10,9,24,.85);border:1px solid var(--faint)}
 .lab.on{display:grid}
@@ -97,6 +138,10 @@ h1.glitch{animation:glitch .38s steps(2) 1}
 
 @media (max-width:999px){
   .hero{max-width:none;padding-bottom:12vh}
+  .step{max-width:none;min-height:100svh;justify-content:flex-end;padding:0 0 9vh}
+  .card,.card.bare{background:rgba(10,9,24,.92)}
+  .card.bare{padding:20px 22px}
+  .outro{justify-content:flex-end}
   .hud{display:none}
   .nogl .fallback{left:50%;top:28%;width:60vw}
 }
@@ -105,9 +150,12 @@ h1.glitch{animation:glitch .38s steps(2) 1}
   .specs{grid-template-columns:1fr}
   .lede{font-size:14px}
   .hint{display:none}
+  .layers{grid-template-columns:1fr;gap:4px}
+  .layers dd{margin-bottom:10px}
 }
 @media (prefers-reduced-motion:reduce){
   .fx::after,.install code::after{animation:none}
+  .step{transition:none;transform:none}
 }
 </style>
 </head>
@@ -115,6 +163,7 @@ h1.glitch{animation:glitch .38s steps(2) 1}
 <canvas id="bg" aria-hidden="true"></canvas>
 <canvas id="gl" aria-label="A faceted crystal that breaks into fragments and reassembles"></canvas>
 <canvas id="bloom" aria-hidden="true"></canvas>
+<canvas id="ov" aria-hidden="true" style="pointer-events:none"></canvas>
 <svg class="fallback" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2 98 50 50 98 2 50z" fill="#4b43b0"/><path d="M50 2 62 44 98 50 50 50z" fill="#e6e0ff"/><path d="M2 50 38 56 50 98 50 50z" fill="#1a1752"/><path d="M50 50 98 50 50 98z" fill="#736bdb"/></svg>
 <div class="fx" aria-hidden="true"></div>
 
@@ -157,12 +206,123 @@ h1.glitch{animation:glitch .38s steps(2) 1}
   <div></div>
 </div>
 
+<div class="acts">
+  <section id="swarm" aria-labelledby="swarm-h">
+    <div class="step" data-scene="swarm" data-step="0">
+      <div class="card bare">
+        <div class="kicker">01 // swarm</div>
+        <h2 id="swarm-h">Drop it on anything. It phones home.</h2>
+        <p>This is the part I'm most excited about, and as far as I know no other harness does it. construct can stamp a copy of itself for another machine with your hub's address and key baked into the file, so you copy it to a Raspberry Pi or a NAS or some cloud box, run it once, and it dials back. From then on it's a peer, and you can hand it work from wherever you're sitting.</p>
+      </div>
+    </div>
+    <div class="step" data-scene="swarm" data-step="1">
+      <div class="card">
+        <div class="label"><span>01</span>stamp</div>
+        <code class="cmd">construct build --name nas --tailscale --invite</code>
+        <p>One command builds the peer. The hub's URL and public key ride along in a trailer at the end of the file, and <code>--invite</code> prints a single-use token for the first join. Ask for another target (<code>aarch64</code> for a Pi) and it fetches the published bare build and checks its SHA-256 before stamping it.</p>
+      </div>
+    </div>
+    <div class="step" data-scene="swarm" data-step="2">
+      <div class="card">
+        <div class="label"><span>02</span>drop</div>
+        <code class="cmd">scp construct-nas nas: &amp;&amp; ssh nas 'CONSTRUCT_JOIN=… ./construct-nas'</code>
+        <p>It's a static musl binary, about 7.7 MB on arm64, so there's no libc to match and nothing to install first. Run with no arguments, a stamped binary just is a peer, and <code>--install</code> writes a systemd unit (or a launchd job on a Mac) so it comes back after a reboot.</p>
+      </div>
+    </div>
+    <div class="step" data-scene="swarm" data-step="3">
+      <div class="card">
+        <div class="label"><span>03</span>phone home</div>
+        <p>The peer dials out, so you don't open any ports on the box. The link is Noise IK end to end (the hub's key is stamped in, the peer's key gets pinned on first join, and the token is spent), and it rides Tailscale or your LAN, so anything sitting in the middle only ever sees ciphertext.</p>
+      </div>
+    </div>
+    <div class="step" data-scene="swarm" data-step="4">
+      <div class="card">
+        <div class="label"><span>04</span>dispatch</div>
+        <code class="cmd">construct hub prompt nas --wait what is using the most disk here</code>
+        <p>From the hub you can prompt a peer, read its transcript, answer its permission questions, swap its model or revoke it. A coordinator agent gets the same moves through its <code>peer</code> tool, so one construct can farm work out to the others and get woken up when they answer.</p>
+        <p>Model calls go back through the hub too, which means the box on the other end never holds an API key at all (I like that a lot for a box I don't fully trust). The whole walkthrough is in <a href="https://github.com/strf0x1/construct/blob/main/docs/peer-drop.md">docs/peer-drop.md</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="secrets" aria-labelledby="secrets-h">
+    <div class="step" data-scene="secrets" data-step="0">
+      <div class="card bare">
+        <div class="kicker">02 // secrets</div>
+        <h2 id="secrets-h">Keys stay out of the context window.</h2>
+        <p>I don't want an API key anywhere a model can read it, mostly because once something lands in the context window you can't really take it back out. It's in the journal, it's in the provider's logs, and it might get written into a memory note and replayed into every prompt after that. So construct keeps keys a few layers away from the model, and the ordinary path never puts one in front of it.</p>
+      </div>
+    </div>
+    <div class="step" data-scene="secrets" data-step="1">
+      <div class="card">
+        <div class="label"><span>05</span>layers</div>
+        <dl class="layers">
+          <dt>keyring</dt><dd><code>construct secrets set</code> reads a key from stdin into the OS keyring through secretspec, so it isn't sitting in a dotfile or your shell history.</dd>
+          <dt>tool env</dt><dd>Every tool starts with anything named like KEY, TOKEN, SECRET, PASSWORD, AUTH or COOKIE stripped out, whether anyone declared it or not, plus your ssh agent socket.</dd>
+          <dt>paths</dt><dd>Tools read the project, system paths and toolchains. <code>~/.ssh</code> and <code>~/.gnupg</code> are never offered as a grant, even inside a folder you allow.</dd>
+          <dt>mcp</dt><dd>An MCP server runs under the same sandbox as the shell and gets only the secrets its config names.</dd>
+          <dt>memory</dt><dd>Memory and anything the learning pass keeps goes through a check that refuses things shaped like keys, so a token you pasted once doesn't get replayed forever.</dd>
+          <dt>peers</dt><dd>A dropped peer with <code>llm = "hub"</code> has no key on disk. The hub adds it on the way out.</dd>
+        </dl>
+        <p>None of this is a proof. The name matching is a heuristic, and if you let a tool read a <code>.env</code> it will happily print it, but I'd rather the safe thing be what happens when you aren't thinking about it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="parts" aria-labelledby="parts-h">
+    <div class="step" data-scene="parts" data-step="0">
+      <div class="card bare">
+        <div class="kicker">03 // parts</div>
+        <h2 id="parts-h">Only what you compile.</h2>
+        <p>Most of construct is optional at build time. Web search, memory, skills, the hub, the peer dialer and wake scripts are each their own crate behind a cargo feature, so a build without one doesn't contain a line of it. That's honestly where the small peer binary comes from, because I couldn't see another way to get the size down without forking the code.</p>
+      </div>
+    </div>
+    <div class="step" data-scene="parts" data-step="1">
+      <div class="card">
+        <div class="label"><span>06</span>bundles</div>
+        <div class="bundles" role="group" aria-label="Build bundle">
+          <button type="button" data-bundle="full" aria-pressed="true">full</button>
+          <button type="button" data-bundle="lean" aria-pressed="false">lean</button>
+          <button type="button" data-bundle="peer" aria-pressed="false">peer</button>
+        </div>
+        <p class="readout" id="readout" aria-live="polite"></p>
+        <code class="cmd" id="bundle-cmd">cargo build --release -p construct</code>
+        <p>The glow in the middle is <code>construct-core</code>: the loop, the sandbox, the journal and six tools (bash, read, write, edit, grep, glob). Everything that flies off it is a feature you can leave out.</p>
+      </div>
+    </div>
+    <div class="step" data-scene="parts" data-step="2">
+      <div class="card">
+        <div class="label"><span>07</span>without recompiling</div>
+        <p>You can still add things after the fact. MCP servers run under the same sandbox as the shell, tool scripts are small JS files on a confined QuickJS runtime (a project's own scripts only run once you approve them), and skills are written by the agent itself as it learns your repo.</p>
+        <p>Does it need a real plugin system on top of that? WASM keeps coming up, so maybe, but I'm honestly not sure yet, and for now it's this.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="run" aria-labelledby="run-h">
+    <div class="step outro" data-scene="end" data-step="0">
+      <div class="card bare">
+        <div class="kicker">agent harness // local-first</div>
+        <h2 id="run-h">Try it.</h2>
+        <p>It's still mostly one person's project, so things move quickly and some edges are rough. If you drop it on hardware I haven't tried, or it does something weird, I'd really like to hear about it (the <a href="https://github.com/strf0x1/construct/issues">issues</a> are open).</p>
+        <div class="install">
+          <span class="prompt">$</span>
+          <code>curl -fsSL https://construct.sprawlcommons.com/install.sh | sh</code>
+          <button type="button">copy</button>
+        </div>
+        <div class="install-links"><a href="/install.sh">read the installer</a><a href="https://github.com/strf0x1/construct">source</a><a href="https://sprawlcommons.com">sprawl commons</a></div>
+        <div class="colophon">MIT · no telemetry · <a href="https://github.com/strf0x1/construct/releases/latest">v0.7.0</a></div>
+      </div>
+    </div>
+  </section>
+</div>
+
 <dl class="hud" aria-hidden="true">
-  <dt>ice</dt><dd><span class="meter" id="meter"></span><span id="ice">100</span>%</dd>
-  <dt>shards</dt><dd id="shards">096</dd>
-  <dt>state</dt><dd id="state">locked</dd>
+  <dt id="h0">ice</dt><dd><span class="meter" id="meter"></span><span id="v0">100%</span></dd>
+  <dt id="h1">shards</dt><dd id="v1">096</dd>
+  <dt id="h2">state</dt><dd id="v2">locked</dd>
 </dl>
-<div class="hint" aria-hidden="true">click the construct</div>
+<div class="hint" aria-hidden="true">click the construct · scroll</div>
 
 <div class="lab" id="lab">
   <label>shards <input id="lvl" type="range" min="0" max="4" step="1" value="2"></label>
@@ -223,7 +383,8 @@ function buildCrystal(level){
     if(lvl===0){
       const v=[...tri,[0,0,0]],outer=mean(tri);
       const dir=unit(add(outer,[(rand()-.5)*.5,(rand()-.5)*.35,(rand()-.5)*.5]));
-      pieces.push({v,flags,center:mean(v),dir,
+      // odd facets stand for the optional crates (FEATURES), even ones for core
+      pieces.push({v,flags,center:mean(v),dir,group:f%2?(f-1)/2:-1,pres:1,
         axis:unit([rand()-.5,rand()-.5,rand()-.5]),
         spin:(rand()<.5?-1:1)*(1.2+rand()*2.2),
         dist:.38+rand()*.5,
@@ -247,25 +408,25 @@ function buildCrystal(level){
     for(const tri of [[a,b,peak],[b,c,peak],[c,a,peak]])subdivide(tri,[1,1,1],level,facet++);
   }
   allocate();
-  setText(shardsEl,String(pieces.length).padStart(3,'0'));
 }
 
 // ---------------------------------------------------------------- dom refs
 const $=s=>document.querySelector(s);
-const bg=$('#bg'),bctx=bg.getContext('2d'),glc=$('#gl'),bloom=$('#bloom'),blctx=bloom.getContext('2d');
-const iceEl=$('#ice'),meterEl=$('#meter'),stateEl=$('#state'),shardsEl=$('#shards'),title=$('#title');
+const bg=$('#bg'),bctx=bg.getContext('2d'),glc=$('#gl'),bloom=$('#bloom'),blctx=bloom.getContext('2d'),ov=$('#ov'),octx=ov.getContext('2d');
+const meterEl=$('#meter'),title=$('#title'),hudT=['#h0','#h1','#h2'].map($),hudV=['#v0','#v1','#v2'].map($);
+const MONO='"JetBrains Mono",ui-monospace,Menlo,monospace';
 const lvl=$('#lvl'),spreadIn=$('#spread'),speedIn=$('#speed');
 const setText=(el,t)=>{if(el.textContent!==t)el.textContent=t};
 if(new URLSearchParams(location.search).has('lab'))$('#lab').classList.add('on');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------------------------------------------------------------- copy
-$('#copy').onclick=async()=>{
-  const btn=$('#copy'),text=$('#cmd').textContent;
+document.querySelectorAll('.install button').forEach(btn=>btn.onclick=async()=>{
+  const code=btn.parentElement.querySelector('code'),text=code.textContent;
   try{await navigator.clipboard.writeText(text)}
-  catch{const s=getSelection(),r=document.createRange();r.selectNodeContents($('#cmd'));s.removeAllRanges();s.addRange(r);document.execCommand('copy')}
+  catch{const s=getSelection(),r=document.createRange();r.selectNodeContents(code);s.removeAllRanges();s.addRange(r);document.execCommand('copy')}
   btn.textContent='copied';setTimeout(()=>btn.textContent='copy',1400);
-};
+});
 
 // ---------------------------------------------------------------- title scramble
 const GLYPHS='▓▒░<>/\\[]{}=+*^#_01';
@@ -372,19 +533,230 @@ buildCrystal(Number(lvl.value));
 lvl.oninput=()=>buildCrystal(Number(lvl.value));
 
 // ---------------------------------------------------------------- layout
-let W=0,H=0,DPR=1,S=1,O=[0,0],horizon=0;
+// O and S are where the crystal sits and how big it is right now; each frame
+// eases them toward what the current scene wants (viewTarget).
+let W=0,H=0,DPR=1,S=1,O=[0,0],horizon=0,baseS=1,placed=false;
 const D=6;
 function resize(){
   W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,2);
-  for(const c of [bg,glc]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}
+  for(const c of [bg,glc,ov]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}
   bloom.width=Math.round(W/4);bloom.height=Math.round(H/4);
-  bctx.setTransform(DPR,0,0,DPR,0,0);
+  bctx.setTransform(DPR,0,0,DPR,0,0);octx.setTransform(DPR,0,0,DPR,0,0);
   const wide=W>=1000;
-  O=wide?[W*.7,H*.45]:[W*.5,H*.24];
-  S=wide?Math.min(W*.14,H*.23):Math.min(W*.27,H*.13);
+  baseS=wide?Math.min(W*.14,H*.23):Math.min(W*.27,H*.13);
   horizon=wide?H*.72:H*.47;
+  // a resize snaps rather than eases: the old position may be off the new canvas
+  if(!placed){O=wide?[W*.7,H*.45]:[W*.5,H*.24];S=baseS;placed=true}else{const t=viewTarget();O=[t[0],t[1]];S=t[2]}
 }
 addEventListener('resize',resize);resize();
+
+// ---------------------------------------------------------------- scenes
+// The fixed canvases never scroll. Each .step names a scene; the step nearest
+// the middle of the viewport is the current one, and every visual eases
+// toward it, so fast scrolling never makes anything jump.
+const steps=[...document.querySelectorAll('.step')];
+const mix={hero:1,swarm:0,secrets:0,parts:0,end:0};
+let scene='hero',sceneStep=0,activeStep=null,explode=0;
+function readScroll(){
+  let best=null,bd=Infinity;
+  for(const el of steps){
+    const r=el.getBoundingClientRect();if(r.bottom<0||r.top>H)continue;
+    const d=Math.abs((r.top+r.bottom)/2-H*.55);if(d<bd){bd=d;best=el}
+  }
+  if(scrollY<H*.45)best=null;
+  scene=best?best.dataset.scene:'hero';sceneStep=best?Number(best.dataset.step):0;
+  if(best!==activeStep){activeStep?.classList.remove('on');best?.classList.add('on');activeStep=best}
+  document.body.classList.toggle('scrolled',scrollY>40);
+}
+// The box the swarm is laid out in: right of the text on wide screens, the top half on narrow ones.
+function swarmBox(){return W>=1000?{l:Math.max(W*.46,600),r:W-90,t:90,b:H-150}:{l:24,r:W-24,t:60,b:H*.44}}
+function viewTarget(){
+  const wide=W>=1000;
+  if(scene==='swarm'){const b=swarmBox();return[(b.l+b.r)/2,(b.t+b.b)/2,baseS*(wide?.5:.42)]}
+  const k=scene==='secrets'?.8:scene==='parts'?.72:1;
+  return wide?[W*(scene==='parts'?.68:.7),H*(scene==='parts'?.47:.45),baseS*k]:[W*.5,H*(scene==='parts'?.25:.24),baseS*k];
+}
+
+// ---------------------------------------------------------------- swarm
+// A hub (the crystal) and five peers. The step you're on decides how far the
+// story has got: expected, stamped, dropped, dialing, pinned, then working.
+const PEERS=[['pi','aarch64 · tailnet',-82],['nas','x86-64 · lan',-14],['vps','x86-64 · tailnet',42],['mac-mini','launchd',118],['gpu-box','x86-64 · lan',192]]
+  .map(([name,sub,deg],i)=>({name,sub,ang:deg*Math.PI/180,x:0,y:0,busy:0,next:.6+i*.55,packets:[],hs:-1,linkedOnce:false}));
+let swarmSt=0,joined=0;
+const spaced=(c,v)=>{if('letterSpacing' in c)c.letterSpacing=v};
+function diamond(c,x,y,r){c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r*.8,y);c.lineTo(x,y+r);c.lineTo(x-r*.8,y);c.closePath()}
+function drawSwarm(m,dt,a){
+  const box=swarmBox(),rx=(box.r-box.l)/2*.84,ry=(box.b-box.t)/2*.84;
+  const st=swarmSt,stamped=smooth(st-.4);
+  const ink=`231,228,248`;
+  joined=0;
+  bctx.save();bctx.textAlign='center';bctx.lineWidth=1;
+  // the hub's own label, under the crystal
+  bctx.font=`10px ${MONO}`;spaced(bctx,'.2em');
+  bctx.fillStyle=`rgba(${a},${.8*m})`;bctx.fillText('HUB',O[0],O[1]+S*1.3+18);
+  bctx.fillStyle=`rgba(${ink},${.45*m})`;bctx.fillText('holds the keys',O[0],O[1]+S*1.3+32);
+  PEERS.forEach((p,i)=>{
+    p.x=O[0]+Math.cos(p.ang)*rx;p.y=O[1]+Math.sin(p.ang)*ry;
+    const dropped=smooth((st-1.4)*2-i*.22),linked=smooth((st-2.4)*1.7-i*.28),work=smooth((st-3.4)*2);
+    if(linked>.98){joined++;if(!p.linkedOnce){p.linkedOnce=true;p.hs=time}}else if(linked<.5)p.linkedOnce=false;
+    const dx=O[0]-p.x,dy=O[1]-p.y,dist=Math.hypot(dx,dy)||1,ux=dx/dist,uy=dy/dist;
+    const near=14,far=Math.max(near,dist-S*1.05-10);
+    const ax=p.x+ux*near,ay=p.y+uy*near,bx=p.x+ux*far,by=p.y+uy*far; // peer end, hub end
+    // the link grows from the peer: it dials out, the hub never dials in
+    if(linked>.001){
+      const k=linked;bctx.strokeStyle=`rgba(${a},${.55*m})`;bctx.setLineDash(k<.98?[3,4]:[]);
+      bctx.beginPath();bctx.moveTo(ax,ay);bctx.lineTo(ax+(bx-ax)*k,ay+(by-ay)*k);bctx.stroke();bctx.setLineDash([]);
+    }
+    // prompts go out, answers come back
+    if(work>.5&&!reduced){p.next-=dt;if(p.next<=0&&!p.busy&&!p.packets.length){p.packets.push({t:0,out:true});p.next=1.8+Math.random()*2.6}}
+    if(work<.1){p.packets.length=0;p.busy=0}
+    for(const k of p.packets)k.t+=dt*.75;
+    p.packets=p.packets.filter(k=>{if(k.t<1)return true;if(k.out)p.busy=.8+Math.random()*1.6;return false});
+    if(p.busy>0){p.busy-=dt;if(p.busy<=0){p.busy=0;p.packets.push({t:0,out:false})}}
+    for(const k of p.packets){
+      for(let j=0;j<4;j++){
+        const t=clamp01(k.t-j*.025),u=k.out?t:1-t;
+        const x=bx+(ax-bx)*u,y=by+(ay-by)*u;
+        bctx.fillStyle=k.out?`rgba(${a},${(1-j*.25)*m})`:`rgba(255,255,255,${(1-j*.25)*.9*m})`;
+        bctx.fillRect(x-1.5,y-1.5,3,3);
+      }
+    }
+    // the peer itself
+    const r=9+(p.busy>0?1.8*Math.sin(time*9)**2:0);
+    diamond(bctx,p.x,p.y,r);
+    bctx.setLineDash(dropped<.5?[2,3]:[]);
+    bctx.strokeStyle=`rgba(${a},${(.22+.55*Math.max(stamped,dropped))*m})`;bctx.stroke();bctx.setLineDash([]);
+    if(dropped>.01){bctx.fillStyle=`rgba(${a},${dropped*m*(p.busy>0?1:.62)})`;bctx.fill()}
+    if(p.hs>=0&&time-p.hs<1.2){const k=(time-p.hs)/1.2;bctx.strokeStyle=`rgba(${a},${(1-k)*.8*m})`;bctx.beginPath();bctx.arc(p.x,p.y,12+k*26,0,Math.PI*2);bctx.stroke()}
+    const state=dropped<.5?(stamped>.5?'stamped':'expected'):linked<.02?'dropped':linked<.98?'dialing':p.busy>0||p.packets.length?'working':'pinned';
+    bctx.font=`10.5px ${MONO}`;spaced(bctx,'.18em');
+    bctx.fillStyle=`rgba(${ink},${(.35+.6*Math.max(stamped,dropped))*m})`;bctx.fillText(p.name.toUpperCase(),p.x,p.y+26);
+    bctx.font=`9.5px ${MONO}`;spaced(bctx,'.08em');
+    bctx.fillStyle=`rgba(${a},${.6*m})`;bctx.fillText(state,p.x,p.y+40);
+    if(W>=1000){bctx.fillStyle=`rgba(${ink},${.3*m*stamped})`;bctx.fillText(p.sub,p.x,p.y+53)}
+  });
+  spaced(bctx,'0px');bctx.restore();
+}
+
+// ---------------------------------------------------------------- secrets
+// The dashed ring is the sandbox. Names drift in toward the crystal: ordinary
+// variables pass through, anything that looks like a credential stops at the
+// ring and gets scrubbed. Drawn above the crystal, on the overlay canvas.
+const LEAKS=['OPENROUTER_API_KEY','GITHUB_TOKEN','AWS_SECRET_ACCESS_KEY','ANTHROPIC_API_KEY','DB_PASSWORD','SSH_AUTH_SOCK','~/.ssh/id_ed25519','SESSION_COOKIE','~/.gnupg','NPM_TOKEN','EXA_API_KEY','sk-or-v1-9f3a…'];
+const SAFE=['PATH','HOME','LANG','TERM','TMPDIR','PWD','SHELL','USER'];
+const pick=xs=>xs[Math.random()*xs.length|0];
+let tokens=[],flashes=[],spawnIn=0,blocked=0;
+function drawSecrets(m,dt,a){
+  const R=S*1.75,c=octx;
+  c.save();c.lineWidth=1;c.textAlign='center';c.textBaseline='middle';
+  c.strokeStyle=`rgba(${a},${.5*m})`;c.setLineDash([2,6]);c.lineDashOffset=reduced?0:-time*10;
+  c.beginPath();c.arc(O[0],O[1],R,0,Math.PI*2);c.stroke();c.setLineDash([]);
+  c.font=`10px ${MONO}`;spaced(c,'.24em');c.fillStyle=`rgba(${a},${.75*m})`;c.fillText('SANDBOX',O[0],O[1]-R-14);
+  spaced(c,'.04em');c.font=`11px ${MONO}`;
+  if(reduced){ // a still picture: a few names held at the ring
+    LEAKS.slice(0,6).forEach((t,i)=>{const g=i/6*Math.PI*2-.4;c.fillStyle=`rgba(${a},${.6*m})`;c.fillText('░'.repeat(4)+t.slice(4),O[0]+Math.cos(g)*(R+40),O[1]+Math.sin(g)*(R+22))});
+    c.restore();return;
+  }
+  if(m>.6){spawnIn-=dt;if(spawnIn<=0){
+    spawnIn=.28+Math.random()*.35;
+    const secret=Math.random()<.62,g=Math.random()*Math.PI*2,lo=W>=1000?Math.max(W*.46,600):12;
+    tokens.push({text:secret?pick(LEAKS):pick(SAFE),secret,born:time,hit:-1,dead:false,
+      x:Math.min(W-30,Math.max(lo,O[0]+Math.cos(g)*R*2.6)),y:Math.min(H-30,Math.max(30,O[1]+Math.sin(g)*R*2.2))});
+  }}
+  for(const t of tokens){
+    const dx=O[0]-t.x,dy=O[1]-t.y,d=Math.hypot(dx,dy)||1;
+    if(t.hit<0){
+      const v=(64+26*(1-d/(R*3)))*dt;t.x+=dx/d*v;t.y+=dy/d*v;
+      if(t.secret&&d<=R+3){t.hit=time;blocked++;flashes.push({g:Math.atan2(-dy,-dx),t:time})}
+      if(!t.secret&&d<S*.95)t.dead=true;
+    }
+    let alpha=clamp01((time-t.born)*2)*m,txt=t.text;
+    if(t.hit>=0){
+      const k=time-t.hit,n=Math.round(clamp01(k/.45)*txt.length);
+      txt='░'.repeat(n)+txt.slice(n);alpha*=1-clamp01((k-.7)/.8);if(k>1.5)t.dead=true;
+    }else if(!t.secret&&d<R)alpha*=clamp01((d-S*.95)/(R-S*.95));
+    c.fillStyle=t.secret?(t.hit>=0?`rgba(${a},${alpha*.85})`:`rgba(255,150,172,${alpha*.9})`):`rgba(231,228,248,${alpha*.55})`;
+    c.fillText(txt,t.x,t.y);
+  }
+  tokens=tokens.filter(t=>!t.dead);
+  for(const f of flashes){const k=(time-f.t)/.6;if(k>1)continue;
+    c.strokeStyle=`rgba(${a},${(1-k)*.95*m})`;c.lineWidth=2;c.beginPath();c.arc(O[0],O[1],R,f.g-.22,f.g+.22);c.stroke()}
+  flashes=flashes.filter(f=>time-f.t<.6);
+  spaced(c,'0px');c.restore();
+}
+
+// ---------------------------------------------------------------- parts
+// The crystal breaks open and holds; each odd facet is one cargo feature,
+// labelled where its shards ended up. A bundle you didn't pick shrinks away.
+const FEATURES=['keyring','web','memory','skills','history','jobs','deck','hub','peer','script','wakes','wake-tool'];
+const BUNDLES={
+  full:{on:FEATURES.map((_,i)=>i),cmd:'cargo build --release -p construct',
+    note:'Every release build. All twelve features, so the keyring, the hub, the peer side, wake scripts and the rest are all in there.'},
+  lean:{on:[1,2,3],cmd:'cargo build --release -p construct --no-default-features --features lean',
+    note:'The small drop build. Web, memory and skills on top of the six core tools, and keys come from the environment only (no keyring).'},
+  peer:{on:[8],cmd:'cargo build --release -p construct --no-default-features --features peer',
+    note:'What construct build stamps. Core tools and the dialer, static musl, about 7.7 MB on arm64 and 9.1 MB on x86-64.'},
+};
+for(const b of Object.values(BUNDLES))b.set=new Set(b.on);
+let bundle='full';
+const gAcc=FEATURES.map(()=>({x:0,y:0,n:0,pres:0}));
+function setBundle(name){
+  bundle=name;
+  document.querySelectorAll('.bundles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.bundle===name));
+  $('#readout').textContent=BUNDLES[name].note;$('#bundle-cmd').textContent=BUNDLES[name].cmd;
+}
+document.querySelectorAll('.bundles button').forEach(b=>b.onclick=()=>setBundle(b.dataset.bundle));
+setBundle('full');
+function drawParts(m,a){
+  const c=octx,rx=Math.min(S*2.3,W-O[0]-120,O[0]-60),ry=Math.min(S*2.05,O[1]-40,H-O[1]-60);
+  const items=[];
+  gAcc.forEach((g,i)=>{
+    if(!g.n)return;const alpha=m*clamp01(g.pres/g.n);if(alpha<.02)return;
+    const x=g.x/g.n,y=g.y/g.n;items.push({i,x,y,alpha,ang:Math.atan2((y-O[1])/ry,(x-O[0])/rx)});
+  });
+  // Spread the labels round a ring outside the cloud: each starts at its own
+  // shards' angle, then neighbours push apart, and the bottom is kept for the core.
+  const gap=Math.min(.42,(Math.PI*2-1)/Math.max(1,items.length)),norm=t=>Math.atan2(Math.sin(t),Math.cos(t));
+  for(let it=0;it<40&&items.length>1;it++){
+    items.forEach(p=>p.ang=norm(p.ang));items.sort((p,q)=>p.ang-q.ang);
+    for(let k=0;k<items.length;k++){
+      const p=items[k],q=items[(k+1)%items.length];
+      const d=norm(q.ang-p.ang),dd=d<0?d+Math.PI*2:d;
+      if(dd<gap){const push=(gap-dd)/2;p.ang-=push;q.ang+=push}
+    }
+    for(const p of items){const d=norm(p.ang-Math.PI/2);if(Math.abs(d)<.5)p.ang=Math.PI/2+(d<0?-.5:.5)}
+  }
+  c.save();c.font=`10.5px ${MONO}`;spaced(c,'.16em');c.textBaseline='middle';c.lineWidth=1;
+  for(const p of items){
+    const cs=Math.cos(p.ang),sn=Math.sin(p.ang),lx=O[0]+cs*rx,ly=O[1]+sn*ry;
+    c.strokeStyle=`rgba(${a},${.32*p.alpha})`;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(lx,ly);c.stroke();
+    c.fillStyle=`rgba(${a},${p.alpha})`;c.fillRect(p.x-1.5,p.y-1.5,3,3);c.fillRect(lx-2,ly-2,4,4);
+    c.textAlign=cs>=0?'left':'right';c.fillStyle=`rgba(231,228,248,${.9*p.alpha})`;
+    c.fillText(FEATURES[p.i].toUpperCase(),lx+(cs>=0?10:-10),ly);
+  }
+  // the core, straight down from the glow
+  const cy=O[1]+ry;
+  c.strokeStyle=`rgba(${a},${.45*m})`;c.beginPath();c.moveTo(O[0],O[1]+S*.25);c.lineTo(O[0],cy);c.stroke();
+  c.fillStyle=`rgba(${a},${m})`;c.fillRect(O[0]-2,cy-2,4,4);
+  c.textAlign='center';c.fillStyle=`rgba(255,255,255,${.95*m})`;c.fillText('CONSTRUCT-CORE',O[0],cy+16);
+  spaced(c,'0px');c.restore();
+}
+
+// ---------------------------------------------------------------- hud
+// Three rows that change meaning with the scene, so the corner tells the story too.
+function updateHud(l,heroBurst,present){
+  let rows,v;
+  if(scene==='swarm'){v=joined/PEERS.length;rows=[['peers',String(joined).padStart(2,'0')],['link','noise ik'],['keys on peers','0']]}
+  else if(scene==='secrets'){v=1;rows=[['env','scrubbed'],['blocked',String(blocked).padStart(3,'0')],['keys in context','0']]}
+  else if(scene==='parts'){const n=BUNDLES[bundle].on.length;v=n/FEATURES.length;rows=[['features',String(n).padStart(2,'0')],['bundle',bundle],['shards',String(present).padStart(3,'0')]]}
+  else{
+    const ice=Math.round(100-heroBurst*97);v=ice/100;
+    rows=[['ice',String(ice).padStart(3,' ')+'%'],['shards',String(present).padStart(3,'0')],
+      ['state',l<T.charge||l>T.end?'locked':l<T.burst?'charging':l<T.hold?'breach':l<T.ret?'suspended':l<T.lock?'reassembly':'locked']];
+  }
+  meterEl.style.setProperty('--v',Math.round(v*100)+'%');
+  rows.forEach(([t,x],i)=>{setText(hudT[i],t);setText(hudV[i],x)});
+}
 
 // ---------------------------------------------------------------- timeline
 // idle → charge → burst → suspended → snap back → locked. 13 s per cycle.
@@ -403,10 +775,12 @@ function burstAt(l){
 let time=0,cycle=reduced?-1e9:0,last=performance.now(),yaw=.5,lockedFlag=false;
 const mouse={x:0,y:0,tx:0,ty:0};
 addEventListener('pointermove',e=>{mouse.tx=e.clientX/W*2-1;mouse.ty=e.clientY/H*2-1;
-  glc.classList.toggle('hot',Math.hypot(e.clientX-O[0],e.clientY-O[1])<S*1.3)});
-function trigger(){const l=time-cycle;if(l<T.charge||l>T.end||reduced&&l>T.lock)cycle=time-T.charge}
+  glc.classList.toggle('hot',breachable()&&Math.hypot(e.clientX-O[0],e.clientY-O[1])<S*1.3)});
+const breachable=()=>scene==='hero'||scene==='end';
+function trigger(){if(!breachable())return;const l=time-cycle;if(l<T.charge||l>T.end||reduced&&l>T.lock)cycle=time-T.charge}
 glc.addEventListener('click',e=>{if(Math.hypot(e.clientX-O[0],e.clientY-O[1])<S*1.5)trigger()});
-addEventListener('keydown',e=>{if(e.key===' '&&e.target===document.body){e.preventDefault();trigger()}});
+// Enter, not space: the page scrolls now, and space is how people scroll it.
+addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target===document.body)trigger()});
 
 // ---------------------------------------------------------------- background
 const stars=Array.from({length:70},(_, i)=>{const r=rng(i+99);return{x:r(),y:r(),z:.3+r()*.7,p:r()*6.28}});
@@ -445,8 +819,9 @@ function drawBackground(st,dt){
   bctx.restore();
   // horizon line
   const hl=bctx.createLinearGradient(0,0,W,0);
-  hl.addColorStop(0,`rgba(${a},0)`);hl.addColorStop(vx/W,`rgba(${a},${.35+st.flash*.5})`);hl.addColorStop(1,`rgba(${a},0)`);
+  hl.addColorStop(0,`rgba(${a},0)`);hl.addColorStop(clamp01(vx/W),`rgba(${a},${.35+st.flash*.5})`);hl.addColorStop(1,`rgba(${a},0)`);
   bctx.fillStyle=hl;bctx.fillRect(0,horizon,W,1);
+  if(mix.swarm>.01)drawSwarm(mix.swarm,dt,a);
   // lock shockwave
   if(st.since>=0&&st.since<1.4){
     for(const lag of [0,.16]){
@@ -472,13 +847,23 @@ const EDGES=[[0,1,0],[1,2,1],[2,0,2],[0,3,-1],[1,3,-1],[2,3,-1]];
 
 function frame(now){
   const dt=Math.min((now-last)/1000,.05);last=now;time+=dt;
+  readScroll();
+  const ease=k=>reduced?1:Math.min(1,dt*k);
+  for(const k in mix)mix[k]+=((scene===k?1:0)-mix[k])*ease(2.5);
+  const [tx,ty,ts]=viewTarget();
+  O[0]+=(tx-O[0])*ease(2.2);O[1]+=(ty-O[1])*ease(2.2);S+=(ts-S)*ease(2.2);
+  if(scene==='swarm')swarmSt+=(sceneStep-swarmSt)*ease(2);
+  explode+=((scene==='parts'?1:0)-explode)*ease(1.4);
+  const heroOn=clamp01(mix.hero+mix.end);
+  // the breach cycle only runs where you can see it
+  if(heroOn<.5&&!reduced){const l0=time-cycle;if(l0<T.charge)cycle+=dt;else if(l0>T.end)cycle=time}
   if(!reduced&&time-cycle>T.end)cycle=time;
   const l=time-cycle,spread=Number(spreadIn.value);
-  const charge=smooth((l-T.charge)/(T.burst-T.charge))*(1-smooth((l-T.burst)/.5));
-  const burst=burstAt(l);
+  const charge=smooth((l-T.charge)/(T.burst-T.charge))*(1-smooth((l-T.burst)/.5))*heroOn;
+  const heroBurst=burstAt(l)*heroOn,burst=Math.max(heroBurst,explode*.8);
   const since=l>=T.lock?l-T.lock:-1;
-  const flash=since>=0?Math.exp(-since*6):0;
-  if(since>=0&&!lockedFlag){lockedFlag=true;title.classList.remove('glitch');void title.offsetWidth;title.classList.add('glitch')}
+  const flash=since>=0?Math.exp(-since*6)*heroOn:0;
+  if(since>=0&&!lockedFlag){lockedFlag=true;if(heroOn>.5){title.classList.remove('glitch');void title.offsetWidth;title.classList.add('glitch')}}
   if(since<0)lockedFlag=false;
   const hold=l>T.hold&&l<T.lock?l-T.hold:0;
 
@@ -489,25 +874,29 @@ function frame(now){
   const bob=[0,reduced?0:Math.sin(time*.9)*.05,0];
   const core=clamp01(burst*1.2)*(.75+.25*Math.sin(time*9))+charge*.35;
 
-  // update HUD
-  const ice=Math.round(100-burst*97);
-  setText(iceEl,String(ice).padStart(3,' '));meterEl.style.setProperty('--v',ice+'%');
-  setText(stateEl,l<T.charge||l>T.end?'locked':l<T.burst?'charging':l<T.hold?'breach':l<T.ret?'suspended':l<T.lock?'reassembly':'locked');
-
   // project the core for the background glow
   const zc=D-bob[2],coreScreen=[O[0]+bob[0]*S*D/zc,O[1]-bob[1]*S*D/zc];
-  drawBackground({core:core*clamp01(burst*3+charge),coreScreen,burst,flash,since},dt);
+  drawBackground({core:core*clamp01(burst*3+charge),coreScreen,burst,flash,since:heroOn>.5?since:-1},dt);
 
+  let present=pieces.length;
   if(gl){
-    let fi=0,li=0;
+    let fi=0,li=0;present=0;
+    const keep=scene==='parts'?BUNDLES[bundle].set:null;
+    for(const g of gAcc){g.x=g.y=g.n=g.pres=0}
     for(const p of pieces){
-      const e=burstAt(l-p.delay)*spread;
-      const ang=e*p.spin+hold*p.spin*.12*e,c=Math.cos(ang),s=Math.sin(ang);
+      p.pres+=((keep&&p.group>=0&&!keep.has(p.group)?0:1)-p.pres)*ease(3);
+      if(p.pres<.01)continue;
+      if(p.pres>.5)present++;
+      const pr=p.pres;
+      const e=Math.max(burstAt(l-p.delay)*heroOn,smooth(explode*1.35-p.delay*1.6))*spread;
+      const ang=e*p.spin+hold*p.spin*.12*e+explode*e*.3*Math.sin(time*.5+p.phase),c=Math.cos(ang),s=Math.sin(ang);
       const jitter=charge*.018*Math.sin(time*70+p.phase);
       const float=e*.06*Math.sin(time*1.4+p.phase);
       const off=add(mul(p.dir,e*p.dist+jitter+float),[0,e*.05*Math.cos(time+p.phase),0]);
-      const pts=p.v.map(v=>add(apply(M,add(add(rodrigues(sub(v,p.center),p.axis,c,s),p.center),off)).map(x=>x*wobble),bob));
+      // a piece that's leaving shrinks about its own centre and sinks toward the core
+      const pts=p.v.map(v=>add(apply(M,add(add(mul(rodrigues(sub(v,p.center),p.axis,c,s),pr),mul(p.center,.35+.65*pr)),off)).map(x=>x*wobble),bob));
       const cen=mean(pts);
+      if(p.group>=0){const z=D-cen[2],g=gAcc[p.group];g.x+=O[0]+cen[0]*S*D/z;g.y+=O[1]-cen[1]*S*D/z;g.n++;g.pres+=pr}
       for(const f of FACES){
         const a=pts[f[0]],b=pts[f[1]],d=pts[f[2]];
         let n=unit(cross(sub(b,a),sub(d,a)));
@@ -556,6 +945,12 @@ function frame(now){
     blctx.globalAlpha=.35+burst*.35+flash*.5+charge*.3;
     blctx.drawImage(glc,0,0,bloom.width,bloom.height);
   }
+
+  octx.clearRect(0,0,W,H);
+  const a=pal.accent.map(v=>Math.round(v*255)).join(',');
+  if(mix.secrets>.01)drawSecrets(mix.secrets,dt,a);else{tokens.length=0;flashes.length=0}
+  if(mix.parts>.01&&gl)drawParts(mix.parts*smooth(explode*1.5-.4),a);
+  updateHud(l,heroBurst,present);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
