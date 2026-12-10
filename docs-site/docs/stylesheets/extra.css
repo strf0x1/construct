@@ -1,0 +1,283 @@
+/* construct docs: carries the landing page's palette and mono typeface. */
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../assets/fonts/mono.ttf") format("truetype");
+  font-display: swap;
+  font-weight: 100 800;
+}
+
+:root,
+[data-md-color-scheme="slate"] {
+  /* Palette lifted from site/index.html */
+  --construct-bg: #07060f;
+  --construct-ink: #e7e4f8;
+  --construct-dim: #8b87ab;
+  --construct-faint: #2c2948;
+  --construct-accent: #b9aff5;
+  --construct-accent-rgb: 185, 175, 245;
+  --construct-deep: #1a1752;
+
+  /* Typeface: the landing page sets everything in JetBrains Mono. */
+  --md-text-font: "JetBrains Mono";
+  --md-code-font: "JetBrains Mono";
+
+  /* Surfaces */
+  --md-default-bg-color: var(--construct-bg);
+  --md-default-bg-color--light: #0c0b18;
+  --md-default-bg-color--lighter: #12101f;
+  --md-default-bg-color--lightest: #1a1729;
+
+  /* Text */
+  --md-default-fg-color: var(--construct-ink);
+  --md-default-fg-color--light: var(--construct-dim);
+  --md-default-fg-color--lighter: #6d6990;
+  --md-default-fg-color--lightest: var(--construct-faint);
+
+  /* Accents and links */
+  --md-primary-fg-color: var(--construct-accent);
+  --md-primary-fg-color--light: #cdc6f8;
+  --md-primary-fg-color--dark: #9c90e8;
+  --md-primary-bg-color: var(--construct-bg);
+  --md-primary-bg-color--light: #1a1729;
+  --md-accent-fg-color: var(--construct-accent);
+  --md-accent-fg-color--transparent: rgba(var(--construct-accent-rgb), 0.1);
+  --md-accent-bg-color: var(--construct-bg);
+  --md-typeset-a-color: var(--construct-accent);
+
+  /* Code */
+  --md-code-bg-color: #0a0918;
+  --md-code-fg-color: var(--construct-ink);
+  --md-code-hl-color: rgba(var(--construct-accent-rgb), 0.14);
+
+  /* Chrome */
+  --md-footer-bg-color: #0a0918;
+  --md-footer-bg-color--dark: #07060f;
+  --md-typeset-table-color: var(--construct-faint);
+  --md-typeset-mark-color: rgba(var(--construct-accent-rgb), 0.22);
+  --md-hue: 258;
+}
+
+html {
+  background: var(--construct-bg);
+}
+
+body {
+  background: var(--construct-bg);
+  color: var(--construct-ink);
+}
+
+/* Header and search, tuned to the landing page's quiet chrome. */
+.md-header {
+  background: rgba(7, 6, 15, 0.92);
+  border-bottom: 1px solid var(--construct-faint);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.md-header__title {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--construct-accent);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.md-header__button.md-logo svg,
+.md-header__button.md-logo img {
+  color: var(--construct-accent);
+}
+
+.md-tabs {
+  background: var(--construct-bg);
+  border-bottom: 1px solid var(--construct-faint);
+}
+
+.md-nav {
+  font-size: 0.66rem;
+}
+
+.md-nav__link--active,
+.md-nav__link:hover {
+  color: var(--construct-accent);
+}
+
+.md-nav__title {
+  color: var(--construct-accent);
+}
+
+/* Sidebar surfaces sit just above the page background. */
+.md-sidebar__scrollwrap {
+  scrollbar-color: var(--construct-faint) transparent;
+}
+
+.md-search__form {
+  background: #12101f;
+  border: 1px solid var(--construct-faint);
+  border-radius: 0;
+}
+
+.md-search__form:hover {
+  background: #17152a;
+}
+
+/* Content headings: light weight, spaced, like the masthead. */
+.md-typeset h1 {
+  color: var(--construct-accent);
+  font-weight: 300;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.md-typeset h2 {
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--construct-ink);
+}
+
+.md-typeset h3 {
+  font-weight: 500;
+  color: var(--construct-ink);
+}
+
+.md-typeset code {
+  border-radius: 2px;
+  border: 1px solid rgba(44, 41, 72, 0.7);
+  padding: 0.05em 0.3em;
+}
+
+/* Code blocks: dark inset panel with a faint border and accent prompt. */
+.md-typeset pre > code,
+.md-typeset .highlight > pre > code {
+  background: #0a0918;
+  border: 1px solid var(--construct-faint);
+  border-left: 2px solid var(--construct-accent);
+  border-radius: 0;
+  box-shadow: 0 20px 60px -30px rgba(var(--construct-accent-rgb), 0.25);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.md-typeset .highlight {
+  border-radius: 0;
+}
+
+.md-typeset .highlight pre {
+  border-radius: 0;
+}
+
+/* Accent prompt drawn in the top-left gutter of each block. */
+.md-typeset .highlight > pre::before {
+  content: "$";
+  position: absolute;
+  top: 0.55rem;
+  left: 0.5rem;
+  color: var(--construct-accent);
+  opacity: 0.85;
+  font-size: 12.5px;
+  pointer-events: none;
+}
+
+.md-typeset .highlight > pre {
+  position: relative;
+}
+
+.md-typeset .highlight > pre > code {
+  padding-left: 1.6rem;
+}
+
+/* Copy button: quiet until hover, then accent. */
+.md-code__button,
+.md-clipboard {
+  color: var(--construct-dim);
+  border-radius: 0;
+  background: transparent;
+}
+
+.md-code__button:hover,
+.md-code__button:focus,
+.md-clipboard:hover,
+.md-clipboard:focus {
+  color: var(--construct-accent);
+  background: transparent;
+}
+
+.md-code__nav {
+  background: transparent;
+}
+
+/* Links in prose get the landing page's faint underline. */
+.md-typeset a {
+  text-decoration: none;
+  border-bottom: 1px solid var(--construct-faint);
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.md-typeset a:hover {
+  color: var(--construct-accent);
+  border-bottom-color: var(--construct-accent);
+}
+
+.md-typeset a.md-button,
+.md-typeset .md-button {
+  border: 1px solid var(--construct-faint);
+  border-radius: 0;
+  color: var(--construct-ink);
+}
+
+.md-typeset a.md-button:hover,
+.md-typeset .md-button:hover {
+  border-color: var(--construct-accent);
+  background: transparent;
+  color: var(--construct-accent);
+}
+
+/* Simple text masthead on the overview page. */
+.construct-masthead {
+  margin: 0 0 1.4rem;
+  padding: 0 0 1.2rem;
+  border-bottom: 1px solid var(--construct-faint);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--construct-dim);
+}
+
+.construct-masthead .prompt {
+  color: var(--construct-accent);
+}
+
+.construct-masthead .name {
+  color: var(--construct-accent);
+  font-weight: 600;
+}
+
+/* Tables, admonitions, and footer follow the same faint borders. */
+.md-typeset table:not([class]) {
+  border: 1px solid var(--construct-faint);
+}
+
+.md-typeset table:not([class]) th {
+  background: #12101f;
+  color: var(--construct-accent);
+}
+
+.md-typeset .admonition,
+.md-typeset details {
+  border-radius: 0;
+  border: 1px solid var(--construct-faint);
+  background: #0a0918;
+}
+
+.md-footer {
+  border-top: 1px solid var(--construct-faint);
+}
+
+.md-footer-meta {
+  background: #07060f;
+}
+
+::selection {
+  background: rgba(var(--construct-accent-rgb), 0.28);
+  color: var(--construct-ink);
+}

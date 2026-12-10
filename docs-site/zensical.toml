@@ -1,0 +1,67 @@
+[project]
+site_name = "construct"
+site_url = "https://construct.sprawlcommons.com/docs/"
+site_description = "Documentation for construct, a single-binary agent harness."
+docs_dir = "docs"
+site_dir = "site"
+use_directory_urls = true
+
+nav = [
+  { "Overview" = "index.md" },
+  { "Install" = "install.md" },
+  { "Quick start" = "quickstart.md" },
+  { "Providers" = "providers.md" },
+  { "Secrets" = "secrets.md" },
+  { "Permissions" = "permissions.md" },
+  { "Features" = [
+    { "Tools" = "features/tools.md" },
+    { "Code mode" = "features/code-mode.md" },
+    { "Wakes" = "features/wakes.md" },
+    { "Skills and memory" = "features/skills-memory.md" },
+  ] },
+  { "Hub and peers" = [
+    { "Overview" = "peers/index.md" },
+    { "A real deployment" = "peers/walkthrough.md" },
+  ] },
+  { "Build and bundles" = "build.md" },
+  { "Troubleshooting" = "troubleshooting.md" },
+]
+
+extra_css = ["stylesheets/extra.css"]
+
+[project.theme]
+language = "en"
+font = false
+favicon = "assets/images/favicon.svg"
+features = [
+  "content.code.copy",
+  "navigation.top",
+  "navigation.tracking",
+  "navigation.indexes",
+  "navigation.sections",
+  "search.highlight",
+  "toc.follow",
+]
+
+# Dark only: a single palette, no toggle. "custom" tells the theme that the
+# primary and accent colors are supplied by extra.css.
+[[project.theme.palette]]
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.superfences = {}
+pymdownx.tabbed.alternate_style = true
+pymdownx.tabbed.combine_header_slug = true
+pymdownx.tasklist.custom_checkbox = true
