@@ -6,16 +6,52 @@ title: Hub and peers overview
 
 A hub lets one machine hold the model keys and drive agents on other machines. A peer is a construct binary on another box that dials the hub, runs an agent there, and takes its prompts from you. The link is end-to-end encrypted, the peer opens no inbound port, and a peer can be revoked without touching the remote machine.
 
-## The hub
+!!! note "CLI today"
+    The hub and peer workflow is driven from the CLI. The TUI shows a peers tile with state and open questions, and `/peer <name>` opens a peer's session; the rest of the flow on these pages is commands. More of it is moving into the TUI.
 
-The hub is a process in your construct home: `construct hub`. It owns four things:
+## The loop in one block
 
-- **A keypair.** `$CONSTRUCT_HOME/hub.key` (default `~/.construct/hub.key`) holds the hub's X25519 private key, mode `0600`. `construct hub key` prints the public half. Back it up: losing it orphans peers.
-- **A registry.** `$CONSTRUCT_HOME/hub/peers.json` records one row per peer id: pinned public key, state (`expected`, `pinned`, `revoked`), last seen, and last session and turn. Only the hub writes it. `construct hub status` reads it even when no hub runs.
-- **A listener.** Peers dial a WebSocket address. The default `127.0.0.1:9443` is local only. `--listen tailscale` binds the tailnet IPv4 on 9443; `--listen tailscale:<port>` picks another port; `--listen 192.168.1.20:9443` gives a LAN address. Plain `ws://` is normal; `wss://` is for a tunnel that wants TLS.
-- **A control socket.** `$CONSTRUCT_HOME/hub.sock`, mode `0600`, newline-delimited JSON, used by the CLI, TUI and `peer` tool.
+This is the whole shape of it. [A real deployment](walkthrough.md) walks through the same steps with a Pi and a NAS.
 
-One hub per home is enforced by a lock the kernel drops on process death. The TUI's peers tile shows state, presence, working turns and open questions; `/peer <name>` opens the session. Answers come only from that popup or `construct hub answer`.
+```sh
+# laptop: hold the provider keys and listen on the tailnet
+construct hub --listen tailscale
+
+# laptop: stamp a binary for the Pi, mint a single-use invite
+construct build --name pi --tailscale \
+  --target aarch64-unknown-linux-musl --invite
+
+# pi: copy it over, join once, install the service
+scp construct-pi pi:/home/pi/construct-pi
+ssh pi 'chmod +x ~/construct-pi && CONSTRUCT_JOIN=<token> ~/construct-pi'
+ssh pi '~/construct-pi --install'
+
+# laptop: send work, read it, answer, then revoke
+construct hub prompt pi --wait "what is using the most disk here"
+construct hub session pi
+construct hub answer pi once
+construct hub revoke pi
+```
+
+## What the hub owns
+
+The hub is a process in your construct home. It keeps four things:
+
+| Path or process | What it is |
+|---|---|
+| `$CONSTRUCT_HOME/hub.key` | The hub's X25519 private key, mode `0600`. Back it up; losing it orphans every peer. |
+| `$CONSTRUCT_HOME/hub/peers.json` | One registry row per peer id: pinned key, state (`expected`, `pinned`, `revoked`), last seen, last session and turn. Only the hub writes it. |
+| `$CONSTRUCT_HOME/hub.sock` | The `0600` newline-delimited JSON control socket the CLI, TUI and `peer` tool attach to. |
+| the listener | Peers dial a WebSocket address. The default `127.0.0.1:9443` is local only. |
+
+Two commands cover the local side:
+
+```sh
+construct hub key      # print the public half of hub.key
+construct hub status   # listener, key, socket and one row per peer; works without a running hub
+```
+
+`--listen tailscale` binds the tailnet IPv4 on 9443, `--listen tailscale:<port>` picks another port, and `--listen 192.168.1.20:9443` gives a LAN address. Plain `ws://` is normal; `wss://` is for a tunnel that wants TLS. One hub per home is enforced by a lock the kernel drops on process death.
 
 ## The peer
 
@@ -23,7 +59,7 @@ A peer is the same binary with the `peer` feature, on the other machine. On firs
 
 Its tools work in `--cwd` or the directory it started in, not on the hub.
 
-## The stamp
+## The stamp and the invite
 
 `construct build` appends a stamp to an already-built binary:
 
@@ -31,7 +67,7 @@ Its tools work in `--cwd` or the directory it started in, not on the hub.
 [binary][TOML payload][sha256 32B][length 4B][CNSTPEER 8B]
 ```
 
-The payload carries `[peer]` values (`url`, `hub_key`, `id`, optional `cwd`, sandbox preset) and a `[config]` table, `llm = "hub"` by default. It carries no secret. The trailer is checked at startup; a truncated or altered stamp is refused before any command runs. A stamped binary with no arguments is `construct peer`; peer flags such as `--install` also work.
+The payload carries the `[peer]` values (`url`, `hub_key`, `id`, optional `cwd`, sandbox preset) and a `[config]` table with `llm = "hub"` by default. It carries no secret. The trailer is checked at startup; a truncated or altered stamp is refused before any command runs. A stamped binary with no arguments is `construct peer`, and peer flags such as `--install` work too.
 
 `construct build --invite` mints a single-use token and prints one line:
 
@@ -43,7 +79,7 @@ The token is 16 random bytes in hex, valid 15 minutes by default, and the regist
 
 For another target, `--target <triple>` fetches the published `construct-<target>-bare`, checks it against the published `.sha256`, and caches it in `$CONSTRUCT_HOME/cache/release/<version>/`. `--from <path>` stamps a local binary instead.
 
-## The handshake and its guarantees
+## What the link guarantees
 
 Both sides prove their static keys in a Noise IK handshake. The peer knows the hub's public key from its stamp. The hub learns the peer's key and accepts it only if that key is pinned for the id, a valid token arrives in `Hello`, or you approve the join. A known id with a different key is closed and its row left untouched.
 
@@ -58,17 +94,34 @@ TLS is a transport convenience for tunnels, not the security boundary. With `wss
 
 A stamped peer defaults to `llm = "hub"`. It starts a loopback gateway on `127.0.0.1:0` and points every model client at it. Calls travel over the `llm` channel to the hub, which resolves the selector against its own config, reads its own API key, calls the provider and relays status and body back. The peer holds no provider key.
 
-The hub counts requests, prompt and completion tokens and reported cost per peer, shown in `construct hub status`. `[hub.budget]` or `[hub.budgets.<id>]` caps a peer; a call over the ceiling is refused with `429 budget_exceeded` before it reaches the provider. `construct hub model <peer> <selector>` overrides the next call; `--clear` returns to the peer's own choice. A peer with `llm = "local"` uses its own key and keeps working through a hub outage.
+The hub counts requests, prompt and completion tokens and reported cost per peer. `[hub.budget]` or `[hub.budgets.<id>]` caps a peer; a call over the ceiling is refused with `429 budget_exceeded` before it reaches the provider.
+
+```sh
+construct hub model pi <provider>/<model>   # this peer's next call
+construct hub model pi --clear              # back to the peer's own choice
+```
+
+A peer with `llm = "local"` uses its own key and keeps working through a hub outage.
 
 ## Sessions and wake lanes
 
 The hub drives one interactive ACP session per peer, plus any wake lanes the peer starts on its own from wake triggers. A prompt is written to the registry before it is sent and carries an idempotency key, so a reconnect or hub restart resends it without running it twice. The turn runs on the peer even if the hub or the command goes away.
 
-`construct hub sessions <peer>` lists the interactive session and wake lanes, marking lanes that need a human. `construct hub session <peer>` shows the transcript, turn state and open questions. `construct hub answer <peer> <option>` answers one. The coordinator's `peer` tool can list, send, read status and cancel, but cannot answer, approve, revoke or stamp.
+```sh
+construct hub sessions pi            # the interactive session and any wake lanes
+construct hub session pi             # transcript, turn state and open questions
+construct hub answer pi once         # answer a permission question
+```
+
+The coordinator's `peer` tool can list, send, read status and cancel, but cannot answer, approve, revoke or stamp.
 
 ## Revocation
 
-`construct hub revoke <peer>` marks the key refused. A connected peer is told `Revoke`, deletes `peer.key`, records why in `~/.construct/peer.stopped`, and exits 77 so a service manager does not restart it. A peer that was offline is told the same on its next handshake; it completes the handshake only to receive that verdict. The old key stays refused and the id stays pinned to it, so a copied binary cannot rejoin silently. A new join needs `construct hub invite <id>` and a new key.
+```sh
+construct hub revoke pi
+```
+
+That marks the key refused. A connected peer is told `Revoke`, deletes `peer.key`, records why in `~/.construct/peer.stopped`, and exits 77 so a service manager does not restart it. A peer that was offline is told the same on its next handshake; it completes the handshake only to receive that verdict. The old key stays refused and the id stays pinned to it, so a copied binary cannot rejoin silently. A new join needs a new invite and a new key.
 
 ## What runs where
 
