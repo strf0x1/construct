@@ -131,6 +131,15 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
     // leaves nothing to ask about afterwards, so the paths it names are
     // asked about before it runs.
     let named = outside(&policy, command, &cwd);
+    if !named.secret.is_empty() {
+        let places: Vec<String> = named.secret.iter().map(|p| p.display().to_string()).collect();
+        let verb = if places.len() == 1 { "is" } else { "are" };
+        return Err(ToolError::sandbox(format!(
+            "[sandbox: not run. {} {verb} blocked as a secret file. Use read on .env files to inspect variable names without values, or configure [sandbox] deny_read in config.toml.]",
+            places.join(", ")
+        ))
+        .with_data(json!({ "sandbox": { "secret": places, "refused": true } })));
+    }
     let stopped = ctx.shell_guard(&named)?;
     let mut declined = vec![];
     if !named.ask.is_empty() && !stopped {
@@ -226,7 +235,8 @@ async fn run_once(
             n = stdout.read(&mut chunk) => match n {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
-                    live.push(&chunk[..n]);
+                    let live_clean = ctx.redact(&String::from_utf8_lossy(&chunk[..n]));
+                    live.push(live_clean.text.as_bytes());
                     // Keep memory bounded on runaway output: head + rolling tail.
                     buf.extend_from_slice(&chunk[..n]);
                     if buf.len() > 8 * 1024 * 1024 {

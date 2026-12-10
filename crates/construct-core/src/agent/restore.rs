@@ -113,7 +113,8 @@ impl Agent {
         } else {
             Some(Arc::new(crate::mcp::Manager::new(cfg.mcp.clone(), &cfg.sandbox, &cwd, &paths)))
         };
-        let jobs = crate::jobs::Jobs::new(&cfg.jobs);
+        let redactor = Arc::new(crate::guard::Redactor::for_workspace(cwd.clone()));
+        let jobs = crate::jobs::Jobs::new_with_redactor(&cfg.jobs, Some(redactor.clone()));
         let wakes = crate::wake::Inbox::default();
         if let Some(id) = &resume {
             let saved = journal::Journal::open(&file)?.since(id, 0)?;
@@ -171,7 +172,8 @@ impl Agent {
         let prompt = Message::system(system);
         let system_recorded = context.set_system(prompt.clone());
         let perms = Arc::new(crate::permission::Perms::new(&paths, sandbox).with_tools(named));
-        let ctx = Arc::new(crate::tools::Ctx::with_perms(cwd, paths.clone(), memory, cancel_rx, perms.clone()));
+        let ctx =
+            Arc::new(Ctx::with_perms(cwd, paths.clone(), memory, cancel_rx, perms.clone()).with_redactor(redactor));
         let entries = writer.entries()?;
         let bytes_per_token = learned_ratio(&entries).unwrap_or(4.0);
         let totals = journal::Totals::of(&entries);

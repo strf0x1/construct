@@ -39,6 +39,9 @@ impl Perms {
             Access::Write => policy.check_write(path),
         };
         let Err(msg) = denied else { return Ok(None) };
+        if policy.is_secret_denied(path) {
+            return Err(msg);
+        }
         let real = Policy::real(path);
         if in_construct_home(&real) {
             let t = &self.tools;

@@ -2,7 +2,7 @@
 
 use super::blocking;
 use super::fs::{encoding_error, is_utf16};
-use crate::sandbox::{Policy, open};
+use crate::sandbox::{Policy, open, secret_files};
 use crate::tools::{Ctx, Display, Group, Output, Tool, ToolError, ToolKind, arg, def, num, obj};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -57,6 +57,13 @@ impl Tool for Read {
         Display { primary_arg: "path", preview_lines: 0 }
     }
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
+        if let Some(raw) = arg(&a, "path").filter(|p| !p.trim().is_empty()) {
+            let path = ctx.resolve_path(raw);
+            let policy = ctx.policy();
+            if policy.is_dotenv_denied(&path) {
+                return blocking(ctx, || run_dotenv_keys(ctx, &policy, &path, &a));
+            }
+        }
         let policy = ctx.can_read(Self::NAME, &a, "path").await?;
         blocking(ctx, || run(ctx, &policy, &a))
     }
@@ -102,4 +109,27 @@ pub(super) fn list_dir(policy: &Policy, path: &Path) -> Result<String, ToolError
     let mut names = open::list_dir(policy, path)?;
     names.sort();
     Ok(format!("{} is a directory:\n{}", path.display(), names.join("\n")))
+}
+
+/// Keys-only view of a denied `.env*` file inside an allowed read root (#450):
+/// variable names only (`KEY=<redacted>`), comments and multiline values
+/// stripped, never calling `ctx.mark_read`.
+fn run_dotenv_keys(ctx: &Ctx, policy: &Policy, path: &Path, a: &Value) -> Result<String, ToolError> {
+    let keys = secret_files::read_dotenv_keys(policy, path).map_err(ToolError::sandbox)?;
+    let header = format!(
+        "[sandbox: {} is a secret file — showing variable names only; values and comments are redacted]\n",
+        path.display()
+    );
+    if keys.is_empty() {
+        return Ok(format!("{header}(no variables defined)"));
+    }
+    let offset = num(a, "offset").unwrap_or(1).max(1);
+    let limit = num(a, "limit").unwrap_or(READ_LINES);
+    let total = keys.len();
+    let rows = keys.into_iter().skip(offset - 1).take(limit).map(|k| format!("{k}=<redacted>\n"));
+    let (mut body, shown_end) = page(ctx, offset, rows);
+    if shown_end < total {
+        body.push_str(&format!("… {total} keys total; showing {offset}-{shown_end}. Use offset to read more.\n"));
+    }
+    Ok(format!("{header}{body}"))
 }

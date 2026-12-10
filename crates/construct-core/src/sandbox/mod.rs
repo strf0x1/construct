@@ -36,6 +36,7 @@ pub mod report;
 mod roots;
 #[cfg(target_os = "macos")]
 mod seatbelt;
+pub mod secret_files;
 mod stop;
 #[cfg(target_os = "linux")]
 mod supervise;
@@ -70,49 +71,14 @@ pub struct Policy {
     /// kills it (`[sandbox] memory_max`, ADR 0061); `None` for no ceiling.
     #[serde(default)]
     pub memory_max: Option<u64>,
+    /// Extra glob rules (and `!` exemptions) from `[sandbox] deny_read` (#450).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deny_read: Vec<String>,
+    /// Explicit file paths from `[sandbox] allow_read` / `allow_write` in
+    /// `config.toml`; only these (never folder grants) opt out of secret denies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allow_files: Vec<PathBuf>,
 }
-
-/// Read-only, executable everywhere a shell needs to look.
-#[cfg(target_os = "linux")]
-const SYSTEM: &[&str] = &[
-    "/dev/fd",
-    "/usr",
-    "/bin",
-    "/sbin",
-    "/lib",
-    "/lib64",
-    "/etc",
-    "/opt",
-    "/nix",
-    "/run/current-system",
-    "/sys",
-    "/proc",
-];
-/// `/opt` covers Homebrew on Apple silicon; `/usr/local` (inside `/usr`) the
-/// Intel prefix. `/etc` and `/var` are symlinks into `/private`, resolved
-/// when the policy is built.
-#[cfg(target_os = "macos")]
-const SYSTEM: &[&str] = &[
-    "/dev/fd",
-    "/usr",
-    "/bin",
-    "/sbin",
-    "/etc",
-    "/opt",
-    "/System",
-    "/Library/Developer",
-    "/Library/Frameworks",
-    "/Library/Apple",
-    "/Library/Preferences/com.apple.networkd.plist",
-    "/Library/Preferences/SystemConfiguration",
-    "/Applications/Xcode.app",
-    "/private/var/db",
-    "/private/var/select",
-];
-/// Writable devices the shell can't work without. Not all of /dev: /dev/shm
-/// would be a shared scratch space outside the workspace.
-const SYSTEM_RW: &[&str] =
-    &["/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom", "/dev/tty", "/dev/pts", "/dev/ptmx"];
 
 impl Policy {
     pub fn new(cfg: &SandboxConfig, cwd: &Path, paths: &Paths) -> Self {
@@ -135,19 +101,26 @@ impl Policy {
         write.extend(cfg.allow_write.iter().map(|p| expand(p)));
         let mut read = vec![cwd.to_path_buf()];
         read.extend(cfg.allow_read.iter().map(|p| expand(p)));
-        let mut system: Vec<PathBuf> = SYSTEM.iter().map(PathBuf::from).collect();
+        let mut system: Vec<PathBuf> = roots::SYSTEM.iter().map(PathBuf::from).collect();
         if let Some(h) = &home {
             system.extend(roots::read(h));
         }
         // A skill's own files (scripts, references) are readable; changing
         // them goes through skill_manage (#64).
         system.push(paths.skills_dir());
-        let mut sys_rw: Vec<PathBuf> = SYSTEM_RW.iter().map(PathBuf::from).collect();
+        let mut sys_rw: Vec<PathBuf> = roots::SYSTEM_RW.iter().map(PathBuf::from).collect();
         if let Some(h) = &home {
             sys_rw.extend(roots::write(h, !off));
         }
         write.extend(sys_rw);
         let canon = |v: Vec<PathBuf>| v.into_iter().filter_map(|p| p.canonicalize().ok()).collect::<Vec<_>>();
+        let allow_files: Vec<PathBuf> = cfg
+            .allow_read
+            .iter()
+            .chain(&cfg.allow_write)
+            .map(|p| Self::real(&expand(p)))
+            .filter(|p| !p.is_dir())
+            .collect();
         Self {
             off,
             read: canon(read),
@@ -158,6 +131,8 @@ impl Policy {
             no_network: false,
             own_stderr: false,
             memory_max: cfg.memory_max_bytes().ok().flatten(),
+            deny_read: cfg.deny_read.clone(),
+            allow_files,
         }
     }
 
@@ -176,7 +151,7 @@ impl Policy {
         p
     }
 
-    fn under(roots: &[PathBuf], p: &Path) -> bool {
+    pub(super) fn under(roots: &[PathBuf], p: &Path) -> bool {
         roots.iter().any(|r| p.starts_with(r))
     }
 
@@ -203,6 +178,9 @@ impl Policy {
             return Ok(());
         }
         let r = Self::real(p);
+        if self.is_secret_denied(p) {
+            return Err(self.secret_denied(&r, "read"));
+        }
         if Self::under(&self.read, &r) || Self::under(&self.write, &r) || Self::under(&self.system, &r) {
             return Ok(());
         }
@@ -214,6 +192,9 @@ impl Policy {
             return Ok(());
         }
         let r = Self::real(p);
+        if self.is_secret_denied(p) {
+            return Err(self.secret_denied(&r, "write"));
+        }
         if Self::under(&self.write, &r) {
             return Ok(());
         }

@@ -51,10 +51,17 @@ struct At<'a> {
 }
 
 fn locate<'a>(policy: &'a Policy, path: &Path, write: bool) -> Result<At<'a>, String> {
+    locate_inner(policy, path, write, true)
+}
+
+fn locate_inner<'a>(policy: &'a Policy, path: &Path, write: bool, check_secret: bool) -> Result<At<'a>, String> {
     let what = if write { "write" } else { "read" };
     let real = Policy::real(path);
     if policy.off {
         return Ok(At { policy, root: None, rel: PathBuf::new(), real, what });
+    }
+    if check_secret && policy.is_secret_denied(path) {
+        return Err(policy.secret_denied(&real, what));
     }
     let roots: Vec<&PathBuf> = if write {
         policy.write.iter().collect()
@@ -161,6 +168,20 @@ pub fn open_read(policy: &Policy, path: &Path) -> Result<File, String> {
 /// The bytes of a file.
 pub fn read_file(policy: &Policy, path: &Path) -> Result<Vec<u8>, String> {
     let mut f = open_read(policy, path)?;
+    let mut bytes = Vec::new();
+    f.read_to_end(&mut bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(bytes)
+}
+
+/// Read a denied `.env*` file inside an allowed read root through `open_beneath`
+/// so symlink swaps are still refused; only `secret_files::read_dotenv_keys`
+/// calls this, and raw bytes never leave `sandbox`.
+pub(super) fn read_dotenv_bytes(policy: &Policy, path: &Path) -> Result<Vec<u8>, String> {
+    let at = locate_inner(policy, path, false, false)?;
+    let mut f = file(at.open(libc::O_RDONLY | libc::O_NONBLOCK, 0)?);
+    if !f.metadata().map_err(|e| at.fail(e))?.is_file() {
+        return Err(format!("{}: unsupported file type; expected a regular file", path.display()));
+    }
     let mut bytes = Vec::new();
     f.read_to_end(&mut bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(bytes)

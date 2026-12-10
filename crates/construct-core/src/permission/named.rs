@@ -12,9 +12,12 @@
 //! run time (`$DIR/x`, `cd /srv && cat x`) is missed here; the output
 //! heuristic still covers it when the command lets its errors through.
 
+mod words;
+
 use super::grants::protected;
 use crate::sandbox::Policy;
 use std::path::{Path, PathBuf};
+use words::{secret_glob_hits, words};
 
 /// `find` tests whose next word is a pattern, not a place the command reads.
 const PATTERN_FLAGS: &[&str] =
@@ -49,11 +52,18 @@ pub struct Outside {
     pub construct: Vec<PathBuf>,
     /// `~/.ssh` and the like (`grants::protected`).
     pub protected: Vec<PathBuf>,
+    /// Secret files matched by the unified deny list (`.env`, `*.pem`, etc., #450):
+    /// refused before spawning so workspace secrets cannot be read via `cat .env`.
+    pub secret: Vec<PathBuf>,
 }
 
 impl Outside {
     pub fn is_empty(&self) -> bool {
-        self.ask.is_empty() && self.broad.is_empty() && self.construct.is_empty() && self.protected.is_empty()
+        self.ask.is_empty()
+            && self.broad.is_empty()
+            && self.construct.is_empty()
+            && self.protected.is_empty()
+            && self.secret.is_empty()
     }
 
     /// This set less what `policy` now allows (after the user approved some).
@@ -64,6 +74,7 @@ impl Outside {
             broad: keep(self.broad),
             construct: keep(self.construct),
             protected: keep(self.protected),
+            secret: keep(self.secret),
         }
     }
 
@@ -90,6 +101,13 @@ impl Outside {
                 "[sandbox: construct's own files ({}) aren't reachable from the shell.{}]",
                 construct_home.display(),
                 home_tools(tools, skills)
+            ));
+        }
+        if !self.secret.is_empty() {
+            let (is, it) = if self.secret.len() == 1 { ("is", "it") } else { ("are", "them") };
+            out.push(format!(
+                "[sandbox: {} {is} blocked as a secret file, so the shell may not read {it}.]",
+                list(&self.secret.iter().collect::<Vec<_>>())
             ));
         }
         out.join("\n")
@@ -119,33 +137,41 @@ fn list(paths: &[&PathBuf]) -> String {
     paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ")
 }
 
-/// The paths outside `policy` that `command`, run in `cwd`, names.
+/// The paths outside `policy` (or secret files denied by it) that `command`,
+/// run in `cwd`, names.
 pub fn outside(policy: &Policy, command: &str, cwd: &Path) -> Outside {
     let home = std::env::var_os("HOME").map(|h| Policy::real(Path::new(&h)));
     let construct = crate::home::Paths::resolve().ok().map(|p| Policy::real(&p.home));
-    classify(policy, named(command, cwd, home.as_deref()), home.as_deref(), construct.as_deref())
+    classify(policy, named(policy, command, cwd, home.as_deref()), home.as_deref(), construct.as_deref())
 }
 
-fn classify(policy: &Policy, paths: Vec<PathBuf>, home: Option<&Path>, construct: Option<&Path>) -> Outside {
+fn classify(policy: &Policy, paths: Vec<(PathBuf, PathBuf)>, home: Option<&Path>, construct: Option<&Path>) -> Outside {
     let mut out = Outside::default();
-    for p in paths.into_iter().filter(|p| policy.check_read(p).is_err()) {
+    for (raw, p) in paths {
+        if policy.check_read(&raw).is_ok() && policy.check_read(&p).is_ok() {
+            continue;
+        }
         let list = if p == Path::new("/") || home.is_some_and(|h| h.starts_with(&p)) {
             &mut out.broad
         } else if construct.is_some_and(|c| p.starts_with(c)) {
             &mut out.construct
         } else if protected(&p) {
             &mut out.protected
+        } else if policy.is_secret_denied(&raw) || policy.is_secret_denied(&p) {
+            &mut out.secret
         } else {
             &mut out.ask
         };
-        list.push(p);
+        if !list.contains(&p) {
+            list.push(p);
+        }
     }
     out
 }
 
-/// Existing places `command` names, real (symlinks resolved), in order, once.
-fn named(command: &str, cwd: &Path, home: Option<&Path>) -> Vec<PathBuf> {
-    let mut out: Vec<PathBuf> = vec![];
+/// Existing places `command` names, `(unresolved, real)`, in order, once.
+fn named(policy: &Policy, command: &str, cwd: &Path, home: Option<&Path>) -> Vec<(PathBuf, PathBuf)> {
+    let mut out: Vec<(PathBuf, PathBuf)> = vec![];
     let mut skip_next = false;
     for (word, literal) in words(command) {
         if std::mem::take(&mut skip_next) {
@@ -155,12 +181,18 @@ fn named(command: &str, cwd: &Path, home: Option<&Path>) -> Vec<PathBuf> {
             skip_next = true;
             continue;
         }
-        // `--file=/srv/x`: the value is the place.
+        // `--file=/srv/x` or `--env-file=.env`: the value is the place.
         let value = match word.split_once('=') {
             Some((_, v)) if !word.starts_with('/') => v,
             _ => &word,
         };
         if value.contains(['*', '?', '[']) {
+            for hit in secret_glob_hits(policy, value, cwd) {
+                let real = Policy::real(&hit);
+                if !out.iter().any(|(_, r)| r == &real) {
+                    out.push((hit, real));
+                }
+            }
             continue;
         }
         let Some(p) = place(value, literal, cwd, home) else { continue };
@@ -168,78 +200,39 @@ fn named(command: &str, cwd: &Path, home: Option<&Path>) -> Vec<PathBuf> {
             continue;
         }
         let real = Policy::real(&p);
-        if !out.contains(&real) {
-            out.push(real);
+        if !out.iter().any(|(_, r)| r == &real) {
+            out.push((p, real));
         }
     }
     out
 }
 
 /// `word` as a path, when it is one: absolute, `~`/`$HOME` (unless written
-/// in single quotes), or climbing out of `cwd` with `..`.
+/// in single quotes), `..`, or a workspace-relative path (so secret files
+/// like `.env` are caught before spawning).
 fn place(word: &str, literal: bool, cwd: &Path, home: Option<&Path>) -> Option<PathBuf> {
+    if word.is_empty() || word == "." || word.starts_with('-') {
+        return None;
+    }
     let from_home = |rest: &str| home.map(|h| h.join(rest.trim_start_matches('/')));
     let p = if word.starts_with('/') {
         PathBuf::from(word)
-    } else if literal {
-        return None;
-    } else if let Some(rest) = word.strip_prefix("${HOME}").or_else(|| word.strip_prefix("$HOME")) {
+    } else if word.starts_with("${HOME}") || word.starts_with("$HOME") {
+        if literal {
+            return None;
+        }
+        let rest = word.strip_prefix("${HOME}").or_else(|| word.strip_prefix("$HOME"))?;
         from_home(rest)?
     } else if let Some(rest) = word.strip_prefix('~').filter(|r| r.is_empty() || r.starts_with('/')) {
+        if literal {
+            return None;
+        }
         from_home(rest)?
-    } else if word == ".." || word.starts_with("../") {
-        cwd.join(word)
     } else {
-        return None;
+        cwd.join(word)
     };
     let s = p.to_string_lossy();
     Some(if s.len() > 1 { PathBuf::from(s.trim_end_matches('/')) } else { p })
-}
-
-/// The command's words, quotes removed, split where the shell would split
-/// them (whitespace, `;`, `|`, `&`, redirections, parentheses, backticks).
-/// The flag says the word was written in single quotes, so `~` and `$HOME`
-/// in it are not expanded.
-fn words(command: &str) -> Vec<(String, bool)> {
-    let mut out = vec![];
-    let (mut cur, mut literal, mut started) = (String::new(), false, false);
-    let mut chars = command.chars();
-    let mut flush = |cur: &mut String, literal: &mut bool, started: &mut bool| {
-        if *started {
-            out.push((std::mem::take(cur), *literal));
-        }
-        (*literal, *started) = (false, false);
-    };
-    while let Some(c) = chars.next() {
-        match c {
-            '\'' => {
-                started = true;
-                literal = true;
-                cur.extend(chars.by_ref().take_while(|&c| c != '\''));
-            }
-            '"' => {
-                started = true;
-                while let Some(c) = chars.next() {
-                    match c {
-                        '"' => break,
-                        '\\' => cur.extend(chars.next()),
-                        c => cur.push(c),
-                    }
-                }
-            }
-            '\\' => {
-                started = true;
-                cur.extend(chars.next());
-            }
-            c if c.is_whitespace() || ";|&()<>`".contains(c) => flush(&mut cur, &mut literal, &mut started),
-            c => {
-                started = true;
-                cur.push(c);
-            }
-        }
-    }
-    flush(&mut cur, &mut literal, &mut started);
-    out
 }
 
 #[cfg(test)]
@@ -298,7 +291,7 @@ mod tests {
             let cmd = cmd
                 .replace("/tmp/ptest", &self.ptest.display().to_string())
                 .replace("/home/brandon", &self.home.display().to_string());
-            let found = named(&cmd, &self.work, Some(&self.home));
+            let found = named(&self.policy, &cmd, &self.work, Some(&self.home));
             classify(&self.policy, found, Some(&self.home), Some(&self.construct))
         }
     }

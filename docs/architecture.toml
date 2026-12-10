@@ -38,7 +38,7 @@ may_use_crates = []
 may_use = ["agent", "config", "event", "jobs", "journal", "permission", "text", "tools", "wake"]
 
 [crates.construct-core.modules.agent]
-may_use = ["compact", "config", "context", "event", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "project", "prompt", "sandbox", "text", "tools", "wake"]
+may_use = ["compact", "config", "context", "event", "guard", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "project", "prompt", "sandbox", "text", "tools", "wake"]
 
 [crates.construct-core.modules.budget]
 may_use = ["clock", "config"]
@@ -64,7 +64,7 @@ may_use = ["secrets"]
 may_use = ["llm", "manifest"]
 
 [crates.construct-core.modules.guard]
-may_use = []
+may_use = ["secrets"]
 
 [crates.construct-core.modules.home]
 may_use = []
@@ -76,7 +76,7 @@ may_use = []
 may_use = ["config", "journal", "secrets", "text"]
 
 [crates.construct-core.modules.jobs]
-may_use = ["config", "event", "sandbox", "text"]
+may_use = ["config", "event", "guard", "sandbox", "text"]
 
 [crates.construct-core.modules.journal]
 may_use = ["clock", "config", "context", "event", "jobs", "llm", "project", "text"]
@@ -115,7 +115,7 @@ may_use = ["config", "journal", "learn", "memory", "skills", "text"]
 may_use = ["config", "endpoint", "models"]
 
 [crates.construct-core.modules.sandbox]
-may_use = ["config", "secrets"]
+may_use = ["config", "guard", "secrets"]
 
 [crates.construct-core.modules.secrets]
 may_use = []
@@ -130,7 +130,7 @@ may_use = ["clock", "guard", "home", "project"]
 may_use = []
 
 [crates.construct-core.modules.tools]
-may_use = ["clock", "config", "event", "jobs", "journal", "mcp", "memory", "permission", "sandbox", "skills", "text"]
+may_use = ["clock", "config", "event", "guard", "jobs", "journal", "mcp", "memory", "permission", "sandbox", "skills", "text"]
 
 [crates.construct-core.modules.trace]
 may_use = ["config"]

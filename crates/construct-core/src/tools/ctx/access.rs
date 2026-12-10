@@ -86,7 +86,7 @@ impl Ctx {
 
     fn refuse_shell(&self, named: &Outside) -> ToolError {
         let n = self.shell_blocked();
-        let places: Vec<String> = [&named.ask, &named.broad, &named.construct, &named.protected]
+        let places: Vec<String> = [&named.ask, &named.broad, &named.construct, &named.protected, &named.secret]
             .into_iter()
             .flatten()
             .map(|p| p.display().to_string())

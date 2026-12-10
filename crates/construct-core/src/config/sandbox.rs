@@ -20,6 +20,11 @@ pub struct SandboxConfig {
     pub allow_read: Vec<String>,
     /// Extra paths tools may read and write.
     pub allow_write: Vec<String>,
+    /// Extra glob patterns denied to file tools even inside allowed roots
+    /// (layered over the built-in secret-file deny list; prefix `!` to
+    /// exempt). Only read from `$CONSTRUCT_HOME/config.toml` (#450).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deny_read: Vec<String>,
     /// The most memory one shell call's process tree (or one MCP server's)
     /// may hold before it is killed: a share of RAM (`"50%"`), a size
     /// (`"8G"`, `"512M"`, bytes), or `"off"`. Applies with any `mode`.
@@ -32,6 +37,7 @@ impl Default for SandboxConfig {
             mode: "workspace".into(),
             allow_read: vec![],
             allow_write: vec![],
+            deny_read: vec![],
             memory_max: MEMORY_MAX_DEFAULT.into(),
         }
     }
@@ -42,6 +48,22 @@ impl SandboxConfig {
     /// a share), or why the setting doesn't parse.
     pub fn memory_max_bytes(&self) -> Result<Option<u64>, String> {
         parse_memory(&self.memory_max, physical_memory())
+    }
+
+    /// Check that every `[sandbox] deny_read` glob parses cleanly.
+    pub fn validate_deny_read(&self) -> Result<(), String> {
+        for raw in &self.deny_read {
+            let rule = raw.trim();
+            let pat = rule.strip_prefix('!').unwrap_or(rule).trim();
+            if pat.is_empty() {
+                continue;
+            }
+            globset::GlobBuilder::new(pat)
+                .case_insensitive(true)
+                .build()
+                .map_err(|e| format!("[sandbox] deny_read pattern {raw:?}: {e}"))?;
+        }
+        Ok(())
     }
 }
 

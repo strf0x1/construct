@@ -248,6 +248,10 @@ impl Config {
         cfg.check_providers().with_context(|| format!("in {}", path.display()))?;
         cfg.select_model(&cfg.model.clone())?;
         cfg.sandbox.memory_max_bytes().map_err(anyhow::Error::msg).with_context(|| format!("in {}", path.display()))?;
+        cfg.sandbox
+            .validate_deny_read()
+            .map_err(anyhow::Error::msg)
+            .with_context(|| format!("in {}", path.display()))?;
         for name in cfg.mcp.keys() {
             mcp::check_server_name(name).with_context(|| format!("in {}", path.display()))?;
         }

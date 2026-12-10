@@ -1,18 +1,32 @@
 //! What has been approved for the session, and what no prompt may offer.
 //!
-//! Protected places (`~/.ssh`, `~/.gnupg`, the bench key files, and
-//! construct's own home, whose config, journals and memory are reached through
-//! construct's tools, #64) are never shown in a prompt, never approved by a session grant, and never inside a
-//! folder grant: the only way in is a path typed into `config.toml`, which
-//! `Policy::new` still honours. An agent that has read the bench keys once is
-//! the reason this list exists (docs/adr/0004).
+//! Protected places (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, credential
+//! files, the bench key files, and construct's own home, whose config,
+//! journals and memory are reached through construct's tools, #64, #450) are
+//! never shown in a prompt, never approved by a session grant, and never
+//! inside a folder grant: the only way in is a path typed into `config.toml`,
+//! which `Policy::new` still honours. An agent that has read the bench keys
+//! once is the reason this list exists (docs/adr/0004).
 
 use super::Access;
 use crate::sandbox::Policy;
 use std::path::{Path, PathBuf};
 
 /// Under `$HOME`; a prompt can't be the way in to any of them.
-const PROTECTED: &[&str] = &[".ssh", ".gnupg", ".config/construct-bench.key", ".config/construct-bench-jev.key"];
+const PROTECTED: &[&str] = &[
+    ".ssh",
+    ".gnupg",
+    ".aws",
+    ".kube",
+    ".docker/config.json",
+    ".config/gh",
+    ".netrc",
+    ".npmrc",
+    ".pypirc",
+    ".git-credentials",
+    ".config/construct-bench.key",
+    ".config/construct-bench-jev.key",
+];
 
 fn protected_roots() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = match std::env::var_os("HOME").map(PathBuf::from) {
@@ -82,15 +96,31 @@ mod tests {
     #[test]
     fn keys_and_ssh_are_protected_and_never_inside_an_offered_folder() {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap());
-        assert!(protected(&home.join(".ssh/id_ed25519")));
-        assert!(protected(&home.join(".gnupg")));
-        assert!(protected(&home.join(".config/construct-bench.key")));
-        assert!(!protected(&home.join(".aws/config")));
+        for rel in [
+            ".ssh/id_ed25519",
+            ".gnupg",
+            ".aws/config",
+            ".aws/credentials",
+            ".kube/config",
+            ".docker/config.json",
+            ".config/gh/hosts.yml",
+            ".netrc",
+            ".npmrc",
+            ".pypirc",
+            ".git-credentials",
+            ".config/construct-bench.key",
+            ".config/construct-bench-jev.key",
+        ] {
+            assert!(protected(&home.join(rel)), "expected protected: {rel}");
+        }
+        assert!(!protected(&home.join("some-sibling-repo/README.md")));
         let construct = crate::home::Paths::resolve().unwrap().home;
         assert!(protected(&construct.join("config.toml")));
         // The folder holding a protected file is not on offer; one that
         // merely sits beside it is.
         assert_eq!(folder_for(&home.join(".config/construct-bench.key")), None);
+        assert_eq!(folder_for(&home.join(".config/other.toml")), None);
+        assert_eq!(folder_for(&home.join(".docker/other.json")), None);
         assert_eq!(folder_for(&home.join("some-sibling-repo/src/lib.rs")), Some(home.join("some-sibling-repo/src")));
         // Nothing at or above $HOME is offered.
         assert_eq!(folder_for(&home.join("notes.txt")), None);

@@ -15,9 +15,7 @@
 use anyhow::{Result, anyhow};
 #[cfg(feature = "keyring")]
 use secretspec::{NamedResolution, Secret, Secrets, Spec};
-#[cfg(feature = "keyring")]
 use std::collections::HashMap;
-#[cfg(feature = "keyring")]
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 pub const EXA_API_KEY: &str = "EXA_API_KEY";
@@ -61,10 +59,46 @@ fn spec(extra: Option<&str>) -> Result<Secrets> {
 #[cfg(feature = "keyring")]
 static CACHE: OnceLock<Mutex<HashMap<String, Option<String>>>> = OnceLock::new();
 
+/// Values actually resolved during this process (from env or keyring, never
+/// Deck placeholders), so `guard::Redactor` can scrub them from tool output
+/// without ever waking the OS keyring (#450).
+static RESOLVED: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+
 #[cfg(feature = "keyring")]
 #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
 fn cache() -> MutexGuard<'static, HashMap<String, Option<String>>> {
     CACHE.get_or_init(Default::default).lock().unwrap()
+}
+
+#[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
+fn resolved_map() -> MutexGuard<'static, HashMap<String, String>> {
+    RESOLVED.get_or_init(Default::default).lock().unwrap()
+}
+
+fn record_resolved(name: &str, value: &str) {
+    if !value.is_empty() && !managed() {
+        resolved_map().insert(name.to_string(), value.to_string());
+    }
+}
+
+/// Secrets already resolved in this process plus any `KNOWN` secret currently
+/// set in the environment (never wakes the OS keyring, never returns Deck
+/// placeholders).
+pub fn resolved() -> Vec<(String, String)> {
+    if managed() {
+        return Vec::new();
+    }
+    let mut out = resolved_map().clone();
+    for (name, _) in KNOWN {
+        if !out.contains_key(*name)
+            && let Some(v) = env_value(name)
+        {
+            out.insert((*name).to_string(), v);
+        }
+    }
+    let mut pairs: Vec<(String, String)> = out.into_iter().collect();
+    pairs.sort_by(|a, b| a.0.cmp(&b.0));
+    pairs
 }
 
 /// Whether this process is a guest in a Deck-managed task. The marker must be
@@ -91,12 +125,15 @@ fn env_value(name: &str) -> Option<String> {
 /// value, so there is no keyring to consult.
 pub fn get(name: &str) -> Option<String> {
     if let Some(value) = env_value(name) {
+        record_resolved(name, &value);
         return Some(value);
     }
     if managed() {
         return None;
     }
-    keyring(name)
+    let value = keyring(name)?;
+    record_resolved(name, &value);
+    Some(value)
 }
 
 /// Resolve a secret an optional feature asked for: a web search backend, Jev

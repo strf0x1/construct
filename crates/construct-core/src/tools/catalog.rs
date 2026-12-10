@@ -271,7 +271,7 @@ impl Catalog {
             });
         }
         if let Some(t) = self.get(name) {
-            return t.call_with(ctx, call, a).await;
+            return ctx.redact_call_result(name, call, t.call_with(ctx, call, a).await);
         }
         Err(ToolError::new("unknown_tool", format!("unknown tool {name}")))
     }

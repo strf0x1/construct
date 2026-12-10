@@ -84,6 +84,8 @@ mod sandbox_memory;
 mod script_tools;
 #[path = "script_wakes.rs"]
 mod script_wakes;
+#[path = "secret_boundary.rs"]
+mod secret_boundary;
 #[path = "sessions.rs"]
 mod sessions;
 #[path = "slash.rs"]

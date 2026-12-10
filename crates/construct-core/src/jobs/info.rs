@@ -7,8 +7,10 @@
 //! endings wake the agent. It is an exhaustive match, so a new status cannot
 //! start waking it by accident (ADR 0026).
 
-use crate::event::Event;
+use super::Sink;
 use crate::event::payload::{Info, Kind, Status};
+use crate::event::{Event, Events};
+use crate::guard::Redactor;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
@@ -97,6 +99,33 @@ impl Tail {
             shown.to_string()
         }
     }
+}
+
+/// Scrub secrets from a job's output tail before it is stored, returned by
+/// `check`, or journaled as `Event::JobEnd` (#450). When `sink` is given and
+/// secrets were redacted, emits an observable `Event::Note`.
+pub(super) fn scrub_tail(
+    redactor: Option<&Arc<Redactor>>,
+    id: &str,
+    text: String,
+    sink: Option<(&dyn Sink, &Events)>,
+) -> String {
+    let Some(r) = redactor else { return text };
+    let out = r.redact(&text);
+    if out.count > 0
+        && let Some((journal, tx)) = sink
+    {
+        journal.emit(
+            Event::Note {
+                class: "sandbox".into(),
+                kind: "secret_redacted".into(),
+                detail: format!("job {id}: redacted {} secret{}", out.count, if out.count == 1 { "" } else { "s" }),
+                count: out.count as u32,
+            },
+            tx,
+        );
+    }
+    out.text
 }
 
 /// The message the model gets for completions: one tagged block per job. A
