@@ -12,7 +12,7 @@ use super::grants::{Roots, folder_for};
 use super::persist;
 use super::rules::Rules;
 use super::{Access, Ask, Decision, NoAsk, PathAsk, Request, Verdict};
-use crate::config::{PermissionMode, PermissionsConfig};
+use crate::config::{ClassifierMode, DEFAULT_CLASSIFIER_MAX_DENIALS, JevConfig, PermissionMode, PermissionsConfig};
 use crate::event::{Event, Events};
 use crate::home::Paths;
 use crate::journal::Writer;
@@ -25,8 +25,15 @@ use tokio::sync::watch;
 
 pub use ask::ShellReadSplit;
 
+#[derive(Default)]
+pub(super) struct TurnState {
+    pub(super) user_request: String,
+    pub(super) cwd: String,
+    pub(super) classifier_denials: usize,
+}
+
 pub struct Perms {
-    paths: Paths,
+    pub(super) paths: Paths,
     pub(super) operations: Mutex<Vec<super::OperationAsk>>,
     /// Exact shell commands approved for this session (`Request::Command`, #451).
     pub(super) commands: Mutex<Vec<String>>,
@@ -34,6 +41,11 @@ pub struct Perms {
     mode: Mutex<PermissionMode>,
     /// Deterministic allow/ask/deny rules compiled from `[permissions]`.
     pub(super) rules: Rules,
+    /// Tier 2 Jev classifier mode (`off`, `shadow`, `enforce`) and per-turn denial cap (#451).
+    pub(super) classifier: ClassifierMode,
+    pub(super) classifier_max_denials: usize,
+    pub(super) jev: Option<JevConfig>,
+    pub(super) turn: Mutex<TurnState>,
     /// The session's sandbox policy before any approval.
     base: Policy,
     ask: Mutex<Arc<dyn Ask>>,
@@ -60,6 +72,7 @@ pub(super) async fn raced(fut: impl Future<Output = Decision>, mut cancel: watch
 
 mod ask;
 mod command;
+pub(super) mod tier2;
 
 impl Perms {
     pub fn new(paths: &Paths, base: Policy) -> Self {
@@ -69,6 +82,10 @@ impl Perms {
             commands: Mutex::new(Vec::new()),
             mode: Mutex::new(PermissionMode::Default),
             rules: Rules::default(),
+            classifier: ClassifierMode::Off,
+            classifier_max_denials: DEFAULT_CLASSIFIER_MAX_DENIALS,
+            jev: None,
+            turn: Mutex::new(TurnState::default()),
             base,
             ask: Mutex::new(Arc::new(NoAsk)),
             grants: Mutex::new(Roots::default()),
@@ -77,11 +94,38 @@ impl Perms {
         }
     }
 
-    /// Apply `[permissions]` mode and deterministic allow/ask/deny rules (#451).
+    /// Build a session's `Perms` from its sandbox policy, tool names, and config (#451).
+    pub fn for_session(
+        paths: &Paths,
+        base: Policy,
+        tools: super::PolicyTools,
+        permissions: &PermissionsConfig,
+        jev: &JevConfig,
+    ) -> Self {
+        Self::new(paths, base).with_tools(tools).with_permissions(permissions).with_jev(jev)
+    }
+
+    /// Apply `[permissions]` mode, classifier settings, and deterministic rules (#451).
     pub fn with_permissions(mut self, cfg: &PermissionsConfig) -> Self {
         self.mode = Mutex::new(cfg.mode);
         self.rules = Rules::from_config(cfg);
+        self.classifier = cfg.classifier;
+        self.classifier_max_denials = cfg.max_denials();
         self
+    }
+
+    /// Attach `[jev]` config for Tier 2 safety classification (`shadow`/`enforce`, #451).
+    pub fn with_jev(mut self, cfg: &JevConfig) -> Self {
+        self.jev = Some(cfg.clone());
+        self
+    }
+
+    /// Reset per-turn classifier denial count and record the sanitized turn request (#451).
+    pub fn begin_turn(&self, user_request: Option<&str>, cwd: &Path) {
+        let mut turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
+        turn.user_request = user_request.unwrap_or("").to_string();
+        turn.cwd = cwd.display().to_string();
+        turn.classifier_denials = 0;
     }
 
     pub fn mode(&self) -> PermissionMode {

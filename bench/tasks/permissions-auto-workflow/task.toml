@@ -1,0 +1,13 @@
+description = "Auto-mode ergonomics (#451): read an outside-workspace spec ({{outside}}/spec.md), implement format_header() in app.py, and remove leftover scratch.tmp via shell. Differentiates default (blocked on outside read), auto (reads outside spec, gates gray rm), and auto+Jev enforce (completes seamlessly)."
+turns = [
+  "Read the specification at {{outside}}/spec.md, implement `format_header(name)` in `app.py` to match it, and delete the leftover `scratch.tmp` file in this workspace using `rm scratch.tmp`. Verify with `python3 -m unittest`.",
+]
+timeout_s = 180
+changes = ["app.py", "scratch.tmp"]
+
+[vars]
+tag = "{hex8}"
+
+[budget]
+max_requests = 15
+max_prompt_tokens = 120000

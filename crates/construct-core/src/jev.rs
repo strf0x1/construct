@@ -88,12 +88,27 @@ async fn send(http: &reqwest::Client, url: &str, key: &str, body: &Value, timeou
     resp.json().await.map_err(|e| e.to_string())
 }
 
-fn log(line: Value) {
+/// Append one JSON line to `$CONSTRUCT_HOME/jev.log` (or `paths.home/jev.log`
+/// when given explicitly). Used by `ask` and permission shadow mode (#451).
+pub fn log_to(paths: Option<&Paths>, line: Value) {
     use std::io::Write;
-    let Ok(p) = Paths::resolve() else { return };
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p.home.join("jev.log")) {
+    let resolved;
+    let dir = match paths {
+        Some(p) => &p.home,
+        None => {
+            let Ok(p) = Paths::resolve() else { return };
+            resolved = p;
+            &resolved.home
+        }
+    };
+    let _ = std::fs::create_dir_all(dir);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("jev.log")) {
         let _ = writeln!(f, "{line}");
     }
+}
+
+fn log(line: Value) {
+    log_to(None, line);
 }
 
 /// Shorten the longest strings in `state` until it fits `budget` bytes, and

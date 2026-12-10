@@ -109,6 +109,10 @@ enum Cmd {
     /// ({"users","errors","loaded"}). For gate evals.
     #[command(hide = true)]
     Gate,
+    /// Run the permission risk analyzer and Tier 2 Jev classifier on JSON lines
+    /// from stdin (`{"user_request","tool","command","paths","cwd"}`). For `bench/jev/` evals.
+    #[command(hide = true)]
+    PermEval,
     /// Serve construct as an Agent Client Protocol agent on stdin and stdout.
     Acp,
     /// Run the standalone headless wake watcher (`[[wakes]]`, no hub required).
@@ -263,6 +267,7 @@ pub fn run() -> Result<()> {
             Ok(())
         }
         Some(Cmd::Gate) => rt.block_on(evals::gate(cfg)),
+        Some(Cmd::PermEval) => rt.block_on(evals::perm_eval(cfg)),
         Some(Cmd::Config) => config_view::show(&cfg, &paths, &std::env::current_dir()?),
         Some(Cmd::Manifest) => {
             let catalog = tools::Catalog::build_extended(&cfg.tools, None, &tools::Deck::default(), &tool_sources())?;

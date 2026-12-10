@@ -3,8 +3,8 @@ id: developer-operations
 status: verified
 surfaces: [tui]
 depends: [crates/construct-deck/src/developer, crates/construct-core/src/permission/operation.rs, crates/construct-tui/src/overlays/ask, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs, crates/construct-dev/tests/developer.rs]
-verified_at: f4e3b90
-verified_deps: 9a2c7e0113037024
+verified_at: bb4c690
+verified_deps: d299ccfba540166c
 ---
 # Approved developer operations
 

@@ -25,7 +25,7 @@ pub use budget::Budget;
 pub use hub::{HubConfig, WEBHOOK_BODY_MAX, Webhook};
 pub use jobs::{JobsConfig, ShellConfig};
 pub use llm::{Llm, LlmGateway};
-pub use permissions::{PermissionMode, PermissionsConfig};
+pub use permissions::{ClassifierMode, DEFAULT_CLASSIFIER_MAX_DENIALS, PermissionMode, PermissionsConfig};
 pub use sandbox::SandboxConfig;
 pub use tools::{CodeModeConfig, SEARCH_TOOL, ToolsConfig, WebConfig};
 pub use wake::{WakeRuntimeConfig, WakeTriggerConfig, parse_duration, validate as validate_wakes};

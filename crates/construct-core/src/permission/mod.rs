@@ -12,6 +12,7 @@
 //! config), asks only when it must, applies the answer (once, for the session,
 //! or written to `config.toml`), and records it.
 
+pub mod classify;
 mod grants;
 mod named;
 mod operation;

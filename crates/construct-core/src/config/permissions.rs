@@ -49,12 +49,47 @@ impl PermissionMode {
     }
 }
 
+/// How Tier 2 Jev safety classification runs on Bucket 3 (gray-zone) calls (#451).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ClassifierMode {
+    /// Disabled: deterministic Phase 1 rules and mode policy only.
+    #[default]
+    Off,
+    /// Audit-only: run Jev asynchronously on Bucket 3 calls with zero blocking
+    /// latency and log verdicts to `jev.log` without changing decisions.
+    Shadow,
+    /// Enforcing: call Jev synchronously on Bucket 3 calls in `auto` mode;
+    /// auto-allow high-confidence benign calls and fail closed on risky,
+    /// uncertain, slow, or unavailable responses.
+    Enforce,
+}
+
+impl ClassifierMode {
+    pub fn is_off(&self) -> bool {
+        matches!(self, Self::Off)
+    }
+}
+
+fn is_zero_usize(v: &usize) -> bool {
+    *v == 0
+}
+
+/// Default per-turn classifier denial cap before escalating straight to the user.
+pub const DEFAULT_CLASSIFIER_MAX_DENIALS: usize = 3;
+
 /// `[permissions]` settings from `$CONSTRUCT_HOME/config.toml`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct PermissionsConfig {
     #[serde(default, skip_serializing_if = "PermissionMode::is_default")]
     pub mode: PermissionMode,
+    /// Tier 2 Jev classifier mode (`off` | `shadow` | `enforce`), default `off`.
+    #[serde(default, skip_serializing_if = "ClassifierMode::is_off")]
+    pub classifier: ClassifierMode,
+    /// Max classifier denials in one turn before escalating to the user (0 = default 3).
+    #[serde(default, skip_serializing_if = "is_zero_usize")]
+    pub classifier_max_denials: usize,
     /// Explicit auto-allow rules (`read:<glob>`, `write:<glob>`, `path:<glob>`,
     /// `shell:<glob>`, `op:<name>`). Never overrides protected roots or secret files.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -69,7 +104,16 @@ pub struct PermissionsConfig {
 
 impl PermissionsConfig {
     pub fn is_default(&self) -> bool {
-        self.mode.is_default() && self.allow.is_empty() && self.ask.is_empty() && self.deny.is_empty()
+        self.mode.is_default()
+            && self.classifier.is_off()
+            && self.classifier_max_denials == 0
+            && self.allow.is_empty()
+            && self.ask.is_empty()
+            && self.deny.is_empty()
+    }
+
+    pub fn max_denials(&self) -> usize {
+        if self.classifier_max_denials == 0 { DEFAULT_CLASSIFIER_MAX_DENIALS } else { self.classifier_max_denials }
     }
 
     /// Check that every rule has a recognized prefix and valid glob pattern.
@@ -125,8 +169,13 @@ mod tests {
             allow: vec!["read:~/notes/**".into(), "shell:docker ps*".into(), "op:issue_create".into()],
             ask: vec!["shell:git rebase*".into()],
             deny: vec!["write:/etc/**".into(), "bash:rm -rf*".into()],
+            ..Default::default()
         };
         assert_eq!(good.validate(), Ok(()));
+        assert_eq!(good.max_denials(), DEFAULT_CLASSIFIER_MAX_DENIALS);
+        assert_eq!(PermissionsConfig { classifier_max_denials: 5, ..Default::default() }.max_denials(), 5);
+        assert!(PermissionsConfig::default().is_default());
+        assert!(!PermissionsConfig { classifier: ClassifierMode::Shadow, ..Default::default() }.is_default());
 
         for bad in ["bare_pattern", "unknown:foo", "read:", "shell:[unclosed"] {
             let cfg = PermissionsConfig { allow: vec![bad.into()], ..Default::default() };
