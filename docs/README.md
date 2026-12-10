@@ -12,6 +12,14 @@ written (`01-…`). A proposal is a working document and may be wrong; it is
 allowed to say "plan, not started". Read one before starting the work it
 describes, and update its status line as steps land.
 
+## docs-site/
+
+The user-facing documentation lives in `docs-site/` and builds into
+`site/docs/` with `scripts/build-docs.sh`. It is served at
+`https://construct.sprawlcommons.com/docs/`. Everything else in this
+directory is internal: ADRs, proposals, feature maps, research. If something
+belongs in front of someone using construct, it goes in `docs-site/`.
+
 ## adr/
 
 Architecture decision records: what we settled, and the evidence. One file per

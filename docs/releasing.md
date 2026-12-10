@@ -68,11 +68,15 @@ construct`. Signing is a later decision.
 
    A tag with a suffix (`v0.2.0-rc.1`) becomes a pre-release, which the
    installer's "latest" skips. The crate version must carry the same suffix.
-3. Watch the run: `check` (the full `cargo xtask check`), `build` (three
-   targets), `smoke` (the Linux archive unpacked and run on clean Ubuntu,
-   Debian, Fedora and Arch images), `smoke-macos` (each Mac archive unpacked
-   on a Mac runner, run, and checked to refuse a read outside its workspace),
-   then `release`, which uploads everything to a draft.
+3. Watch the run: `check` (the full `cargo xtask check`), `build` (five
+   archives, plus a bare peer for each static musl target), `smoke` (the
+   Linux glibc archive unpacked and run on clean Ubuntu, Debian, Fedora and
+   Arch images, then installed by `site/install.sh` from a local release
+   tree), `smoke-static` (the musl archives run on alpine and busybox, with
+   the installer also run in alpine on x86-64 and arm64), `smoke-macos` (each
+   Mac archive unpacked on a Mac runner, run, and checked to refuse a read
+   outside its workspace), then `release`, which uploads everything to a
+   draft.
 4. Try the draft before anyone else can. Download the archive from the draft
    page, check it, and run it on a machine that isn't your dev box:
 
@@ -108,8 +112,24 @@ curl -fsSL https://construct.sprawlcommons.com/install.sh | sh -s -- --version v
 curl -fsSL https://construct.sprawlcommons.com/install.sh | sh -s -- --dir ~/bin
 ```
 
+Supported platforms: Linux x86-64 on glibc (`x86_64-unknown-linux-gnu`) or,
+when `ldd` reports musl, the static musl build
+(`x86_64-unknown-linux-musl`); Linux arm64 (`aarch64-unknown-linux-musl`,
+static musl only); macOS arm64 and x86-64. The installer picks the target
+itself, so plain `curl | sh` works on Alpine and other musl systems, and on
+Linux arm64.
+
 When you change it, run `shellcheck site/install.sh` and try it under `dash`
-as well as `bash`: `curl | sh` is `dash` on Debian and Ubuntu.
+as well as `bash`: `curl | sh` is `dash` on Debian and Ubuntu. Then run
+`scripts/test-install.sh DIR`, where `DIR` holds
+`vTEST/construct-<target>.tar.gz` and its `.sha256`, copied or downloaded
+from a real release. The script serves that tree on `127.0.0.1` and drives
+the installer through the `CONSTRUCT_RELEASES_URL` test hook (which requires
+an explicit `--version`); it checks that the binary installs and runs, that
+no staging file is left behind, and that a corrupted archive is refused
+with any existing install untouched. `release.yml` runs it in `smoke` and in
+the alpine legs of `smoke-static`, so the musl and arm64 target selection is
+exercised on the architectures that use it.
 
 ## The site
 
@@ -117,6 +137,12 @@ as well as `bash`: `curl | sh` is `dash` on Debian and Ubuntu.
 `construct` (`wrangler.jsonc`), attached to `construct.sprawlcommons.com`.
 `site/_headers` serves `install.sh` as plain text so "read the installer"
 shows it in the browser instead of downloading it.
+
+`site/` also carries the docs at `/docs/`, built from `docs-site/` with
+Zensical. Run `scripts/build-docs.sh` before deploying whenever `docs-site/`
+changes; it writes `site/docs/`, which is gitignored, so generated HTML is
+never committed. The build's `site_url` includes the `/docs/` prefix, and the
+Worker's default trailing-slash handling resolves the directory URLs.
 
 It deploys by hand, not on push: after changing anything under `site/`, run
 `npx wrangler deploy` from the repo root (logged in with `wrangler login`).

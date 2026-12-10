@@ -30,3 +30,9 @@ __pycache__/
 # The work map build (scripts/workmap/workmap.py)
 .workmap/
 bench/results/capability-llm-cache.jsonl
+
+# Generated docs output and local environments
+docs-site/site/
+docs-site/.venv/
+docs-site/.cache/
+site/docs/

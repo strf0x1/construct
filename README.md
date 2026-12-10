@@ -9,7 +9,8 @@ memory so it doesn't happen again.
 
 ## Install
 
-Linux x86-64 (glibc 2.35 or newer), or macOS on Apple silicon or Intel:
+Linux x86-64 (glibc 2.35 or newer), Linux arm64 (static musl, no libc
+needed), or macOS on Apple silicon or Intel:
 
 ```sh
 curl -fsSL https://construct.sprawlcommons.com/install.sh | sh
@@ -19,6 +20,7 @@ The installer checks the release's SHA-256, makes sure the binary runs, and
 puts `construct` in `~/.local/bin`. It doesn't use sudo or edit your shell
 profile. Pass `sh -s -- --version vX.Y.Z` to pin a version, or download an
 archive from [Releases](https://github.com/strf0x1/construct/releases).
+The documentation is at <https://construct.sprawlcommons.com/docs/>.
 
 The sandbox is Landlock on Linux and a Seatbelt profile on macOS. The macOS
 build is new and has had less testing; what it does not do yet is in
@@ -115,10 +117,21 @@ the agent writes and maintains itself. Anything it keeps is checked first for
 credentials and for text that tries to steer the agent.
 
 **Sandbox and permissions.** Shell commands and MCP servers run under
-Landlock (Linux) or Seatbelt (macOS), file tools check paths, and the environment carries no
-credentials. By default the agent can touch the working directory, a private
-temp dir, and system paths and toolchains. Anything else asks you first; you
-can allow it once, for the session, or permanently in config.
+Landlock (Linux) or Seatbelt (macOS), file tools check paths, and the
+environment carries no credentials. Three modes decide how much asks first.
+`default` keeps the sandbox-first behavior: the working directory, a private
+temp dir, and system paths and toolchains are open, and anything else asks.
+`auto` also lets benign reads outside the workspace through, but still gates
+risky shell commands, writes outside the workspace, and host operations.
+`strict` gates every shell command and outside path. Switch with `/mode` in
+the TUI, `--mode` at launch, or `[permissions] mode` in
+`$CONSTRUCT_HOME/config.toml`. Unambiguously catastrophic commands
+(`git reset --hard`, `curl | sh`) ask in every mode.
+Path and command rules can allow, force a question, or deny, and a key,
+a `.env` value, or a host credential path is never auto-allowable. An
+optional local classifier can review gray-zone commands; it is off by
+default. The design and evidence are in
+[ADR 0083](docs/adr/0083-permission-modes-and-jev-classifier.md).
 
 **Developer operations.** Ask construct to create a GitHub issue, commit staged
 changes, push a branch, or open a pull request. A dedicated approval shows the
