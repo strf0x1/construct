@@ -20,6 +20,7 @@ The installer checks the release's SHA-256, makes sure the binary runs, and
 puts `construct` in `~/.local/bin`. It doesn't use sudo or edit your shell
 profile. Pass `sh -s -- --version vX.Y.Z` to pin a version, or download an
 archive from [Releases](https://github.com/strf0x1/construct/releases).
+The documentation is at <https://construct.sprawlcommons.com/docs/>.
 
 The sandbox is Landlock on Linux and a Seatbelt profile on macOS. The macOS
 build is new and has had less testing; what it does not do yet is in

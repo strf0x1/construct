@@ -249,7 +249,7 @@ main() {
             say "    export PATH=\"$dir:\$PATH\""
             ;;
     esac
-    say "run 'construct --help' to start; docs: https://github.com/$REPO#readme"
+    say "run 'construct --help' to start; docs: https://construct.sprawlcommons.com/docs/"
 }
 
 # Everything runs from here, so a download cut off mid-script runs nothing.
