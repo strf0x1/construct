@@ -1,14 +1,27 @@
 //! Folding live agent events and replaying durable journal entries into
 //! [`Transcript`] blocks.
 
-use super::{Block, Item, Kind, Transcript, tool};
+use super::{Block, Item, Kind, Transcript, group, tool};
 use crate::motion::Motion;
 use crate::theme;
 use construct_core::agent::Event;
 use construct_core::jobs::Status as JobStatus;
 use construct_core::journal::Entry as JournalEntry;
-use construct_core::tools::{Catalog, OutputKind};
+use construct_core::tools::{Catalog, OutputKind, ToolKind};
 use std::collections::BTreeSet;
+
+/// Fallback tool kind when no catalog is available (e.g. unit tests or replay
+/// before catalog initialization).
+fn infer_tool_kind(name: &str) -> ToolKind {
+    match name {
+        "edit" | "write" | "skill_manage" => ToolKind::Edit,
+        "read" | "recall_result" | "skill" => ToolKind::Read,
+        "grep" | "glob" | "web_search" | "journal_query" => ToolKind::Search,
+        "bash" | "shell" => ToolKind::Execute,
+        "web_fetch" => ToolKind::Fetch,
+        _ => ToolKind::Other,
+    }
+}
 
 impl Transcript {
     /// Fold one live agent event into the transcript and notify `motion`.
@@ -36,8 +49,9 @@ impl Transcript {
             Event::ToolStart { id, name, args } => {
                 self.close_reasoning();
                 let d = catalog.map(|c| c.display(name)).unwrap_or_default();
+                let kind = catalog.map(|c| c.kind_of(name)).unwrap_or_else(|| infer_tool_kind(name));
                 let detail = tool::primary_arg(d.primary_arg, args);
-                self.push_block(Block::tool(id.clone(), name.clone(), detail, d.preview_lines));
+                self.push_block(Block::tool(id.clone(), name.clone(), detail, args.clone(), d.preview_lines, kind));
             }
             Event::ToolOutput { id, text } => {
                 if let Some(b) = self.blocks.iter_mut().rev().find(|b| b.matches_tool(id) && b.is_running_tool()) {
@@ -62,7 +76,11 @@ impl Transcript {
             Event::ToolEnd { id, ok, output, ms, kind, .. } => {
                 if let Some(i) = self.blocks.iter().rposition(|b| b.matches_tool(id)) {
                     let from_live = self.blocks[i].finish_tool(*ok, output.clone(), *ms, *kind);
-                    motion.tool_done(i, *ok, *kind == OutputKind::Diff, from_live);
+                    if let Some((anchor, _)) = group::capsule_of(&self.blocks, i, self.expand, &self.pinned) {
+                        motion.capsule_pulse(anchor, *ok);
+                    } else {
+                        motion.tool_done(i, *ok, *kind == OutputKind::Diff, from_live);
+                    }
                 }
             }
             Event::Compacted { before, after, mode, tokens_before, tokens_after, .. } => {
@@ -117,8 +135,10 @@ impl Transcript {
         let initial = if keep_initial { std::mem::take(&mut self.blocks) } else { Vec::new() };
         self.blocks.clear();
         self.cache.clear();
+        self.pinned.clear();
         self.scroll = 0;
         self.last_total = 0;
+        self.last_view_end = 0;
         let started: BTreeSet<&str> = entries
             .iter()
             .filter_map(|e| match &e.event {

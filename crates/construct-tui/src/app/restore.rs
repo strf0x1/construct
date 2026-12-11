@@ -26,6 +26,7 @@ impl App {
         self.groups = ready.groups;
         self.ready = true;
         self.picker = None;
+        self.inspector = None;
         self.effort = construct_core::journal::saved_effort(&ready.entries);
         self.permission_mode = self.cfg.permissions.mode;
         let (history, jobs_running) = self.transcript.replay(&ready.entries, self.catalog.as_deref(), first);

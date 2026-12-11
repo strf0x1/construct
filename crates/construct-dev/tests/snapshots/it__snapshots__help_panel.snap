@@ -35,7 +35,7 @@ expression: "screen(&env, &d)"
   │ / ↑↓ tab            commands and skills as you type; esc closes            │
   │ alt+enter ctrl+j    newline                                                │
   │ esc                 interrupt                                              │
-  │ ctrl+o              expand tool output                                     │
+  │ ctrl+o alt+o        inspect tool calls (alt+o expands all inline)          │
   │ wheel ↑↓ pgup pgdn  scroll                                                 │
   │ ctrl+p ctrl+n       input history                                          │
   │ ctrl+c              clear the input, then quit                             │

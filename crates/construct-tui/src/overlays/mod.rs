@@ -3,6 +3,7 @@
 //! to `app` through small action enums without depending on `app`.
 
 pub(crate) mod ask;
+pub(crate) mod inspector;
 pub(crate) mod peers;
 pub(crate) mod picker;
 pub(crate) mod sessions;

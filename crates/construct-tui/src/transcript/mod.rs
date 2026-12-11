@@ -6,14 +6,18 @@
 mod block;
 mod child;
 mod events;
+mod group;
+mod inspect;
 mod tool;
+
+pub(crate) use inspect::{InspectKind, InspectStatus};
 
 use crate::boxed;
 use crate::motion::Place;
-use construct_core::tools::OutputKind;
+use construct_core::tools::{OutputKind, ToolKind};
 use ratatui::style::Color;
 use ratatui::text::Line;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 /// Something appended directly to the transcript by the UI.
@@ -63,6 +67,8 @@ pub(super) struct Block {
     text: String,
     title: String,
     detail: String,
+    args: String,
+    tool_kind: ToolKind,
     status: Status,
     started: Instant,
     ms: u64,
@@ -87,6 +93,8 @@ impl Block {
             text: text.into(),
             title: String::new(),
             detail: String::new(),
+            args: String::new(),
+            tool_kind: ToolKind::Other,
             status: Status::Ok,
             started: Instant::now(),
             ms: 0,
@@ -106,8 +114,8 @@ impl Block {
         Self { status: Status::Running, ..Self::new(kind, text) }
     }
 
-    fn tool(id: String, name: String, detail: String, preview: usize) -> Self {
-        Self { id, title: name, detail, preview, status: Status::Running, ..Self::new(Kind::Tool, "") }
+    fn tool(id: String, name: String, detail: String, args: String, preview: usize, tool_kind: ToolKind) -> Self {
+        Self { id, title: name, detail, args, preview, tool_kind, status: Status::Running, ..Self::new(Kind::Tool, "") }
     }
 
     fn boxes(max: usize, boxes: Vec<boxed::Section>, note: impl Into<String>) -> Self {
@@ -145,39 +153,6 @@ impl Block {
         self.version += 1;
     }
 
-    fn push_live(&mut self, chunk: &str) {
-        let now = Instant::now();
-        for ch in chunk.chars() {
-            match ch {
-                '\n' => {
-                    let line = std::mem::take(&mut self.partial);
-                    self.live.push((line, now));
-                    if self.live.len() > 32 {
-                        let drop = self.live.len() - 32;
-                        self.live.drain(..drop);
-                    }
-                }
-                '\r' => self.partial.clear(),
-                c => self.partial.push(c),
-            }
-        }
-        self.version += 1;
-    }
-
-    fn finish_tool(&mut self, ok: bool, output: String, ms: u64, kind: OutputKind) -> Option<usize> {
-        let live_count = self.live.len() + usize::from(!self.partial.is_empty());
-        let from_live = (live_count > 0).then(|| live_count.min(tool::LIVE_TAIL));
-        self.had_live = live_count > 0;
-        self.live.clear();
-        self.partial.clear();
-        self.status = if ok { Status::Ok } else { Status::Err };
-        self.text = output;
-        self.ms = ms;
-        self.out = kind;
-        self.version += 1;
-        from_live
-    }
-
     fn finish_history_tool(&mut self, content: String) {
         self.status = if content.starts_with("Error:") { Status::Err } else { Status::Ok };
         self.text = content;
@@ -204,12 +179,15 @@ pub(crate) struct Transcript {
     blocks: Vec<Block>,
     /// Notices from beside the turn, held while a reply streams (see `Item::Aside`).
     held: Vec<Block>,
-    cache: HashMap<usize, (u16, u64, bool, Vec<Line<'static>>)>,
+    cache: HashMap<usize, (u16, u64, bool, bool, Vec<Line<'static>>)>,
     /// Where each block landed in the last draw, for `motion` and `toggle_expand`.
     rows: Vec<Place>,
     scroll: usize,
     last_total: usize,
+    last_view_end: usize,
     expand: bool,
+    /// Block indices pinned expanded individually via the Tool Inspector.
+    pinned: HashSet<usize>,
 }
 
 impl Transcript {
@@ -244,7 +222,25 @@ impl Transcript {
             .filter_map(|(i, _)| self.rows.get(i).map(|r| (i, r.len.saturating_sub(1))))
             .collect();
         self.expand = !self.expand;
+        self.cache.clear();
         heights
+    }
+
+    /// Pin or unpin one tool/reasoning block expanded in the transcript.
+    /// Returns `(prev_body_rows, now_pinned)` for `motion` easing.
+    pub(crate) fn toggle_pin(&mut self, block_idx: usize) -> Option<(usize, bool)> {
+        if !self.blocks.get(block_idx).is_some_and(Block::is_expandable) {
+            return None;
+        }
+        let prev = self.rows.get(block_idx).map_or(0, |r| r.len.saturating_sub(1));
+        let now_pinned = if self.pinned.remove(&block_idx) {
+            false
+        } else {
+            self.pinned.insert(block_idx);
+            true
+        };
+        self.cache.clear();
+        Some((prev, now_pinned))
     }
 
     pub(crate) fn push(&mut self, item: Item) {

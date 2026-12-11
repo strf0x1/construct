@@ -37,6 +37,7 @@ key enter
 wait "A historical answer" 5000
 key ctrl-o
 wait "original A tool output" 3000
+key esc
 type Continue A
 key enter
 wait "A continued answer" 5000

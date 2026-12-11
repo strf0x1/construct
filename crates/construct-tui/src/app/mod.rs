@@ -16,11 +16,14 @@ mod view;
 use crate::composer::Composer;
 use crate::motion::Motion;
 use crate::overlays::ask::{Prompt, PromptQueue};
+use crate::overlays::inspector::{
+    Child as InspectorChild, Inspector, Item as InspectorItem, Kind as InspectorKind, Status as InspectorStatus,
+};
 use crate::overlays::peers::{Msg as PeerMsg, PeerHub, Peers};
 use crate::overlays::picker::Picker;
 use crate::overlays::sessions::Browser;
 use crate::theme;
-use crate::transcript::{Item, Transcript};
+use crate::transcript::{InspectKind, InspectStatus, Item, Transcript};
 use crate::turn::Turn;
 use construct_core::agent::Event;
 use construct_core::config::{Config, Paths};
@@ -69,6 +72,7 @@ pub(crate) struct App {
     prompts: PromptQueue,
     picker: Option<Picker>,
     browser: Option<Browser>,
+    inspector: Option<Inspector>,
     /// Project kit, then global library. Found on the first `/`, not at
     /// startup, so the first frame never waits on it.
     skills: Option<Stack>,
@@ -105,6 +109,7 @@ impl App {
             prompts: PromptQueue::default(),
             picker: None,
             browser: None,
+            inspector: None,
             skills: None,
             peers: Peers::default(),
         }
@@ -151,9 +156,57 @@ impl App {
         let s = s.replace("\r\n", "\n").replace('\r', "\n");
         if let Some(p) = self.browser.as_mut() {
             p.paste(&s);
+        } else if let Some(ins) = self.inspector.as_mut() {
+            ins.paste(&s);
         } else {
             self.composer.insert(&s);
         }
+    }
+
+    pub(super) fn open_inspector(&mut self) {
+        let snap = self.transcript.inspect_snapshot();
+        if snap.items.is_empty() {
+            self.toast = Some(("no tool calls yet".into(), theme::DIM, Instant::now()));
+            return;
+        }
+        let map_status = |s: InspectStatus| match s {
+            InspectStatus::Running => InspectorStatus::Running,
+            InspectStatus::Ok => InspectorStatus::Ok,
+            InspectStatus::Err => InspectorStatus::Err,
+        };
+        let items = snap
+            .items
+            .into_iter()
+            .map(|it| InspectorItem {
+                block_idx: it.block_idx,
+                turn: it.turn,
+                wave: it.wave,
+                kind: match it.kind {
+                    InspectKind::Tool { name, detail, args, out, diff, children } => InspectorKind::Tool {
+                        name,
+                        detail,
+                        args,
+                        out,
+                        diff,
+                        children: children
+                            .into_iter()
+                            .map(|c| InspectorChild {
+                                title: c.title,
+                                detail: c.detail,
+                                status: map_status(c.status),
+                                ms: c.ms,
+                            })
+                            .collect(),
+                    },
+                    InspectKind::Reasoning => InspectorKind::Reasoning,
+                },
+                status: map_status(it.status),
+                ms: it.ms,
+                output: it.output,
+                pinned: it.pinned,
+            })
+            .collect();
+        self.inspector = Some(Inspector::open(items, snap.current_turn, snap.initial));
     }
 
     pub(crate) fn on_resize(&mut self) {

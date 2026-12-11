@@ -30,19 +30,59 @@ pub(super) fn primary_arg(key: &str, args: &str) -> String {
     construct_core::text::truncate(&s, 200)
 }
 
+/// Per-frame parameters for rendering one transcript block.
+#[derive(Clone, Copy)]
+pub(super) struct RenderCtx {
+    pub(super) width: usize,
+    pub(super) phase: f32,
+    pub(super) expand: bool,
+    pub(super) pinned: bool,
+    pub(super) motion_on: bool,
+    pub(super) diff_k: f32,
+    pub(super) collapse: Option<usize>,
+}
+
 impl Block {
-    /// Render this tool block at width `w`. `diff_k` is the 0..1 tick-up progress
-    /// for `+N −M` counters; `collapse` is the current collapsing row count
+    pub(super) fn push_live(&mut self, chunk: &str) {
+        let now = Instant::now();
+        for ch in chunk.chars() {
+            match ch {
+                '\n' => {
+                    let line = std::mem::take(&mut self.partial);
+                    self.live.push((line, now));
+                    if self.live.len() > 32 {
+                        let drop = self.live.len() - 32;
+                        self.live.drain(..drop);
+                    }
+                }
+                '\r' => self.partial.clear(),
+                c => self.partial.push(c),
+            }
+        }
+        self.version += 1;
+    }
+
+    pub(super) fn finish_tool(&mut self, ok: bool, output: String, ms: u64, kind: OutputKind) -> Option<usize> {
+        let live_count = self.live.len() + usize::from(!self.partial.is_empty());
+        let from_live = (live_count > 0).then(|| live_count.min(LIVE_TAIL));
+        self.had_live = live_count > 0;
+        self.live.clear();
+        self.partial.clear();
+        self.status = if ok { Status::Ok } else { Status::Err };
+        self.text = output;
+        self.ms = ms;
+        self.out = kind;
+        self.version += 1;
+        from_live
+    }
+
+    /// Render this tool block with `ctx`. `ctx.diff_k` is the 0..1 tick-up progress
+    /// for `+N −M` counters; `ctx.collapse` is the current collapsing row count
     /// (`Some(n)` while a live tail shrinks toward its compact preview).
-    pub(super) fn render_tool(
-        &self,
-        w: usize,
-        phase: f32,
-        expand: bool,
-        motion_on: bool,
-        diff_k: f32,
-        collapse: Option<usize>,
-    ) -> Vec<Line<'static>> {
+    pub(super) fn render_tool(&self, ctx: RenderCtx) -> Vec<Line<'static>> {
+        let RenderCtx { width: w, phase, expand, pinned, motion_on, diff_k, collapse } = ctx;
+        let show_expand = expand || pinned;
+        let show_pin = pinned && !expand;
         let mut out = Vec::new();
         let (icon, color) = match self.status {
             Status::Running => (theme::spinner(phase).to_string(), theme::YELLOW),
@@ -62,8 +102,9 @@ impl Block {
             _ if self.ms >= 1000 => format!(" {:.1}s", self.ms as f32 / 1000.0),
             _ => format!(" {}ms", self.ms),
         };
+        let pin_tag = if show_pin { " ◈" } else { "" };
         let diff_w = diff_spans.as_ref().map_or(0, |(p, m)| p.width() + m.width());
-        let room = w.saturating_sub(5 + self.title.width() + diff_w + time.width());
+        let room = w.saturating_sub(5 + self.title.width() + diff_w + time.width() + pin_tag.width());
         let mut head = vec![
             Span::styled(format!("  {icon} "), Style::new().fg(color)),
             Span::styled(self.title.clone(), Style::new().fg(theme::ACCENT).add_modifier(Modifier::BOLD)),
@@ -75,8 +116,11 @@ impl Block {
             head.push(Span::styled(m, Style::new().fg(theme::RED)));
         }
         head.push(Span::styled(time, theme::faint()));
+        if !pin_tag.is_empty() {
+            head.push(Span::styled(pin_tag, Style::new().fg(theme::ACCENT2)));
+        }
         out.push(Line::from(head));
-        self.render_children(w, phase, expand, &mut out);
+        self.render_children(w, phase, show_expand, &mut out);
 
         if self.status == Status::Running {
             self.render_live(w, motion_on, &mut out);
@@ -86,9 +130,9 @@ impl Block {
             return out;
         }
         match self.out {
-            OutputKind::Tail => self.render_tail(w, expand, collapse, &mut out),
-            OutputKind::Diff => self.render_diff(w, expand, &mut out),
-            OutputKind::Plain => self.render_plain(w, expand, &mut out),
+            OutputKind::Tail => self.render_tail(w, show_expand, collapse, &mut out),
+            OutputKind::Diff => self.render_diff(w, show_expand, &mut out),
+            OutputKind::Plain => self.render_plain(w, show_expand, &mut out),
         }
         out
     }
@@ -222,7 +266,7 @@ impl Block {
 }
 
 /// Added and removed lines in a diff body (skipping the edit summary first line).
-fn count_diff(out: &str) -> (usize, usize) {
+pub(super) fn count_diff(out: &str) -> (usize, usize) {
     let (mut added, mut removed) = (0, 0);
     for l in out.lines().skip(1) {
         if l.starts_with('+') && !l.starts_with("+++") {
@@ -246,7 +290,15 @@ mod tests {
         b.status = Status::Running;
         let now = Instant::now();
         b.live = vec![("line 1".into(), now), ("line 2".into(), now), ("line 3".into(), now)];
-        let rendered = b.render_tool(80, 0.0, false, true, 1.0, None);
+        let rendered = b.render_tool(RenderCtx {
+            width: 80,
+            phase: 0.0,
+            expand: false,
+            pinned: false,
+            motion_on: true,
+            diff_k: 1.0,
+            collapse: None,
+        });
         assert_eq!(rendered.len(), 4, "header + 3 live lines");
         let top_fg = rendered[1].spans[1].style.fg;
         let bot_fg = rendered[3].spans[1].style.fg;
@@ -259,7 +311,15 @@ mod tests {
         b.title = "edit".into();
         b.detail = "a.rs".into();
         b.out = OutputKind::Diff;
-        let rendered = b.render_tool(80, 0.0, false, false, 1.0, None);
+        let rendered = b.render_tool(RenderCtx {
+            width: 80,
+            phase: 0.0,
+            expand: false,
+            pinned: false,
+            motion_on: false,
+            diff_k: 1.0,
+            collapse: None,
+        });
         let head: String = rendered[0].spans.iter().map(|s| s.content.as_ref()).collect();
         assert!(head.contains("+2") && head.contains("−1"), "header has diff counts: {head:?}");
     }

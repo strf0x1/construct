@@ -26,7 +26,7 @@ const HINTS_KEYS: [(&str, &str); 6] = [
     ("enter", "send"),
     ("alt+enter", "newline"),
     ("esc", "interrupt"),
-    ("ctrl+o", "expand"),
+    ("ctrl+o", "tools"),
     ("pgup/pgdn", "scroll"),
     ("/help", "commands"),
 ];

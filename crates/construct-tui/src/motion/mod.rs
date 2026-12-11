@@ -12,6 +12,7 @@
 mod compact;
 mod grow;
 mod ink;
+mod inspector;
 mod panel;
 pub(crate) mod peers;
 mod rule;
@@ -104,6 +105,8 @@ pub(super) struct Motion {
     started: Instant,
     /// Animations for the peer tile, JOIN/PEER popup, and attach view.
     peers: peers::PeerMotion,
+    /// Animations for the Tool Inspector overlay (border draw, selection sweep, close ghost).
+    inspector: inspector::InspectorMotion,
 }
 
 /// Off: what `std::mem::take` leaves behind while a frame draws.
@@ -137,6 +140,7 @@ impl Motion {
             writing: false,
             started: Instant::now(),
             peers: peers::PeerMotion::default(),
+            inspector: inspector::InspectorMotion::default(),
         }
     }
 
@@ -175,6 +179,7 @@ impl Motion {
             || self.moving()
             || self.drying()
             || self.peers.running()
+            || self.inspector.running()
     }
 
     /// Tool block `i` finished: flash its outcome, and either collapse from its

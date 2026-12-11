@@ -5,11 +5,12 @@
 use super::App;
 use crate::overlays::Outcome;
 use crate::overlays::ask::AskOutcome;
+use crate::overlays::inspector::Outcome as InspectorOutcome;
 use crate::theme;
 use crate::transcript::{Item, Scroll};
 use crate::worker::Cmd;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
 impl App {
@@ -65,6 +66,30 @@ impl App {
             }
             return false;
         }
+        if let Some(ins) = self.inspector.as_mut() {
+            match ins.key(k) {
+                InspectorOutcome::Stay => {}
+                InspectorOutcome::Close => {
+                    self.inspector = None;
+                    self.motion.inspector_closed(false);
+                }
+                InspectorOutcome::Pin(block_idx) => {
+                    self.inspector = None;
+                    self.motion.inspector_closed(true);
+                    if let Some((prev, pinned)) = self.transcript.toggle_pin(block_idx) {
+                        self.motion.toggle_pin(block_idx, prev, pinned);
+                        let msg = if pinned { "pinned call inline" } else { "unpinned call" };
+                        self.toast = Some((msg.into(), theme::ACCENT2, Instant::now()));
+                    }
+                }
+                InspectorOutcome::Copy(text) => {
+                    let cut = super::clip::copy(&text);
+                    let msg = if cut { "copied (truncated)" } else { "copied to clipboard" };
+                    self.toast = Some((msg.into(), theme::GREEN, Instant::now()));
+                }
+            }
+            return false;
+        }
         if self.turn.switching() {
             return false;
         }
@@ -72,6 +97,7 @@ impl App {
             return false;
         }
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        let alt = k.modifiers.contains(KeyModifiers::ALT);
         match k.code {
             KeyCode::Char('c') if ctrl => {
                 if !self.composer.is_empty() {
@@ -95,7 +121,8 @@ impl App {
                     self.transcript.scroll_by(Scroll::Bottom);
                 }
             }
-            KeyCode::Char('o') if ctrl => {
+            KeyCode::Char('o') if ctrl => self.open_inspector(),
+            KeyCode::Char('o') if alt => {
                 let heights = self.transcript.toggle_expand();
                 self.motion.toggle_expand(heights);
             }
