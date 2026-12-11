@@ -9,6 +9,7 @@ pub mod edit;
 mod fs;
 pub mod glob;
 pub mod grep;
+mod image;
 pub mod mcp;
 pub mod read;
 pub mod shell;

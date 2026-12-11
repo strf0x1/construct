@@ -50,6 +50,12 @@ impl Agent {
         self.perms.set_ask(ask);
     }
 
+    /// Say whether the front end draws the PNGs tool results name (the TUI on a
+    /// kitty-placeholder terminal), so `read` can tell the model the user sees one.
+    pub fn set_shows_images(&self, on: bool) {
+        self.ctx.set_shows_images(on);
+    }
+
     /// The session's active permission mode (`default`, `auto`, `strict`).
     pub fn permission_mode(&self) -> crate::config::PermissionMode {
         self.perms.mode()

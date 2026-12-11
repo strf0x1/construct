@@ -8,6 +8,7 @@ mod child;
 mod events;
 mod group;
 mod inspect;
+mod picture;
 mod tool;
 
 pub(crate) use inspect::{InspectKind, InspectStatus};
@@ -84,6 +85,8 @@ pub(super) struct Block {
     children: Vec<child::Child>,
     /// For `Kind::Boxes`: what to draw.
     boxes: Vec<boxed::Section>,
+    /// For tool blocks: an image the result names, drawn under it (`picture.rs`).
+    picture: Option<crate::picture::Picture>,
 }
 
 impl Block {
@@ -107,6 +110,7 @@ impl Block {
             had_live: false,
             children: Vec::new(),
             boxes: Vec::new(),
+            picture: None,
         }
     }
 
@@ -188,6 +192,7 @@ pub(crate) struct Transcript {
     expand: bool,
     /// Block indices pinned expanded individually via the Tool Inspector.
     pinned: HashSet<usize>,
+    pictures: crate::picture::Pictures,
 }
 
 impl Transcript {

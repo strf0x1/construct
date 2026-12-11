@@ -10,6 +10,7 @@ mod help;
 mod markdown;
 mod motion;
 mod overlays;
+mod picture;
 mod table;
 mod text;
 mod theme;

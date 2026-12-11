@@ -40,6 +40,7 @@ pub(super) struct RenderCtx {
     pub(super) motion_on: bool,
     pub(super) diff_k: f32,
     pub(super) collapse: Option<usize>,
+    pub(super) cell: Option<crate::picture::Cell>,
 }
 
 impl Block {
@@ -80,7 +81,7 @@ impl Block {
     /// for `+N −M` counters; `ctx.collapse` is the current collapsing row count
     /// (`Some(n)` while a live tail shrinks toward its compact preview).
     pub(super) fn render_tool(&self, ctx: RenderCtx) -> Vec<Line<'static>> {
-        let RenderCtx { width: w, phase, expand, pinned, motion_on, diff_k, collapse } = ctx;
+        let RenderCtx { width: w, phase, expand, pinned, motion_on, diff_k, collapse, .. } = ctx;
         let show_expand = expand || pinned;
         let show_pin = pinned && !expand;
         let mut out = Vec::new();
@@ -298,6 +299,7 @@ mod tests {
             motion_on: true,
             diff_k: 1.0,
             collapse: None,
+            cell: None,
         });
         assert_eq!(rendered.len(), 4, "header + 3 live lines");
         let top_fg = rendered[1].spans[1].style.fg;
@@ -319,6 +321,7 @@ mod tests {
             motion_on: false,
             diff_k: 1.0,
             collapse: None,
+            cell: None,
         });
         let head: String = rendered[0].spans.iter().map(|s| s.content.as_ref()).collect();
         assert!(head.contains("+2") && head.contains("−1"), "header has diff counts: {head:?}");

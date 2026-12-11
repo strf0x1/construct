@@ -1,7 +1,8 @@
-//! read: a text file with line numbers, or a directory listing.
+//! read: a text file with line numbers, or a directory listing; an image
+//! file is described, with its path and size in the result's data.
 
-use super::blocking;
 use super::fs::{encoding_error, is_utf16};
+use super::{blocking, image};
 use crate::sandbox::{Policy, open, secret_files};
 use crate::tools::{Ctx, Display, Group, Output, Tool, ToolError, ToolKind, arg, def, num, obj};
 use serde_json::{Value, json};
@@ -65,17 +66,23 @@ impl Tool for Read {
             }
         }
         let policy = ctx.can_read(Self::NAME, &a, "path").await?;
-        blocking(ctx, || run(ctx, &policy, &a))
+        // The walk borrows ctx, so use block_in_place rather than spawn_blocking.
+        tokio::task::block_in_place(|| run(ctx, &policy, &a))
     }
 }
 
-fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<String, ToolError> {
+fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<Output, ToolError> {
     let path = ctx.resolve_path(arg(a, "path").ok_or("path is required")?);
     let meta = open::metadata(policy, &path)?;
     if meta.is_dir() {
-        return list_dir(policy, &path);
+        return Ok(Output::plain(ctx.cap_output("out", &list_dir(policy, &path)?)));
     }
     let bytes = open::read_file(policy, &path)?;
+    if let Some(img) = image::sniff(&bytes) {
+        let shown = ctx.shows_images() && img.mime == image::DRAWN;
+        let (text, data) = image::describe(&path, bytes.len(), &img, shown);
+        return Ok(Output::plain(text).with_data(data));
+    }
     if is_utf16(&bytes) {
         return Err(encoding_error(&path.display().to_string(), true));
     }
@@ -102,7 +109,7 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<String, ToolError> {
         out.push_str(&format!("… {total} lines total; showing {offset}-{shown_end}. Use offset to read more.\n"));
     }
     ctx.mark_read(&path);
-    Ok(out)
+    Ok(Output::plain(ctx.cap_output("out", &out)))
 }
 
 pub(super) fn list_dir(policy: &Policy, path: &Path) -> Result<String, ToolError> {
