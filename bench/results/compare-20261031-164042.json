@@ -1,6 +1,6 @@
 {
- "a": "bench/results/memory-20261031-163958.json",
- "b": "bench/results/memory-20261031-163958.json",
+ "a": "memory-20261031-163958.json",
+ "b": "memory-20261031-163958.json",
  "comparisons": [
   {
    "a": "memory-20261031-163958:before",

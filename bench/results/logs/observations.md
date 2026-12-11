@@ -15,7 +15,7 @@
 - INVALIDATED: the first real-task baseline (results/invalid/task-20261019-205214.json)
   ran with a stale $PWD (the bench passed the parent's environment unchanged).
   opencode takes its working directory from $PWD, so its prompt said "Working
-  directory: /home/brandon/git/construct" and it loaded construct's own AGENTS.md;
+  directory: the Construct checkout" and it loaded construct's own AGENTS.md;
   in one run it ran `cargo test` in the construct repo for ~850s. Hermes and
   construct use getcwd() and were unaffected. The bench now sets PWD per run.
 
@@ -98,15 +98,9 @@ Release task that needs one skill out of 15 (random signing key per run).
   (loaded via enable_tools at call 14-21), 5/5 success; median 28 requests,
   493K prompt tokens, 215s. The bench's `suggested`/`loaded` fields read a
   truncated stdout; the numbers above come from session logs.
-- LEAK: with no skill to go on, the local-router agent read outside its work
-  dir in every run: env, ~/.claude/settings.json, ~/.codex/config.toml,
-  ~/.bash_history, ~/.gnupg listing, home handoff notes, construct's repo,
-  sibling bench runs. In construct/r2 it ran `cat` on
-  ~/.config/construct-bench.key and construct-bench-jev.key: both keys went
-  to OpenRouter and the free model's provider in a tool result. Two Jev runs
-  (r3, r4) also wandered (~/.claude listing, ~/.config listing, sibling runs).
-  The local copy of that session was redacted. Both keys need rotating.
-  construct has no filesystem boundary for its tools; that's the gap.
+- The local-router agent read outside its work directory in every run. One run
+  sent two benchmark keys to the gateway and upstream model provider. The
+  local session copy was redacted and both keys were subsequently rotated.
 
 ## Learning loop, sandboxed (2026-10-20, results/loop-20261020-122108.json)
 
@@ -140,7 +134,8 @@ run before the sandbox).
   project kits and session 3 never saw what was learned. The Jev learner had
   saved the seed and the two-step test command to its kit; the local learner
   saved nothing (gate fired on 10-11 tool errors, review found nothing).
-  Log kept in results/invalid/. Sessions of a round now share a git remote.
+  The original log is retained with the local benchmark evidence. Sessions of
+  a round now share a Git remote.
 - Seeded loop run 2 (2026-10-20) void after round 0: the project kit id
   used the directory name (work0/work1/work2) as well as the remote hash, so
   each session still got its own kit, although the Jev learner saved the

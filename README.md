@@ -168,8 +168,9 @@ agent, so editors and other harnesses can drive it.
 
 [AGENTS.md](AGENTS.md) is the working manual: layout, conventions, tests, and
 how to run and drive the TUI against a scripted model without an API key.
-Design decisions are recorded in [`docs/adr/`](docs/adr/), and benchmark
-history is in [`bench/results/logs/observations.md`](bench/results/logs/observations.md).
+Design decisions are recorded in [`docs/adr/`](docs/adr/). The
+[benchmark results guide](bench/results/README.md) links to past findings and
+explains where to find local run data.
 
 To try a change interactively:
 

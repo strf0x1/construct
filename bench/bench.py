@@ -16,7 +16,7 @@ measured the same way, outside the harnesses.
   bench.py loop      [--rounds N] --model M       the learning loop on the team-seed task
   bench.py curriculum [--rounds N] --model M --arm ...   six sessions in one home (learn-tally): what learning saves
   bench.py compare   A.json [B.json] [--a SIDE --b SIDE]   verdict per metric; exit 1 on any `worse`
-  bench.py note      "text" [RESULT.json ...]     append a dated entry to results/logs/observations.md
+  bench.py note      "text" [RESULT.json ...]     append a dated entry to results/logs/observations.local.md
 
 Results land in bench/results/<suite>-<timestamp>.json, each with a manifest
 of what produced it. Tasks are directories: see bench/tasklib.py.
@@ -1672,7 +1672,7 @@ def preflight(names):
         )
 
 
-OBSERVATIONS = RESULTS / "logs" / "observations.md"
+OBSERVATIONS = RESULTS / "logs" / "observations.local.md"
 
 
 def cmd_compare(argv):
@@ -1714,7 +1714,7 @@ def cmd_compare(argv):
 
 
 def cmd_note(argv):
-    ap = argparse.ArgumentParser(prog="bench.py note", description="Append a dated entry, with each result's manifest, to observations.md.")
+    ap = argparse.ArgumentParser(prog="bench.py note", description="Append a dated entry, with each result's manifest, to observations.local.md.")
     ap.add_argument("text")
     ap.add_argument("results", type=Path, nargs="*")
     args = ap.parse_args(argv)

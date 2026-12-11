@@ -1,6 +1,6 @@
 {
- "a": "bench/results/task-20261021-211455.json",
- "b": "bench/results/task-20261021-211455.json",
+ "a": "task-20261021-211455.json",
+ "b": "task-20261021-211455.json",
  "comparisons": [
   {
    "a": "task-20261021-211455:hashline",

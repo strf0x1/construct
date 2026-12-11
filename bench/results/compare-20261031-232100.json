@@ -1,6 +1,6 @@
 {
- "a": "/Users/brandonbosch/.codex/worktrees/47d2/construct/bench/results/frame-20261031-232059.json",
- "b": "/Users/brandonbosch/.codex/worktrees/47d2/construct/bench/results/frame-20261031-232059.json",
+ "a": "frame-20261031-232059.json",
+ "b": "frame-20261031-232059.json",
  "comparisons": [
   {
    "a": "frame-20261031-232059:before",

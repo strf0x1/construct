@@ -1,6 +1,6 @@
 {
- "a": "/Users/brandonbosch/.codex/worktrees/47d2/construct/bench/results/tools-20261031-232102.json",
- "b": "/Users/brandonbosch/.codex/worktrees/47d2/construct/bench/results/tools-20261031-232102.json",
+ "a": "tools-20261031-232102.json",
+ "b": "tools-20261031-232102.json",
  "comparisons": [
   {
    "a": "tools-20261031-232102:before",

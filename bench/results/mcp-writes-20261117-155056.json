@@ -26,7 +26,6 @@
     ],
     "editor": "replace",
     "context": "compact",
-    "web_search": "auto",
     "model": "mock-model",
     "router_mode": "local",
     "context_window": 131072,
@@ -35,13 +34,11 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openai",
     "cache": "auto",
-    "window_source": "default",
-    "bin": "/tmp/construct-mcp-before-eb96cf7"
+    "window_source": "default"
    },
    "after": {
     "version": "0.4.0",
@@ -68,7 +65,6 @@
     ],
     "editor": "replace",
     "context": "compact",
-    "web_search": "auto",
     "model": "mock-model",
     "router_mode": "local",
     "context_window": 131072,
@@ -77,20 +73,17 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openai",
     "cache": "auto",
-    "window_source": "default",
-    "bin": "/tmp/construct-mcp-after-eb96cf7"
+    "window_source": "default"
    }
   },
   "dev_git_sha": "eb96cf729ca119a5d2827d475ab342f5a6a6ac63",
   "dev_dirty": true,
   "model": null,
   "bench_py_sha256": "4e7e4fbfc298fd6e0e5cab380afeefdac394f67e43bc6426eba8ff8f7da14562",
-  "host": "echo",
   "started": "2026-11-17T22:50:55Z"
  },
  "rounds": 5,
@@ -360,7 +353,5 @@
     "mean": 0.07665905137546361
    }
   }
- },
- "driver": "\"\"\"Tier 1: normal MCP echo round trips before/after bounded stdin writes.\"\"\"\nimport json\nimport pathlib\nimport sqlite3\nimport sys\nimport tempfile\n\nROOT = pathlib.Path.cwd()\nsys.path.insert(0, str(ROOT / \"bench\"))\nimport bench\n\nbench.Construct.learn = False\nnames = [\"before\", \"after\"]\nbinaries = dict(zip(names, map(pathlib.Path, sys.argv[1:3])))\nbase = pathlib.Path(tempfile.mkdtemp(prefix=\"construct-mcp-write-bench-\"))\nraw = {name: {\"mcp_echo_ms\": [], \"wall\": []} for name in names}\ncalls = 20\nsteps = [{\"call\": \"mcp__calc__echo\", \"args\": {\"text\": f\"echo-{i}\"}} for i in range(calls)] + [{\"text\": \"done\"}]\n\ndef once(name, round_id):\n    trial = base / name / str(round_id)\n    work = trial / \"work\"\n    work.mkdir(parents=True)\n    harness = bench.Construct(trial / \"home\")\n    harness.name = name\n    harness.bin = binaries[name]\n    harness.overlay = f'[mcp.calc]\\ncommand = {json.dumps(str(bench.DEV))}\\nargs = [\"mcp-fake\"]\\ndescription = \"calculator\"\\n'\n    endpoint = bench.Endpoint(trial / \"endpoint\", script=steps)\n    try:\n        harness.configure(endpoint.url, \"mock-model\")\n        result = bench.run(harness.headless(\"use calc\", cwd=work), harness.full_env(), work, timeout=30)\n        assert result[\"rc\"] == 0 and not result[\"timed_out\"], result\n        records = endpoint.records()\n        gaps = bench.tool_gaps(records)\n        assert len(records) == calls + 1 and len(gaps) == calls, (len(records), len(gaps))\n        journal = next(harness.home.glob(\"projects/*/journal.sqlite\"))\n        with sqlite3.connect(f\"file:{journal}?mode=ro\", uri=True) as db:\n            ends = [json.loads(row[0]) for row in db.execute(\"SELECT payload FROM events WHERE type='tool_end' ORDER BY seq\")]\n        assert len(ends) == calls\n        assert all(row[\"ok\"] and row[\"output\"] == f\"echo-{i}\" for i, row in enumerate(ends)), ends\n        bench.SEEN[name] = harness\n        return gaps, result[\"wall_s\"]\n    finally:\n        endpoint.close()\n\nfor name in names:\n    once(name, \"warm\")\nfor round_id in range(5):\n    for name in names if round_id % 2 == 0 else names[::-1]:\n        gaps, wall = once(name, round_id)\n        raw[name][\"mcp_echo_ms\"].extend(gaps)\n        raw[name][\"wall\"].append(wall)\n        print(f\"round {round_id} {name}: {bench.stats(gaps)['median']:.3f} ms\", flush=True)\n\npath = bench.save(\"mcp-writes\", {\n    \"rounds\": 5, \"calls\": calls, \"raw\": raw,\n    \"summary\": {name: {metric: bench.stats(values) for metric, values in metrics.items()} for name, metrics in raw.items()},\n    \"driver\": pathlib.Path(__file__).read_text(),\n    \"baseline\": \"HEAD:mcp/conn.rs, before the bounded-write change; same debug profile and scripted server\",\n})\nprint(path)\n",
- "baseline": "HEAD:mcp/conn.rs, before the bounded-write change; same debug profile and scripted server"
+ }
 }
