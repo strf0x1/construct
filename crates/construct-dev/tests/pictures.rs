@@ -43,6 +43,7 @@ fn a_png_is_sent_once_and_drawn_as_placeholders_while_the_model_gets_words() {
 
     let result = last_tool_result(env.requests().last().unwrap());
     assert!(result.contains("shot.png is a PNG image") && result.contains("40×20"), "{result}");
+    assert!(result.contains("shown to the user in their terminal"), "the model knows the user sees it: {result}");
     assert!(!result.contains("PNG\r"), "no bytes reach the model: {result}");
     let end = env.journal().into_iter().find(|r| r.ty == "tool_end").expect("a tool_end row");
     assert_eq!(end.payload["data"]["image"]["mime"], "image/png", "{}", end.payload);
@@ -51,8 +52,10 @@ fn a_png_is_sent_once_and_drawn_as_placeholders_while_the_model_gets_words() {
 
 #[test]
 fn a_terminal_without_placeholders_gets_no_picture() {
-    let (_env, mut d) = read_png("pictures-off", "off");
+    let (env, mut d) = read_png("pictures-off", "off");
     assert!(!String::from_utf8_lossy(&d.raw).contains("\x1b_G"), "no graphics commands");
     assert!(!d.text().contains('\u{10EEEE}'));
+    let result = last_tool_result(env.requests().last().unwrap());
+    assert!(result.contains("not sent to the model") && !result.contains("shown to the user"), "{result}");
     d.kill();
 }

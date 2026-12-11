@@ -36,7 +36,10 @@ every scroll, diff and effect would have to know about it.
    width, height}}` on `Output::data`; `read` sets it for an image file and
    tells the model what the file is (format, bytes, size) instead of
    refusing it as binary. Only PNG is drawn (what kitty takes as it is);
-   the TUI reads the file itself when it first draws it.
+   the TUI reads the file itself when it first draws it. The front end says
+   whether it draws pictures (`Agent::set_shows_images`, off by default), and
+   only then does `read` tell the model the user sees the image: without it
+   a model told only "its pixels are not sent" says the image cannot be shown.
 
 ## Consequences
 

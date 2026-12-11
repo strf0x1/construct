@@ -9,6 +9,7 @@
 //! gateway) live on their own tools and on `Agent` instead of bloating `Ctx`.
 
 mod access;
+mod display;
 mod knowledge;
 
 pub(in crate::tools) use access::SHELL_STOP_AFTER;
@@ -53,6 +54,8 @@ pub struct Ctx {
     redactor: Arc<Redactor>,
     /// Secrets scrubbed while writing spill files since the last drain.
     spill_redacted: AtomicUsize,
+    /// Whether the front end draws images a result names (`display.rs`).
+    shows_images: std::sync::atomic::AtomicBool,
 }
 
 impl Ctx {
@@ -90,6 +93,7 @@ impl Ctx {
             output_max: OUTPUT_MAX.into(),
             redactor,
             spill_redacted: AtomicUsize::new(0),
+            shows_images: Default::default(),
         }
     }
 

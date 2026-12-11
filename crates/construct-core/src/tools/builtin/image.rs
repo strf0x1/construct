@@ -6,6 +6,9 @@
 use serde_json::{Value, json};
 use std::path::Path;
 
+/// The one format a front end draws (kitty takes PNG as it is, ADR 0084).
+pub(super) const DRAWN: &str = "image/png";
+
 /// An image format and, when its header says so cheaply, its pixel size.
 #[derive(Debug, PartialEq)]
 pub(super) struct Sniffed {
@@ -34,12 +37,16 @@ pub(super) fn sniff(bytes: &[u8]) -> Option<Sniffed> {
 }
 
 /// What the model reads for image `path` of `len` bytes, and the data a front
-/// end draws it from.
-pub(super) fn describe(path: &Path, len: usize, img: &Sniffed) -> (String, Value) {
+/// end draws it from. `shown`: the front end draws it, so the user sees it.
+pub(super) fn describe(path: &Path, len: usize, img: &Sniffed, shown: bool) -> (String, Value) {
     let kind = img.mime.trim_start_matches("image/").to_uppercase();
     let size = img.size.map(|(w, h)| format!(", {w}×{h}")).unwrap_or_default();
-    let text =
-        format!("{} is a {kind} image ({len} bytes{size}); its pixels are not sent to the model.", path.display());
+    let head = format!("{} is a {kind} image ({len} bytes{size})", path.display());
+    let text = if shown {
+        format!("{head}. It is shown to the user in their terminal; its pixels are not sent to you.")
+    } else {
+        format!("{head}; its pixels are not sent to the model.")
+    };
     let mut data = json!({ "path": path.display().to_string(), "mime": img.mime, "bytes": len });
     if let Some((w, h)) = img.size {
         data["width"] = json!(w);
@@ -72,8 +79,10 @@ mod tests {
     #[test]
     fn the_description_names_the_file_and_the_data_its_size() {
         let img = Sniffed { mime: "image/png", size: Some((4, 2)) };
-        let (text, data) = describe(Path::new("/w/a.png"), 99, &img);
+        let (text, data) = describe(Path::new("/w/a.png"), 99, &img, false);
         assert_eq!(text, "/w/a.png is a PNG image (99 bytes, 4×2); its pixels are not sent to the model.");
+        let (shown, _) = describe(Path::new("/w/a.png"), 99, &img, true);
+        assert!(shown.contains("(99 bytes, 4×2). It is shown to the user in their terminal"), "{shown}");
         assert_eq!(data["image"]["width"], 4);
         assert_eq!(data["image"]["path"], "/w/a.png");
     }

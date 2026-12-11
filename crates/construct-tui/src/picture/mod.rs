@@ -84,8 +84,7 @@ pub(crate) struct Pictures {
 impl Pictures {
     /// Pictures on when the environment names a terminal that draws kitty placeholders.
     pub(crate) fn from_env() -> Self {
-        let on = supported(|k| std::env::var(k).ok());
-        Self { cell: on.then(cell_size), ..Self::default() }
+        Self { cell: drawn().then(cell_size), ..Self::default() }
     }
 
     /// The cell size, when pictures are drawn.
@@ -137,6 +136,11 @@ impl Pictures {
             }
         }
     }
+}
+
+/// Whether this terminal draws pictures (the agent tells the model so).
+pub(crate) fn drawn() -> bool {
+    supported(|k| std::env::var(k).ok())
 }
 
 /// Whether the terminal draws kitty Unicode placeholders, from the

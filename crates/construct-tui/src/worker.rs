@@ -262,6 +262,7 @@ fn prepare(
     sources: &ToolSources,
 ) -> anyhow::Result<(Agent, Ready)> {
     let a = Agent::new_with_tools(cfg.clone(), paths.clone(), cwd.to_path_buf(), id, model_override, sources)?;
+    a.set_shows_images(crate::picture::drawn());
     construct_core::trace::mark("agent ready");
     let ready = Ready::of(&a)?;
     Ok((a, ready))

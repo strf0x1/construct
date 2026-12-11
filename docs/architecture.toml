@@ -512,7 +512,7 @@ may_use = ["boxed", "help", "markdown", "motion", "picture", "text", "theme"]
 may_use = []
 
 [crates.construct-tui.modules.worker]
-may_use = ["overlays"]
+may_use = ["overlays", "picture"]
 
 [crates.construct-dev]
 may_use_crates = ["construct-core"]

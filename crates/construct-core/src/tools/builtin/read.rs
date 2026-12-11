@@ -79,7 +79,8 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<Output, ToolError> {
     }
     let bytes = open::read_file(policy, &path)?;
     if let Some(img) = image::sniff(&bytes) {
-        let (text, data) = image::describe(&path, bytes.len(), &img);
+        let shown = ctx.shows_images() && img.mime == image::DRAWN;
+        let (text, data) = image::describe(&path, bytes.len(), &img, shown);
         return Ok(Output::plain(text).with_data(data));
     }
     if is_utf16(&bytes) {
