@@ -1,6 +1,7 @@
 //! An answer with no tool call that is not an answer: it stopped at the
-//! output limit, it wrote a tool call out as text (the provider failed to
-//! parse the model's own call syntax), or it reasoned and then said nothing.
+//! output limit, the provider ended the stream before it finished, it wrote a
+//! tool call out as text (the provider failed to parse the model's own call
+//! syntax), or it reasoned and then said nothing.
 //! Ending the turn there loses the work, so the harness says what happened
 //! and asks the model to go on, a bounded number of times a turn. A call
 //! written as text is never parsed and run: the formats differ by model, and
@@ -56,6 +57,11 @@ fn why(c: &Completion) -> Option<(&'static str, &'static str)> {
             "length",
             "Your last message was cut off at the output limit before it called a tool, so nothing in it ran. Do not repeat it. Go on from where it stopped: reason briefly, then call a tool or give a short final answer.",
         ))
+    } else if c.finish_reason.is_empty() {
+        Some((
+            "truncated",
+            "Your last message was cut off before the provider finished it (the stream ended early), so it is not an answer. Do not repeat it. Go on from where it stopped: reason briefly, then call a tool or give a short final answer.",
+        ))
     } else if marked(content) || (content.is_empty() && marked(reasoning)) {
         Some((
             "text_tool_call",
@@ -79,6 +85,9 @@ impl Agent {
             if state.nudges >= MAX {
                 if why == "length" {
                     self.journal.emit(Event::Error { message: "the model hit its output limit mid-answer".into() }, tx);
+                } else if why == "truncated" {
+                    self.journal
+                        .emit(Event::Error { message: "the model's answer was cut off before it finished".into() }, tx);
                 } else if why == THINKING_LOOP {
                     self.journal.emit(
                         Event::Error { message: "stopped: the model's reasoning kept repeating in a loop".into() },
@@ -103,5 +112,31 @@ impl Agent {
         let message = Message::user(format!("<system-reminder>\n{text}\n</system-reminder>"));
         self.journal.emit(Event::Nudge { why: why.into(), message: message.clone() }, tx);
         self.context.push(message);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::llm::Usage;
+
+    fn answer(finish: &str, content: &str) -> Completion {
+        Completion {
+            message: Message { content: Some(content.into()), ..Message::text("assistant", "") },
+            usage: Usage::default(),
+            finish_reason: finish.into(),
+        }
+    }
+
+    #[test]
+    fn an_empty_finish_reason_is_a_cut_stream_not_an_answer() {
+        let (why, _) = why(&answer("", "Now add `tool_defs` to `agent/tools.rs`:")).unwrap();
+        assert_eq!(why, "truncated");
+    }
+
+    #[test]
+    fn stop_is_an_answer_and_length_is_not() {
+        assert!(why(&answer("stop", "Changed x and y, and the tests pass.")).is_none());
+        assert_eq!(why(&answer("length", "half an answ")).unwrap().0, "length");
     }
 }

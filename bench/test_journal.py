@@ -177,5 +177,64 @@ class Cache(unittest.TestCase):
         self.assertEqual(m["series"][0]["session"], "old")
 
 
+def event(kind, **fields):
+    return {"event": kind, **fields}
+
+
+def talk(role, content=None, **fields):
+    m = {"role": role, **({"content": content} if content is not None else {}), **fields}
+    return event(role, message=m)
+
+
+def rows(*events):
+    """Events as `raw_sessions` yields them."""
+    return [(e["event"], 0, e) for e in events]
+
+
+class Ended(unittest.TestCase):
+    """What the judge's `final_message` may treat as the run's answer (#484)."""
+
+    def test_a_finished_turn_is_its_answer(self):
+        done = rows(
+            event("turn_start"),
+            talk("user", "do it"),
+            talk("assistant", "Changed x and y; tests pass."),
+            event("turn_end", interrupted=False),
+        )
+        self.assertEqual(journal.ended(done), ("finished", "Changed x and y; tests pass."))
+
+    def test_a_process_killed_mid_turn_has_no_answer(self):
+        cut = rows(event("turn_start"), talk("user", "do it"), talk("assistant", "Now add `tool_defs` to"))
+        self.assertEqual(journal.ended(cut), ("open", None))
+        # A turn that started after the last one ended is also still open.
+        again = rows(
+            event("turn_start"),
+            talk("assistant", "done"),
+            event("turn_end", interrupted=False),
+            event("turn_start"),
+        )
+        self.assertEqual(journal.ended(again), ("open", None))
+
+    def test_interrupted_error_and_mid_tool_turns_are_not_answers(self):
+        base = rows(event("turn_start"), talk("assistant", "narration"))
+        self.assertEqual(journal.ended(base + rows(event("turn_end", interrupted=True))), ("interrupted", None))
+        stopped = base + rows(event("error", message="max_steps"), event("turn_end", interrupted=False))
+        self.assertEqual(journal.ended(stopped), ("error", None))
+        at_tool = rows(
+            event("turn_start"),
+            talk("assistant", "Now the guard module:", tool_calls=[{"id": "c1"}]),
+            event("turn_end", interrupted=False),
+        )
+        self.assertEqual(journal.ended(at_tool), ("mid_tool", None))
+
+    def test_run_end_skips_a_later_side_session(self):
+        home = home_with(
+            self,
+            [event("turn_start"), talk("user", "do it"), talk("assistant", "done"), event("turn_end", interrupted=False)],
+            [event("turn_start"), talk("assistant", "learning notes"), event("turn_end", interrupted=False)],
+        )
+        self.assertEqual(journal.run_end(home), ("finished", "done"))
+
+
 if __name__ == "__main__":
     unittest.main()

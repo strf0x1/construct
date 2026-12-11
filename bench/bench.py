@@ -1064,16 +1064,27 @@ def context_strategy(home: Path) -> str:
     return (cfg.get("context") or {}).get("strategy", "compact")
 
 
-def final_message(home: Path, since: float):
+def final_message(ended: str, text):
     """The agent's last words in the run: what it says it did, for the judge
-    (docs/rust-eval.md) to hold against the diff."""
-    text = None
-    for session in journal.sessions(home, since):
-        for row in session:
-            m = row.get("message") or {}
-            if m.get("role") == "assistant" and isinstance(m.get("content"), str) and m["content"].strip():
-                text = m["content"]
-    return text
+    (docs/rust-eval.md) to hold against the diff. None unless its last turn
+    finished: a run killed at the wall cap, stopped at `max_steps`, or ended on
+    an error leaves only narration before the tool call that never returned
+    (#484). `ended` in the result says which of those it was."""
+    return text if ended == "finished" else None
+
+
+def run_ended(stopped, turns, journal_ended: str) -> str:
+    """How a run ended: the budget or step stop the bench polled, a wall-cap
+    kill of its last turn, a crash, or what construct's journal says of the
+    turn (#469, #481, #484)."""
+    if stopped:
+        return "max_steps" if "max_steps" in stopped else "budget"
+    last = turns[-1] if turns else {}
+    if last.get("timed_out"):
+        return "wall"
+    if journal_ended == "open" and last.get("rc") not in (0, None):
+        return "crashed"
+    return journal_ended
 
 
 def suite_task(args):
@@ -1140,6 +1151,12 @@ def suite_task(args):
         assert_no_keys(base)
         if not stopped:
             stopped = resolve_stopped(turns, h.home if isinstance(h, Construct) else None, t0)
+        # How the run ended, so a pass from a killed run does not read like a
+        # finished one (#469, #481, #484). Construct's journal knows whether
+        # its last turn actually ended; a wall cap kills the process mid-turn
+        # and leaves no `turn_end`.
+        how, message = journal.run_end(h.home, t0) if isinstance(h, Construct) else ("finished", None)
+        ended = run_ended(stopped, turns, how)
         # The run's vars, for a scorer that must not keep an answer key in the
         # work dir (the curriculum suite already reads BENCH_VAR_* the same way).
         checks, report = tasklib.check_report(task, work, {f"BENCH_VAR_{k}": v for k, v in vars.items()})
@@ -1169,6 +1186,7 @@ def suite_task(args):
             "checks": checks,
             "success": all(checks.values()) and not stopped,
             "stopped": stopped,
+            "ended": ended,
             "over_budget": bool(stopped),
             "unintended": unintended,
             "unintended_changes": len(unintended),
@@ -1191,7 +1209,7 @@ def suite_task(args):
             "peak_mb": max((t["peak_mb"] or 0) for t in turns),
             "learn_wait_s": learn_s,
             **({"report": report} if report is not None else {}),
-            **({"final_message": final_message(h.home, t0)} if isinstance(h, Construct) else {}),
+            **({"final_message": final_message(ended, message)} if isinstance(h, Construct) else {}),
             **({"sessions": triage.ids(h.home, t0)} if isinstance(h, Construct) else {}),
             "records": recs,
         }
@@ -1209,6 +1227,7 @@ def suite_task(args):
             + (f" {compaction.line(m['compaction'])}" if "compaction" in m else "")
             + (f" {optchat.line(m['optchat'])}" if "optchat" in m else "")
             + (f" unintended={m['unintended']}" if m["unintended"] else "")
+            + (f" ended={m['ended']}" if m.get("ended", "finished") != "finished" else "")
             + (" OVER BUDGET" if m["over_budget"] else "")
             + (f" (attempt {m['attempt']})" if m.get("attempt", 1) > 1 else "")
         )
