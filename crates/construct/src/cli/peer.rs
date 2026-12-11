@@ -165,7 +165,8 @@ pub(super) async fn run(
     let (to_agent, input) = mpsc::unbounded_channel();
     let (out, acp) = mpsc::unbounded_channel();
     let home = paths.home.clone();
-    let agent = tokio::spawn(server::serve_with_wakes(cfg, paths, sources, wake_sources, cwd, input, out));
+    let agent =
+        tokio::spawn(server::serve_with_wakes(cfg, paths, sources, wake_sources, cwd, Some(id.clone()), input, out));
     let (answers, script) = Answers::new(scripts);
     let mut outbox = Outbox { acp, llm, script };
     // An installed peer was joined before, so a hub it cannot reach yet
@@ -196,14 +197,8 @@ pub(super) async fn run(
         Outcome::Denied(why) => gone(&home, &format!("the hub denied {id}: {why}")),
         Outcome::Revoked(reason) => {
             keyfile::delete(&path).with_context(|| format!("delete {}", path.display()))?;
-            gone(
-                &home,
-                &format!(
-                    "the hub revoked {id}{}; deleted {}",
-                    reason.map(|r| format!(" ({r})")).unwrap_or_default(),
-                    path.display()
-                ),
-            )
+            let why = reason.map(|r| format!(" ({r})")).unwrap_or_default();
+            gone(&home, &format!("the hub revoked {id}{why}; deleted {}", path.display()))
         }
     }
 }

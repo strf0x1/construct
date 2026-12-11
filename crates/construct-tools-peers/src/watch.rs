@@ -130,7 +130,7 @@ impl Watch {
             Outcome::Answered(a) => {
                 let turn = a.turn.map(|t| format!(" · turn {t}")).unwrap_or_default();
                 run.tail.push(format!("peer {peer}{turn} · {}\n{}", a.stop, a.reply).as_bytes());
-                ended(&a.stop)
+                ended(&a.stop, a.cancelled_by.as_deref())
             }
             Outcome::Asked(titles) => {
                 run.tail.push(format!("peer {peer} · waiting for the user\n{}", titles.join("\n")).as_bytes());
@@ -158,7 +158,7 @@ impl Watch {
             ),
             Outcome::Cancelled => {
                 let _ = self.hub.cancel(&peer).await;
-                (Status::Cancelled, String::new())
+                (Status::Cancelled, "[watch cancelled by the coordinator]".into())
             }
         };
         Finish { status, exit: None, note }
@@ -166,11 +166,15 @@ impl Watch {
 }
 
 /// A stop reason as a job ending, and what to add when it is not plain.
-pub(crate) fn ended(stop: &str) -> (Status, String) {
-    match stop {
-        "end_turn" => (Status::Completed, String::new()),
-        "cancelled" => (Status::Failed, "[the peer's turn was cancelled at the hub or on the peer]".into()),
-        s if s.starts_with("error") => (Status::Failed, format!("[the peer's turn failed: {s}]")),
-        s => (Status::Completed, format!("[the peer's turn stopped: {s}]")),
+pub(crate) fn ended(stop: &str, cancelled_by: Option<&str>) -> (Status, String) {
+    match (stop, cancelled_by) {
+        ("end_turn", _) => (Status::Completed, String::new()),
+        ("cancelled", Some("user")) => {
+            (Status::Failed, "[the peer's turn was cancelled by the user at the hub or TUI]".into())
+        }
+        ("cancelled", Some("tool")) => (Status::Failed, "[the peer's turn was cancelled by the coordinator]".into()),
+        ("cancelled", _) => (Status::Failed, "[the peer's turn was cancelled at the hub or on the peer]".into()),
+        (s, _) if s.starts_with("error") => (Status::Failed, format!("[the peer's turn failed: {s}]")),
+        (s, _) => (Status::Completed, format!("[the peer's turn stopped: {s}]")),
     }
 }

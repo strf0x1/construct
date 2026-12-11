@@ -1,20 +1,31 @@
-//! The read-only attach view of a peer's session: lies over the transcript's
-//! rows only, so `/peer <name> <prompt>` can be typed while watching, and
-//! esc, pgup/pgdn to scroll and, when the peer has wake lanes, tab and
-//! shift-tab to step between its interactive session and each lane (#418)
-//! are the only keys it takes. A prompt always goes to the interactive
-//! session, whichever is on screen.
+//! Focused peer view: renders a peer's interactive session or wake lane using
+//! the TUI's real [`Transcript`] inside a cyan-bordered frame, so markdown,
+//! collapsible tools, diffs, reasoning, `ctrl+o` expansion, scrolling, direct
+//! prompting and `esc` cancel/return all work like a local session.
+//!
+//! The design choice: keeping the cyan rounded border and [`AttachDrawn`]
+//! geometry lets `motion::peers` keep its tune-in beam, working border comet,
+//! top-edge scroll fade and tune-out ghost while the composer beneath shifts
+//! its target directly to the focused peer.
 
+use super::sanitize;
 use super::tile::Tile;
-use super::types::{Lane, clean};
-use crate::markdown::wrap;
+use super::types::{Lane, PeerSession, clean};
+use crate::motion::Motion;
 use crate::theme;
-use crossterm::event::{KeyCode, KeyEvent};
+use crate::transcript::{Scroll, Transcript};
+use construct_core::journal::Totals;
+use construct_core::tools::Catalog;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph};
+use std::time::{Duration, Instant};
+
+/// How long after `esc` cancels a working peer a second `esc` returns to local.
+const CANCEL_EXIT_WINDOW: Duration = Duration::from_secs(3);
 
 /// The peer attach view as drawn this frame, for `motion`.
 pub(crate) struct AttachDrawn {
@@ -26,27 +37,41 @@ pub(crate) struct AttachDrawn {
     pub(crate) working: bool,
 }
 
-/// What a key did to the attach view.
+/// What a key did to the focused peer view.
 pub(super) enum AttachKey {
     Close,
+    Cancel,
     /// Step to the next session (true) or the previous one.
     Lane(bool),
     Consumed,
     Ignored,
 }
 
-/// The attach view: one peer's session, refreshed while it is open.
+/// The focused peer view: one peer's session, kept live by incremental deltas.
 pub(super) struct Attach {
     id: String,
-    /// The wake lane on screen; `None` is the interactive session.
     lane: Option<String>,
-    text: String,
-    scroll: usize,
+    transcript: Transcript,
+    totals: Totals,
+    /// Last metadata snapshot from the hub (`events` drained).
+    meta: Option<PeerSession>,
+    err: Option<String>,
+    seen_events: usize,
+    cancel_armed: Option<Instant>,
 }
 
 impl Attach {
     pub(super) fn new(id: String, lane: Option<String>) -> Self {
-        Self { id, lane, text: String::new(), scroll: 0 }
+        Self {
+            id,
+            lane,
+            transcript: Transcript::default(),
+            totals: Totals::default(),
+            meta: None,
+            err: None,
+            seen_events: 0,
+            cancel_armed: None,
+        }
     }
 
     pub(super) fn id(&self) -> &str {
@@ -57,35 +82,116 @@ impl Attach {
         self.lane.as_deref()
     }
 
-    pub(super) fn set_text(&mut self, text: String) {
-        self.text = text;
+    pub(super) fn totals(&self) -> &Totals {
+        &self.totals
     }
 
-    /// `lanes`: the peer has wake lanes, so tab steps between sessions;
-    /// without any, tab is left to the composer.
-    pub(super) fn key(&mut self, k: KeyEvent, lanes: bool) -> AttachKey {
+    pub(super) fn scroll(&self) -> usize {
+        self.transcript.scroll()
+    }
+
+    pub(super) fn session_id(&self) -> Option<&str> {
+        self.lane.as_deref().or_else(|| self.meta.as_ref().and_then(|m| m.session.as_deref()))
+    }
+
+    pub(super) fn progress(&self) -> (Option<u64>, Option<u64>, Option<&str>) {
+        self.meta.as_ref().map_or((None, None, None), |m| (m.started_at, m.last_at, m.activity.as_deref()))
+    }
+
+    pub(super) fn clear_cache(&mut self) {
+        self.transcript.clear_cache();
+    }
+
+    pub(super) fn apply(&mut self, res: Result<PeerSession, String>, catalog: Option<&Catalog>) {
+        match res {
+            Err(e) => self.err = Some(e),
+            Ok(mut s) => {
+                self.err = None;
+                if s.full {
+                    self.transcript = Transcript::default();
+                    self.totals = Totals::default();
+                    self.seen_events = 0;
+                }
+                for ev in std::mem::take(&mut s.events) {
+                    sanitize::apply(&mut self.transcript, &mut self.totals, ev, catalog);
+                    self.seen_events += 1;
+                }
+                self.meta = Some(s);
+            }
+        }
+    }
+
+    /// Whether the session currently focused on screen is running a turn.
+    pub(super) fn is_working(&self, state: Option<Tile>, lanes: &[Lane]) -> bool {
+        if self.meta.as_ref().is_some_and(|m| m.prompt.is_some() || m.state.as_deref() == Some("working")) {
+            return true;
+        }
+        match &self.lane {
+            None => state == Some(Tile::Working),
+            Some(sid) => lanes.iter().any(|l| &l.session == sid && l.state == "working"),
+        }
+    }
+
+    /// Handle keys while focused on a peer: `esc` cancels if working (second
+    /// `esc` returns to local) or closes when idle; `tab`/`shift-tab` cycles
+    /// lanes when the composer is empty; `ctrl+o` expands tool outputs; arrow
+    /// and page keys scroll the peer's transcript.
+    pub(super) fn key(&mut self, k: KeyEvent, lanes: bool, working: bool, composer_empty: bool) -> AttachKey {
+        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         match k.code {
-            KeyCode::Esc => AttachKey::Close,
-            KeyCode::Tab if lanes => AttachKey::Lane(true),
-            KeyCode::BackTab if lanes => AttachKey::Lane(false),
+            KeyCode::Esc => {
+                if working && self.cancel_armed.is_none_or(|t| t.elapsed() >= CANCEL_EXIT_WINDOW) {
+                    self.cancel_armed = Some(Instant::now());
+                    AttachKey::Cancel
+                } else {
+                    self.cancel_armed = None;
+                    AttachKey::Close
+                }
+            }
+            KeyCode::Tab if lanes && composer_empty => AttachKey::Lane(true),
+            KeyCode::BackTab if lanes && composer_empty => AttachKey::Lane(false),
+            KeyCode::Char('o') if ctrl || k.modifiers.contains(KeyModifiers::ALT) => {
+                self.transcript.toggle_expand();
+                AttachKey::Consumed
+            }
+            KeyCode::Char('l') if ctrl => {
+                self.transcript.clear_cache();
+                AttachKey::Consumed
+            }
+            KeyCode::Up => {
+                self.transcript.scroll_by(Scroll::Up(3));
+                AttachKey::Consumed
+            }
+            KeyCode::Down => {
+                self.transcript.scroll_by(Scroll::Down(3));
+                AttachKey::Consumed
+            }
             KeyCode::PageUp => {
-                self.scroll = self.scroll.saturating_add(10);
+                self.transcript.scroll_by(Scroll::Up(10));
                 AttachKey::Consumed
             }
             KeyCode::PageDown => {
-                self.scroll = self.scroll.saturating_sub(10);
+                self.transcript.scroll_by(Scroll::Down(10));
                 AttachKey::Consumed
             }
             _ => AttachKey::Ignored,
         }
     }
 
-    /// Draw the attach view over `area`, the transcript's rows; `state` is
-    /// the peer's, `lanes` its wake lanes.
-    pub(super) fn render(&mut self, f: &mut Frame, area: Rect, state: Option<Tile>, lanes: &[Lane]) -> AttachDrawn {
-        let (title, working) = self.title(state, lanes);
+    /// Draw the focused peer view over `area` (the transcript's rows).
+    pub(super) fn render(
+        &mut self,
+        f: &mut Frame,
+        area: Rect,
+        state: Option<Tile>,
+        lanes: &[Lane],
+        phase: f32,
+    ) -> AttachDrawn {
+        let (title, mut working) = self.title(state, lanes);
+        working |= self.is_working(state, lanes);
+        let esc = if working { "esc cancel" } else { "esc close" };
         let tab = if lanes.is_empty() { "" } else { " · tab next session" };
-        let hint = format!(" esc close{tab} · pgup/pgdn scroll · /peer {} <prompt> sends ", self.id);
+        let hint = format!(" {esc}{tab} · ctrl+o expand · ctrl+g switch ");
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
             .border_style(Style::new().fg(theme::CYAN))
@@ -93,19 +199,53 @@ impl Attach {
             .title_top(Line::from(title))
             .title_bottom(Line::from(Span::styled(hint, theme::dim())));
         let inner = block.inner(area);
-        let text = if self.text.is_empty() { "loading…".to_string() } else { clean(&self.text) };
-        let w = inner.width as usize;
-        let body: Vec<Line<'static>> =
-            text.lines().flat_map(|l| wrap(vec![Span::raw(l.to_string())], w, vec![], vec![])).collect();
-        // Pinned to the bottom, like the transcript; pgup walks back.
-        let bottom = body.len().saturating_sub(inner.height as usize);
-        self.scroll = self.scroll.min(bottom);
-        let top = bottom - self.scroll;
-        let shown: Vec<Line<'static>> = body.into_iter().skip(top).take(inner.height as usize).collect();
         f.render_widget(Clear, area);
         f.render_widget(block, area);
-        f.render_widget(Paragraph::new(shown), inner);
-        AttachDrawn { area, inner, id: self.id.clone(), top, text_len: self.text.len(), working }
+
+        if inner.width == 0 || inner.height == 0 {
+            return AttachDrawn { area, inner, id: self.id.clone(), top: 0, text_len: self.seen_events, working };
+        }
+        if let Some(e) = &self.err {
+            let msg =
+                Line::from(Span::styled(format!("session unavailable: {}", clean(e)), Style::new().fg(theme::RED)));
+            f.render_widget(Paragraph::new(msg), inner);
+            return AttachDrawn { area, inner, id: self.id.clone(), top: 0, text_len: self.seen_events, working };
+        }
+        let Some(meta) = &self.meta else {
+            f.render_widget(Paragraph::new(Line::from(Span::styled("loading…", theme::dim()))), inner);
+            return AttachDrawn { area, inner, id: self.id.clone(), top: 0, text_len: 0, working };
+        };
+
+        let header_line = meta_line(&self.id, meta);
+        let header_rect = Rect::new(inner.x, inner.y, inner.width, 1);
+        f.render_widget(Paragraph::new(header_line), header_rect);
+
+        let body_area = Rect::new(inner.x, inner.y + 1, inner.width, inner.height.saturating_sub(1));
+        if body_area.height == 0 {
+            return AttachDrawn { area, inner, id: self.id.clone(), top: 0, text_len: self.seen_events, working };
+        }
+        let mut no_motion = Motion::default();
+        if self.transcript.is_empty() {
+            let empty = if let Some(e) = &meta.error {
+                Line::from(Span::styled(format!("error: {}", clean(e)), Style::new().fg(theme::RED)))
+            } else {
+                Line::from(Span::styled("no messages yet — type below to prompt this peer", theme::faint()))
+            };
+            f.render_widget(Paragraph::new(empty), body_area);
+            return AttachDrawn {
+                area,
+                inner: body_area,
+                id: self.id.clone(),
+                top: 0,
+                text_len: self.seen_events,
+                working,
+            };
+        }
+        let (visible, start, _) = self.transcript.frame(body_area.width, body_area.height, phase, &mut no_motion, None);
+        let pad = body_area.height.saturating_sub(visible.len() as u16);
+        let target = Rect::new(body_area.x, body_area.y + pad, body_area.width, body_area.height - pad);
+        f.render_widget(Paragraph::new(visible), target);
+        AttachDrawn { area, inner: body_area, id: self.id.clone(), top: start, text_len: self.seen_events, working }
     }
 
     /// The title's spans and whether the session on screen is working: the
@@ -133,6 +273,25 @@ impl Attach {
         spans.push(Span::styled(format!("{} ", of.unwrap_or_default()), head));
         (spans, working)
     }
+}
+
+fn meta_line(peer: &str, m: &PeerSession) -> Line<'static> {
+    let link = if m.attached { "attached" } else { "not attached" };
+    let kind = if m.wake { "wake lane" } else { "session" };
+    let sid = m.session.as_deref().map(clean).unwrap_or_else(|| "none yet".into());
+    let mut text = format!("{peer}: {link}, {kind} {sid}");
+    if let Some(t) = m.turn {
+        let st = m.state.as_deref().map(clean).unwrap_or_else(|| "idle".into());
+        let stop = m.stop.as_deref().map(|s| format!(" ({})", clean(s))).unwrap_or_default();
+        text.push_str(&format!(" · turn {t} {st}{stop}"));
+    }
+    if let Some(ver) = &m.version {
+        text.push_str(&format!(" · v{}", clean(ver)));
+    }
+    if let Some(cwd) = &m.cwd {
+        text.push_str(&format!(" · {}", clean(cwd)));
+    }
+    Line::from(Span::styled(text, theme::faint()))
 }
 
 #[cfg(test)]
@@ -163,11 +322,15 @@ mod tests {
     }
 
     #[test]
-    fn tab_steps_lanes_only_when_the_peer_has_some() {
+    fn tab_steps_lanes_only_when_composer_is_empty_and_esc_cancels_working_first() {
         let mut a = Attach::new("pi".into(), None);
         let tab = KeyEvent::from(KeyCode::Tab);
-        assert!(matches!(a.key(tab, false), AttachKey::Ignored), "tab is the composer's without lanes");
-        assert!(matches!(a.key(tab, true), AttachKey::Lane(true)));
-        assert!(matches!(a.key(KeyEvent::from(KeyCode::BackTab), true), AttachKey::Lane(false)));
+        assert!(matches!(a.key(tab, false, false, true), AttachKey::Ignored));
+        assert!(matches!(a.key(tab, true, false, false), AttachKey::Ignored), "tab stays with non-empty composer");
+        assert!(matches!(a.key(tab, true, false, true), AttachKey::Lane(true)));
+        assert!(matches!(a.key(KeyEvent::from(KeyCode::BackTab), true, false, true), AttachKey::Lane(false)));
+        let esc = KeyEvent::from(KeyCode::Esc);
+        assert!(matches!(a.key(esc, false, true, true), AttachKey::Cancel), "first esc cancels working peer");
+        assert!(matches!(a.key(esc, false, true, true), AttachKey::Close), "second esc returns to local");
     }
 }

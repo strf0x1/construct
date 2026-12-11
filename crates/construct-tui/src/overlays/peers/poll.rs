@@ -5,13 +5,15 @@
 //! The design choice: it is spawned after the first frame and talks to the
 //! UI only through a channel, so a slow or missing hub never holds a draw.
 
-use super::types::{Act, Msg, PeerHub, Watched};
+use super::types::{Act, Msg, PeerHub, PeerRow, Watched};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 
-/// How often the tile is refreshed.
+/// How often the tile is refreshed while idle.
 const EVERY: Duration = Duration::from_secs(1);
+/// Faster refresh while watching a working peer so streaming feels live.
+const FAST: Duration = Duration::from_millis(200);
 
 pub(super) async fn run(
     hub: Arc<dyn PeerHub>,
@@ -19,11 +21,12 @@ pub(super) async fn run(
     mut attached: watch::Receiver<Watched>,
     tx: mpsc::UnboundedSender<Msg>,
 ) {
-    let mut tick = tokio::time::interval(EVERY);
-    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut cursor: Option<(String, Option<String>, u64, u64)> = None;
+    let mut fast = false;
     loop {
+        let wait = if fast { FAST } else { EVERY };
         tokio::select! {
-            _ = tick.tick() => {}
+            () = tokio::time::sleep(wait) => {}
             Ok(()) = attached.changed() => {}
             act = acts.recv() => {
                 let Some(act) = act else { return };
@@ -34,16 +37,36 @@ pub(super) async fn run(
             }
         }
         let rows = hub.peers().await.ok().flatten();
+        let watching = attached.borrow_and_update().clone();
+        fast = is_working(rows.as_deref(), watching.as_ref());
         if tx.send(Msg::Peers(rows)).is_err() {
             return;
         }
-        let watching = attached.borrow_and_update().clone();
         if let Some((id, lane)) = watching {
-            let session = hub.session(&id, lane.as_deref()).await;
-            if tx.send(Msg::Session(id, lane, session)).is_err() {
+            let cur =
+                cursor.as_ref().filter(|(cid, clane, _, _)| cid == &id && clane == &lane).map(|(_, _, e, s)| (*e, *s));
+            let session = hub.session(&id, lane.as_deref(), cur).await;
+            if let Ok(ref s) = session {
+                cursor = Some((id.clone(), lane.clone(), s.epoch, s.seq));
+                if s.prompt.is_some() || s.state.as_deref() == Some("working") {
+                    fast = true;
+                }
+            }
+            if tx.send(Msg::Session(id, lane, Box::new(session))).is_err() {
                 return;
             }
+        } else {
+            cursor = None;
         }
+    }
+}
+
+fn is_working(rows: Option<&[PeerRow]>, watching: Option<&(String, Option<String>)>) -> bool {
+    let (Some(rows), Some((id, lane))) = (rows, watching) else { return false };
+    let Some(row) = rows.iter().find(|r| &r.id == id) else { return false };
+    match lane {
+        None => row.working,
+        Some(sid) => row.lanes.iter().any(|l| &l.session == sid && l.state == "working"),
     }
 }
 
@@ -52,7 +75,10 @@ fn said(act: &Act) -> String {
     match act {
         Act::Approve(id) => format!("{id} approved: its key is pinned"),
         Act::Deny(id) => format!("{id}'s join denied"),
-        Act::Prompt { id, text } => format!("sent to {id}: {text}"),
+        Act::Prompt { id, session: Some(s), text } => format!("sent to {id} ({s}): {text}"),
+        Act::Prompt { id, session: None, text } => format!("sent to {id}: {text}"),
+        Act::Cancel { id, session: Some(s) } => format!("cancelled {id} ({s})"),
+        Act::Cancel { id, session: None } => format!("cancelled {id}"),
         Act::Model { id, model: Some(m) } => format!("{id}'s model calls now go to {m}"),
         Act::Model { id, model: None } => format!("{id} uses the model it asks for"),
         Act::Answer { id, title, option, .. } => format!("{id}: answered {option:?} to {title}"),

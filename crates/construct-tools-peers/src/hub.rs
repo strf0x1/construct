@@ -18,6 +18,10 @@ pub struct PeerRow {
     pub lanes: usize,
     /// Of those, the ones waiting for a human (a question, or an error).
     pub attention: usize,
+    /// Peer's construct version from ACP `initialize`.
+    pub version: Option<String>,
+    /// Live progress summary when working (`"6m12s · bash du -sh"`).
+    pub activity: Option<String>,
 }
 
 /// A session the peer started on its own (a wake lane, #418). Every field
@@ -44,6 +48,8 @@ pub struct Answered {
     pub turn: Option<u64>,
     /// The peer agent's words in reply.
     pub reply: String,
+    /// Who cancelled the turn when `stop == "cancelled"` (`"user"` or `"tool"`).
+    pub cancelled_by: Option<String>,
 }
 
 /// One peer's session as the hub holds it.
@@ -62,6 +68,10 @@ pub struct Session {
     pub lanes: Vec<Lane>,
     /// Why the session could not be opened.
     pub error: Option<String>,
+    /// Peer's construct version from ACP `initialize`.
+    pub version: Option<String>,
+    /// Live progress line when working (`"running 6m12s, last: bash du -sh (14s ago)"`).
+    pub activity: Option<String>,
 }
 
 /// What the tool needs from the hub. Errors are prose for the model.

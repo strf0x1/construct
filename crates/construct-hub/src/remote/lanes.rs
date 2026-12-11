@@ -10,9 +10,11 @@
 //! wakes from idle (the peer may have evicted and rehydrated it, ADR 0079).
 //! Lanes are not persisted: a reattach hears every live one again.
 
+use super::feed::Feed;
 use crate::questions::Questions;
-use crate::view::{self, Lane as LaneView, Question, SessionView};
+use crate::view::{self, FeedCursor, Lane as LaneView, Question, SessionView};
 use construct_core::acp::{map, rpc};
+use construct_core::event::Event;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, VecDeque};
 
@@ -35,6 +37,9 @@ struct Lane {
     turn: Value,
     load: Load,
     updates: VecDeque<Value>,
+    feed: Feed,
+    /// In-flight interactive prompt sent into this lane (`(rpc_id, text)`).
+    prompt: Option<(u64, String)>,
     questions: Questions,
     /// The turn whose ending a human has looked at (`inspect`).
     seen: Option<u64>,
@@ -81,7 +86,19 @@ impl Lanes {
         let sid = params["sessionId"].as_str()?.to_string();
         if method == "session/update" {
             if let Some(l) = self.lanes.get_mut(&sid) {
-                view::keep(&mut l.updates, params["update"].clone(), MAX_UPDATES);
+                let u = params["update"].clone();
+                l.feed.push_update(&u);
+                view::keep(&mut l.updates, u, MAX_UPDATES);
+            }
+            return None;
+        }
+        if matches!(method, map::EVENT_METHOD | map::LEGACY_EVENT_METHOD) {
+            if let Some(l) = self.lanes.get_mut(&sid)
+                && let Ok(ev) = serde_json::from_value::<Event>(params["event"].clone())
+            {
+                for u in l.feed.push_event(ev) {
+                    view::keep(&mut l.updates, u, MAX_UPDATES);
+                }
             }
             return None;
         }
@@ -96,6 +113,8 @@ impl Lanes {
             turn: Value::Null,
             load: Load::No,
             updates: VecDeque::new(),
+            feed: Feed::default(),
+            prompt: None,
             questions: Questions::default(),
             seen: None,
             touched: 0,
@@ -103,6 +122,7 @@ impl Lanes {
         let woke = lane.turn["state"] == "idle" && params["state"] != "idle";
         if params["state"] == "idle" {
             lane.questions.clear();
+            lane.feed.clear_activity();
         }
         (lane.turn, lane.touched) = (params, self.clock);
         let stale = matches!(lane.load, Load::No) || (woke && !matches!(lane.load, Load::Loading(_)));
@@ -110,6 +130,7 @@ impl Lanes {
         let id = next();
         lane.load = Load::Loading(id);
         lane.updates.clear();
+        lane.feed.reset();
         Some(rpc::request(id, "session/load", json!({ "sessionId": sid, "cwd": cwd, "mcpServers": [] })))
     }
 
@@ -120,9 +141,16 @@ impl Lanes {
         true
     }
 
-    /// The answer to a lane's `session/load`; `false` if `id` was not one.
+    /// The answer to a lane's `session/load` or `session/prompt`; `false` if `id` was not one.
     pub(crate) fn loaded(&mut self, id: Option<u64>, result: &Result<Value, rpc::RpcError>) -> bool {
         let Some(id) = id else { return false };
+        if let Some(l) = self.lanes.values_mut().find(|l| l.prompt.as_ref().is_some_and(|(p, _)| *p == id)) {
+            l.prompt = None;
+            if let Err(e) = result {
+                l.feed.push_event(Event::Error { message: e.message.clone() });
+            }
+            return true;
+        }
         let Some(sid) = self.lanes.iter().find(|(_, l)| l.load == Load::Loading(id)).map(|(s, _)| s.clone()) else {
             return false;
         };
@@ -145,10 +173,28 @@ impl Lanes {
         true
     }
 
+    /// Send a prompt into wake lane `sid`.
+    pub(crate) fn prompt(&mut self, sid: &str, text: String, key: String, id: u64) -> Result<String, String> {
+        let l = self.lanes.get_mut(sid).ok_or_else(|| format!("no wake lane {sid}"))?;
+        if l.load != Load::Yes {
+            return Err(format!("wake lane {sid} is not loaded on this connection"));
+        }
+        if let Some((_, p)) = &l.prompt {
+            return Err(format!("a prompt is still running on {sid} ({p:?}); cancel it or wait"));
+        }
+        let meta = json!({ map::META_KEY: { map::IDEMPOTENCY_KEY: key } });
+        let blocks = json!([{ "type": "text", "text": text }]);
+        view::show_prompt(&mut l.updates, &text, MAX_UPDATES);
+        l.feed.show_prompt(&text);
+        l.prompt = Some((id, text));
+        Ok(rpc::request(id, "session/prompt", json!({ "sessionId": sid, "prompt": blocks, "_meta": meta })))
+    }
+
     /// The link dropped: nothing is loaded any more and question ids died.
     pub(crate) fn detach(&mut self) {
         for l in self.lanes.values_mut() {
             l.load = Load::No;
+            l.prompt = None;
             l.questions.clear();
         }
     }
@@ -198,15 +244,24 @@ impl Lanes {
 
     /// The lane as `construct hub session --session` shows it; `attached`
     /// is whether the peer's link is.
-    pub(crate) fn view(&self, peer: &str, sid: &str, cwd: Option<&str>, attached: bool) -> Option<SessionView> {
+    pub(crate) fn view(
+        &self,
+        peer: &str,
+        sid: &str,
+        cwd: Option<&str>,
+        attached: bool,
+        feed: Option<FeedCursor>,
+        version: Option<&str>,
+    ) -> Option<SessionView> {
         let l = self.lanes.get(sid)?;
+        let working = l.prompt.is_some() || l.turn["state"] == "working";
         Some(SessionView {
             peer: peer.into(),
             attached: attached && l.load == Load::Yes,
             session: Some(sid.into()),
             cwd: cwd.map(str::to_string),
             turn: Some(l.turn.clone()).filter(|t| !t.is_null()),
-            prompt: None,
+            prompt: l.prompt.as_ref().map(|(_, p)| p.clone()),
             key: None,
             last: l.turn["stopReason"].as_str().map(str::to_string),
             answered: None,
@@ -218,6 +273,9 @@ impl Lanes {
             questions: l.questions.list_for(Some(sid)),
             wake: true,
             lanes: vec![],
+            feed: feed.map(|c| l.feed.slice(if c.epoch == 0 { None } else { Some(c) })),
+            version: version.map(str::to_string),
+            activity: working.then(|| l.feed.activity()).flatten(),
         })
     }
 
@@ -240,45 +298,9 @@ impl Lanes {
     }
 }
 
-/// Answer an open question with `option`. With `session`, `n` counts within
-/// that session's questions (`main` is the interactive one); without it,
-/// within the peer-wide list `construct hub status` shows: the interactive
-/// session's questions, then each lane's in session order.
-pub(crate) fn answer(
-    main: &mut Questions,
-    lanes: &mut Lanes,
-    session: Option<(&str, bool)>,
-    option: &str,
-    n: Option<usize>,
-    expect: Option<&str>,
-) -> Result<String, String> {
-    match session {
-        Some((_, true)) => return main.answer(option, n, expect),
-        Some((sid, false)) => {
-            return lanes.questions_of(sid).ok_or_else(|| format!("no session {sid}"))?.answer(option, n, expect);
-        }
-        None => {}
-    }
-    let mut queues: Vec<&mut Questions> = std::iter::once(main).chain(lanes.queues()).collect();
-    let total: usize = queues.iter().map(|q| q.len()).sum();
-    let mut at = match (n, total) {
-        (_, 0) => return Err("no question is open".into()),
-        (None, 1) => 1,
-        (None, k) => return Err(format!("{k} questions are open; say which (--question 1..{k})")),
-        (Some(n), k) if (1..=k).contains(&n) => n,
-        (Some(n), k) => return Err(format!("no question {n}; {k} open")),
-    };
-    for q in &mut queues {
-        if at <= q.len() {
-            return q.answer(option, Some(at), expect);
-        }
-        at -= q.len();
-    }
-    Err("no question is open".into())
-}
-
 #[cfg(test)]
 mod tests {
+    use super::super::select;
     use super::*;
 
     fn turn(sid: &str, n: u64, state: &str, stop: Option<&str>) -> Value {
@@ -305,7 +327,7 @@ mod tests {
         let chunk = json!({ "sessionUpdate": "agent_message_chunk", "content": { "text": "checked" } });
         l.notify("session/update", json!({ "sessionId": "w1", "update": chunk }), Some("/w"), &mut next);
         assert!(l.notify(map::TURN_METHOD, turn("w1", 1, "idle", Some("end_turn")), Some("/w"), &mut next).is_none());
-        assert_eq!(l.view("pc", "w1", Some("/w"), true).unwrap().transcript, "checked");
+        assert_eq!(l.view("pc", "w1", Some("/w"), true, None, None).unwrap().transcript, "checked");
         // Waking from idle reloads: the peer may have evicted it meanwhile.
         let again = l.notify(map::TURN_METHOD, turn("w1", 2, "working", None), Some("/w"), &mut next).unwrap();
         let id = parse(&again)["id"].as_u64();
@@ -314,7 +336,7 @@ mod tests {
             message: "session w1 is already loaded on this connection".into(),
         };
         assert!(l.loaded(id, &Err(busy)));
-        assert!(l.view("pc", "w1", Some("/w"), true).unwrap().attached);
+        assert!(l.view("pc", "w1", Some("/w"), true, None, None).unwrap().attached);
         l.detach();
         assert!(
             l.notify(map::TURN_METHOD, turn("w1", 2, "working", None), Some("/w"), &mut next).is_some(),
@@ -346,12 +368,12 @@ mod tests {
         let mut l = Lanes::default();
         l.notify(map::TURN_METHOD, turn("w1", 1, "waiting", None), Some("/w"), || 5);
         l.ask(&json!(2), &json!({ "sessionId": "w1", "toolCall": { "title": "wake q" }, "options": opts }));
-        assert!(answer(&mut main, &mut l, None, "once", None, None).unwrap_err().contains("2 questions"));
-        let line = answer(&mut main, &mut l, None, "once", Some(2), Some("wake q")).unwrap();
+        assert!(select::answer(&mut main, &mut l, None, "once", None, None).unwrap_err().contains("2 questions"));
+        let line = select::answer(&mut main, &mut l, None, "once", Some(2), Some("wake q")).unwrap();
         assert_eq!(parse(&line)["id"], 2);
         assert_eq!(main.len(), 1, "the interactive question is still open");
-        assert!(answer(&mut main, &mut l, Some(("w1", false)), "once", None, None).is_err(), "none left there");
-        assert_eq!(parse(&answer(&mut main, &mut l, Some(("m", true)), "once", None, None).unwrap())["id"], 1);
+        assert!(select::answer(&mut main, &mut l, Some(("w1", false)), "once", None, None).is_err(), "none left there");
+        assert_eq!(parse(&select::answer(&mut main, &mut l, Some(("m", true)), "once", None, None).unwrap())["id"], 1);
     }
 
     #[test]

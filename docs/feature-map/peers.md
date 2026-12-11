@@ -2,9 +2,9 @@
 id: peers
 status: verified
 surfaces: [tui]
-depends: [crates/construct-tui/src/overlays/peers, crates/construct/src/cli/hub/tui.rs, crates/construct-hub/src/status.rs, crates/construct-hub/src/state.rs, crates/construct-hub/src/conn.rs, crates/construct-hub/src/remote.rs, crates/construct-hub/src/remote, crates/construct-hub/src/view.rs, crates/construct-hub/src/model.rs, crates/construct-dev/tests/peer_tui.rs, crates/construct-dev/tests/peer_llm.rs]
+depends: [crates/construct-tui/src/overlays/peers, crates/construct/src/cli/hub/tui.rs, crates/construct-hub/src/status.rs, crates/construct-hub/src/state.rs, crates/construct-hub/src/conn.rs, crates/construct-hub/src/remote.rs, crates/construct-hub/src/remote, crates/construct-hub/src/view, crates/construct-hub/src/model.rs, crates/construct-dev/tests/peer_tui.rs, crates/construct-dev/tests/peer_llm.rs]
 verified_at: 849aede
-verified_deps: 8671d5bfa549798c
+verified_deps: e65bbac0076f2d60
 ---
 # Peers in the TUI
 
@@ -17,13 +17,15 @@ With `construct hub` running for the same home, the TUI shows a tile in the uppe
 - `peers-ask` a peer's permission question opens the PEER popup; `y` `s` `a` `n` answer with the peer's own options, and the hub refuses an answer whose question moved.
 - `peers-prompt` `/peer <name> <prompt>` sends a prompt to a pinned peer.
 - `peers-model` `/peer <name> --model <selector>` sets the hub's model override for that peer, kept in `hub/peers.json`; the tile marks it `(hub)`; `--model --clear` removes it, `--model` alone says which model it uses.
-- `peers-attach` `/peer <name>` shows the peer's session; esc closes, pgup/pgdn scroll, the input stays usable.
+- `peers-attach` `/peer <name>` (or `ctrl+g` peer switcher) opens the focused peer view using the TUI's rich `Transcript` (markdown, collapsible tool calls, `ctrl+o` expand, `up`/`down`/`pgup`/`pgdn` scroll); the composer shifts to cyan (`⇄ <peer> ›`) and sends directly to that peer or wake lane; `esc` cancels a working peer (second `esc` returns to local) or closes when idle.
+- `peers-switcher` `ctrl+g` opens the peer switcher modal listing `local`, every peer with state/badges/model, and nested wake lanes; typing filters, `enter` focuses, `esc` closes. `/peer <name>` also completes in the slash palette.
 - `peers-lanes` a peer's wake lanes (sessions it started on its own): `!N` in the tile for lanes needing a human, a transcript line once when a lane's turn fails, tab/shift-tab in the attach view between the interactive session and each lane, `/peer <name> --lane [<id>]`; watching a failed lane clears its flag at the hub.
 - `peers-grace` keys pressed in the first 450 ms after a popup appears are ignored.
 
 ## How to get to it (user POV)
 
 - Run `construct hub` (and `construct hub pair` or `construct hub invite <id>`), start a peer, then open `construct` in the same home: the tile appears within a second.
+- Press `ctrl+g` to switch between `local`, any peer, or any wake lane (or use `/peer <name>`). Inside focused peer mode, type directly to prompt that peer/lane, press `ctrl+o` to expand remote tool output, `tab`/`shift-tab` (with empty input) to step through wake lanes, and `esc` to cancel a working turn or return to local.
 - Inside a popup: `up`/`down` and `enter`, or the letter keys; `esc` puts it aside (the tile keeps showing it; `/peer <name>` brings it back).
 
 ## Done when

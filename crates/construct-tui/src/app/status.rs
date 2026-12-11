@@ -8,9 +8,10 @@
 //! filling window ever gets loud.
 
 use super::App;
+use crate::overlays::peers::Focused;
 use crate::theme;
 use construct_core::journal::{Totals, human};
-use ratatui::style::{Color, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use std::time::Duration;
 use unicode_width::UnicodeWidthStr;
@@ -98,6 +99,9 @@ impl App {
     /// the toast and then the group labels give way first, then the model
     /// name is cut.
     pub(super) fn status(&self, width: usize, phase: f32) -> Line<'static> {
+        if let Some(f) = self.peers.focused() {
+            return self.peer_status(&f, width, phase);
+        }
         let router = self.cfg.on_router();
         let compact = width < COMPACT_BELOW;
         let mut must = counters(&self.totals, self.motion.gauge_shown(self.context_pct), router, compact);
@@ -167,6 +171,57 @@ impl App {
         if let Some((sep, badge)) = mode_badge {
             left.push(sep);
             left.push(badge);
+        }
+        let lw = w(&left);
+        let mut spans = left;
+        spans.push(Span::raw(" ".repeat(width.saturating_sub(lw + right_w))));
+        spans.extend(extras);
+        spans.extend(must);
+        Line::from(spans)
+    }
+
+    /// Status line while focused on a remote peer: cyan peer badge + peer model
+    /// on the left, toast and peer counters/scroll/session on the right.
+    fn peer_status(&self, f: &Focused<'_>, width: usize, _phase: f32) -> Line<'static> {
+        let compact = width < COMPACT_BELOW;
+        // Remote context window isn't always known locally; omit the ctx meter
+        // rather than drawing a bogus <1% bar, and keep exact billed/cache/cost.
+        let mut billed_only = f.totals.clone();
+        billed_only.last_prompt = 0;
+        let mut must = counters(&billed_only, 0, false, compact);
+        if f.scroll > 0 {
+            must.push(Span::styled(format!(" · scrolled {}", f.scroll), Style::new().fg(theme::CYAN)));
+        }
+        if let Some(sid) = f.session {
+            must.push(Span::styled(format!(" · {}", short_session(sid)), theme::faint()));
+        }
+        must.push(Span::raw(" "));
+        let w = |v: &[Span<'static>]| v.iter().map(|s| s.content.width()).sum::<usize>();
+        let must_w = w(&must);
+        let mut extras: Vec<Span<'static>> = vec![];
+        if let Some((t, c, at)) = &self.toast
+            && at.elapsed() < Duration::from_secs(6)
+        {
+            let spare = width.saturating_sub(must_w + 18);
+            if spare >= 12 {
+                extras.push(Span::styled(
+                    format!("◇ {}  ", construct_core::text::truncate(t, spare.saturating_sub(4))),
+                    Style::new().fg(*c),
+                ));
+            }
+        }
+        let right_w = w(&extras) + must_w;
+        let mut left = vec![
+            Span::styled(" ⇄ ", Style::new().fg(theme::CYAN).add_modifier(Modifier::BOLD)),
+            Span::styled(f.id.to_string(), Style::new().fg(theme::CYAN).add_modifier(Modifier::BOLD)),
+        ];
+        if let Some(m) = f.model {
+            let short = m.rsplit('/').next().unwrap_or(m);
+            let label = if f.model_set { format!(" · {short} (hub)") } else { format!(" · {short}") };
+            let st = if f.model_set { Style::new().fg(theme::ACCENT2) } else { theme::dim() };
+            if w(&left) + label.width() + right_w < width {
+                left.push(Span::styled(label, st));
+            }
         }
         let lw = w(&left);
         let mut spans = left;

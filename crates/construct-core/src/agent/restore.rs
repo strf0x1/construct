@@ -14,6 +14,9 @@ pub struct Options {
     /// When `Some(false)`, disables background learning for this session even
     /// if `[learn] enabled = true` globally.
     pub learn: Option<bool>,
+    /// Peer id when running under `construct peer`, so the agent knows which
+    /// host it represents on the hub.
+    pub peer_id: Option<String>,
 }
 
 impl Agent {
@@ -29,13 +32,7 @@ impl Agent {
         resume: Option<String>,
         model_override: Option<&str>,
     ) -> Result<Self> {
-        Self::build(
-            cfg,
-            paths,
-            cwd,
-            &ToolSources::default(),
-            Options { resume, model_override: model_override.map(str::to_string), ..Default::default() },
-        )
+        Self::new_with_tools(cfg, paths, cwd, resume, model_override, &ToolSources::default())
     }
 
     /// `new_with_model` for a process whose composition root adds tools
@@ -76,7 +73,7 @@ impl Agent {
         sources: &ToolSources,
         opts: Options,
     ) -> Result<Self> {
-        let Options { resume, model_override, origin, learn: learn_override } = opts;
+        let Options { resume, model_override, origin, learn: learn_override, peer_id } = opts;
         if let Some(enabled) = learn_override {
             cfg.learn.enabled = cfg.learn.enabled && enabled;
         }
@@ -164,9 +161,11 @@ impl Agent {
                 grep: crate::tools::grep::Grep::NAME,
                 skill_view: named.skill_view,
                 skill_manage: named.skill_manage,
+                peer: named.peer,
             },
             cfg.tools.search_tool(),
             &cfg.sandbox,
+            peer_id.as_deref(),
         );
         let sandbox = crate::sandbox::Policy::new(&cfg.sandbox, &cwd, &paths);
         let prompt = Message::system(system);

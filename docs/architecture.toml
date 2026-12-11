@@ -197,7 +197,7 @@ may_use = []
 may_use = ["files", "invite", "lock", "model", "registry"]
 
 [crates.construct-hub.modules.ops]
-may_use = ["admit", "control", "invite", "model", "remote", "state"]
+may_use = ["admit", "control", "invite", "model", "remote", "state", "view"]
 
 # Each peer's model budget meter at the hub (#418).
 [crates.construct-hub.modules.budget]
@@ -490,7 +490,7 @@ may_use = ["theme", "turn"]
 # Modal overlays (permission prompt, model picker, session browser) and peers (#365, ADR 0074).
 # Peers reach the hub only through the `PeerHub` the binary hands it.
 [crates.construct-tui.modules.overlays]
-may_use = ["markdown", "text", "theme"]
+may_use = ["markdown", "motion", "text", "theme", "transcript"]
 
 [crates.construct-tui.modules.table]
 may_use = ["text", "theme"]

@@ -6,6 +6,7 @@ use super::App;
 use crate::overlays::Outcome;
 use crate::overlays::ask::AskOutcome;
 use crate::overlays::inspector::Outcome as InspectorOutcome;
+use crate::overlays::peers::AttachAction;
 use crate::theme;
 use crate::transcript::{Item, Scroll};
 use crate::worker::Cmd;
@@ -52,7 +53,10 @@ impl App {
                 return false;
             }
         }
-        if self.peers.key(k) {
+        if self.peers.popup_key(k) {
+            return false;
+        }
+        if self.peers.switcher_key(k, &self.session, self.turn.busy()) {
             return false;
         }
         if let Some(p) = self.picker.as_mut() {
@@ -98,6 +102,18 @@ impl App {
         }
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         let alt = k.modifiers.contains(KeyModifiers::ALT);
+        if ctrl && k.code == KeyCode::Char('g') {
+            self.peers.open_switcher(&self.session, self.turn.busy());
+            return false;
+        }
+        match self.peers.attach_key(k, self.composer.is_empty()) {
+            AttachAction::Consumed => return false,
+            AttachAction::Toast(color, msg) => {
+                self.toast = Some((msg, color, Instant::now()));
+                return false;
+            }
+            AttachAction::Ignored => {}
+        }
         match k.code {
             KeyCode::Char('c') if ctrl => {
                 if !self.composer.is_empty() {
@@ -135,10 +151,16 @@ impl App {
             KeyCode::PageDown => self.transcript.scroll_by(Scroll::Down(10)),
             _ => {
                 if let Some(text) = self.composer.edit_key(k) {
-                    self.transcript.scroll_by(Scroll::Bottom);
                     if let Some(rest) = text.strip_prefix('/') {
                         return self.slash(rest, cmd);
                     }
+                    if self.peers.focused().is_some() {
+                        if let Some((color, msg)) = self.peers.submit_focused(text) {
+                            self.toast = Some((msg, color, Instant::now()));
+                        }
+                        return false;
+                    }
+                    self.transcript.scroll_by(Scroll::Bottom);
                     self.turn.submit();
                     self.transcript.push(Item::User(text.clone()));
                     let _ = cmd.send(Cmd::Prompt(text));

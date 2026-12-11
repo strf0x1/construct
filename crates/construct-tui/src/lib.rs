@@ -38,7 +38,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use worker::{Cmd, Launch, Out, Ready, agent_task};
 
-pub use overlays::peers::{Act, Lane, PeerHub, PeerRow, Question, Standing};
+pub use overlays::peers::{Act, Lane, PeerHub, PeerRow, PeerSession, Question, Standing};
 
 struct Guard {
     kbd: bool,

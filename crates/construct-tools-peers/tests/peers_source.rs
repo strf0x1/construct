@@ -40,6 +40,8 @@ impl Hub for Fake {
             questions: 1,
             lanes: self.lanes.len(),
             attention,
+            version: Some("0.8.0".into()),
+            activity: None,
         }])
     }
     async fn send(&self, peer: &str, text: &str) -> Result<String, String> {
@@ -58,7 +60,13 @@ impl Hub for Fake {
         if *polls < 2 {
             return Ok(Session { working: true, key: Some("k1".into()), ..Session::default() });
         }
-        let answered = Answered { key: "k1".into(), stop: "end_turn".into(), turn: Some(4), reply: self.reply.clone() };
+        let answered = Answered {
+            key: "k1".into(),
+            stop: "end_turn".into(),
+            turn: Some(4),
+            reply: self.reply.clone(),
+            cancelled_by: None,
+        };
         Ok(Session { attached: true, turn: Some(4), answered: Some(answered), ..Session::default() })
     }
     async fn cancel(&self, _peer: &str) -> Result<(), String> {
@@ -109,7 +117,7 @@ async fn a_waited_send_returns_the_reply_inside_a_fence_it_cannot_close() {
     assert_eq!(out.text.matches("</peer>").count(), 1, "{}", out.text);
 
     let listed = s.call(&c, "peer", &json!({ "action": "list" }).to_string()).await.unwrap();
-    assert_eq!(listed.text, "old-pc · pinned · online · idle · 1 permission question(s) waiting for the user");
+    assert_eq!(listed.text, "old-pc · pinned · online · idle · v0.8.0 · 1 permission question(s) waiting for the user");
 }
 
 #[tokio::test(flavor = "multi_thread")]

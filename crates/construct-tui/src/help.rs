@@ -42,6 +42,7 @@ const KEYS: &[Entry] = &[
     entry("alt+enter", "ctrl+j", "newline"),
     entry("esc", "", "interrupt"),
     entry("ctrl+o", "alt+o", "inspect tool calls (alt+o expands all inline)"),
+    entry("ctrl+g", "", "switch between local and peers"),
     entry("wheel", "↑↓ pgup pgdn", "scroll"),
     entry("ctrl+p", "ctrl+n", "input history"),
     entry("ctrl+c", "", "clear the input, then quit"),

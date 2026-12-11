@@ -6,10 +6,24 @@ use super::Composer;
 use crate::theme;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
+use unicode_width::UnicodeWidthStr;
 
 impl Composer {
-    pub(crate) fn lines(&self, width: usize, busy: bool) -> (Vec<Line<'static>>, (u16, u16)) {
-        let prompt_w = 2;
+    pub(crate) fn lines(
+        &self,
+        width: usize,
+        busy: bool,
+        peer: Option<(&str, Option<&str>)>,
+    ) -> (Vec<Line<'static>>, (u16, u16)) {
+        let (sigil, sigil_color) = match peer {
+            None => ("› ".to_string(), theme::ACCENT2),
+            Some((id, None)) => (format!("⇄ {id} › "), theme::CYAN),
+            Some((id, Some(lane))) => {
+                let short = lane.split_once('-').map_or(lane, |(_, r)| r);
+                (format!("⇄ {id}·{short} › "), theme::CYAN)
+            }
+        };
+        let prompt_w = sigil.width();
         let avail = width.saturating_sub(prompt_w + 1).max(4);
         let mut lines = vec![];
         let mut cur = (0u16, prompt_w as u16);
@@ -17,10 +31,16 @@ impl Composer {
         let mut offset = 0usize;
         let placeholder = self.input.is_empty();
         let text = if placeholder {
-            if busy { "queue a message… (esc to interrupt)" } else { "ask construct anything… (/help)" }.to_string()
+            match peer {
+                None if busy => "queue a message… (esc to interrupt)".to_string(),
+                None => "ask construct anything… (/help)".to_string(),
+                Some((id, _)) if busy => format!("{id} is working… (esc to cancel)"),
+                Some((id, _)) => format!("message {id}… (esc to return · ctrl+g switch)"),
+            }
         } else {
             self.input.clone()
         };
+        let hang = " ".repeat(prompt_w);
         for (pi, para) in text.split('\n').enumerate() {
             let mut chunk = String::new();
             let mut cw = 0;
@@ -39,9 +59,9 @@ impl Composer {
             chunks.push((chunk, start));
             for (ci, (c, s)) in chunks.iter().enumerate() {
                 let prefix = if pi == 0 && ci == 0 {
-                    Span::styled("› ", Style::new().fg(theme::ACCENT2).add_modifier(Modifier::BOLD))
+                    Span::styled(sigil.clone(), Style::new().fg(sigil_color).add_modifier(Modifier::BOLD))
                 } else {
-                    Span::raw("  ")
+                    Span::raw(hang.clone())
                 };
                 let style = if placeholder { theme::faint() } else { Style::default() };
                 lines.push(Line::from(vec![prefix, Span::styled(c.clone(), style)]));

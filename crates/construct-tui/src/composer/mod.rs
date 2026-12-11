@@ -8,7 +8,7 @@ mod palette;
 use construct_core::config::Config;
 use construct_core::skills::Skill;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use palette::{Palette, Query};
+use palette::{Kind, Palette, Query};
 use ratatui::text::Line;
 
 #[derive(Default)]
@@ -55,7 +55,12 @@ impl Composer {
 
     /// Open, narrow or close the palette to match the input. The skill library
     /// is read only when the query changes.
-    pub(crate) fn refresh_palette(&mut self, cfg: &Config, skills: impl FnOnce() -> Vec<Skill>) {
+    pub(crate) fn refresh_palette(
+        &mut self,
+        cfg: &Config,
+        skills: impl FnOnce() -> Vec<Skill>,
+        peers: &[(String, String)],
+    ) {
         let query = match palette::query(&self.input) {
             Some(q) if self.palette_off.as_deref() != Some(self.input.as_str()) => q,
             _ => {
@@ -63,15 +68,20 @@ impl Composer {
                 return;
             }
         };
-        let (q, models) = match query {
-            Query::Command(q) => (q.to_string(), false),
-            Query::Model(q) => (q.to_string(), true),
+        let (q, kind) = match query {
+            Query::Command(q) => (q.to_string(), Kind::Command),
+            Query::Model(q) => (q.to_string(), Kind::Model),
+            Query::Peer(q) => (q.to_string(), Kind::Peer),
         };
-        if self.palette.as_ref().is_some_and(|p| p.matches(&q, models)) {
+        if self.palette.as_ref().is_some_and(|p| p.matches(&q, kind)) {
             return;
         }
-        let items = if models { palette::model_candidates(&q, cfg) } else { palette::candidates(&q, &skills()) };
-        self.palette = (!items.is_empty()).then_some(Palette::new(q, models, items));
+        let items = match kind {
+            Kind::Model => palette::model_candidates(&q, cfg),
+            Kind::Peer => palette::peer_candidates(&q, peers),
+            Kind::Command => palette::candidates(&q, &skills()),
+        };
+        self.palette = (!items.is_empty()).then_some(Palette::new(q, kind, items));
     }
 
     /// Drop any cached palette (for example after a turn that may have written a
@@ -102,14 +112,14 @@ impl Composer {
             KeyCode::Tab | KeyCode::Enter if plain || k.code == KeyCode::Tab => {
                 let Some(item) = p.selected() else { return false };
                 let text = item.completion();
-                let model = item.is_model();
-                let done = model && self.input == text;
-                // Enter on a plain command, or on a model that is already typed
+                let is_arg = item.is_arg();
+                let done = is_arg && self.input == text;
+                // Enter on a plain command, or on an arg that is already typed
                 // out, falls through and sends it.
                 let run = k.code == KeyCode::Enter && (!item.takes_input() || done);
                 self.input = text;
                 self.cursor = self.input.len();
-                if model {
+                if is_arg {
                     // Complete means done narrowing: close until the input changes.
                     self.palette_off = Some(self.input.clone());
                     self.palette = None;
@@ -290,7 +300,7 @@ mod tests {
         // a tab draws as nothing, so the cursor sits right after the `x`.
         let mut c = Composer::default();
         c.insert("\tx");
-        assert_eq!(c.lines(40, false).1, (0, 3));
+        assert_eq!(c.lines(40, false, None).1, (0, 3));
     }
 
     #[test]
@@ -299,7 +309,7 @@ mod tests {
         // U+FE0F draw two columns wide, one more than the chars count.
         let mut c = Composer::default();
         c.insert(&format!("{}0\u{fe0f}", "x".repeat(27)));
-        for l in c.lines(31, false).0 {
+        for l in c.lines(31, false, None).0 {
             assert!(prop::cols(&l) <= 30, "{l:?}");
         }
     }
@@ -324,7 +334,7 @@ mod tests {
                 }
                 prop_assert!(c.input.is_char_boundary(c.cursor), "cursor {} in {:?}", c.cursor, c.input);
             }
-            let (lines, (_, col)) = c.lines(width, false);
+            let (lines, (_, col)) = c.lines(width, false, None);
             let room = 2 + width.saturating_sub(3).max(4);
             for l in &lines {
                 prop_assert!(prop::cols(l) <= room, "{} > {room}: {l:?}", prop::cols(l));

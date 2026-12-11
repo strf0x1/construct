@@ -61,7 +61,9 @@ impl PeerTool {
                     (n, 0) => format!(" · {n} wake lane(s)"),
                     (n, m) => format!(" · {n} wake lane(s), {m} waiting for the user"),
                 };
-                format!("{} · {} · {link} · {work}{asks}{lanes}", p.id, p.state)
+                let ver = p.version.as_deref().map(|v| format!(" · v{v}")).unwrap_or_default();
+                let act = p.activity.as_deref().filter(|_| p.working).map(|a| format!(" ({a})")).unwrap_or_default();
+                format!("{} · {} · {link} · {work}{act}{ver}{asks}{lanes}", p.id, p.state)
             })
             .collect();
         Ok(Output::plain(lines.join("\n")))
@@ -79,7 +81,7 @@ impl PeerTool {
             let mut seen = vec![];
             let why = match watch::answer(self.hub.as_ref(), peer, &key, &mut seen, deadline, None).await {
                 Outcome::Answered(a) => {
-                    let (_, note) = watch::ended(&a.stop);
+                    let (_, note) = watch::ended(&a.stop, a.cancelled_by.as_deref());
                     let mut attrs = vec![("stop", a.stop.clone())];
                     if let Some(t) = a.turn {
                         attrs.push(("turn", t.to_string()));
@@ -147,12 +149,16 @@ impl PeerTool {
     async fn status(&self, args: &Value) -> Result<Output, ToolError> {
         let peer = required(args, "peer")?;
         let s = self.hub.session(peer).await.map_err(no_hub)?;
+        let ver = s.version.as_deref().map(|v| format!(" · v{v}")).unwrap_or_default();
         let mut lines = vec![format!(
-            "{peer} · {} · {}{}",
+            "{peer} · {} · {}{}{ver}",
             if s.attached { "attached" } else { "not attached" },
             if s.working { "working" } else { "idle" },
             s.turn.map(|t| format!(" · turn {t}")).unwrap_or_default()
         )];
+        if let Some(act) = s.activity.as_deref().filter(|_| s.working) {
+            lines.push(format!("progress: {act}"));
+        }
         if let Some(e) = &s.error {
             lines.push(format!("session error: {e}"));
         }

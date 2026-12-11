@@ -20,27 +20,27 @@ async fn session(files: &Files, req: Request) -> Result<SessionView> {
 }
 
 pub(super) async fn prompt(files: &Files, id: String, text: String, wait: bool) -> Result<()> {
-    let mut view = session(files, Request::Prompt { id: id.clone(), text }).await?;
+    let mut view = session(files, Request::Prompt { id: id.clone(), text, session: None }).await?;
     if !wait {
         println!("hub: sent to {id}; `construct hub session {id}` follows it");
         return Ok(());
     }
     while view.prompt.is_some() && view.error.is_none() {
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-        view = session(files, Request::Session { id: id.clone(), session: None }).await?;
+        view = session(files, Request::Session { id: id.clone(), session: None, feed: None }).await?;
     }
     print!("{}", view.render());
     Ok(())
 }
 
 pub(super) async fn cancel(files: &Files, id: String, lane: Option<String>) -> Result<()> {
-    session(files, Request::Cancel { id: id.clone(), session: lane }).await?;
+    session(files, Request::Cancel { id: id.clone(), session: lane, by: Some("user".into()) }).await?;
     println!("hub: cancel sent to {id}");
     Ok(())
 }
 
 pub(super) async fn show(files: &Files, id: String, lane: Option<String>, json: bool) -> Result<()> {
-    let view = session(files, Request::Session { id, session: lane }).await?;
+    let view = session(files, Request::Session { id, session: lane, feed: None }).await?;
     if json {
         println!("{}", serde_json::to_string_pretty(&view)?);
     } else {
@@ -51,7 +51,7 @@ pub(super) async fn show(files: &Files, id: String, lane: Option<String>, json: 
 
 /// The interactive session first, then each wake lane.
 pub(super) async fn list(files: &Files, id: String, json: bool) -> Result<()> {
-    let view = session(files, Request::Session { id: id.clone(), session: None }).await?;
+    let view = session(files, Request::Session { id: id.clone(), session: None, feed: None }).await?;
     if json {
         println!(
             "{}",

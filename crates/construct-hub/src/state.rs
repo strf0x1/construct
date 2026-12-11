@@ -141,6 +141,8 @@ impl Shared {
                 lanes: remote.map(Remote::lanes).unwrap_or_default(),
                 budget: self.meters.view(&p.id, self.upstream.cfg().hub.budget_for(&p.id), now()),
                 held: self.held.len(&p.id, now()),
+                version: remote.and_then(Remote::version).map(str::to_string),
+                activity: remote.filter(|r| r.working()).and_then(Remote::activity),
             }
         };
         let mut peers: Vec<PeerStatus> = self.registry.peers().iter().map(row).collect();
