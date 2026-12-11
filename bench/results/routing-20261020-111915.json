@@ -1,7 +1,6 @@
 {
  "model": "minimax/minimax-m3.1-flash:free",
  "rounds": 5,
- "prompt": "Get version 1.4.0 out to customers.",
  "raw": {
   "construct": [
    {

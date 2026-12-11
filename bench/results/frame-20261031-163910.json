@@ -24,7 +24,6 @@
      "job"
     ],
     "editor": "replace",
-    "web_search": "auto",
     "model": "mock-model",
     "router_mode": "local",
     "context_window": 131072,
@@ -33,13 +32,11 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openai",
     "cache": "auto",
-    "window_source": "default",
-    "bin": "/tmp/construct-127-before/construct"
+    "window_source": "default"
    },
    "after": {
     "version": "0.2.0",
@@ -64,7 +61,6 @@
      "job"
     ],
     "editor": "replace",
-    "web_search": "auto",
     "model": "mock-model",
     "router_mode": "local",
     "context_window": 131072,
@@ -73,20 +69,17 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openai",
     "cache": "auto",
-    "window_source": "default",
-    "bin": "/home/brandon/git/construct-worktrees/issue-127/target/release/construct"
+    "window_source": "default"
    }
   },
   "dev_git_sha": "3cfd30f42ffe793d30ac4500e6e2af27b2c06d19",
   "dev_dirty": true,
   "model": null,
   "bench_py_sha256": "320d37ffedab571fd8bb589979c7ad9abd7c18ad03acbd01ac1bcdc160556b9f",
-  "host": "echo",
   "started": "2026-10-31T22:39:06Z"
  },
  "rounds": 5,

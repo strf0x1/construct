@@ -38,6 +38,7 @@ pub struct Provider {
     /// The effort a request gets when it names none (`[provider] reasoning_effort`).
     pub effort: Effort,
     pub template_thinking: bool,
+    pub(super) prefilled_think: bool,
     pub reasoning_max_bytes: Option<usize>,
     pub top_p: Option<f32>,
     pub min_p: Option<f32>,
@@ -55,6 +56,7 @@ impl Provider {
             reasoning: cfg.reasoning,
             effort: cfg.reasoning_effort,
             template_thinking: cfg.template_thinking,
+            prefilled_think: cfg.prefilled_think,
             reasoning_max_bytes: cfg.reasoning_max_bytes,
             top_p: cfg.top_p,
             min_p: cfg.min_p,

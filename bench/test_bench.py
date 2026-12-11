@@ -839,6 +839,22 @@ class Compaction(unittest.TestCase):
         self.assertIn("cuts=3", compaction.line(m))
 
 
+class RunEnd(unittest.TestCase):
+    """A pass from a killed run does not read like a finished one (#484)."""
+
+    def test_a_stop_a_wall_cap_and_a_crash_are_named(self):
+        self.assertEqual(bench.run_ended("max_requests", [], "open"), "budget")
+        self.assertEqual(bench.run_ended("stopped after 8 steps (max_steps)", [], "error"), "max_steps")
+        self.assertEqual(bench.run_ended(None, [{"timed_out": True, "rc": -9}], "open"), "wall")
+        self.assertEqual(bench.run_ended(None, [{"timed_out": False, "rc": -6}], "open"), "crashed")
+        self.assertEqual(bench.run_ended(None, [{"timed_out": False, "rc": 0}], "finished"), "finished")
+
+    def test_only_a_finished_run_has_a_final_message(self):
+        self.assertEqual(bench.final_message("finished", "Changed x and y."), "Changed x and y.")
+        for ended in ("wall", "budget", "max_steps", "interrupted", "error", "mid_tool", "open"):
+            self.assertIsNone(bench.final_message(ended, None))
+
+
 class Requests(unittest.TestCase):
     def test_summary_calls_are_not_agent_requests(self):
         # One agent request and two summaries, as a proxy log records them:

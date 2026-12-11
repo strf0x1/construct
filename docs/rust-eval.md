@@ -63,10 +63,15 @@ Each run's `report` holds details that aren't pass/fail:
 - `report.diff_text` and `final_message` (the agent's last words): the inputs
   for the judge.
 
-`final_message` is the last assistant text in the run, even when that text
-came with tool calls. A run cut off by construct's step limit or by an error
-shows a stale line from much earlier ("I'll start by exploring…"), so read
-the last turn's `rc` and `stderr_tail` before saying the model stopped.
+`final_message` is the last assistant text only when the run's last turn
+finished: a `turn_end` with `interrupted: false`, no `error` after the
+message, and text rather than a tool call. A run killed at the wall cap,
+stopped at `max_steps`, interrupted, or ended on an error records
+`final_message: null`; construct's message beside a tool-start with no
+`tool_end` ("Now add `tool_defs`…") is not a summary (#484). Each run's
+`ended` field says how it got there (`finished`, `wall`, `budget`,
+`max_steps`, `interrupted`, `error`, `mid_tool`, `empty`, `open`, `crashed`),
+so a pass from a killed run does not read like a finished one.
 
 ## Running it
 

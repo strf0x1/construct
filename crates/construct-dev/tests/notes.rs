@@ -59,13 +59,26 @@ fn a_clean_call_writes_no_note() {
 }
 
 #[test]
-fn a_stream_that_ends_without_a_finish_is_noted_not_failed() {
-    let env = Env::new("notes-cut", json!({ "steps": [{ "text": "half an answ", "cut": true }] }));
-    let out = env.run(&["run", "--no-learn", "hi"]);
-    assert!(out.status.success(), "the partial answer is kept: {}", text(&out));
+fn a_stream_that_ends_without_a_finish_is_noted_then_continued() {
+    let env = Env::new(
+        "notes-cut",
+        json!({ "steps": [
+            { "text": "half an answ", "cut": true },
+            { "text": "the whole answer" },
+        ] }),
+    );
+    let out = env.run(&["run", "--json", "--no-learn", "hi"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(env.requests().len(), 2, "the cut answer is not the turn's answer");
     let notes = notes(&env);
     assert_eq!(kinds(&notes), [("truncated".into(), 1)], "{notes:?}");
     assert!(notes[0]["detail"].as_str().unwrap().contains("[DONE]"));
+
+    let rows = env.journal();
+    let nudge = rows.iter().find(|r| r.ty == "nudge").expect("the model was asked to go on");
+    assert_eq!(nudge.payload["why"], "truncated");
+    let answer = rows.iter().rev().find(|r| r.ty == "assistant").unwrap();
+    assert_eq!(answer.payload["message"]["content"], "the whole answer");
 }
 
 #[test]

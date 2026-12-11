@@ -1,6 +1,6 @@
 {
- "a": "bench/results/frame-20261119-230841.json",
- "b": "bench/results/frame-20261119-231528.json",
+ "a": "frame-20261119-230841.json",
+ "b": "frame-20261119-231528.json",
  "comparisons": [
   {
    "a": "frame-20261119-230841:construct",

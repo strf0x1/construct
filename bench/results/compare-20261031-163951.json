@@ -1,6 +1,6 @@
 {
- "a": "bench/results/frame-20261031-163910.json",
- "b": "bench/results/frame-20261031-163910.json",
+ "a": "frame-20261031-163910.json",
+ "b": "frame-20261031-163910.json",
  "comparisons": [
   {
    "a": "frame-20261031-163910:before",

@@ -1,6 +1,6 @@
 {
- "a": "/tmp/claude-1000/-home-brandon-git-construct--claude-worktrees-construct-issue-9-3b05bd/c34cf9e9-bafb-4b92-86dc-ef9f889aadf0/scratchpad/before.json",
- "b": "bench/results/tools-20261021-175425.json",
+ "a": "before.json",
+ "b": "tools-20261021-175425.json",
  "comparisons": [
   {
    "a": "before:construct",

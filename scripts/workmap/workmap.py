@@ -133,11 +133,13 @@ class Tree:
 def fetch_issues(slug):
     """Every issue in `owner/name`, open and closed, with its relationships."""
     owner, name = slug.split("/", 1)
-    out = subprocess.run(
+    run = subprocess.run(
         ["gh", "api", "graphql", "--paginate", "--slurp", "-f", f"query={ISSUES_QUERY}", "-F", f"owner={owner}", "-F", f"name={name}"],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    return [n for page in json.loads(out) for n in page["data"]["repository"]["issues"]["nodes"]]
+        capture_output=True, text=True,
+    )
+    if run.returncode:
+        raise SystemExit(f"Failed to fetch issues from {slug}:\n{run.stderr.strip()}")
+    return [n for page in json.loads(run.stdout) for n in page["data"]["repository"]["issues"]["nodes"]]
 
 
 def modules_from(arch):
@@ -469,9 +471,20 @@ def main():
     ap.add_argument("--serve", type=int, nargs="?", const=8765, metavar="PORT", help="serve the map on 127.0.0.1")
     args = ap.parse_args()
 
-    raw = json.loads(args.issues.read_text()) if args.issues else fetch_issues(args.repo)
+    if args.issues:
+        print(f"Reading issues from {args.issues}...", flush=True)
+        raw = json.loads(args.issues.read_text())
+    else:
+        print(f"Fetching issues from {args.repo}...", flush=True)
+        raw = fetch_issues(args.repo)
     tree = Tree(ROOT, args.ref)
-    graph = build(tree, raw, args.repo, None if args.no_code else tree.code_graph())
+    if args.no_code:
+        code_graph = None
+    else:
+        print("Building code graph (this may compile construct-dev; use --no-code to skip)...", flush=True)
+        code_graph = tree.code_graph()
+    print(f"Building work map at {args.ref}...", flush=True)
+    graph = build(tree, raw, args.repo, code_graph)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "issues.json").write_text(json.dumps(raw))
     (args.out / "graph.json").write_text(json.dumps(graph))
@@ -482,8 +495,9 @@ def main():
           f"at {graph['sha']} -> {args.out}", flush=True)
     if args.serve:
         handler = functools.partial(Utf8Handler, directory=str(args.out))
-        print(f"http://127.0.0.1:{args.serve}/", flush=True)
-        http.server.ThreadingHTTPServer(("127.0.0.1", args.serve), handler).serve_forever()
+        with http.server.ThreadingHTTPServer(("127.0.0.1", args.serve), handler) as server:
+            print(f"http://127.0.0.1:{args.serve}/ (press Ctrl-C to stop)", flush=True)
+            server.serve_forever()
 
 
 if __name__ == "__main__":

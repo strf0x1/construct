@@ -112,9 +112,3 @@ Adoption by task (calls; `grep` arm / `search` arm):
 | task | callers | config | count | definition | hard-env | hard-errorcode | hard-rename | hard-trace | hard-unused | rename | signature |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | grep / search | 0.71 / 0.54 | 1.00 / 0.89 | 0.00 / 0.00 | 1.00 / 1.00 | 1.00 / 0.81 | 1.00 / 1.00 | 0.81 / 0.69 | 1.00 / 1.00 | 0.88 / 0.93 | 0.86 / 0.90 | 0.71 / 0.38 |
-
-merged openai/gpt-6-luna: /home/brandon/git/construct/.claude/worktrees/search-tool-bench-naming-ffc6ef/bench/results/search-merged-openai_gpt-6-luna.json
-
-merged deepseek/deepseek-v4.1-flash-1017: /home/brandon/git/construct/.claude/worktrees/search-tool-bench-naming-ffc6ef/bench/results/search-merged-deepseek_deepseek-v4.1-flash-1017.json
-
-merged anthropic/claude-haiku-5.5: /home/brandon/git/construct/.claude/worktrees/search-tool-bench-naming-ffc6ef/bench/results/search-merged-anthropic_claude-haiku-5.5.json

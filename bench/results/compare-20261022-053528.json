@@ -1,6 +1,6 @@
 {
- "a": "bench/results/task-20261022-053503.json",
- "b": "bench/results/task-20261022-053503.json",
+ "a": "task-20261022-053503.json",
+ "b": "task-20261022-053503.json",
  "comparisons": [
   {
    "a": "task-20261022-053503:new",

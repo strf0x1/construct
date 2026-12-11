@@ -91,6 +91,13 @@ of `config.toml` instead. That endpoint's key is `OPENAI_API_KEY`, or set
 `api_key_secret = ""` for none. `CONSTRUCT_BASE_URL` and `CONSTRUCT_MODEL`
 override them for one run.
 
+For a local server that pre-fills `<think>` and streams the thought as
+plain content followed by `</think>`, set `prefilled_think = true` in its
+`[providers.<name>]` table (or `[provider]` for a single endpoint).
+Construct puts the leading text in its reasoning view immediately.
+Structured reasoning still takes precedence, and requests that explicitly
+turn thinking off stream their answer as usual.
+
 A model that takes images sees the PNG, JPEG or GIF files `read` opens.
 OpenRouter's list says which models do; for a server whose list doesn't,
 tag the model yourself:
@@ -183,8 +190,9 @@ agent, so editors and other harnesses can drive it.
 
 [AGENTS.md](AGENTS.md) is the working manual: layout, conventions, tests, and
 how to run and drive the TUI against a scripted model without an API key.
-Design decisions are recorded in [`docs/adr/`](docs/adr/), and benchmark
-history is in [`bench/results/logs/observations.md`](bench/results/logs/observations.md).
+Design decisions are recorded in [`docs/adr/`](docs/adr/). The
+[benchmark results guide](bench/results/README.md) links to past findings and
+explains where to find local run data.
 
 To try a change interactively:
 

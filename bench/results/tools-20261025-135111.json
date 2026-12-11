@@ -31,12 +31,10 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openai",
-    "cache": "auto",
-    "bin": "/tmp/claude-1000/construct-main"
+    "cache": "auto"
    },
    "branch": {
     "version": "0.1.0",
@@ -68,19 +66,16 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openai",
-    "cache": "auto",
-    "bin": "/home/brandon/git/construct/.claude/worktrees/issue-80-openat2-21222f/target/release/construct"
+    "cache": "auto"
    }
   },
   "dev_git_sha": "28853c2bfcbcc4d9de27cd52b9ed5db7eb8c1115",
   "dev_dirty": false,
   "model": null,
   "bench_py_sha256": "759828a9cb5cfb700439f3da19e0d852b833f02f096355ad7a6a8456972c6030",
-  "host": "echo",
   "started": "2026-10-25T19:49:07Z"
  },
  "rounds": 5,

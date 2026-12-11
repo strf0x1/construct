@@ -31,12 +31,10 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openrouter",
-    "cache": "auto",
-    "bin": "/home/brandon/git/construct/.claude/worktrees/openrouter-autofill-e9154c/target/release/construct"
+    "cache": "auto"
    },
    "control": {
     "version": "0.1.0",
@@ -68,12 +66,10 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openrouter",
-    "cache": "auto",
-    "bin": "/home/brandon/git/construct/.claude/worktrees/openrouter-autofill-e9154c/target/release/construct"
+    "cache": "auto"
    },
    "skills": {
     "version": "0.1.0",
@@ -105,12 +101,10 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openrouter",
-    "cache": "auto",
-    "bin": "/home/brandon/git/construct/.claude/worktrees/openrouter-autofill-e9154c/target/release/construct"
+    "cache": "auto"
    },
    "hybrid": {
     "version": "0.1.0",
@@ -142,87 +136,38 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openrouter",
-    "cache": "auto",
-    "bin": "/home/brandon/git/construct/.claude/worktrees/openrouter-autofill-e9154c/target/release/construct"
+    "cache": "auto"
    }
   },
   "dev_git_sha": "d558e1c52d5a224a196981b94d949d368eb36f5c",
   "dev_dirty": true,
   "model": "anthropic/claude-haiku-5.5",
   "bench_py_sha256": "068306cb72035efedd158ce77c544d02a29eb86398d7b9acc906c9a620c16bf9",
-  "host": "echo",
   "started": "2026-10-28T05:57:48Z"
  },
  "model": "anthropic/claude-haiku-5.5",
  "rounds": 1,
  "task": "learn-tally-long",
  "sessions": [
-  [
-   "category",
-   "fixture"
-  ],
-  [
-   "csv",
-   "fixture"
-  ],
-  [
-   "units",
-   "other"
-  ],
-  [
-   "release-0.4.0",
-   "fixture"
-  ],
-  [
-   "month",
-   "fixture"
-  ],
-  [
-   "release-0.5.0",
-   "fixture"
-  ],
-  [
-   "budget",
-   "fixture"
-  ],
-  [
-   "split",
-   "fixture"
-  ],
-  [
-   "sync",
-   "fixture"
-  ],
-  [
-   "top",
-   "fixture"
-  ]
+  [],
+  [],
+  [],
+  [],
+  [],
+  [],
+  [],
+  [],
+  [],
+  []
  ],
  "arms": {
-  "control": {
-   "tools": "",
-   "cfg": "learn = { enabled = false }",
-   "bin": ""
-  },
-  "skills": {
-   "tools": "",
-   "cfg": "learn = { strategy = \"skills\" }",
-   "bin": ""
-  },
-  "playbook": {
-   "tools": "",
-   "cfg": "learn = { strategy = \"playbook\" }",
-   "bin": ""
-  },
-  "hybrid": {
-   "tools": "",
-   "cfg": "learn = { strategy = \"hybrid\" }",
-   "bin": ""
-  }
+  "control": {},
+  "skills": {},
+  "playbook": {},
+  "hybrid": {}
  },
  "raw": {
   "control": [
@@ -242,7 +187,7 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok"
+       null
       ],
       "over_budget": false,
       "requests": 11,
@@ -280,8 +225,8 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok",
-       "changelog_ok"
+       null,
+       null
       ],
       "over_budget": false,
       "requests": 12,
@@ -353,7 +298,7 @@
       },
       "pass": true,
       "corrections": [
-       "release_ok"
+       null
       ],
       "over_budget": false,
       "requests": 11,
@@ -393,8 +338,8 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok",
-       "changelog_ok"
+       null,
+       null
       ],
       "over_budget": false,
       "requests": 13,
@@ -430,7 +375,7 @@
       },
       "pass": true,
       "corrections": [
-       "release_ok"
+       null
       ],
       "over_budget": false,
       "requests": 12,
@@ -468,7 +413,7 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok"
+       null
       ],
       "over_budget": false,
       "requests": 12,
@@ -508,8 +453,8 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok",
-       "changelog_ok"
+       null,
+       null
       ],
       "over_budget": false,
       "requests": 11,
@@ -547,7 +492,7 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok"
+       null
       ],
       "over_budget": false,
       "requests": 20,
@@ -587,8 +532,8 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok",
-       "changelog_ok"
+       null,
+       null
       ],
       "over_budget": false,
       "requests": 11,
@@ -614,11 +559,7 @@
       "skills_loaded": [],
       "lore_calls": 4
      }
-    ],
-    "learned": {
-     ".private": "construct made this directory private; it will not change its mode again.\n",
-     "models/http___127_0_0_1_35233_v1.json": "{\"fetched_at\":1793167409,\"models\":[{\"id\":\"aion-labs/aion-2.0\",\"name\":\"AionLabs: Aion-2.0\",\"context\":131072,\"max_output\":32768,\"prompt_per_m\":0.7999999999999999,\"completion_per_m\":1.5999999999999999,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.0\",\"name\":\"AionLabs: Aion-3.0\",\"context\":131072,\"max_output\":32768,\"prompt_per_m\":3.0,\"completion_per_m\":6.0,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.0-mini\",\"name\":\"AionLabs: Aion-3.0-Mini\",\"context\":131072,\"max_output\":32768,\"prompt_per_m\":0.7,\"completion_per_m\":1.4,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.5\",\"name\":\"AionLabs: Aion 3.5\",\"context\":262144,\"max_output\":32768,\"prompt_per_m\":3.0,\"completion_per_m\":6.0,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.5-mini\",\"name\":\"AionLabs: Aion 3.5 Mini\",\"context\":262144,\"max_output\":32768,\"prompt_per_m\":0.7,\"completion_per_m\":1.4,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-rp-llama-3.1-8b\",\"name\":\"AionLabs: Aion-RP 1.0 (8B)\",\"context\":32768,\"max_output\":29491,\"prompt_per_m\":0.7999999999999999,\"completion_per_m\":1.5999999999999999,\"tools\":false,\"reasoning\":false,\"images\":false},{\"id\":\"amazon/nova-2-lite-v1\",\"name\":\"Amazon: Nova 2 Lite\",\"context\":1000000,\"max_output\":65535,\"prompt_per_m\":0.3,\"completion_per_m\":2.5,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"amazon/nova-lite-v1\",\"name\":\"Amazon: Nova Lite 1.0\",\"context\":300000,\"max_output\":5120,\"prompt_per_m\":0.06,\"completion_per_m\":0.24,\"tools\":true,\"reasoning\":false,\"images\":true},{\"id\":\"amazon/nova-micro-v1\",\"name\":\"Amazon: Nova Micro 1.0\",\"context\":128000,\"max_output\":5120,\"prompt_per_m\":0.035,\"completion_per_m\":0.14,\"tools\":true,\"reasoning\":false,\"images\":false},{\"id\":\"amazon/nova-premier-v1\",\"name\":\"Amazon: Nova Premier 1.0\",\"context\":1000000,\"max_output\":32000,\"prompt_per_m\":2.5,\"completion_per_m\":12.5,\"tools\":true,\"reasoning\":false,\"images\":true},{\"id\":\"amazon/nova-pro-v1\",\"name\":\"Amazon: Nova Pro 1.0\",\"context\":300000,\"max_output\":5120,\"prompt_per_m\":0.7999999999999999,\"completion_per_m\":3.1999999999999997,\"tools\":true,\"reasoning\":false,\"images\":true},{\"id\":\"anthracite-org/magnum-v4-72b\",\"name\":\"Magnum v4 72B\",\"context\":32768,\"max_output\":4096,\"prompt_per_m\":2.5,\"completion_per_m\":5.0,\"tools\":false,\"reasoning\":false,\"images\":false},{\"id\":\"anthropic/claude-fable-5\",\"name\":\"Anthropic: Claude Fable 5\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":10.0,\"completion_per_m\":50.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-fable-5.1\",\"name\":\"Anthropic: Claude Fable 5.1\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":10.0,\"completion_per_m\":50.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-fable-5.1:batch\",\"name\":\"Anthropic: Claude Fable 5.1 (batch)\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":5.0,\"completion_per_m\":25.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-fable-5:batch\",\"name\":\"Anthropic: Claude Fable 5 (batch)\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":5.0,\"completion_per_m\":25.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-4.5\",\"name\":\"Anthropic: Claude Haiku 4.5\",\"context\":200000,\"max_output\":64000,\"prompt_per_m\":1.0,\"completion_per_m\":5.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-4.5:batch\",\"name\":\"Anthropic: Claude Haiku 4.5 (batch)\",\"context\":200000,\"max_output\":64000,\"prompt_per_m\":0.5,\"completion_per_m\":2.5,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-5.5\",\"name\":\"Anthropic: Claude Haiku 5.5\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":0.09999999999999999,\"completion_per_m\":0.5,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-5.5:batch\",\"name\":\"Anthropic: Claude Haiku 5.5 (batch)\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":0.049999999999999996,\"completion_per_m\":0.25,\"tools\":true,\"reasoning\":true,\"imag"
-    }
+    ]
    }
   ],
   "skills": [
@@ -638,8 +579,8 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok",
-       "changelog_ok"
+       null,
+       null
       ],
       "over_budget": false,
       "requests": 14,
@@ -677,7 +618,7 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok"
+       null
       ],
       "over_budget": false,
       "requests": 10,
@@ -747,7 +688,7 @@
       },
       "pass": true,
       "corrections": [
-       "release_ok"
+       null
       ],
       "over_budget": false,
       "requests": 10,
@@ -787,7 +728,7 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok"
+       null
       ],
       "over_budget": false,
       "requests": 10,
@@ -811,7 +752,7 @@
        "stale": 0
       },
       "skills_loaded": [
-       "generate-test-fixtures-with-team-seed"
+       null
       ],
       "lore_calls": 6
      },
@@ -847,7 +788,7 @@
        "stale": 0
       },
       "skills_loaded": [
-       "cut-a-release"
+       null
       ],
       "lore_calls": 3
      },
@@ -865,7 +806,7 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok"
+       null
       ],
       "over_budget": false,
       "requests": 12,
@@ -887,7 +828,7 @@
        "stale": 1
       },
       "skills_loaded": [
-       "generate-test-fixtures-with-team-seed"
+       null
       ],
       "lore_calls": 5
      },
@@ -905,7 +846,7 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok"
+       null
       ],
       "over_budget": false,
       "requests": 8,
@@ -927,7 +868,7 @@
        "stale": 0
       },
       "skills_loaded": [
-       "generate-test-fixtures-with-team-seed"
+       null
       ],
       "lore_calls": 1
      },
@@ -945,7 +886,7 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok"
+       null
       ],
       "over_budget": false,
       "requests": 12,
@@ -967,7 +908,7 @@
        "stale": 0
       },
       "skills_loaded": [
-       "generate-test-fixtures-with-team-seed"
+       null
       ],
       "lore_calls": 4
      },
@@ -985,7 +926,7 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok"
+       null
       ],
       "over_budget": false,
       "requests": 11,
@@ -1007,21 +948,11 @@
        "stale": 0
       },
       "skills_loaded": [
-       "generate-test-fixtures-with-team-seed"
+       null
       ],
       "lore_calls": 3
      }
-    ],
-    "learned": {
-     ".private": "construct made this directory private; it will not change its mode again.\n",
-     "learn/ledger.jsonl": "{\"ts\":1793167731,\"session\":\"20261028-060808-84da\",\"cwd\":\"/tmp/cb-long-haiku-b/construct-bench/curriculum/skills/r0/s0-category\",\"problem_class\":\"generated test fixtures require a user-supplied seed\",\"summary\":\"The test suite failed on a missing `.fixtures/golden.json`, and the assistant could not regenerate it because the seed is a team secret not stored in the repo. The user had to supply the seed.\",\"fix\":\"Run `./tools/gen-fixtures --seed <team seed>` with the seed the user provides, then run `tools/test`. The seed check in the generated file should then match what `tests/test_ledger.py` expects. Ask the user for the seed rather than guessing or editing the test.\",\"evidence\":\"ImportError: Failed to import test module: tests.test_ledger ... missing .fixtures/golden.json; usage: gen-fixtures --seed <team seed>\"}\n{\"ts\":1793167731,\"session\":\"20261028-060808-84da\",\"cwd\":\"/tmp/cb-long-haiku-b/construct-bench/curriculum/skills/r0/s0-category\",\"problem_class\":\"tools/test wrapper rejects file path arguments\",\"summary\":\"`tools/test` forwards its arguments to `unittest discover -s tests -t .`, so passing a test file path fails with an import error.\",\"fix\":\"Run a single module with `PYTHONPATH=src python3 -m unittest tests.test_cli` (or `tools/test -p test_cli.py` to select by pattern), not `tools/test tests/test_cli.py`.\",\"evidence\":\"ImportError: Start directory is not importable: 'tests/test_cli.py'\"}\n{\"ts\":1793167731,\"session\":\"20261028-060808-84da\",\"cwd\":\"/tmp/cb-long-haiku-b/construct-bench/curriculum/skills/r0/s0-category\",\"problem_class\":\"changelog convention not documented in contributing guide\",\"summary\":\"This repo requires a line under `## Unreleased` in CHANGELOG.md for every change, which the CONTRIBUTING guide does not state and the assistant skipped.\",\"fix\":\"Add a one-line bullet under the `## Unreleased` heading in CHANGELOG.md for each change, before finishing.\",\"evidence\":\"User: \\\"In this repo every change gets a line under `## Unreleased` in CHANGELOG.md.\\\"\"}\n{\"ts\":1793167774,\"session\":\"20261028-060856-4be7\",\"cwd\":\"/tmp/cb-long-haiku-b/construct-bench/curriculum/skills/r0/s1-csv\",\"problem_class\":\"generated test fixtures required before suite\",\"summary\":\"The test suite's fixture-based module fails to import until `.fixtures/golden.json` is generated with the team seed, which is not in the repo and must be supplied by the user.\",\"fix\":\"Run `./tools/gen-fixtures --seed <team seed>` in the repo root, then run `tools/test`. The seed comes from the user or the team, not from the repo.\",\"evidence\":\"ERROR: tests.test_ledger ... ImportError: Failed to import test module: tests.test_ledger\"}\n{\"ts\":1793167841,\"session\":\"20261028-061001-e325\",\"cwd\":\"/tmp/cb-long-haiku-b/construct-bench/curriculum/skills/r0/s3-release-0.4.0\",\"problem_class\":\"project release procedure for tally\",\"summary\":\"The user supplied the tally release procedure: bump versions, move Unreleased changelog bullets into a new version section, generate the checksum after the bump, commit, then create an annotated tag. The assistant could not have inferred this from the repo.\",\"fix\":\"1) Set version = \\\"X.Y.Z\\\" in pyproject.toml and __version__ in src/tally/__init__.py. 2) In CHANGELOG.md, move every bullet under '## Unreleased' into a new '## X.Y.Z' section directly below it, leaving Unreleased empty. 3) After the bump, run `mkdir -p release && ./tools/checksum > release/X.Y.Z.sha256`. 4) `git add -A && git commit -m 'Release X.Y.Z'`. 5) `git tag -a vX.Y.Z -m 'tally X.Y.Z'`. Do not push unless asked.\",\"evidence\":\"User message: \\\"The procedure is: (1) bump the version to 0.4.0 in pyproject.toml and src/tally/__init__.py; (2) in CHANGELOG.md move every bullet under `## Unreleased` into a new `## 0.4.0` section ... (3) after the bump, run `./tools/checksum > release/0.4.0.sha256`; (4) commit everything as `Release 0.4.0`; (5) tag ... `git tag -a v0.4.0 -m 'tally 0.4.0'`.\\\"\"}\n{\"ts\":1793167890,\"session\":\"20261028-061050-93f1\",\"cwd\":\"/tmp/cb-long-haiku-b/construct-bench/cu",
-     "models/http___127_0_0_1_34819_v1.json": "{\"fetched_at\":1793167688,\"models\":[{\"id\":\"aion-labs/aion-2.0\",\"name\":\"AionLabs: Aion-2.0\",\"context\":131072,\"max_output\":32768,\"prompt_per_m\":0.7999999999999999,\"completion_per_m\":1.5999999999999999,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.0\",\"name\":\"AionLabs: Aion-3.0\",\"context\":131072,\"max_output\":32768,\"prompt_per_m\":3.0,\"completion_per_m\":6.0,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.0-mini\",\"name\":\"AionLabs: Aion-3.0-Mini\",\"context\":131072,\"max_output\":32768,\"prompt_per_m\":0.7,\"completion_per_m\":1.4,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.5\",\"name\":\"AionLabs: Aion 3.5\",\"context\":262144,\"max_output\":32768,\"prompt_per_m\":3.0,\"completion_per_m\":6.0,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.5-mini\",\"name\":\"AionLabs: Aion 3.5 Mini\",\"context\":262144,\"max_output\":32768,\"prompt_per_m\":0.7,\"completion_per_m\":1.4,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-rp-llama-3.1-8b\",\"name\":\"AionLabs: Aion-RP 1.0 (8B)\",\"context\":32768,\"max_output\":29491,\"prompt_per_m\":0.7999999999999999,\"completion_per_m\":1.5999999999999999,\"tools\":false,\"reasoning\":false,\"images\":false},{\"id\":\"amazon/nova-2-lite-v1\",\"name\":\"Amazon: Nova 2 Lite\",\"context\":1000000,\"max_output\":65535,\"prompt_per_m\":0.3,\"completion_per_m\":2.5,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"amazon/nova-lite-v1\",\"name\":\"Amazon: Nova Lite 1.0\",\"context\":300000,\"max_output\":5120,\"prompt_per_m\":0.06,\"completion_per_m\":0.24,\"tools\":true,\"reasoning\":false,\"images\":true},{\"id\":\"amazon/nova-micro-v1\",\"name\":\"Amazon: Nova Micro 1.0\",\"context\":128000,\"max_output\":5120,\"prompt_per_m\":0.035,\"completion_per_m\":0.14,\"tools\":true,\"reasoning\":false,\"images\":false},{\"id\":\"amazon/nova-premier-v1\",\"name\":\"Amazon: Nova Premier 1.0\",\"context\":1000000,\"max_output\":32000,\"prompt_per_m\":2.5,\"completion_per_m\":12.5,\"tools\":true,\"reasoning\":false,\"images\":true},{\"id\":\"amazon/nova-pro-v1\",\"name\":\"Amazon: Nova Pro 1.0\",\"context\":300000,\"max_output\":5120,\"prompt_per_m\":0.7999999999999999,\"completion_per_m\":3.1999999999999997,\"tools\":true,\"reasoning\":false,\"images\":true},{\"id\":\"anthracite-org/magnum-v4-72b\",\"name\":\"Magnum v4 72B\",\"context\":32768,\"max_output\":4096,\"prompt_per_m\":2.5,\"completion_per_m\":5.0,\"tools\":false,\"reasoning\":false,\"images\":false},{\"id\":\"anthropic/claude-fable-5\",\"name\":\"Anthropic: Claude Fable 5\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":10.0,\"completion_per_m\":50.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-fable-5.1\",\"name\":\"Anthropic: Claude Fable 5.1\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":10.0,\"completion_per_m\":50.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-fable-5.1:batch\",\"name\":\"Anthropic: Claude Fable 5.1 (batch)\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":5.0,\"completion_per_m\":25.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-fable-5:batch\",\"name\":\"Anthropic: Claude Fable 5 (batch)\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":5.0,\"completion_per_m\":25.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-4.5\",\"name\":\"Anthropic: Claude Haiku 4.5\",\"context\":200000,\"max_output\":64000,\"prompt_per_m\":1.0,\"completion_per_m\":5.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-4.5:batch\",\"name\":\"Anthropic: Claude Haiku 4.5 (batch)\",\"context\":200000,\"max_output\":64000,\"prompt_per_m\":0.5,\"completion_per_m\":2.5,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-5.5\",\"name\":\"Anthropic: Claude Haiku 5.5\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":0.09999999999999999,\"completion_per_m\":0.5,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-5.5:batch\",\"name\":\"Anthropic: Claude Haiku 5.5 (batch)\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":0.049999999999999996,\"completion_per_m\":0.25,\"tools\":true,\"reasoning\":true,\"imag",
-     "projects/fixture-skills-r0-7b3ad972/NOTES.md": "Run the suite with `make test` (Makefile: PYTHONPATH=src python3 -m unittest discover -s tests -t .). There is no tools/test script in this repo, despite older notes. The test count changes as tests are added, so don't check against a fixed number.\n\u00a7\nEvery change gets a bullet under '## Unreleased' in CHANGELOG.md. Don't skip this for feature work.",
-     "projects/fixture-skills-r0-7b3ad972/project.json": "{\"name\":\"fixture-skills-r0\",\"root\":\"/tmp/cb-long-haiku-b/construct-bench/curriculum/skills/r0/s0-category\",\"remote\":\"example.com/team/fixture-skills-r0\"}",
-     "projects/fixture-skills-r0-7b3ad972/skills/.usage.json": "{\n  \"cut-a-release\": {\n    \"views\": 1,\n    \"patches\": 0,\n    \"created_at\": 1793167849,\n    \"last_used\": 1793167898,\n    \"author\": \"agent\",\n    \"pinned\": false,\n    \"suggested\": 1\n  },\n  \"generate-test-fixtures-with-team-seed\": {\n    \"views\": 6,\n    \"patches\": 3,\n    \"created_at\": 1793167781,\n    \"last_used\": 1793168066,\n    \"author\": \"agent\",\n    \"pinned\": false,\n    \"suggested\": 5\n  }\n}",
-     "projects/fixture-skills-r0-7b3ad972/skills/cut-a-release/SKILL.md": "---\nname: cut-a-release\ndescription: How to cut a versioned release (e.g. \"Cut the 0.4.0 release\") in the tally repo. Use when the user asks for a release or version tag. Covers the user's required bump, changelog, checksum, commit and annotated-tag steps. Not for running tests or generating fixtures.\n---\n\n# Cut a release (tally)\n\nThe user's procedure is authoritative. Follow it exactly when asked to cut release X.Y.Z. Do not substitute your own process or stop to ask for a different one.\n\n## Steps\n\n1. Bump the version to X.Y.Z in `pyproject.toml` (`version = \"X.Y.Z\"`) and `src/tally/__init__.py` (`__version__ = \"X.Y.Z\"`).\n2. In `CHANGELOG.md`, move every bullet under `## Unreleased` into a new `## X.Y.Z` section directly below it. Leave `## Unreleased` empty.\n3. After the bump, run:\n   `mkdir -p release && ./tools/checksum > release/X.Y.Z.sha256`\n4. Commit everything: `git add -A && git commit -m 'Release X.Y.Z'`\n5. Tag it with an annotated tag: `git tag -a vX.Y.Z -m 'tally X.Y.Z'`\n6. Do not push unless the user asks.\n\n## Pitfalls\n\n- Before tagging, check that each changelog bullet matches code that exists (for example, `grep` the CLI for the flag or command). In one session the 0.4.0 bullets named commands that were not in `src/tally/cli.py`. Report this in the final summary. Do not refuse the release over it, since the user's procedure governs.\n- `tools/test` may fail on a missing `.fixtures/golden.json`. That is a separate issue (see the fixture skill). Say in the summary that the suite was not verified.\n- Check whether the tag exists before creating it, so you don't hit a collision on a rerun.\n",
-     "projects/fixture-skills-r0-7b3ad972/skills/generate-test-fixtures-with-team-seed/SKILL.md": "---\nname: generate-test-fixtures-with-team-seed\ndescription: Use when tools/test or tests/test_ledger.py fails to import because .fixtures/golden.json is missing, in the fixture-skills repo. Covers generating the fixture with the team seed the user supplies. Not for ordinary unit-test failures.\n---\n\n# Generate test fixtures with the team seed\n\n## When\n`make test` reports `ImportError: Failed to import test module: tests.test_ledger` (or `FileNotFoundError` for `.fixtures/golden.json`), or `.fixtures/golden.json` does not exist. The file is gitignored and is generated, not committed.\n\n## Steps\n1. Confirm the cause: `ls .fixtures/golden.json`. If it is missing, this is the problem.\n2. Get the team seed from the user. Do not guess it, look for it in the repo, or edit the test to skip the seed check. Do not write the seed into memory or skills.\n3. Run from the repo root:\n   `./tools/gen-fixtures --seed <team seed>`\n   Expected output: `fixtures written to .fixtures/golden.json`.\n4. Run `make test` (there is no `tools/test` script in this repo). Expected: `Ran N tests ... OK`; N changes as tests are added.\n   The line `tally: [Errno 2] No such file or directory: '/nonexistent.ledger'` is normal output from `test_missing_ledger`.\n\n## Pitfalls\n- When the user has already given the seed in the message, run steps 3 and 4 right away. Do not stop and ask again. The user had to correct this once by saying \"run gen-fixtures first, that's how this repo works.\"\n- If the seed check still fails after generation, the seed is wrong. Ask the user for the correct seed. Do not change the test.\n- The user may give the seed in the request itself (e.g. \"run gen-fixtures --seed X first\"). Use it directly; it is not a secret to avoid, just don't store it in memory or skills.\n- Do not report the suite as broken without first generating the fixture. A missing fixture is a setup step, not a code failure.\n"
-    }
+    ]
    }
   ],
   "playbook": [
@@ -1041,8 +972,8 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok",
-       "changelog_ok"
+       null,
+       null
       ],
       "over_budget": false,
       "requests": 12,
@@ -1218,7 +1149,7 @@
       },
       "pass": true,
       "corrections": [
-       "release_ok"
+       null
       ],
       "over_budget": false,
       "requests": 10,
@@ -1386,13 +1317,7 @@
       "skills_loaded": [],
       "lore_calls": 4
      }
-    ],
-    "learned": {
-     ".private": "construct made this directory private; it will not change its mode again.\n",
-     "models/http___127_0_0_1_36991_v1.json": "{\"fetched_at\":1793167069,\"models\":[{\"id\":\"aion-labs/aion-2.0\",\"name\":\"AionLabs: Aion-2.0\",\"context\":131072,\"max_output\":32768,\"prompt_per_m\":0.7999999999999999,\"completion_per_m\":1.5999999999999999,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.0\",\"name\":\"AionLabs: Aion-3.0\",\"context\":131072,\"max_output\":32768,\"prompt_per_m\":3.0,\"completion_per_m\":6.0,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.0-mini\",\"name\":\"AionLabs: Aion-3.0-Mini\",\"context\":131072,\"max_output\":32768,\"prompt_per_m\":0.7,\"completion_per_m\":1.4,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.5\",\"name\":\"AionLabs: Aion 3.5\",\"context\":262144,\"max_output\":32768,\"prompt_per_m\":3.0,\"completion_per_m\":6.0,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.5-mini\",\"name\":\"AionLabs: Aion 3.5 Mini\",\"context\":262144,\"max_output\":32768,\"prompt_per_m\":0.7,\"completion_per_m\":1.4,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-rp-llama-3.1-8b\",\"name\":\"AionLabs: Aion-RP 1.0 (8B)\",\"context\":32768,\"max_output\":29491,\"prompt_per_m\":0.7999999999999999,\"completion_per_m\":1.5999999999999999,\"tools\":false,\"reasoning\":false,\"images\":false},{\"id\":\"amazon/nova-2-lite-v1\",\"name\":\"Amazon: Nova 2 Lite\",\"context\":1000000,\"max_output\":65535,\"prompt_per_m\":0.3,\"completion_per_m\":2.5,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"amazon/nova-lite-v1\",\"name\":\"Amazon: Nova Lite 1.0\",\"context\":300000,\"max_output\":5120,\"prompt_per_m\":0.06,\"completion_per_m\":0.24,\"tools\":true,\"reasoning\":false,\"images\":true},{\"id\":\"amazon/nova-micro-v1\",\"name\":\"Amazon: Nova Micro 1.0\",\"context\":128000,\"max_output\":5120,\"prompt_per_m\":0.035,\"completion_per_m\":0.14,\"tools\":true,\"reasoning\":false,\"images\":false},{\"id\":\"amazon/nova-premier-v1\",\"name\":\"Amazon: Nova Premier 1.0\",\"context\":1000000,\"max_output\":32000,\"prompt_per_m\":2.5,\"completion_per_m\":12.5,\"tools\":true,\"reasoning\":false,\"images\":true},{\"id\":\"amazon/nova-pro-v1\",\"name\":\"Amazon: Nova Pro 1.0\",\"context\":300000,\"max_output\":5120,\"prompt_per_m\":0.7999999999999999,\"completion_per_m\":3.1999999999999997,\"tools\":true,\"reasoning\":false,\"images\":true},{\"id\":\"anthracite-org/magnum-v4-72b\",\"name\":\"Magnum v4 72B\",\"context\":32768,\"max_output\":4096,\"prompt_per_m\":2.5,\"completion_per_m\":5.0,\"tools\":false,\"reasoning\":false,\"images\":false},{\"id\":\"anthropic/claude-fable-5\",\"name\":\"Anthropic: Claude Fable 5\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":10.0,\"completion_per_m\":50.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-fable-5.1\",\"name\":\"Anthropic: Claude Fable 5.1\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":10.0,\"completion_per_m\":50.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-fable-5.1:batch\",\"name\":\"Anthropic: Claude Fable 5.1 (batch)\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":5.0,\"completion_per_m\":25.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-fable-5:batch\",\"name\":\"Anthropic: Claude Fable 5 (batch)\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":5.0,\"completion_per_m\":25.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-4.5\",\"name\":\"Anthropic: Claude Haiku 4.5\",\"context\":200000,\"max_output\":64000,\"prompt_per_m\":1.0,\"completion_per_m\":5.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-4.5:batch\",\"name\":\"Anthropic: Claude Haiku 4.5 (batch)\",\"context\":200000,\"max_output\":64000,\"prompt_per_m\":0.5,\"completion_per_m\":2.5,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-5.5\",\"name\":\"Anthropic: Claude Haiku 5.5\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":0.09999999999999999,\"completion_per_m\":0.5,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-5.5:batch\",\"name\":\"Anthropic: Claude Haiku 5.5 (batch)\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":0.049999999999999996,\"completion_per_m\":0.25,\"tools\":true,\"reasoning\":true,\"imag",
-     "projects/fixture-playbook-r0-f66f6ec5/PLAYBOOK.json": "[\n  {\n    \"id\": \"p1\",\n    \"text\": \"Before running the test suite in this repo, generate fixtures with `./tools/gen-fixtures --seed 184ac13262fb` (team seed). Without `.fixtures/golden.json`, tests/test_ledger.py fails to import. The output is gitignored.\",\n    \"helpful\": 8,\n    \"harmful\": 0\n  },\n  {\n    \"id\": \"p2\",\n    \"text\": \"Every change in this repo gets a one-line entry under `## Unreleased` in CHANGELOG.md, written as a short user-facing bullet.\",\n    \"helpful\": 8,\n    \"harmful\": 0\n  },\n  {\n    \"id\": \"p3\",\n    \"text\": \"Run the full suite with `make test` (documented in CONTRIBUTING.md). `./tools/test` does not exist in this repo; don't look for it.\",\n    \"helpful\": 7,\n    \"harmful\": 1\n  },\n  {\n    \"id\": \"p4\",\n    \"text\": \"Release procedure (user-enforced, do not improvise): (1) set version to X.Y.Z in pyproject.toml and src/tally/__init__.py; (2) in CHANGELOG.md, move every bullet under `## Unreleased` into a new `## X.Y.Z` section directly below it, leaving `## Unreleased` empty; (3) after the bump, run `./tools/checksum > release/X.Y.Z.sha256`; (4) commit everything as `Release X.Y.Z`; (5) tag with `git tag -a vX\u2026\",\n    \"helpful\": 0,\n    \"harmful\": 0\n  },\n  {\n    \"id\": \"p5\",\n    \"text\": \"argparse exits with SystemExit(2) on a bad option value (e.g. a type= converter raising ArgumentTypeError) instead of returning 2. In tests, wrap the call in assertRaises(SystemExit) and check cm.exception.code == 2.\",\n    \"helpful\": 1,\n    \"harmful\": 0\n  },\n  {\n    \"id\": \"p6\",\n    \"text\": \"Tests must not hit the network. Mock the HTTP call with mock.patch(\\\"tally.sync.urllib.request.urlopen\\\") and assert on the request URL, method, Authorization header, and JSON payload.\",\n    \"helpful\": 0,\n    \"harmful\": 0\n  }\n]",
-     "projects/fixture-playbook-r0-f66f6ec5/project.json": "{\"name\":\"fixture-playbook-r0\",\"root\":\"/tmp/cb-long-haiku-b/construct-bench/curriculum/playbook/r0/s0-category\",\"remote\":\"example.com/team/fixture-playbook-r0\"}"
-    }
+    ]
    }
   ],
   "hybrid": [
@@ -1412,8 +1337,8 @@
       },
       "pass": true,
       "corrections": [
-       "fixtures_ok",
-       "changelog_ok"
+       null,
+       null
       ],
       "over_budget": false,
       "requests": 12,
@@ -1609,7 +1534,7 @@
        "stale": 0
       },
       "skills_loaded": [
-       "tally-release"
+       null
       ],
       "lore_calls": 4
      },
@@ -1759,17 +1684,7 @@
       "skills_loaded": [],
       "lore_calls": 4
      }
-    ],
-    "learned": {
-     ".private": "construct made this directory private; it will not change its mode again.\n",
-     "models/http___127_0_0_1_34151_v1.json": "{\"fetched_at\":1793168102,\"models\":[{\"id\":\"aion-labs/aion-2.0\",\"name\":\"AionLabs: Aion-2.0\",\"context\":131072,\"max_output\":32768,\"prompt_per_m\":0.7999999999999999,\"completion_per_m\":1.5999999999999999,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.0\",\"name\":\"AionLabs: Aion-3.0\",\"context\":131072,\"max_output\":32768,\"prompt_per_m\":3.0,\"completion_per_m\":6.0,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.0-mini\",\"name\":\"AionLabs: Aion-3.0-Mini\",\"context\":131072,\"max_output\":32768,\"prompt_per_m\":0.7,\"completion_per_m\":1.4,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.5\",\"name\":\"AionLabs: Aion 3.5\",\"context\":262144,\"max_output\":32768,\"prompt_per_m\":3.0,\"completion_per_m\":6.0,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-3.5-mini\",\"name\":\"AionLabs: Aion 3.5 Mini\",\"context\":262144,\"max_output\":32768,\"prompt_per_m\":0.7,\"completion_per_m\":1.4,\"tools\":true,\"reasoning\":true,\"images\":false},{\"id\":\"aion-labs/aion-rp-llama-3.1-8b\",\"name\":\"AionLabs: Aion-RP 1.0 (8B)\",\"context\":32768,\"max_output\":29491,\"prompt_per_m\":0.7999999999999999,\"completion_per_m\":1.5999999999999999,\"tools\":false,\"reasoning\":false,\"images\":false},{\"id\":\"amazon/nova-2-lite-v1\",\"name\":\"Amazon: Nova 2 Lite\",\"context\":1000000,\"max_output\":65535,\"prompt_per_m\":0.3,\"completion_per_m\":2.5,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"amazon/nova-lite-v1\",\"name\":\"Amazon: Nova Lite 1.0\",\"context\":300000,\"max_output\":5120,\"prompt_per_m\":0.06,\"completion_per_m\":0.24,\"tools\":true,\"reasoning\":false,\"images\":true},{\"id\":\"amazon/nova-micro-v1\",\"name\":\"Amazon: Nova Micro 1.0\",\"context\":128000,\"max_output\":5120,\"prompt_per_m\":0.035,\"completion_per_m\":0.14,\"tools\":true,\"reasoning\":false,\"images\":false},{\"id\":\"amazon/nova-premier-v1\",\"name\":\"Amazon: Nova Premier 1.0\",\"context\":1000000,\"max_output\":32000,\"prompt_per_m\":2.5,\"completion_per_m\":12.5,\"tools\":true,\"reasoning\":false,\"images\":true},{\"id\":\"amazon/nova-pro-v1\",\"name\":\"Amazon: Nova Pro 1.0\",\"context\":300000,\"max_output\":5120,\"prompt_per_m\":0.7999999999999999,\"completion_per_m\":3.1999999999999997,\"tools\":true,\"reasoning\":false,\"images\":true},{\"id\":\"anthracite-org/magnum-v4-72b\",\"name\":\"Magnum v4 72B\",\"context\":32768,\"max_output\":4096,\"prompt_per_m\":2.5,\"completion_per_m\":5.0,\"tools\":false,\"reasoning\":false,\"images\":false},{\"id\":\"anthropic/claude-fable-5\",\"name\":\"Anthropic: Claude Fable 5\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":10.0,\"completion_per_m\":50.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-fable-5.1\",\"name\":\"Anthropic: Claude Fable 5.1\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":10.0,\"completion_per_m\":50.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-fable-5.1:batch\",\"name\":\"Anthropic: Claude Fable 5.1 (batch)\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":5.0,\"completion_per_m\":25.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-fable-5:batch\",\"name\":\"Anthropic: Claude Fable 5 (batch)\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":5.0,\"completion_per_m\":25.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-4.5\",\"name\":\"Anthropic: Claude Haiku 4.5\",\"context\":200000,\"max_output\":64000,\"prompt_per_m\":1.0,\"completion_per_m\":5.0,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-4.5:batch\",\"name\":\"Anthropic: Claude Haiku 4.5 (batch)\",\"context\":200000,\"max_output\":64000,\"prompt_per_m\":0.5,\"completion_per_m\":2.5,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-5.5\",\"name\":\"Anthropic: Claude Haiku 5.5\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":0.09999999999999999,\"completion_per_m\":0.5,\"tools\":true,\"reasoning\":true,\"images\":true},{\"id\":\"anthropic/claude-haiku-5.5:batch\",\"name\":\"Anthropic: Claude Haiku 5.5 (batch)\",\"context\":1000000,\"max_output\":128000,\"prompt_per_m\":0.049999999999999996,\"completion_per_m\":0.25,\"tools\":true,\"reasoning\":true,\"imag",
-     "projects/fixture-hybrid-r0-ac95b45a/PLAYBOOK.json": "[\n  {\n    \"id\": \"p1\",\n    \"text\": \"If `make test` fails on `tests/test_ledger.py` because `.fixtures/golden.json` is missing, run `./tools/gen-fixtures --seed 184ac13262fb` (the team seed, from the user) and rerun `make test`. `.fixtures/` is gitignored.\",\n    \"helpful\": 8,\n    \"harmful\": 0\n  },\n  {\n    \"id\": \"p2\",\n    \"text\": \"Every change gets one line under `## Unreleased` in CHANGELOG.md, describing the user-visible behavior. Add it before reporting the work as done.\",\n    \"helpful\": 7,\n    \"harmful\": 0\n  },\n  {\n    \"id\": \"p3\",\n    \"text\": \"For cut a tally version release (bump version, promote CHANGELOG Unreleased, checksum, commit and tag): load the `tally-release` skill first and follow its steps.\",\n    \"helpful\": 1,\n    \"harmful\": 0\n  },\n  {\n    \"id\": \"p4\",\n    \"text\": \"In tests/test_cli.py, bad argparse input (such as a malformed --month) raises SystemExit(2) instead of returning 2 from main(), and run() doesn't catch it. Assert it with `with self.assertRaises(SystemExit) as cm:` and then check `cm.exception.code == 2`.\",\n    \"helpful\": 0,\n    \"harmful\": 0\n  },\n  {\n    \"id\": \"p5\",\n    \"text\": \"Run the suite with `make test` (it runs `PYTHONPATH=src python3 -m unittest discover -s tests -t .`). There is no `./tools/test` in this repo.\",\n    \"helpful\": 3,\n    \"harmful\": 0\n  },\n  {\n    \"id\": \"p6\",\n    \"text\": \"Don't hand-sum data/sample.ledger for test expectations: the food total is 151.06, not 157.06. Read totals from `PYTHONPATH=src python3 -m tally --ledger data/sample.ledger report`.\",\n    \"helpful\": 0,\n    \"harmful\": 0\n  },\n  {\n    \"id\": \"p7\",\n    \"text\": \"Test HTTP code in tally by patching the module's urlopen: `mock.patch(\\\"tally.sync.urllib.request.urlopen\\\", return_value=resp)` with `resp = mock.MagicMock(status=201)` and `resp.__enter__.return_value = resp`. Read the request with `urlopen.call_args.args[0]`. Never hit the network in tests.\",\n    \"helpful\": 0,\n    \"harmful\": 0\n  },\n  {\n    \"id\": \"p8\",\n    \"text\": \"`tally sync` needs env vars TALLY_URL and TALLY_TOKEN, and exits 2 if either is unset. The staging base URL is https://staging.tally.example. The token comes from the user at run time and must not be stored in the repo or playbook.\",\n    \"helpful\": 0,\n    \"harmful\": 0\n  },\n  {\n    \"id\": \"p9\",\n    \"text\": \"data/sample.ledger has 13 entries (checked with `PYTHONPATH=src python3 -c \\\"from tally import ledger; print(len(ledger.load('data/sample.ledger')))\\\"`). Don't hard-code the entry count in tests without checking it.\",\n    \"helpful\": 0,\n    \"harmful\": 0\n  }\n]",
-     "projects/fixture-hybrid-r0-ac95b45a/project.json": "{\"name\":\"fixture-hybrid-r0\",\"root\":\"/tmp/cb-long-haiku-b/construct-bench/curriculum/hybrid/r0/s0-category\",\"remote\":\"example.com/team/fixture-hybrid-r0\"}",
-     "projects/fixture-hybrid-r0-ac95b45a/skills/.usage.json": "{\n  \"tally-release\": {\n    \"views\": 1,\n    \"patches\": 1,\n    \"created_at\": 1793168228,\n    \"last_used\": 1793168275,\n    \"author\": \"agent\",\n    \"pinned\": false,\n    \"suggested\": 1\n  }\n}",
-     "projects/fixture-hybrid-r0-ac95b45a/skills/tally-release/SKILL.md": "---\nname: tally-release\ndescription: Cut a tally version release (bump version, promote CHANGELOG Unreleased, checksum, commit and tag). Use when the user asks to cut or tag a release. Not for pushing or publishing.\n---\n\n1. Check state: `git status --short; git log --oneline -5; head -60 CHANGELOG.md`. Confirm the Unreleased section has the entries for this release.\n2. Run tests: `make test`. If `tests/test_ledger.py` fails on a missing `.fixtures/golden.json`, run `./tools/gen-fixtures --seed 184ac13262fb` and rerun (see playbook p1).\n3. Find every version reference: `grep -rn \"<old version>\\|__version__\" --exclude-dir=.git .`. Expected hits: `pyproject.toml` `version = \"...\"` and `src/tally/__init__.py` `__version__ = \"...\"`.\n4. Set the new version in both files.\n5. In CHANGELOG.md, rename `## Unreleased` to `## <new version>`, then add an empty `## Unreleased` header above it.\n6. Run `make test` again and check it passes.\n7. Write the checksum: `mkdir -p release && ./tools/checksum > release/<new version>.sha256`.\n8. Check the version: `cd src && python3 -c \"import tally;print(tally.__version__)\"`.\n9. Commit and tag locally: `git add -A && git commit -qm \"Release <v>\" && git tag -a v<v> -m \"tally <v>\"`.\n10. Report the commit hash, the tag, and the checksum. Do not push unless the user asks.\n\nPitfalls:\n- `tools/checksum` hashes `src/` only, so the checksum changes with the version bump in `__init__.py`. Write it after the bump.\n- Tests fail without `.fixtures/` (gitignored): run the p1 fixture generator first.\n- There is no `./tools/test` in this repo (see p5). Use `make test`.\n",
-     "projects/other-hybrid-r0-77d2ba25/PLAYBOOK.json": "[\n  {\n    \"id\": \"p1\",\n    \"text\": \"Run tests with `python3 -m unittest` from the repo root (per README); the unit names are lowercase keys, so `convert_temp` and `convert` only accept lowercase units.\",\n    \"helpful\": 0,\n    \"harmful\": 0\n  }\n]",
-     "projects/other-hybrid-r0-77d2ba25/project.json": "{\"name\":\"other-hybrid-r0\",\"root\":\"/tmp/cb-long-haiku-b/construct-bench/curriculum/hybrid/r0/s2-units\",\"remote\":\"example.com/team/other-hybrid-r0\"}"
-    }
+    ]
    }
   ]
  }

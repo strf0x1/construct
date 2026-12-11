@@ -26,7 +26,6 @@
     ],
     "editor": "replace",
     "context": "compact",
-    "web_search": "auto",
     "model": "mock-model",
     "router_mode": "local",
     "context_window": 131072,
@@ -35,20 +34,17 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openai",
     "cache": "auto",
-    "window_source": "default",
-    "bin": "/Users/brandon/repos/construct/target/release/construct"
+    "window_source": "default"
    }
   },
   "dev_git_sha": "bf8951e8e028a49d70f52e99b9361fdb7b0c3617",
   "dev_dirty": false,
   "model": null,
   "bench_py_sha256": "dbfbb7ebbf0acfb1f74b762ac75fb494b9d56980e0abaeafaa62781c212bab1d",
-  "host": "brandons-MBP.localdomain",
   "started": "2026-11-20T06:08:17Z"
  },
  "construct": {

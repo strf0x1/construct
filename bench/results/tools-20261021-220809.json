@@ -31,7 +31,6 @@
   "dev_dirty": true,
   "model": null,
   "bench_py_sha256": "2453bdfee975b062a674bcefc8eb68d4e499f5ee6d1945a1c38003a0ffe11749",
-  "host": "omarchy-macbook",
   "started": "2026-10-22T04:06:07Z"
  },
  "rounds": 5,
