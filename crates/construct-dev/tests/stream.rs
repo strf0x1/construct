@@ -257,6 +257,41 @@ fn raw_think_tags_and_lenient_close_split_without_inventing_reasoning_field() {
 }
 
 #[test]
+fn prefilled_think_streams_as_reasoning_until_the_closing_tag() {
+    let env = Env::new(
+        "stream-prefilled-think",
+        json!({ "steps": [
+            { "text": "private plan </think> final answer" },
+            { "text": "next answer" }
+        ] }),
+    );
+    env.config("[provider]\nprefilled_think = true\n");
+    let out = env.run(&["run", "--json", "--no-learn", "first"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let rows: Vec<Value> =
+        String::from_utf8_lossy(&out.stdout).lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    let streamed = |kind: &str| {
+        rows.iter().filter(|row| row["event"] == kind).filter_map(|row| row["text"].as_str()).collect::<String>()
+    };
+    assert_eq!(streamed("reasoning"), "private plan ");
+    assert_eq!(streamed("text"), "final answer");
+    let row = env.journal().into_iter().find(|r| r.ty == "assistant").unwrap();
+    assert_eq!(row.payload["message"]["reasoning"], "private plan ");
+    assert_eq!(row.payload["message"]["content"], "final answer");
+
+    // Explicit thinking-off bypasses the opt-in, so a plain answer still streams.
+    // The resumed request also keeps raw reasoning out of the assistant content.
+    env.config("[provider]\nprefilled_think = true\nreasoning_effort = \"none\"\ntemplate_thinking = true\n");
+    let id = env.sessions()[0].clone();
+    let out = env.run(&["--resume", &id, "run", "--no-learn", "second"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "next answer");
+    let requests = env.requests();
+    assert_eq!(requests[1]["chat_template_kwargs"]["enable_thinking"], false);
+    assert_eq!(assistants(&requests[1]), [json!({ "role": "assistant", "content": "final answer" })]);
+}
+
+#[test]
 fn index_collision_and_repaired_tool_args_execute_cleanly() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};

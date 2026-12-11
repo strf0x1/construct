@@ -62,6 +62,7 @@ pub struct Provider {
     /// As `[provider]`'s (ADR 0082).
     pub reasoning_effort: Option<Effort>,
     pub template_thinking: Option<bool>,
+    pub prefilled_think: bool,
     pub reasoning_max_bytes: Option<usize>,
     pub top_p: Option<f32>,
     pub min_p: Option<f32>,
@@ -141,6 +142,7 @@ impl Provider {
             reasoning: self.reasoning.unwrap_or_default(),
             reasoning_effort: self.reasoning_effort.unwrap_or_default(),
             template_thinking: self.template_thinking.unwrap_or_default(),
+            prefilled_think: self.prefilled_think,
             reasoning_max_bytes: self.reasoning_max_bytes,
             top_p: self.top_p,
             min_p: self.min_p,
