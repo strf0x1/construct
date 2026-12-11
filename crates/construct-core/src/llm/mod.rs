@@ -8,11 +8,13 @@ pub mod catalog;
 pub mod deck;
 pub mod dialect;
 pub mod discover;
+pub mod image;
 mod learned;
 mod loop_detect;
 mod message;
 pub mod notes;
 pub mod overlay;
+mod request;
 mod stream;
 mod switch;
 mod think;
@@ -20,8 +22,10 @@ mod usage;
 
 pub use crate::config::Effort;
 pub use dialect::{EffortRejected, Provider};
+pub use image::ImageRef;
 pub use loop_detect::THINKING_LOOP;
 pub use message::{FunctionCall, Message, Part, ToolCall};
+pub use request::Request;
 pub use usage::Usage;
 
 use crate::endpoint::Endpoint;
@@ -66,29 +70,6 @@ pub struct Client {
     idle: Duration,
     /// Optional wire fields this server rejected with 400 (sticky-off).
     learned: Arc<learned::Learned>,
-}
-
-pub struct Request<'a> {
-    pub model: &'a str,
-    pub messages: &'a [Message],
-    pub tools: &'a [Value],
-    pub max_tokens: Option<u32>,
-    pub temperature: Option<f32>,
-    /// `Effort::Default` takes the provider's (`[provider] reasoning_effort`).
-    pub effort: crate::config::Effort,
-}
-
-impl<'a> Request<'a> {
-    /// A main-loop call: tools offered, and the provider's own effort.
-    pub fn turn(
-        model: &'a str,
-        messages: &'a [Message],
-        tools: &'a [Value],
-        max_tokens: Option<u32>,
-        temperature: Option<f32>,
-    ) -> Self {
-        Self { model, messages, tools, max_tokens, temperature, effort: crate::config::Effort::Default }
-    }
 }
 
 impl Client {

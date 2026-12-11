@@ -1,5 +1,6 @@
 //! What the main loop asks the model for: the request body as sent, with the
-//! reasoning effort this session's turns use (`/effort`, ADR 0082). The
+//! reasoning effort this session's turns use (`/effort`, ADR 0082) and the
+//! images of recent tool results for a model that sees them (ADR 0085). The
 //! effort is journaled with the model as a `model` row, so resume and the TUI
 //! read it back from the journal.
 
@@ -28,10 +29,21 @@ impl Agent {
         })
     }
 
-    /// The request body for `messages` with these tools, as sent.
+    /// The request body for `messages` with these tools, as sent, its images
+    /// as placeholders (`Blobs::inline` fills them in). Whether the model sees
+    /// images is read from its catalog here, before every request, and given
+    /// to the tools, so the calls this request asks for know after a switch.
     pub(super) fn body(&self, messages: &[Message], defs: &[Value]) -> Vec<u8> {
+        let images = self.cfg.sees_images();
+        self.ctx.set_sees_images(images);
         let model = self.cfg.wire_id(&self.cfg.model);
-        let turn = llm::Request::turn(&model, messages, defs, self.cfg.max_tokens, self.cfg.temperature);
-        self.client.body(&llm::Request { effort: self.effort, ..turn })
+        let messages = self.blobs.present(messages);
+        let turn = llm::Request::turn(&model, &messages, defs, self.cfg.max_tokens, self.cfg.temperature);
+        self.client.body(&llm::Request { effort: self.effort, images, ..turn })
+    }
+
+    /// What the images `messages` sends cost, in estimated tokens.
+    pub(super) fn image_tokens(&self, messages: &[Message]) -> u64 {
+        llm::image::tokens(messages, self.cfg.sees_images())
     }
 }

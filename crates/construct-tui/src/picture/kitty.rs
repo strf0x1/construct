@@ -18,7 +18,7 @@ fn apc(control: &str, payload: &str) -> String {
 
 /// Send PNG `bytes` under image `id` without showing it, in protocol chunks.
 pub(crate) fn transmit(id: u32, bytes: &[u8]) -> String {
-    let data = base64(bytes);
+    let data = construct_core::base64::encode(bytes);
     let chunks: Vec<&[u8]> = data.as_bytes().chunks(CHUNK).collect();
     let mut out = String::new();
     for (i, chunk) in chunks.iter().enumerate() {
@@ -53,36 +53,10 @@ pub(crate) fn id_color(id: u32) -> (u8, u8, u8) {
     ((id >> 16) as u8, (id >> 8) as u8, id as u8)
 }
 
-fn base64(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
-        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
-        for i in 0..4 {
-            if i <= chunk.len() {
-                out.push(char::from(ALPHABET[(n >> (18 - 6 * i)) as usize & 63]));
-            } else {
-                out.push('=');
-            }
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use unicode_width::UnicodeWidthStr;
-
-    #[test]
-    fn base64_matches_the_rfc_vectors() {
-        let cases =
-            [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foob", "Zm9vYg=="), ("foobar", "Zm9vYmFy")];
-        for (raw, want) in cases {
-            assert_eq!(base64(raw.as_bytes()), want);
-        }
-    }
 
     #[test]
     fn a_big_image_goes_in_chunks_and_only_the_last_ends_it() {

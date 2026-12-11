@@ -6,6 +6,8 @@
 
 pub mod acp;
 pub mod agent;
+pub mod base64;
+pub mod blobs;
 pub mod budget;
 pub mod clock;
 pub mod compact;

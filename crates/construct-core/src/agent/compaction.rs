@@ -30,9 +30,10 @@ impl Agent {
         let ratio = self.bytes_per_token;
         let (client, model, max_tokens, temperature) =
             (self.client.clone(), self.cfg.wire_id(&self.cfg.model), self.cfg.max_tokens, self.cfg.temperature);
+        let images = self.cfg.sees_images();
         let size = move |messages: &[Message]| {
             let req = llm::Request::turn(&model, messages, defs, max_tokens, temperature);
-            (client.body(&req).len() as f64 / ratio) as u64
+            (client.body(&req).len() as f64 / ratio) as u64 + llm::image::tokens(messages, images)
         };
         let llm = Llm { client: &self.client, cfg: &self.cfg, rejected: Mutex::new(None) };
         let fit = {
@@ -95,8 +96,15 @@ impl Complete for Llm<'_> {
         };
         let mut effort = self.cfg.compaction.reasoning_effort;
         loop {
-            let req =
-                llm::Request { model: &wire, messages: &messages, tools: &[], max_tokens, temperature: None, effort };
+            let req = llm::Request {
+                model: &wire,
+                messages: &messages,
+                tools: &[],
+                max_tokens,
+                temperature: None,
+                effort,
+                images: false,
+            };
             match client.complete(req).await {
                 Ok(mut c) => {
                     super::limits::price(self.cfg, selector, &mut c.usage);

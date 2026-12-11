@@ -46,6 +46,11 @@ pub struct Message {
     /// returned verbatim on the next request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_details: Option<Value>,
+    /// Images a tool result carries, by reference: the bytes live in the
+    /// project's blob store, and the wire adds them only for a model that
+    /// sees images (`image.rs`, ADR 0085).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<super::ImageRef>,
 }
 
 /// One text part of a [`Message`]. `mark` asks the dialect to put the cache
@@ -97,6 +102,7 @@ impl Message {
             reasoning: None,
             reasoning_field: None,
             reasoning_details: None,
+            images: vec![],
         }
     }
     /// A message sent as content parts rather than one string.

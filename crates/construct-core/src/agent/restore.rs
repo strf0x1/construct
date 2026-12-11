@@ -237,6 +237,7 @@ impl Agent {
             writer.last_seq(),
         );
         Ok(Self {
+            blobs: crate::blobs::Blobs::for_project(&paths, ctx.cwd()),
             cfg,
             paths,
             client,

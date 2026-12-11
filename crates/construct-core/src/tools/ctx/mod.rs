@@ -56,6 +56,8 @@ pub struct Ctx {
     spill_redacted: AtomicUsize,
     /// Whether the front end draws images a result names (`display.rs`).
     shows_images: std::sync::atomic::AtomicBool,
+    /// Whether the model is sent images a result attaches (`display.rs`).
+    sees_images: std::sync::atomic::AtomicBool,
 }
 
 impl Ctx {
@@ -94,6 +96,7 @@ impl Ctx {
             redactor,
             spill_redacted: AtomicUsize::new(0),
             shows_images: Default::default(),
+            sees_images: Default::default(),
         }
     }
 

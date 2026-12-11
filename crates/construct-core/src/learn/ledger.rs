@@ -65,6 +65,7 @@ pub(super) async fn observe(
             max_tokens: Some(1500),
             temperature: None,
             effort: Effort::Default,
+            images: false,
         })
         .await?;
     let text = c.message.content.unwrap_or_default();

@@ -23,12 +23,14 @@ pub(super) fn price(cfg: &Config, model: &str, u: &mut Usage) {
 
 impl Agent {
     /// A completed model call's usage: added to the turn and the session,
-    /// measured for compaction and journaled.
-    pub(super) fn account(&mut self, u: &Usage, bytes: u64, turn: &mut Usage, tx: &Events) {
+    /// measured for compaction and journaled. `sent` is the request's
+    /// placeholder bytes and its images' estimated tokens, which the bytes
+    /// per token ratio leaves out.
+    pub(super) fn account(&mut self, u: &Usage, sent: (u64, u64), turn: &mut Usage, tx: &Events) {
         turn.add(u);
         self.usage.add(u);
         self.last_prompt_tokens = u.prompt_tokens;
-        self.measure(bytes, u.prompt_tokens);
+        self.measure(sent.0, u.prompt_tokens.saturating_sub(sent.1));
         self.journal.emit(
             Event::Usage {
                 prompt: u.prompt_tokens,

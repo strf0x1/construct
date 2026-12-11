@@ -11,6 +11,7 @@ mod learn;
 mod limits;
 mod loop_guard;
 mod nudge;
+mod pictures;
 mod prefix;
 mod request;
 mod restore;
@@ -55,6 +56,8 @@ pub struct Agent {
     context: Box<dyn crate::context::Context>,
     groups: BTreeSet<Group>,
     journal: Arc<journal::Writer>,
+    /// Image bytes tool results carry, by hash (ADR 0085).
+    blobs: crate::blobs::Blobs,
     /// Journaled before there was a UI to send them to; sent at the first turn.
     unsent: Vec<Event>,
     usage: Usage,
@@ -150,7 +153,7 @@ impl Agent {
             }
             steps += 1;
             let body = self.body(self.context.messages(), &defs);
-            let bytes = body.len() as u64;
+            let (bytes, pictured) = (body.len() as u64, self.image_tokens(self.context.messages()));
             let completion = match self.step(body, &defs, tx).await {
                 Ok(Some(mut c)) => {
                     self.price(&self.cfg.model, &mut c.usage);
@@ -164,7 +167,7 @@ impl Agent {
                     // Recovered, not an error: the `compacted` event records it.
                     let e = format!("{e:#}");
                     if let Some(t) = compact::overflow_tokens(&e) {
-                        self.measure(bytes, t);
+                        self.measure(bytes, t.saturating_sub(pictured));
                     }
                     if let Some(w) = compact::overflow_limit(&e).filter(|&w| w < self.cfg_context_window()) {
                         self.window_seen = Some(w);
@@ -185,7 +188,7 @@ impl Agent {
             let mut completion = completion;
             self.salvage_tool_calls(&mut completion.message, tx);
             self.normalize_tool_ids(&mut completion.message);
-            self.account(&completion.usage, bytes, &mut turn_usage, tx);
+            self.account(&completion.usage, (bytes, pictured), &mut turn_usage, tx);
             self.push(completion.message.clone(), tx);
             let calls = &completion.message.tool_calls;
             if !calls.is_empty() {
@@ -235,7 +238,7 @@ impl Agent {
             tx,
         );
         let out = {
-            let fut = self.client.stream_body(body, Some(&dtx), &mut self.notes);
+            let fut = self.client.stream_body(self.blobs.inline(body), Some(&dtx), &mut self.notes);
             tokio::pin!(fut);
             let mut cancel = self.ctx.cancel_signal();
             loop {

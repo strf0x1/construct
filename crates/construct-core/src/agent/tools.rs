@@ -153,6 +153,7 @@ impl Agent {
         let boundary = self.boundary.clone();
         let catalog = self.catalog.clone();
         let journal = self.journal.clone();
+        let (kept, blobs) = (&super::pictures::Pictures::default(), &self.blobs);
         let run = |c: llm::ToolCall| {
             let ctx = ctx.clone();
             let boundary = boundary.clone();
@@ -175,10 +176,11 @@ impl Agent {
                 let call = Call::new(&c.id, journal.clone(), tx.clone()).with_catalog(catalog.clone());
                 let r = catalog.call_from_model(&ctx, &call, &c.function.name, &c.function.arguments).await;
                 let ms = t.elapsed().as_millis() as u64;
-                let (ok, mut out, kind, mut data, code) = match r {
-                    Ok(o) => (true, o.text, o.kind, o.data, None),
+                let (ok, mut out, kind, mut data, code, image) = match r {
+                    Ok(o) => (true, o.text, o.kind, o.data, None, o.image),
                     Err(e) => {
-                        (false, format!("Error: {}", e.message), e.kind, e.data.map(|d| *d), Some(e.code.to_string()))
+                        let data = e.data.map(|d| *d);
+                        (false, format!("Error: {}", e.message), e.kind, data, Some(e.code.to_string()), None)
                     }
                 };
                 deck::after_tool(boundary.as_ref(), before, &mut out).await;
@@ -224,6 +226,9 @@ impl Agent {
                     },
                     &tx,
                 );
+                if let Some(img) = image {
+                    kept.keep(blobs, &c.id, img, &journal, &tx);
+                }
                 (ok, out)
             }
         };
@@ -274,7 +279,7 @@ impl Agent {
         let mut messages = Vec::with_capacity(calls.len());
         for ((c, ok, _), out) in batch.into_iter().zip(folded) {
             outcomes.push((self.catalog.kind_of(&c.function.name), ok));
-            messages.push(Message::tool(&c.id, out));
+            messages.push(Message { images: kept.take(&c.id), ..Message::tool(&c.id, out) });
             self.learn.on_tool_call();
         }
         // All tool messages for this turn are ready now: one journal commit
