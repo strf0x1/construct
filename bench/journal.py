@@ -98,6 +98,45 @@ def sessions(home: Path, since: float = 0) -> list:
     return out
 
 
+def ended(rows) -> tuple[str, str | None]:
+    """How a session's last turn ended, and its final answer when it finished.
+
+    A turn ended only when a `turn_end` follows the session's last
+    `turn_start`; a process killed mid-turn leaves none (`open`). Its answer is
+    the last assistant message before that `turn_end`, and it counts only when
+    the turn was not interrupted, no `error` followed the message, and the
+    message is text rather than a tool call. Without those checks a `turn_end`
+    after `max_steps`, a loop stop or a provider error reads like a finished
+    turn, and the last text is the narration before the tool call that never
+    returned (#484). `rows` are `(type, at, payload)` as `raw_sessions` yields."""
+    rows = [(ty, p) for ty, _, p in rows]
+    last = lambda ty: max((i for i, (t, _) in enumerate(rows) if t == ty), default=-1)
+    end, start = last("turn_end"), last("turn_start")
+    if end < 0 or start > end:
+        return "open", None
+    if rows[end][1].get("interrupted"):
+        return "interrupted", None
+    answer = max((i for i, (t, _) in enumerate(rows[:end]) if t == "assistant"), default=-1)
+    if answer < 0:
+        return "empty", None
+    if any(t == "error" for t, _ in rows[answer + 1 : end]):
+        return "error", None
+    m = rows[answer][1].get("message") or {}
+    if m.get("tool_calls"):
+        return "mid_tool", None
+    text = m.get("content")
+    if not isinstance(text, str) or not text.strip():
+        return "empty", None
+    return "finished", text
+
+
+def run_end(home: Path, since: float = 0) -> tuple[str, str | None]:
+    """`ended()` for the last agent session active at or after `since`: the
+    run's own session, not a side session (the learning pass has no `user`)."""
+    found = [rs for rs in raw_sessions(home, since) if any(ty == "user" for ty, _, _ in rs)]
+    return ended(max(found, key=lambda rs: rs[0][1])) if found else ("open", None)
+
+
 def cache_totals(calls: list) -> dict:
     """Token-weighted cache share; an empty prompt has no defined share."""
     prompt = sum(c["prompt_tokens"] for c in calls)

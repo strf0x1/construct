@@ -212,6 +212,20 @@ fn eof_recognizes_done_without_a_spurious_truncation_note() {
 }
 
 #[test]
+fn a_stream_cut_before_a_finish_does_not_end_the_turn_on_the_fragment() {
+    let env = Env::new("stream-cut", json!({ "steps": [] }));
+    let out =
+        unterminated(&env, r#"data: {"choices":[{"delta":{"content":"Now add `tool_defs` to `agent/tools.rs`:"}}]}"#);
+    assert!(!out.status.success(), "the fragment is not the turn's answer: {}", text(&out));
+    let rows = env.journal();
+    let nudges = rows.iter().filter(|r| r.ty == "nudge" && r.payload["why"] == "truncated").count();
+    assert_eq!(nudges, 3, "each cut is asked to go on, up to the limit: {rows:?}");
+    assert!(rows.iter().any(|r| r.ty == "error"), "{rows:?}");
+    let end = rows.iter().find(|r| r.ty == "turn_end").unwrap();
+    assert_eq!(end.payload["interrupted"], false);
+}
+
+#[test]
 fn eof_surfaces_a_final_provider_error() {
     let env = Env::new("stream-eof-error", json!({ "steps": [] }));
     let out = unterminated(&env, r#"data: {"error":{"message":"final provider failure"}}"#);

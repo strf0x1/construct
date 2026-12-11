@@ -72,6 +72,11 @@ impl Accumulator {
         notes: &mut dyn Notes,
     ) -> Result<bool> {
         if data == "[DONE]" {
+            // A clean end without a finish reason is still complete; only a
+            // stream that ends with neither is truncated (#47, #484).
+            if self.finish.is_empty() {
+                self.finish = "stop".into();
+            }
             return Ok(true);
         }
         if data.is_empty() {
