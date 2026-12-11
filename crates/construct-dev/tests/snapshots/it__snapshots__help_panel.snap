@@ -6,6 +6,7 @@ expression: "screen(&env, &d)"
 
 
 
+
   ╭─ commands ─────────────────────────────────────────────────────────────────╮
   │ /resume [id]           browse saved sessions in this directory, or resume  │
   │                        by id                                               │
@@ -34,8 +35,7 @@ expression: "screen(&env, &d)"
   │ / ↑↓ tab            commands and skills as you type; esc closes            │
   │ alt+enter ctrl+j    newline                                                │
   │ esc                 interrupt                                              │
-  │ ctrl+o              inspect tool calls                                     │
-  │ alt+o               expand all tool output inline                          │
+  │ ctrl+o alt+o        inspect tool calls (alt+o expands all inline)          │
   │ wheel ↑↓ pgup pgdn  scroll                                                 │
   │ ctrl+p ctrl+n       input history                                          │
   │ ctrl+c              clear the input, then quit                             │
