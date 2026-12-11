@@ -19,36 +19,41 @@ use unicode_width::UnicodeWidthStr;
 /// Rows shown at once; the list scrolls to keep the selection in view.
 pub(super) const MAX_ROWS: usize = 8;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    Command,
+    Model,
+    Peer,
+}
+
 pub(super) struct Item {
     /// What gets typed, slash included.
     name: String,
     arg: &'static str,
     about: String,
     skill: bool,
-    /// A model id for `/model`; `name` is the bare id.
-    model: bool,
+    kind: Kind,
 }
 
 impl Item {
-    pub(super) fn is_model(&self) -> bool {
-        self.model
+    pub(super) fn is_arg(&self) -> bool {
+        matches!(self.kind, Kind::Model | Kind::Peer)
     }
 
     /// Picking it completes the name and waits for more input instead of
     /// running it: skills (the request follows), commands with a required
-    /// `<arg>`, and models (a second enter runs `/model <id>`).
+    /// `<arg>`, models and peers (a second enter runs `/model <id>` or `/peer <id>`).
     pub(super) fn takes_input(&self) -> bool {
-        self.skill || self.model || self.arg.starts_with('<')
+        self.skill || self.is_arg() || self.arg.starts_with('<')
     }
 
     /// What picking it puts in the input.
     pub(super) fn completion(&self) -> String {
-        if self.model {
-            format!("/model {}", self.name)
-        } else if self.takes_input() {
-            format!("{} ", self.name)
-        } else {
-            self.name.clone()
+        match self.kind {
+            Kind::Model => format!("/model {}", self.name),
+            Kind::Peer => format!("/peer {}", self.name),
+            Kind::Command if self.takes_input() => format!("{} ", self.name),
+            Kind::Command => self.name.clone(),
         }
     }
 }
@@ -56,8 +61,7 @@ impl Item {
 pub(super) struct Palette {
     /// The text after `/` the items were matched against.
     query: String,
-    /// Whether the items are models for `/model <id>`, not commands.
-    models: bool,
+    kind: Kind,
     items: Vec<Item>,
     selected: usize,
 }
@@ -69,19 +73,24 @@ pub(super) enum Query<'a> {
     Command(&'a str),
     /// The id after `/model ` (`/model clau`).
     Model(&'a str),
+    /// The peer name after `/peer ` (`/peer pi`).
+    Peer(&'a str),
 }
 
 /// The query when `input` is a lone slash word or the one word after
-/// `/model `, else none: once another space or newline is typed the user is
-/// writing the request.
+/// `/model ` or `/peer `, else none: once another space or newline is typed
+/// the user is writing the request.
 pub(super) fn query(input: &str) -> Option<Query<'_>> {
     let q = input.strip_prefix('/')?;
     let word = |w: &str| !w.contains(char::is_whitespace);
-    match q.strip_prefix("model ") {
+    if let Some(id) = q.strip_prefix("model ") {
         // Bare `/model ` is the picker's: enter there opens it.
-        Some(id) => (!id.is_empty() && word(id)).then_some(Query::Model(id)),
-        None => word(q).then_some(Query::Command(q)),
+        return (!id.is_empty() && word(id)).then_some(Query::Model(id));
     }
+    if let Some(id) = q.strip_prefix("peer ") {
+        return (!id.is_empty() && word(id)).then_some(Query::Peer(id));
+    }
+    word(q).then_some(Query::Command(q))
 }
 
 /// Rows past this are left for a narrower query: each is resolved the way a
@@ -113,9 +122,20 @@ pub(super) fn model_candidates(q: &str, cfg: &Config) -> Vec<Item> {
                 arg: "",
                 about: format!("{}{label}", short_tokens(window)),
                 skill: false,
-                model: true,
+                kind: Kind::Model,
             }
         })
+        .collect()
+}
+
+/// Peers matching `q` for `/peer <name>` completion.
+pub(super) fn peer_candidates(q: &str, peers: &[(String, String)]) -> Vec<Item> {
+    let q = q.to_lowercase();
+    let mut hits: Vec<_> =
+        peers.iter().filter_map(|p| text::score(&q, &p.0.to_lowercase(), &p.1).map(|s| (s, p))).collect();
+    hits.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.0.cmp(&b.1.0)));
+    hits.into_iter()
+        .map(|(_, (id, desc))| Item { name: id.clone(), arg: "", about: desc.clone(), skill: false, kind: Kind::Peer })
         .collect()
 }
 
@@ -128,14 +148,14 @@ pub(super) fn candidates(q: &str, skills: &[Skill]) -> Vec<Item> {
         arg: e.arg,
         about: e.about.to_string(),
         skill: false,
-        model: false,
+        kind: Kind::Command,
     });
     let skills = skills.iter().filter(|s| !help::is_builtin(&s.name)).map(|s| Item {
         name: format!("/{}", s.name),
         arg: "",
         about: s.description.clone(),
         skill: true,
-        model: false,
+        kind: Kind::Command,
     });
     let mut scored: Vec<((u8, usize), Item)> = builtins
         .chain(skills)
@@ -146,12 +166,12 @@ pub(super) fn candidates(q: &str, skills: &[Skill]) -> Vec<Item> {
 }
 
 impl Palette {
-    pub(super) fn new(query: String, models: bool, items: Vec<Item>) -> Self {
-        Self { query, models, items, selected: 0 }
+    pub(super) fn new(query: String, kind: Kind, items: Vec<Item>) -> Self {
+        Self { query, kind, items, selected: 0 }
     }
 
-    pub(super) fn matches(&self, query: &str, models: bool) -> bool {
-        self.query == query && self.models == models
+    pub(super) fn matches(&self, query: &str, kind: Kind) -> bool {
+        self.query == query && self.kind == kind
     }
 
     pub(super) fn selected(&self) -> Option<&Item> {
@@ -182,7 +202,13 @@ impl Palette {
             .enumerate()
             .map(|(n, i)| {
                 let sel = first + n == self.selected;
-                let color = if i.skill { theme::GREEN } else { theme::ACCENT };
+                let color = if i.skill {
+                    theme::GREEN
+                } else if i.kind == Kind::Peer {
+                    theme::CYAN
+                } else {
+                    theme::ACCENT
+                };
                 let mut name = Style::new().fg(color);
                 if sel {
                     name = name.add_modifier(Modifier::BOLD);
@@ -291,7 +317,7 @@ mod tests {
         let ids: Vec<&str> = got.iter().map(|i| i.name.as_str()).collect();
         assert_eq!(ids, ["mock/large", "mock/small", "other/the-mock/clone"]);
         let small = &got[1];
-        assert!(small.model && !small.skill && small.arg.is_empty());
+        assert!(small.kind == Kind::Model && !small.skill && small.arg.is_empty());
         assert!(small.about.starts_with("32.8k"), "{}", small.about);
         assert_eq!(small.completion(), "/model mock/small");
         assert!(small.takes_input());
@@ -315,7 +341,7 @@ mod tests {
     #[test]
     fn rows_fit_the_width_and_mark_the_selection() {
         let lib = [skill("create-verification", &"long description ".repeat(20))];
-        let mut p = Palette::new(String::new(), false, candidates("", &lib));
+        let mut p = Palette::new(String::new(), Kind::Command, candidates("", &lib));
         p.step(false);
         let lines = p.lines(60, 20);
         assert!(lines.len() <= MAX_ROWS);
@@ -325,5 +351,17 @@ mod tests {
         }
         let text: String = lines.iter().rev().nth(1).unwrap().spans.iter().map(|s| s.content.to_string()).collect();
         assert!(text.contains("▸ /create-verification"), "{text}");
+    }
+
+    #[test]
+    fn peer_query_completes_peer_names() {
+        assert_eq!(query("/peer "), None);
+        assert_eq!(query("/peer pi"), Some(Query::Peer("pi")));
+        assert_eq!(query("/peer pi hi"), None);
+        let peers = vec![("pi".into(), "online".into()), ("mac-mini".into(), "working".into())];
+        let got = peer_candidates("pi", &peers);
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].completion(), "/peer pi");
+        assert!(got[0].is_arg());
     }
 }

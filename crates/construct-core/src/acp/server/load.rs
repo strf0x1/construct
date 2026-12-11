@@ -53,15 +53,13 @@ impl Server {
         // the resume path's, so `--resume` and ACP cannot disagree. The
         // client's `mcpServers` are ignored, as in `session/new`: construct's
         // servers come from config, and their credentials never reach a log.
-        let agent = Agent::new_with_tools(
-            self.cfg.clone(),
-            self.paths.clone(),
-            cwd,
-            Some(sid.to_string()),
-            None,
-            &self.sources,
-        )
-        .map_err(|e| (rpc::INVALID_PARAMS, format!("{e:#}")))?;
+        let opts = crate::agent::Options {
+            resume: Some(sid.to_string()),
+            peer_id: self.peer_id.clone(),
+            ..Default::default()
+        };
+        let agent = Agent::new_with_options(self.cfg.clone(), self.paths.clone(), cwd, &self.sources, opts)
+            .map_err(|e| (rpc::INVALID_PARAMS, format!("{e:#}")))?;
         if replay {
             let entries = agent.entries().map_err(|e| (rpc::INTERNAL, format!("{e:#}")))?;
             let catalog = agent.catalog();

@@ -12,7 +12,7 @@
 
 use crate::invite::InviteReply;
 use crate::status::Status;
-use crate::view::SessionView;
+use crate::view::{FeedCursor, SessionView};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::future::Future;
@@ -56,13 +56,22 @@ pub enum Request {
     Pair { secs: u64 },
     /// Send `text` to pinned peer `id`'s session (#362); answered at once,
     /// while the turn runs. Sent when the peer attaches if it is away.
-    Prompt { id: String, text: String },
+    /// With `session`, prompts that wake lane instead of the interactive one.
+    Prompt {
+        id: String,
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        session: Option<String>,
+    },
     /// Cancel the turn running on `id`, in `session` if given (a wake lane,
-    /// #418), else in its interactive session.
+    /// #418), else in its interactive session. `by` records who initiated the
+    /// cancel (`"user"` from TUI/CLI, `"tool"` from the coordinator's `peer` tool).
     Cancel {
         id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         session: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        by: Option<String>,
     },
     /// Use `model` for `id`'s hub-proxied model calls in place of the one it
     /// sends; `None` clears the override (#390). Answered with the status.
@@ -72,11 +81,15 @@ pub enum Request {
         model: Option<String>,
     },
     /// `id`'s session as the hub holds it: turn, transcript, questions, and
-    /// its wake lanes; with `session`, that wake lane instead (#418).
+    /// its wake lanes; with `session`, that wake lane instead (#418). When
+    /// `feed` is set, the response also carries structured `EventFeed` deltas
+    /// after that cursor.
     Session {
         id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         session: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        feed: Option<FeedCursor>,
     },
     /// Answer `id`'s open permission question `question` (1-based; may be
     /// left out when only one is open) with option `option`.

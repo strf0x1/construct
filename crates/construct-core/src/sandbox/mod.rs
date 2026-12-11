@@ -27,6 +27,7 @@ use std::path::{Path, PathBuf};
 
 mod beneath;
 mod denied;
+pub(crate) use denied::is_darwin_user_temp;
 mod env;
 #[cfg(target_os = "linux")]
 mod landlock;

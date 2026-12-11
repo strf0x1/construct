@@ -71,18 +71,23 @@ pub async fn serve(
     out: Out,
 ) -> Result<()> {
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    serve_with_wakes(cfg, paths, sources, WakeSources::default(), cwd, input, out).await
+    serve_with_wakes(cfg, paths, sources, WakeSources::default(), cwd, None, input, out).await
 }
 
 /// Like [`serve`], additionally running local `[[wakes]]` sources and
 /// `wake.sock` (for `construct peer`, ADR 0079) so wakes execute autonomously
 /// even while [`Input::Detached`].
+#[expect(
+    clippy::too_many_arguments,
+    reason = "ACP peer runtime wires config, paths, sources, wakes, cwd, peer id and channels"
+)]
 pub async fn serve_with_wakes(
     cfg: Config,
     paths: Paths,
     sources: ToolSources,
     wake_sources: WakeSources,
     cwd: PathBuf,
+    peer_id: Option<String>,
     mut input: mpsc::UnboundedReceiver<Input>,
     out: Out,
 ) -> Result<()> {
@@ -117,6 +122,7 @@ pub async fn serve_with_wakes(
         paths,
         sources,
         cwd,
+        peer_id,
         out,
         commands,
         questions: Questions::default(),
@@ -184,6 +190,8 @@ struct Server {
     /// Tools the composition root adds to every session's catalog.
     sources: ToolSources,
     cwd: PathBuf,
+    /// Set when running as `construct peer`, so every session can self-identify.
+    peer_id: Option<String>,
     out: Out,
     questions: Questions,
     commands: mpsc::UnboundedSender<Command>,
@@ -277,7 +285,8 @@ impl Server {
 
     fn new_session(&mut self, params: &Value) -> Result<String> {
         let cwd = cwd(params)?;
-        let agent = Agent::new_with_tools(self.cfg.clone(), self.paths.clone(), cwd, None, None, &self.sources)?;
+        let opts = crate::agent::Options { peer_id: self.peer_id.clone(), ..Default::default() };
+        let agent = Agent::new_with_options(self.cfg.clone(), self.paths.clone(), cwd, &self.sources, opts)?;
         self.register(agent)
     }
 

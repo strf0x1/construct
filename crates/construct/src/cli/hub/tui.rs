@@ -5,11 +5,13 @@
 //! choice: each call opens its own connection, so a hub that starts or stops
 //! while the TUI runs is simply found or missed on the next poll.
 
+use construct_core::event::Event;
 use construct_hub::Files;
 use construct_hub::control::{self, Request, Response};
 use construct_hub::registry::State;
 use construct_hub::status::PeerStatus;
-use construct_tui::{Act, Lane, PeerHub, PeerRow, Question, Standing};
+use construct_hub::view::FeedCursor;
+use construct_tui::{Act, Lane, PeerHub, PeerRow, PeerSession, Question, Standing};
 use std::path::PathBuf;
 
 pub(in crate::cli) struct Socket {
@@ -35,6 +37,7 @@ fn row(p: PeerStatus) -> PeerRow {
     let model = p.model().map(|(m, set)| (m.to_string(), set));
     PeerRow {
         model,
+        version: p.version,
         lanes: p
             .lanes
             .into_iter()
@@ -78,7 +81,8 @@ impl PeerHub for Socket {
         let req = match act {
             Act::Approve(id) => Request::Approve { id },
             Act::Deny(id) => Request::Deny { id },
-            Act::Prompt { id, text } => Request::Prompt { id, text },
+            Act::Prompt { id, session, text } => Request::Prompt { id, text, session },
+            Act::Cancel { id, session } => Request::Cancel { id, session, by: Some("user".into()) },
             Act::Model { id, model } => Request::Model { id, model },
             Act::Answer { id, question, title, option } => {
                 Request::Answer { id, option, question: Some(question), title: Some(title), session: None }
@@ -87,8 +91,42 @@ impl PeerHub for Socket {
         self.ask(&req).await.map(|_| ())
     }
 
-    async fn session(&self, id: &str, lane: Option<&str>) -> Result<String, String> {
-        let r = self.ask(&Request::Session { id: id.to_string(), session: lane.map(str::to_string) }).await?;
-        Ok(r.session.map(|v| v.render()).unwrap_or_default())
+    async fn session(&self, id: &str, lane: Option<&str>, cursor: Option<(u64, u64)>) -> Result<PeerSession, String> {
+        let feed = Some(cursor.map_or(FeedCursor { epoch: 0, seq: 0 }, |(epoch, seq)| FeedCursor { epoch, seq }));
+        let r = self.ask(&Request::Session { id: id.to_string(), session: lane.map(str::to_string), feed }).await?;
+        let v = r.session.ok_or_else(|| "hub returned no session".to_string())?;
+        let state = v.turn.as_ref().and_then(|t| t["state"].as_str()).map(str::to_string);
+        let turn = v.turn.as_ref().and_then(|t| t["turn"].as_u64());
+        let stop = v.turn.as_ref().and_then(|t| t["stopReason"].as_str()).map(str::to_string).or(v.last);
+        let (epoch, seq, full, events) = match v.feed {
+            Some(f) => {
+                let events = f.events.into_iter().filter_map(|val| serde_json::from_value::<Event>(val).ok()).collect();
+                (f.epoch, f.seq, f.full, events)
+            }
+            None => (0, 0, true, vec![]),
+        };
+        let (started_at, last_at, activity) = match v.activity {
+            Some(a) => (a.started_at, a.last_at, a.detail),
+            None => (None, None, None),
+        };
+        Ok(PeerSession {
+            attached: v.attached,
+            session: v.session,
+            cwd: v.cwd,
+            state,
+            turn,
+            stop,
+            prompt: v.prompt,
+            error: v.error,
+            wake: v.wake,
+            version: v.version,
+            started_at,
+            last_at,
+            activity,
+            epoch,
+            seq,
+            full,
+            events,
+        })
     }
 }

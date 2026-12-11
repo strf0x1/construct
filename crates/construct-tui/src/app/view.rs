@@ -6,6 +6,7 @@ use super::App;
 use crate::motion::peers as peer_motion;
 use crate::motion::rise;
 use crate::overlays::peers::{Decision as PeerDecision, Drawn as PeersDrawn, Tile as PeerTile};
+use crate::theme;
 use anyhow::Result;
 use crossterm::queue;
 use crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
@@ -24,7 +25,11 @@ impl App {
         let area = Rect::new(0, 0, size.width, size.height);
         let width = area.width;
         self.prompts.prune();
-        let (input, cursor) = self.composer.lines(width as usize, self.turn.busy());
+        let peer_target = self.peers.focused().map(|f| (f.id.to_string(), f.lane.map(str::to_string), f.working));
+        let (input, cursor) = match &peer_target {
+            Some((id, lane, working)) => self.composer.lines(width as usize, *working, Some((id, lane.as_deref()))),
+            None => self.composer.lines(width as usize, self.turn.busy(), None),
+        };
         let input_h = (input.len() as u16).clamp(1, 8);
         // The slash palette sits between the input and the status line, and
         // gives way to the transcript on a short terminal.
@@ -48,7 +53,11 @@ impl App {
         let activity = self.activity(phase);
         let status = self.status(width as usize, phase);
         let input_scroll = (input.len() as u16).saturating_sub(input_h);
-        let rule_color = self.motion.rule_color(self.turn.busy(), phase);
+        let rule_color = match &peer_target {
+            Some((_, _, true)) => theme::pulse(phase, theme::CYAN, theme::ACCENT2),
+            Some((_, _, false)) => theme::CYAN,
+            None => self.motion.rule_color(self.turn.busy(), phase),
+        };
         let mut motion = std::mem::take(&mut self.motion); // the draw closure reads the rest of self
         motion.turn(self.turn.busy().then(|| self.turn.running().map(|r| &r.phase)));
         let mut stdout = std::io::stdout();
@@ -85,7 +94,9 @@ impl App {
             );
             f.render_widget(Paragraph::new(palette.clone()), Rect::new(0, low + 2 + input_h, width, palette_h));
             f.render_widget(Paragraph::new(status.clone()), Rect::new(0, low + 2 + input_h + palette_h, width, 1));
-            motion.rule(f.buffer_mut(), Rect::new(0, low + 1, width, 1)); // last: a dissolving panel lies over all
+            if peer_target.is_none() {
+                motion.rule(f.buffer_mut(), Rect::new(0, low + 1, width, 1)); // last: a dissolving panel lies over all
+            }
             let cy = cursor.0.saturating_sub(input_scroll).min(input_h - 1);
             if self.picker.is_none() && self.browser.is_none() && self.inspector.is_none() {
                 f.set_cursor_position(Position::new(cursor.1.min(width - 1), low + 2 + cy));
@@ -97,6 +108,7 @@ impl App {
             if let Some(p) = self.browser.as_mut() {
                 p.render(f, modal_area);
             }
+            self.peers.draw_switcher(f, modal_area, &self.session, self.turn.busy());
             if let Some(ins) = self.inspector.as_mut() {
                 let r = ins.render(f, modal_area);
                 motion.inspector_open(f.buffer_mut(), r);

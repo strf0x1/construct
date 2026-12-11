@@ -19,7 +19,7 @@ const fn entry(name: &'static str, arg: &'static str, about: &'static str) -> En
 }
 
 pub(super) const COMMANDS: &[Entry] = &[
-    entry("/resume", "[id]", "browse saved sessions in this directory, or resume by id"),
+    entry("/resume", "[id]", "browse saved sessions here, or resume by id"),
     entry("/rename", "<title>", "name the current session"),
     entry("/new", "", "fresh session (also /clear)"),
     entry("/model", "[id]", "pick from the catalog, or switch to any id"),
@@ -31,7 +31,7 @@ pub(super) const COMMANDS: &[Entry] = &[
     entry("/learn", "", "run the learning pass now"),
     entry("/status", "", "session id, journal and totals"),
     entry("/peer", "[name] [prompt]", "list peers, watch one or its lanes, or prompt it"),
-    entry("/copy", "[error|status]", "last reply (or last tool error, or status) to the clipboard"),
+    entry("/copy", "[error|status]", "last reply, tool error, or status to clipboard"),
     entry("/help", "", "this list (also /?)"),
     entry("/quit", "", "exit (also /exit, /q)"),
 ];
@@ -42,6 +42,7 @@ const KEYS: &[Entry] = &[
     entry("alt+enter", "ctrl+j", "newline"),
     entry("esc", "", "interrupt"),
     entry("ctrl+o", "alt+o", "inspect tool calls (alt+o expands all inline)"),
+    entry("ctrl+g", "", "switch between local and peers"),
     entry("wheel", "↑↓ pgup pgdn", "scroll"),
     entry("ctrl+p", "ctrl+n", "input history"),
     entry("ctrl+c", "", "clear the input, then quit"),

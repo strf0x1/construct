@@ -57,7 +57,7 @@ impl Tile {
         }
     }
 
-    fn look(self) -> (&'static str, Color) {
+    pub(super) fn look(self) -> (&'static str, Color) {
         match self {
             Self::Expected => ("○", theme::DIM),
             Self::Pending => ("◆", theme::YELLOW),
@@ -71,14 +71,19 @@ impl Tile {
 }
 
 /// The tile's rows; empty when there are no peers (or no hub).
-pub(super) fn lines(rows: &[PeerRow], now: u64) -> Vec<Line<'static>> {
+pub(super) fn lines(rows: &[PeerRow], now: u64, focused: Option<&str>) -> Vec<Line<'static>> {
     rows.iter()
         .map(|r| {
             let t = Tile::of(r, now);
             let (mark, color) = t.look();
+            let id_style = if focused == Some(r.id.as_str()) {
+                Style::new().fg(theme::CYAN).add_modifier(Modifier::BOLD)
+            } else {
+                Style::new().add_modifier(Modifier::BOLD)
+            };
             let mut spans = vec![
                 Span::styled(format!(" {mark} "), Style::new().fg(color)),
-                Span::styled(r.id.clone(), Style::new().add_modifier(Modifier::BOLD)),
+                Span::styled(r.id.clone(), id_style),
                 Span::styled(format!(" {}", t.word()), Style::new().fg(color)),
             ];
             if let Some(code) = r.code.as_deref().filter(|_| t == Tile::Pending) {
@@ -118,8 +123,14 @@ pub(crate) struct TileRow {
 }
 
 /// Draw the peer tile in the upper right of `area`, returning its rect and rows.
-pub(super) fn render(f: &mut Frame, area: Rect, rows: &[PeerRow], now: u64) -> Option<(Rect, Vec<TileRow>)> {
-    let tile_lines = lines(rows, now);
+pub(super) fn render(
+    f: &mut Frame,
+    area: Rect,
+    rows: &[PeerRow],
+    now: u64,
+    focused: Option<&str>,
+) -> Option<(Rect, Vec<TileRow>)> {
+    let tile_lines = lines(rows, now, focused);
     if tile_lines.is_empty() {
         return None;
     }
@@ -170,7 +181,7 @@ mod tests {
         let join = PeerRow { code: Some("K7M-4QP".into()), ..row("old-pc", Standing::Pending) };
         let mut busy = PeerRow { working: true, ..row("pi", Standing::Pinned) };
         busy.questions = vec![Question { title: "t".into(), options: vec![] }];
-        let l = lines(&[join, busy], 0);
+        let l = lines(&[join, busy], 0, None);
         assert_eq!(text(&l[0]), "◆ old-pc pending K7M-4QP");
         assert_eq!(text(&l[1]), "◉ pi working ?1");
     }
@@ -186,7 +197,7 @@ mod tests {
         };
         let quiet = PeerRow { lanes: vec![lane(None)], ..row("pi", Standing::Pinned) };
         let loud = PeerRow { lanes: vec![lane(Some("error")), lane(None)], ..row("pc", Standing::Pinned) };
-        let l = lines(&[quiet, loud], 0);
+        let l = lines(&[quiet, loud], 0, None);
         assert_eq!(text(&l[0]), "● pi online");
         assert_eq!(text(&l[1]), "● pc online !1");
         assert_eq!(l[1].spans[3].style.fg, Some(theme::RED));
@@ -196,7 +207,7 @@ mod tests {
     fn the_model_shows_without_its_provider_and_an_override_is_marked() {
         let own = PeerRow { model: Some(("openrouter/vendor/big".into(), false)), ..row("pi", Standing::Pinned) };
         let set = PeerRow { model: Some(("small".into(), true)), ..row("pc", Standing::Pinned) };
-        let l = lines(&[own, set], 0);
+        let l = lines(&[own, set], 0, None);
         assert_eq!(text(&l[0]), "● pi online big");
         assert_eq!(text(&l[1]), "● pc online small (hub)");
         assert_eq!(l[1].spans.iter().rev().nth(1).unwrap().style.fg, Some(theme::ACCENT2));

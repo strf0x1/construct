@@ -18,7 +18,7 @@ const BASE: &str = "You are construct, a coding agent working in the user's term
 - After code changes, run the repository's own test/check command (check project instructions, Cargo/xtask, Makefile, etc.) and fix any failures before stopping.
 - Be brief. Use GitHub markdown. Refer to code as path:line.
 - Don't narrate before tool calls. When done, say what changed and how you verified it in a few sentences.
-{skills}- <system-reminder> blocks come from the harness, not the user.";
+{skills}{peers}- <system-reminder> blocks come from the harness, not the user.";
 
 /// The wire names of the tools the prompt names; the session's builder
 /// (`agent`) owns them, so `prompt` does not depend on `tools`. The skill
@@ -30,6 +30,7 @@ pub struct ToolNames {
     pub grep: &'static str,
     pub skill_view: Option<&'static str>,
     pub skill_manage: Option<&'static str>,
+    pub peer: Option<&'static str>,
 }
 
 /// The rule that keeps skill files away from file tools, when both skill
@@ -44,10 +45,23 @@ fn skills_rule(names: ToolNames) -> String {
     }
 }
 
+/// Tell the model about connected peers only when this home has a hub.
+fn peers_rule(names: ToolNames) -> String {
+    match names.peer {
+        Some(p) => format!(
+            "- Other machines joined to this host's hub are reachable as peers via the {p} tool (enable the `peers` tool group with enable_tools if it isn't active yet).\n"
+        ),
+        None => String::new(),
+    }
+}
+
 /// The fixed part of the prompt, naming the shell tool through its constant
 /// and the content-search tool as it is called.
 fn base(names: ToolNames, search: Option<&str>) -> String {
-    let base = BASE.replace("{skills}", &skills_rule(names)).replace("{shell}", names.shell);
+    let base = BASE
+        .replace("{skills}", &skills_rule(names))
+        .replace("{peers}", &peers_rule(names))
+        .replace("{shell}", names.shell);
     let named = format!("/{}/", names.grep);
     match search {
         Some(n) if n == names.grep => base,
@@ -60,6 +74,10 @@ fn base(names: ToolNames, search: Option<&str>) -> String {
 /// (`learn::prompt_block`) adds it here. `search` is what the content-search
 /// tool is called this session (`ToolsConfig::search_tool`), or `None` when
 /// it does not exist: the prompt never names a tool the model does not have.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "prompt assembly takes the session's environment, stores, tool names, sandbox and optional peer id"
+)]
 pub fn build(
     cwd: &Path,
     memory: &memory::Store,
@@ -68,9 +86,13 @@ pub fn build(
     names: ToolNames,
     search: Option<&str>,
     sandbox: &SandboxConfig,
+    peer_id: Option<&str>,
 ) -> String {
     let mut s = base(names, search);
     s.push_str("\n\n# Environment\n");
+    if let Some(id) = peer_id {
+        s.push_str(&format!("- peer: {id} (remote construct connected to a hub)\n"));
+    }
     s.push_str(&format!("- cwd: {}\n", cwd.display()));
     s.push_str(&format!("- os: {} {}\n", std::env::consts::OS, std::env::consts::ARCH));
     if cwd.join(".git").exists() {
@@ -201,6 +223,7 @@ mod tests {
         grep: Grep::NAME,
         skill_view: Some(crate::skills::VIEW_TOOL),
         skill_manage: Some(crate::skills::MANAGE_TOOL),
+        peer: None,
     };
     use super::*;
     use crate::tools::{grep::Grep, shell::Shell};
@@ -258,5 +281,26 @@ mod tests {
         assert!(shown.contains("[… AGENTS.md truncated: showing "), "{shown}");
         assert!(shown.contains("of 300 lines"), "{shown}");
         assert!(shown.contains("use read on AGENTS.md with offset="), "{shown}");
+    }
+
+    #[test]
+    fn the_prompt_mentions_peers_only_when_the_hub_offers_the_peer_tool() {
+        assert!(!base(NAMES, Some("grep")).contains("peers"));
+        let with_peers = ToolNames { peer: Some("peer"), ..NAMES };
+        let p = base(with_peers, Some("grep"));
+        assert!(p.contains("reachable as peers via the peer tool"), "{p}");
+    }
+
+    #[test]
+    fn a_peer_session_names_its_peer_id_in_the_environment() {
+        let dir = std::env::temp_dir().join(format!("construct-prompt-peer-{}", std::process::id()));
+        let paths = crate::config::Paths { home: dir.clone() };
+        let mem = memory::Store::new(&paths, &crate::config::MemoryConfig::default());
+        let skills = crate::skills::Stack::new(&paths, None);
+        let local = build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), None);
+        assert!(!local.contains("- peer:"));
+        let remote =
+            build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), Some("brandons-m4"));
+        assert!(remote.contains("- peer: brandons-m4 (remote construct connected to a hub)"), "{remote}");
     }
 }

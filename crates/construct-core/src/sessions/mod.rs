@@ -155,7 +155,7 @@ impl SessionManager {
             self.paths.clone(),
             self.cwd.clone(),
             &self.sources,
-            agent::Options { resume: None, model_override: None, origin, learn: Some(learn) },
+            agent::Options { resume: None, model_override: None, origin, learn: Some(learn), peer_id: None },
         )?;
         Ok(self.insert(agent, learn, fresh))
     }
@@ -166,7 +166,13 @@ impl SessionManager {
             self.paths.clone(),
             self.cwd.clone(),
             &self.sources,
-            agent::Options { resume: Some(sid.to_string()), model_override: None, origin: None, learn: Some(learn) },
+            agent::Options {
+                resume: Some(sid.to_string()),
+                model_override: None,
+                origin: None,
+                learn: Some(learn),
+                peer_id: None,
+            },
         )?;
         self.insert(agent, learn, false);
         Ok(())

@@ -38,6 +38,8 @@ pub struct PolicyTools {
     pub memory: Option<&'static str>,
     /// The past-sessions tool, when this build has one (#271).
     pub journal_query: Option<&'static str>,
+    /// The coordinator's peer tool, when this home has a hub (#366).
+    pub peer: Option<&'static str>,
 }
 
 /// The paths a command names that its policy won't let it read, by what the
@@ -85,8 +87,13 @@ impl Outside {
         let specific: Vec<&PathBuf> = self.ask.iter().chain(&self.protected).collect();
         if !specific.is_empty() {
             let (is, it) = if specific.len() == 1 { ("is", "it") } else { ("are", "them") };
+            let tmp = if specific.iter().any(|p| is_temp_path(p)) {
+                " For temporary scratch files, use $TMPDIR (which is private and writable) instead."
+            } else {
+                ""
+            };
             out.push(format!(
-                "[sandbox: {} {is} outside the sandbox, so this command couldn't read {it}. A missing-file error, an empty result or a fallback message about {it} doesn't mean {it} isn't there.]",
+                "[sandbox: {} {is} outside the sandbox, so this command couldn't read {it}. A missing-file error, an empty result or a fallback message about {it} doesn't mean {it} isn't there.{tmp}]",
                 list(&specific)
             ));
         }
@@ -135,6 +142,13 @@ fn home_tools(tools: &PolicyTools, skills: &Path) -> String {
 
 fn list(paths: &[&PathBuf]) -> String {
     paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ")
+}
+
+fn is_temp_path(p: &Path) -> bool {
+    crate::sandbox::is_darwin_user_temp(p)
+        || p.starts_with("/tmp")
+        || p.starts_with("/private/tmp")
+        || p.starts_with("/var/tmp")
 }
 
 /// The paths outside `policy` (or secret files denied by it) that `command`,

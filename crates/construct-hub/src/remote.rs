@@ -12,13 +12,17 @@
 //! before the `initialize` response is read: it belongs to an attachment that
 //! ended. No custom resume protocol and no journal cursor (ADR 0071).
 
+mod activity;
+mod feed;
 mod lanes;
 mod select;
 
 use crate::questions::Questions;
 use crate::registry::{Peer, Prompt};
-use crate::view::{self, Answered, SessionView};
+use crate::view::{self, Answered};
 use construct_core::acp::{map, rpc};
+use construct_core::event::Event;
+use feed::Feed;
 use lanes::Lanes;
 use rpc::Incoming;
 use serde_json::{Value, json};
@@ -45,6 +49,10 @@ pub(crate) struct Remote {
     prompt: Option<Prompt>,
     /// The peer's working directory, from its `Hello`.
     cwd: Option<String>,
+    /// The peer's construct version, from its `initialize` response.
+    version: Option<String>,
+    /// Who requested the active cancellation (`"user"` or `"tool"`).
+    cancelled_by: Option<String>,
     phase: Phase,
     next_id: u64,
     /// The request id of the prompt sent on this attachment.
@@ -56,6 +64,7 @@ pub(crate) struct Remote {
     /// The last answered prompt with its key and reply (#366).
     answered: Option<Answered>,
     updates: VecDeque<Value>,
+    feed: Feed,
     /// Open permission questions, waiting for a human.
     questions: Questions,
     /// Sessions the peer started on its own (#418).
@@ -71,6 +80,8 @@ impl Remote {
             turn: row.and_then(|r| r.turn),
             prompt: row.and_then(|r| r.prompt.clone()),
             cwd: None,
+            version: None,
+            cancelled_by: None,
             phase: Phase::Detached,
             next_id: first_id,
             sent: None,
@@ -78,6 +89,7 @@ impl Remote {
             last: None,
             answered: None,
             updates: VecDeque::new(),
+            feed: Feed::default(),
             questions: Questions::default(),
             lanes: Lanes::default(),
         }
@@ -98,7 +110,7 @@ impl Remote {
         self.detach();
         let id = self.id();
         self.phase = Phase::Initializing(id);
-        let caps = json!({ "_meta": { map::META_KEY: { "turn": true } } });
+        let caps = json!({ "_meta": { map::META_KEY: { "turn": true, "events": true } } });
         vec![rpc::request(id, "initialize", json!({ "protocolVersion": 1, "clientCapabilities": caps }))]
     }
 
@@ -123,7 +135,10 @@ impl Remote {
                 && id.as_u64() == Some(want)
             {
                 match result {
-                    Ok(_) => self.initialized(&mut out),
+                    Ok(v) => {
+                        self.version = v["agentInfo"]["version"].as_str().map(str::to_string);
+                        self.initialized(&mut out);
+                    }
                     Err(e) => self.phase = Phase::Failed(format!("initialize: {}", e.message)),
                 }
             }
@@ -140,7 +155,18 @@ impl Remote {
                 }
             }
             Incoming::Notification { method, params } if self.ours(&params) => match method.as_str() {
-                "session/update" => view::keep(&mut self.updates, params["update"].clone(), MAX_UPDATES),
+                "session/update" => {
+                    let u = params["update"].clone();
+                    self.feed.push_update(&u);
+                    view::keep(&mut self.updates, u, MAX_UPDATES);
+                }
+                map::EVENT_METHOD | map::LEGACY_EVENT_METHOD => {
+                    if let Ok(ev) = serde_json::from_value::<Event>(params["event"].clone()) {
+                        for u in self.feed.push_event(ev) {
+                            view::keep(&mut self.updates, u, MAX_UPDATES);
+                        }
+                    }
+                }
                 map::TURN_METHOD | map::LEGACY_TURN_METHOD => self.turned(params),
                 _ => {}
             },
@@ -159,6 +185,7 @@ impl Remote {
         }
         self.prompt = Some(Prompt { key, text });
         self.last = None;
+        self.cancelled_by = None;
         let mut out = vec![];
         self.advance(&mut out);
         Ok(out)
@@ -166,29 +193,8 @@ impl Remote {
 
     /// A prompt is in flight, or the peer's last turn report says it runs.
     pub(crate) fn working(&self) -> bool {
-        self.prompt.is_some() || self.state.as_ref().is_some_and(|s| s["state"] != "idle")
-    }
-
-    pub(crate) fn view(&self, peer: &str) -> SessionView {
-        SessionView {
-            peer: peer.into(),
-            attached: !matches!(self.phase, Phase::Detached),
-            session: self.session.clone(),
-            cwd: self.cwd.clone(),
-            turn: self.state.clone(),
-            prompt: self.prompt.as_ref().map(|p| p.text.clone()),
-            key: self.prompt.as_ref().map(|p| p.key.clone()),
-            last: self.last.clone(),
-            answered: self.answered.clone(),
-            error: match &self.phase {
-                Phase::Failed(e) => Some(e.clone()),
-                _ => None,
-            },
-            transcript: view::transcript(self.updates.iter()),
-            questions: self.questions.list(),
-            wake: false,
-            lanes: self.lanes.list(),
-        }
+        !matches!(self.phase, Phase::Failed(_))
+            && (self.prompt.is_some() || self.state.as_ref().is_some_and(|s| s["state"] != "idle"))
     }
 
     fn id(&mut self) -> u64 {
@@ -197,23 +203,6 @@ impl Remote {
 
     fn ours(&self, params: &Value) -> bool {
         self.session.is_some() && params["sessionId"].as_str() == self.session.as_deref()
-    }
-
-    fn initialized(&mut self, out: &mut Vec<String>) {
-        match (self.session.clone(), self.cwd.clone()) {
-            (Some(sid), Some(cwd)) => {
-                let id = self.id();
-                // Load replays the whole transcript: the view starts over.
-                self.updates.clear();
-                out.push(rpc::request(id, "session/load", json!({ "sessionId": sid, "cwd": cwd, "mcpServers": [] })));
-                self.phase = Phase::Opening { id, load: true };
-            }
-            (Some(_), None) => self.phase = Phase::Failed("the peer reported no working directory".into()),
-            (None, _) => {
-                self.phase = Phase::Ready;
-                self.advance(out);
-            }
-        }
     }
 
     fn response(&mut self, id: Option<u64>, result: Result<Value, rpc::RpcError>, out: &mut Vec<String>) {
@@ -234,12 +223,12 @@ impl Remote {
                     self.session = v["sessionId"].as_str().map(str::to_string);
                     (self.turn, self.state) = (None, None);
                     self.updates.clear();
+                    self.feed.reset();
                 }
                 // The peer no longer has it (a wiped home): start over.
                 Err(e) if load && e.code == rpc::NOT_FOUND => (self.session, self.turn) = (None, None),
                 Err(e) => {
-                    let what = if load { "session/load" } else { "session/new" };
-                    self.phase = Phase::Failed(format!("{what}: {}", e.message));
+                    self.fail_open(load, e.message);
                     return;
                 }
             }
@@ -252,11 +241,15 @@ impl Remote {
                 Ok(v) => v["stopReason"].as_str().unwrap_or("end_turn").to_string(),
                 Err(e) => format!("error: {}", e.message),
             };
+            let cancelled_by = (stop == "cancelled").then(|| self.cancelled_by.take()).flatten();
+            self.cancelled_by = None;
+            self.feed.clear_activity();
             self.answered = self.prompt.take().map(|p| Answered {
                 key: p.key,
                 stop: stop.clone(),
                 turn: self.turn,
                 reply: view::reply(self.updates.iter()),
+                cancelled_by,
             });
             (self.last, self.sent) = (Some(stop), None);
         }
@@ -266,36 +259,9 @@ impl Remote {
         self.turn = params["turn"].as_u64().or(self.turn);
         if params["state"] == "idle" {
             self.questions.clear();
+            self.feed.clear_activity();
         }
         self.state = Some(params);
-    }
-
-    /// Send what the session needs next: a session for a waiting prompt, or
-    /// the prompt itself (again, with its key, after a reconnect).
-    fn advance(&mut self, out: &mut Vec<String>) {
-        if self.phase != Phase::Ready || self.sent.is_some() {
-            return;
-        }
-        let Some(p) = self.prompt.clone() else { return };
-        let id = self.id();
-        match (self.session.clone(), self.cwd.clone()) {
-            (Some(sid), _) => {
-                let meta = json!({ map::META_KEY: { map::IDEMPOTENCY_KEY: p.key } });
-                let blocks = json!([{ "type": "text", "text": p.text }]);
-                out.push(rpc::request(
-                    id,
-                    "session/prompt",
-                    json!({ "sessionId": sid, "prompt": blocks, "_meta": meta }),
-                ));
-                self.sent = Some(id);
-                view::show_prompt(&mut self.updates, &p.text, MAX_UPDATES);
-            }
-            (None, Some(cwd)) => {
-                out.push(rpc::request(id, "session/new", json!({ "cwd": cwd, "mcpServers": [] })));
-                self.phase = Phase::Opening { id, load: false };
-            }
-            (None, None) => self.phase = Phase::Failed("the peer reported no working directory".into()),
-        }
     }
 }
 
@@ -379,7 +345,7 @@ mod tests {
         r.receive(&ask);
         r.detach();
         assert!(r.view("old-pc").questions.is_empty());
-        assert!(r.cancel(None).is_err());
+        assert!(r.cancel(None, None).is_err());
         assert_eq!(parse(&r.attach(Some("/w".into()))[0])["method"], "initialize");
     }
 
@@ -389,7 +355,7 @@ mod tests {
         let init = r.attach(Some("/w".into())).remove(0);
         r.receive(&reply(&init, json!({})));
         let new = r.prompt("hi".into(), "k1".into()).unwrap().remove(0);
-        assert!(r.cancel(None).unwrap().is_empty());
+        assert!(r.cancel(None, Some("user".into())).unwrap().is_empty());
         assert!(r.receive(&reply(&new, json!({ "sessionId": "s1" }))).is_empty(), "no prompt follows the session");
         let v = r.view("old-pc");
         assert_eq!((v.key, v.answered.map(|a| (a.key, a.stop))), (None, Some(("k1".into(), "cancelled".into()))));
@@ -418,12 +384,12 @@ mod tests {
         assert_eq!(v.lanes[0].attention.as_deref(), Some("permission"));
         assert!(v.questions.is_empty(), "the interactive view keeps to its own questions");
         assert_eq!(r.questions()[0].session.as_deref(), Some("w1"));
-        let lane = r.inspect("pc", Some("w1")).unwrap();
+        let lane = r.inspect("pc", Some("w1"), None).unwrap();
         assert!(lane.wake && lane.questions.len() == 1, "{lane:?}");
         let a = parse(&r.answer("once", Some(1), Some("read /etc/x"), None).unwrap().remove(0));
         assert_eq!(a["id"], 9, "the peer-wide list reaches the lane's question");
-        assert!(r.inspect("pc", Some("nope")).is_err());
-        assert_eq!(parse(&r.cancel(Some("w1")).unwrap()[0])["params"]["sessionId"], "w1");
+        assert!(r.inspect("pc", Some("nope"), None).is_err());
+        assert_eq!(parse(&r.cancel(Some("w1"), None).unwrap()[0])["params"]["sessionId"], "w1");
     }
 
     #[test]
@@ -454,5 +420,24 @@ mod tests {
         }
         assert_eq!(parse(&r.receive(&reply(&load, json!({}))).remove(0))["method"], "session/prompt");
         assert_eq!(r.view("old-pc").transcript, "> go\non it");
+    }
+
+    #[test]
+    fn a_failed_session_new_clears_working_records_the_error_and_allows_retry() {
+        let mut r = Remote::new(None, 0);
+        let init = r.attach(Some("/w".into())).remove(0);
+        r.receive(&reply(&init, json!({})));
+        let new = r.prompt("hi".into(), "k1".into()).unwrap().remove(0);
+        assert!(r.working());
+        let err = rpc::err(&parse(&new)["id"], rpc::INVALID_PARAMS, "no API key");
+        assert!(r.receive(&err).is_empty());
+        assert!(!r.working(), "a failed session/new must not leave the peer stuck working");
+        let v = r.view_with_feed("old-pc", Some(crate::view::FeedCursor { epoch: 0, seq: 0 }));
+        assert_eq!(v.prompt, None);
+        assert!(v.answered.as_ref().is_some_and(|a| a.stop.contains("no API key")));
+        assert!(v.feed.unwrap().events.iter().any(|e| e["event"] == "error"));
+        // The attachment is still usable: a later prompt tries session/new again.
+        let retry = r.prompt("try again".into(), "k2".into()).unwrap().remove(0);
+        assert_eq!(parse(&retry)["method"], "session/new");
     }
 }

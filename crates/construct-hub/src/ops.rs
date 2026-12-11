@@ -16,6 +16,7 @@ use crate::invite::{self, InviteReply};
 use crate::model;
 use crate::remote::Remote;
 use crate::state::{Shared, ToLink, now};
+use crate::view::FeedCursor;
 use anyhow::{Context, Result, bail};
 use construct_peer::script::{self, Op};
 use std::time::Duration;
@@ -40,20 +41,25 @@ impl Shared {
             Request::Approve { id } => Response::of(self.approve(&id)),
             Request::Deny { id } => Response::of(self.deny(&id)),
             Request::Revoke { id } => Response::of(self.revoke(&id)),
-            Request::Prompt { id, text } => self.acp(&id, |r| {
-                let key = construct_peer::random_token(16).map_err(|e| e.to_string())?;
-                r.prompt(text, key)
-            }),
-            Request::Cancel { id, session } => self.acp_in(&id, session.clone(), |r| r.cancel(session.as_deref())),
+            Request::Prompt { id, text, session } => {
+                let s = session.clone();
+                self.acp_in(&id, session, None, |r| {
+                    let key = construct_peer::random_token(16).map_err(|e| e.to_string())?;
+                    r.prompt_in(s.as_deref(), text, key)
+                })
+            }
+            Request::Cancel { id, session, by } => {
+                self.acp_in(&id, session.clone(), None, |r| r.cancel(session.as_deref(), by))
+            }
             Request::Model { id, model } => match self.set_model(&id, model) {
                 Ok(()) => Response::status(self.status()),
                 Err(e) => Response::error(e),
             },
             Request::Answer { id, option, question, title, session } => {
                 let s = session.clone();
-                self.acp_in(&id, session, |r| r.answer(&option, question, title.as_deref(), s.as_deref()))
+                self.acp_in(&id, session, None, |r| r.answer(&option, question, title.as_deref(), s.as_deref()))
             }
-            Request::Session { id, session } => self.acp_in(&id, session, |_| Ok(vec![])),
+            Request::Session { id, session, feed } => self.acp_in(&id, session, feed, |_| Ok(vec![])),
             Request::Pair { secs } => {
                 self.pairing_until = (secs > 0).then(|| now().saturating_add(secs));
                 eprintln!("construct hub: pairing window {}", if secs > 0 { "open" } else { "closed" });
@@ -99,23 +105,19 @@ impl Shared {
         }))
     }
 
-    /// Step `id`'s session with `f` and answer with its view.
-    fn acp(&mut self, id: &str, f: impl FnOnce(&mut Remote) -> Result<Vec<String>, String>) -> Response {
-        self.acp_in(id, None, f)
-    }
-
     /// Step `id` with `f` and answer with the view of `session` (a wake
     /// lane, #418), or of its interactive session.
     fn acp_in(
         &mut self,
         id: &str,
         session: Option<String>,
+        feed: Option<FeedCursor>,
         f: impl FnOnce(&mut Remote) -> Result<Vec<String>, String>,
     ) -> Response {
         if let Err(e) = self.drive(id, f) {
             return Response::error(e);
         }
-        match self.remotes.get_mut(id).map(|r| r.inspect(id, session.as_deref())) {
+        match self.remotes.get_mut(id).map(|r| r.inspect(id, session.as_deref(), feed)) {
             Some(Ok(v)) => Response::session(v),
             Some(Err(e)) => Response::error(e),
             None => Response::ok(),

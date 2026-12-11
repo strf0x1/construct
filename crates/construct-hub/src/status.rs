@@ -8,7 +8,7 @@ use crate::budget::BudgetView;
 use crate::files::Files;
 use crate::proxy::LlmUsage;
 use crate::registry::{Peer, Registry};
-use crate::view::{self, Lane, Question};
+use crate::view::{self, Activity, Lane, Question};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
@@ -73,6 +73,12 @@ pub struct PeerStatus {
     /// Webhooks held for it while it is offline (#420).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub held: usize,
+    /// Peer's construct version from ACP `initialize`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// Live progress of the peer's active turn, when working.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity: Option<Activity>,
 }
 
 const fn is_zero(n: &usize) -> bool {
@@ -96,6 +102,8 @@ impl PeerStatus {
             lanes: vec![],
             budget: None,
             held: 0,
+            version: None,
+            activity: None,
         }
     }
 }
@@ -178,9 +186,20 @@ impl Status {
             };
             let budget = p.budget.as_ref().map(|b| format!("  {}", b.render())).unwrap_or_default();
             let held = if p.held > 0 { format!("  {} webhook(s) held", p.held) } else { String::new() };
+            let ver = p.version.as_deref().map(|v| format!("  v{v}")).unwrap_or_default();
+            let work = p
+                .activity
+                .as_ref()
+                .filter(|_| p.working)
+                .map(|a| {
+                    let dur = a.started_at.map(|s| format!(" {}", left(now.saturating_sub(s)))).unwrap_or_default();
+                    let step = a.detail.as_deref().map(|d| format!(" ({d})")).unwrap_or_default();
+                    format!("  working{dur}{step}")
+                })
+                .unwrap_or_default();
             let _ = writeln!(
                 out,
-                "  {}  {}  {link}  {seen}{key}{code}{model}{llm}{budget}{held}{lanes}",
+                "  {}  {}  {link}  {seen}{ver}{key}{code}{work}{model}{llm}{budget}{held}{lanes}",
                 p.peer.id,
                 p.peer.state.label()
             );

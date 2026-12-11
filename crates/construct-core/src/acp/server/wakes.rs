@@ -115,7 +115,7 @@ impl Server {
             self.paths.clone(),
             self.cwd.clone(),
             &self.sources,
-            agent::Options { resume, model_override: None, origin, learn: Some(learn) },
+            agent::Options { resume, model_override: None, origin, learn: Some(learn), peer_id: self.peer_id.clone() },
         )?;
         self.next_session += 1;
         // No client owns a wake session: `u64::MAX` matches no attachment (they

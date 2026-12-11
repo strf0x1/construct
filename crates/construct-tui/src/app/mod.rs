@@ -137,7 +137,10 @@ impl App {
     }
 
     pub(crate) fn on_peer_msg(&mut self, msg: PeerMsg) {
-        if let Some((color, text)) = self.peers.on(msg) {
+        if let Some((color, text)) = self.peers.on(msg, self.catalog.as_deref()) {
+            if self.peers.focused().is_some() {
+                self.toast = Some((text.clone(), color, Instant::now()));
+            }
             self.transcript.push(Item::Notice(color, text));
         }
     }
@@ -211,12 +214,14 @@ impl App {
 
     pub(crate) fn on_resize(&mut self) {
         self.transcript.clear_cache();
+        self.peers.on_resize();
     }
 
     /// Open, narrow or close the slash palette to match the input.
     pub(crate) fn refresh_palette(&mut self) {
         let skills = &mut self.skills;
-        self.composer.refresh_palette(&self.cfg, || load_skills(skills));
+        let peers = self.peers.palette_rows();
+        self.composer.refresh_palette(&self.cfg, || load_skills(skills), &peers);
     }
 
     pub(crate) fn animating(&self) -> bool {
@@ -224,7 +229,7 @@ impl App {
             || self.motion.running()
             || self.browser.as_ref().is_some_and(Browser::is_loading)
             || !self.prompts.is_empty()
-            || self.peers.asking()
+            || self.peers.animating()
             || self.learning.is_some()
             || self.started.elapsed() < Duration::from_millis(1600)
             || self.toast.as_ref().is_some_and(|t| t.2.elapsed() < Duration::from_secs(4))

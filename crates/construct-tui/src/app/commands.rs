@@ -161,7 +161,18 @@ impl App {
             "copy" => self.copy(arg),
             "peer" => {
                 if let Some((color, text)) = self.peers.command(arg) {
+                    if self.peers.focused().is_some() {
+                        self.toast = Some((text.clone(), color, std::time::Instant::now()));
+                    }
                     self.transcript.push(Item::Notice(color, text));
+                }
+            }
+            "back" | "local" if self.peers.focused().is_some() => {
+                self.peers.detach();
+            }
+            "cancel" if self.peers.focused().is_some() => {
+                if let Some((color, text)) = self.peers.cancel_focused() {
+                    self.toast = Some((text, color, std::time::Instant::now()));
                 }
             }
             "help" | "?" => {

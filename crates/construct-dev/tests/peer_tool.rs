@@ -286,7 +286,11 @@ fn status_reports_a_peers_wake_lanes_fenced_and_leaves_them_to_the_user() {
     assert!(out.status.success(), "{}\n{}", text(&out), logs(&coord, &peer_env));
     let reqs = coord.requests();
     let listed = last_tool_result(&reqs[1]);
-    assert!(listed.contains("old-pc · pinned · online · idle · 1 wake lane(s), 1 waiting for the user"), "{listed}");
+    let ver = env!("CARGO_PKG_VERSION");
+    assert!(
+        listed.contains(&format!("old-pc · pinned · online · idle · v{ver} · 1 wake lane(s), 1 waiting for the user")),
+        "{listed}"
+    );
     let status = last_tool_result(&reqs[2]);
     assert!(status.contains("only the user opens or answers them"), "{status}");
     assert!(status.contains("<peer id=\"old-pc\" part=\"lanes\">"), "{status}");

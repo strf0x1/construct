@@ -6,10 +6,8 @@ expression: "screen(&env, &d)"
 
 
 
-
   ╭─ commands ─────────────────────────────────────────────────────────────────╮
-  │ /resume [id]           browse saved sessions in this directory, or resume  │
-  │                        by id                                               │
+  │ /resume [id]           browse saved sessions here, or resume by id         │
   │ /rename <title>        name the current session                            │
   │ /new                   fresh session (also /clear)                         │
   │ /model [id]            pick from the catalog, or switch to any id          │
@@ -22,8 +20,7 @@ expression: "screen(&env, &d)"
   │ /learn                 run the learning pass now                           │
   │ /status                session id, journal and totals                      │
   │ /peer [name] [prompt]  list peers, watch one or its lanes, or prompt it    │
-  │ /copy [error|status]   last reply (or last tool error, or status) to the   │
-  │                        clipboard                                           │
+  │ /copy [error|status]   last reply, tool error, or status to clipboard      │
   │ /help                  this list (also /?)                                 │
   │ /quit                  exit (also /exit, /q)                               │
   ╰────────────────────────────────────────────────────────────────────────────╯
@@ -36,6 +33,7 @@ expression: "screen(&env, &d)"
   │ alt+enter ctrl+j    newline                                                │
   │ esc                 interrupt                                              │
   │ ctrl+o alt+o        inspect tool calls (alt+o expands all inline)          │
+  │ ctrl+g              switch between local and peers                         │
   │ wheel ↑↓ pgup pgdn  scroll                                                 │
   │ ctrl+p ctrl+n       input history                                          │
   │ ctrl+c              clear the input, then quit                             │

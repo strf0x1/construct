@@ -44,4 +44,10 @@ impl ToolSource for Peers {
         }
         Ok(vec![Arc::new(PeerTool::new(self.0.clone(), jobs.clone()))])
     }
+
+    fn policy_tools(&self, tools: &mut construct_core::permission::PolicyTools) {
+        if self.0.present() {
+            tools.peer = Some(PeerTool::NAME);
+        }
+    }
 }

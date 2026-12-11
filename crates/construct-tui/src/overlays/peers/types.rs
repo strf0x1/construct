@@ -1,7 +1,32 @@
 //! Wire types and the [`PeerHub`] trait shared across the peer tile, popup,
 //! attach view and poller. Pure data and sanitizers with no UI state.
 
+use construct_core::event::Event;
+use construct_core::journal::Totals;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Snapshot of the currently focused peer session for the composer, activity
+/// line and status bar.
+pub(crate) struct Focused<'a> {
+    pub(crate) id: &'a str,
+    pub(crate) lane: Option<&'a str>,
+    pub(crate) working: bool,
+    pub(crate) started_at: Option<u64>,
+    pub(crate) last_at: Option<u64>,
+    pub(crate) activity: Option<&'a str>,
+    pub(crate) model: Option<&'a str>,
+    pub(crate) model_set: bool,
+    pub(crate) session: Option<&'a str>,
+    pub(crate) scroll: usize,
+    pub(crate) totals: &'a Totals,
+}
+
+/// What `attach_key` wants the app to do (besides consuming or ignoring).
+pub(crate) enum AttachAction {
+    Ignored,
+    Consumed,
+    Toast(ratatui::style::Color, String),
+}
 
 /// How the user closed the peer popup, so `motion` can tint its ghost.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,6 +88,8 @@ pub struct PeerRow {
     pub questions: Vec<Question>,
     /// The model its calls use, and whether the hub set it (#390).
     pub model: Option<(String, bool)>,
+    /// The peer's construct version, from ACP `initialize`.
+    pub version: Option<String>,
     /// Its wake lanes, most recent first (#418).
     pub lanes: Vec<Lane>,
 }
@@ -81,7 +108,13 @@ pub enum Act {
     Deny(String),
     Prompt {
         id: String,
+        session: Option<String>,
         text: String,
+    },
+    /// Cancel the running turn on `id` (or on its wake lane `session`).
+    Cancel {
+        id: String,
+        session: Option<String>,
     },
     /// Use `model` for a peer's model calls; `None` clears the override.
     Model {
@@ -98,6 +131,28 @@ pub enum Act {
     },
 }
 
+/// Structured snapshot or incremental event delta for one peer session.
+#[derive(Debug, Clone)]
+pub struct PeerSession {
+    pub attached: bool,
+    pub session: Option<String>,
+    pub cwd: Option<String>,
+    pub state: Option<String>,
+    pub turn: Option<u64>,
+    pub stop: Option<String>,
+    pub prompt: Option<String>,
+    pub error: Option<String>,
+    pub wake: bool,
+    pub version: Option<String>,
+    pub started_at: Option<u64>,
+    pub last_at: Option<u64>,
+    pub activity: Option<String>,
+    pub epoch: u64,
+    pub seq: u64,
+    pub full: bool,
+    pub events: Vec<Event>,
+}
+
 /// The hub, as the TUI reaches it. The binary implements it over the hub's
 /// control socket when it is built with the `hub` feature.
 #[async_trait::async_trait]
@@ -105,9 +160,9 @@ pub trait PeerHub: Send + Sync {
     /// Every peer; `Ok(None)` when no hub runs for this home.
     async fn peers(&self) -> Result<Option<Vec<PeerRow>>, String>;
     async fn act(&self, act: Act) -> Result<(), String>;
-    /// One peer's session as text (transcript, turn, questions): its
-    /// interactive session, or the wake lane `lane` names.
-    async fn session(&self, id: &str, lane: Option<&str>) -> Result<String, String>;
+    /// One peer's session (interactive or wake lane `lane`) with structured
+    /// events after `cursor` (`Some((epoch, seq))`), or full snapshot when `None`.
+    async fn session(&self, id: &str, lane: Option<&str>, cursor: Option<(u64, u64)>) -> Result<PeerSession, String>;
 }
 
 /// The peer the attach view shows, and its lane (`None`: interactive).
@@ -118,8 +173,8 @@ pub(crate) enum Msg {
     Peers(Option<Vec<PeerRow>>),
     /// An act finished: what to say about it, or why it failed.
     Done(Result<String, String>),
-    /// `(peer, lane)` and its session's text.
-    Session(String, Option<String>, Result<String, String>),
+    /// `(peer, lane)` and its session's structured snapshot/delta.
+    Session(String, Option<String>, Box<Result<PeerSession, String>>),
 }
 
 /// Peer text cannot emit terminal commands or hide content with carriage returns.
@@ -147,6 +202,7 @@ pub(super) fn test_row(id: &str, standing: Standing) -> PeerRow {
         expires: None,
         questions: vec![],
         model: None,
+        version: None,
         lanes: vec![],
     }
 }
