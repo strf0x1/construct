@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>construct</title>
-<meta name="description" content="A single-binary agent harness. It remembers what matters, writes its own skills, and works inside a sandbox.">
+<meta name="description" content="A single-binary agent harness: its own memory, skills it writes itself, and every tool call inside a sandbox.">
 <meta name="theme-color" content="#07060f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1 31 16 16 31 1 16z' fill='%237f74e0'/%3E%3Cpath d='M16 1 20 14 31 16 16 16z' fill='%23e6e0ff'/%3E%3Cpath d='M1 16 12 18 16 31 16 16z' fill='%231a1752'/%3E%3C/svg%3E">
 <link rel="preload" href="mono.ttf" as="font" type="font/ttf" crossorigin>
@@ -189,7 +189,7 @@ h1.glitch{animation:glitch .38s steps(2) 1}
   <main class="hero">
     <p class="kicker">agent harness // local-first</p>
     <h1 id="title">construct</h1>
-    <p class="lede">A <b>single-binary agent harness</b>. It remembers what matters, writes its own skills, learns between sessions, and keeps every tool inside a sandbox.</p>
+    <p class="lede">A <b>single-binary agent harness</b>: its own memory, skills it writes itself, and every tool call inside a sandbox.</p>
     <div class="install">
       <span class="prompt">$</span>
       <code id="cmd">curl -fsSL https://construct.sprawlcommons.com/install.sh | sh</code>
@@ -211,8 +211,8 @@ h1.glitch{animation:glitch .38s steps(2) 1}
     <div class="step" data-scene="swarm" data-step="0">
       <div class="card bare">
         <div class="kicker">01 // swarm</div>
-        <h2 id="swarm-h">Drop it on anything. It phones home.</h2>
-        <p>This is the part I'm most excited about, and as far as I know no other harness does it. construct can stamp a copy of itself for another machine with your hub's address and key baked into the file, so you copy it to a Raspberry Pi or a NAS or some cloud box, run it once, and it dials back. From then on it's a peer, and you can hand it work from wherever you're sitting.</p>
+        <h2 id="swarm-h">Drop it on anything. Your agent becomes the control plane.</h2>
+        <p>This is the part I'm most excited about, and as far as I know no other harness does it. construct turns your one agent into the control plane for every other machine you own. It can stamp a copy of itself for another box with your hub's address and key baked into the file, so you copy it to a Raspberry Pi or a NAS or some cloud box, run it once, and it dials back. From then on it's a peer, and you can hand it work from wherever you're sitting.</p>
       </div>
     </div>
     <div class="step" data-scene="swarm" data-step="1">
@@ -231,8 +231,8 @@ h1.glitch{animation:glitch .38s steps(2) 1}
     </div>
     <div class="step" data-scene="swarm" data-step="3">
       <div class="card">
-        <div class="label"><span>03</span>phone home</div>
-        <p>The peer dials out, so you don't open any ports on the box. The link is Noise IK end to end (the hub's key is stamped in, the peer's key gets pinned on first join, and the token is spent), and it rides Tailscale or your LAN, so anything sitting in the middle only ever sees ciphertext.</p>
+        <div class="label"><span>03</span>dial out</div>
+        <p>The peer dials out, so you don't open any ports on the box. That's the same shape as pull-based GitOps or Teleport's reverse tunnels: the machine inside your network only ever opens an outbound connection, and nothing on it is listening. The link is Noise IK end to end (the hub's key is stamped in, the peer's key is pinned on first join, which is trust on first use, and the token is spent), and it rides Tailscale or your LAN, so anything sitting in the middle only ever sees ciphertext.</p>
       </div>
     </div>
     <div class="step" data-scene="swarm" data-step="4">
