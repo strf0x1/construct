@@ -1,6 +1,6 @@
 {
- "a": "bench/results/tools-20261021-233048-main.json",
- "b": "bench/results/tools-20261021-233750.json",
+ "a": "tools-20261021-233048-main.json",
+ "b": "tools-20261021-233750.json",
  "comparisons": [
   {
    "a": "tools-20261021-233048-main:construct",

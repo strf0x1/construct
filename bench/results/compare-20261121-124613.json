@@ -1,6 +1,6 @@
 {
- "a": "/Users/brandon/.hermes/cache/scratch/guest-compare-input.json",
- "b": "/Users/brandon/.hermes/cache/scratch/guest-compare-input.json",
+ "a": "guest-compare-input.json",
+ "b": "guest-compare-input.json",
  "comparisons": [
   {
    "a": "guest-compare-input:before",

@@ -30,7 +30,6 @@
   "dev_dirty": true,
   "model": null,
   "bench_py_sha256": "622904708a6cb7f0d8a732c2003fe1c02ef11edb2f8a16b953e7ee7b3e1af3ac",
-  "host": "echo",
   "started": "2026-10-21T23:52:23Z"
  },
  "rounds": 5,

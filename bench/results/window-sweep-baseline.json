@@ -1,5 +1,4 @@
 {
- "script": "long",
  "commit": "b7f6e81",
  "rows": [
   {
@@ -92,7 +91,6 @@
      3724
     ]
    ],
-   "errors": [],
    "wall_s": 0.34,
    "arm": "base",
    "window": 4096
@@ -179,7 +177,6 @@
      3910
     ]
    ],
-   "errors": [],
    "wall_s": 0.25,
    "arm": "base",
    "window": 8192
@@ -226,7 +223,6 @@
      5164
     ]
    ],
-   "errors": [],
    "wall_s": 0.17,
    "arm": "base",
    "window": 16384
@@ -257,7 +253,6 @@
      7492
     ]
    ],
-   "errors": [],
    "wall_s": 0.17,
    "arm": "base",
    "window": 32768
@@ -279,7 +274,6 @@
    "prompt_tokens": 439287,
    "first_prompt": 1087,
    "cut_tokens": [],
-   "errors": [],
    "wall_s": 0.21,
    "arm": "base",
    "window": 131072
@@ -374,7 +368,6 @@
      3724
     ]
    ],
-   "errors": [],
    "wall_s": 0.34,
    "arm": "k4",
    "window": 4096
@@ -461,7 +454,6 @@
      3910
     ]
    ],
-   "errors": [],
    "wall_s": 0.25,
    "arm": "k4",
    "window": 8192
@@ -504,7 +496,6 @@
      5280
     ]
    ],
-   "errors": [],
    "wall_s": 0.17,
    "arm": "k4",
    "window": 16384
@@ -539,7 +530,6 @@
      12377
     ]
    ],
-   "errors": [],
    "wall_s": 0.18,
    "arm": "k4",
    "window": 32768
@@ -561,7 +551,6 @@
    "prompt_tokens": 439287,
    "first_prompt": 1087,
    "cut_tokens": [],
-   "errors": [],
    "wall_s": 0.2,
    "arm": "k4",
    "window": 131072
@@ -656,7 +645,6 @@
      3724
     ]
    ],
-   "errors": [],
    "wall_s": 0.33,
    "arm": "wide",
    "window": 4096
@@ -735,7 +723,6 @@
      3816
     ]
    ],
-   "errors": [],
    "wall_s": 0.23,
    "arm": "wide",
    "window": 8192
@@ -778,7 +765,6 @@
      7586
     ]
    ],
-   "errors": [],
    "wall_s": 0.16,
    "arm": "wide",
    "window": 16384
@@ -805,7 +791,6 @@
      6736
     ]
    ],
-   "errors": [],
    "wall_s": 0.18,
    "arm": "wide",
    "window": 32768
@@ -827,7 +812,6 @@
    "prompt_tokens": 439287,
    "first_prompt": 1087,
    "cut_tokens": [],
-   "errors": [],
    "wall_s": 0.2,
    "arm": "wide",
    "window": 131072
@@ -922,7 +906,6 @@
      3724
     ]
    ],
-   "errors": [],
    "wall_s": 0.34,
    "arm": "k4wide",
    "window": 4096
@@ -997,7 +980,6 @@
      3816
     ]
    ],
-   "errors": [],
    "wall_s": 0.23,
    "arm": "k4wide",
    "window": 8192
@@ -1036,7 +1018,6 @@
      5280
     ]
    ],
-   "errors": [],
    "wall_s": 0.17,
    "arm": "k4wide",
    "window": 16384
@@ -1067,7 +1048,6 @@
      12310
     ]
    ],
-   "errors": [],
    "wall_s": 0.18,
    "arm": "k4wide",
    "window": 32768
@@ -1089,7 +1069,6 @@
    "prompt_tokens": 439287,
    "first_prompt": 1087,
    "cut_tokens": [],
-   "errors": [],
    "wall_s": 0.21,
    "arm": "k4wide",
    "window": 131072

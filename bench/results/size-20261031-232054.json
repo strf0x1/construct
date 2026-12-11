@@ -25,7 +25,6 @@
      "developer"
     ],
     "editor": "replace",
-    "web_search": "auto",
     "model": "mock-model",
     "router_mode": "local",
     "context_window": 131072,
@@ -34,20 +33,17 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openai",
     "cache": "auto",
-    "window_source": "default",
-    "bin": "/Users/brandonbosch/.codex/worktrees/47d2/construct/target/release/construct"
+    "window_source": "default"
    }
   },
   "dev_git_sha": "894f8472e08e8ac4c58393098beff940bcf8f853",
   "dev_dirty": true,
   "model": null,
   "bench_py_sha256": "320d37ffedab571fd8bb589979c7ad9abd7c18ad03acbd01ac1bcdc160556b9f",
-  "host": "Brandons-M4.local",
   "started": "2026-11-01T05:20:54Z"
  },
  "construct": {

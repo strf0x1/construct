@@ -26,7 +26,6 @@
     ],
     "editor": "replace",
     "context": "compact",
-    "web_search": "auto",
     "model": "deepseek/deepseek-v4.1-flash-1017",
     "router_mode": "local",
     "context_window": 131072,
@@ -36,30 +35,23 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openai",
     "cache": "auto",
-    "window_source": "default",
-    "bin": "/home/brandon/git/construct-worktrees/swe-bench-236/target/debug/construct"
+    "window_source": "default"
    }
   },
   "dev_git_sha": "426329bef4200b390a74635a4e909db3c5ce3a38",
   "dev_dirty": true,
   "model": "deepseek/deepseek-v4.1-flash-1017",
   "bench_py_sha256": "15b33c51196eb0bdc283476d189f2b3bc81ac3b13f133fbfff2e9611958196c3",
-  "host": "echo",
   "started": "2026-11-18T00:49:56Z"
  },
  "model": "deepseek/deepseek-v4.1-flash-1017",
  "rounds": 1,
  "tasks": {
-  "stats-median": [
-   "This repo is a tiny Python library. `python3 -m unittest` fails. Find out why and fix the bug in the library (not the tests). Run the tests to confirm.",
-   "Add a function `median(values)` to stats.py that returns the median of a non-empty list of numbers (average the two middle values for even lengths) and raises ValueError on an empty list. Add unit tests for it in test_stats.py and run the whole suite.",
-   "Document both functions in README.md under a '## API' heading, with one short usage example each. Then tell me in one sentence what you changed across this session."
-  ]
+  "stats-median": []
  },
  "raw": {
   "orca-smoke": [
@@ -104,7 +96,6 @@
      "drops": 4,
      "series": [
       {
-       "session": "20261118-004956-2ec8",
        "prompt_tokens": 37946,
        "cached_tokens": 32768,
        "cache_hit_rate": 0.8635429294260265,
@@ -240,27 +231,21 @@
       "timed_out": false,
       "stopped": null,
       "wall_s": 11.943657270865515,
-      "peak_mb": 80.578125,
-      "stdout_tail": "I'll start by looking at the repo structure and running the tests.\nThe bug was in `stats.py:8`: `mean` divided the sum by `len(values) - 1` (a variance-style denominator) instead of `len(values)`. That gave `3.333...` for `[1, 2, 3, 4]` and crashed with `ZeroDivisionError` for a single-element list.\n\nChanged it to divide by `len(values)`. All 3 tests pass now (`python3 -m unittest -v` \u2192 OK).\n",
-      "stderr_tail": "construct: made /tmp/construct-bench/task/orca-smoke/home private (755 -> 700); see docs/adr/0021\n\u00b7 shell {\"command\": \"find . -type f -not -path './.git/*' | head -50 && echo \\\"---\\\" && git log --oneline | head -5\"}\n\u00b7 shell {\"command\": \"python3 -m unittest 2>&1 | head -50\"}\n\u00b7 read {\"path\": \"stats.py\"}\n\u00b7 read {\"path\": \"test_stats.py\"}\n\u00b7 read {\"path\": \"README.md\"}\n\u00b7 edit {\"path\": \"stats.py\", \"old_string\": \"    return sum(values) / (len(values) - 1)\", \"new_string\": \"    return sum(values) / len(values)\"}\n\u00b7 shell {\"command\": \"python3 -m unittest -v 2>&1 | tail -15\"}\n"
+      "peak_mb": 80.578125
      },
      {
       "rc": 0,
       "timed_out": false,
       "stopped": null,
       "wall_s": 12.043981848983094,
-      "peak_mb": 81.08203125,
-      "stdout_tail": "Added `median` to `stats.py`, which sorts a copy of the input, returns the middle element for odd lengths, averages the two middle ones for even lengths, and raises `ValueError` on an empty list. Added a `MedianTest` class in `test_stats.py` covering odd, even, single-element, unsorted, and empty inputs.\n\nVerified with `python3 -m unittest -v`: all 8 tests pass.\n",
-      "stderr_tail": "\u00b7 edit {\"path\": \"stats.py\", \"old_string\": \"    return sum(values) / len(values)\", \"new_string\": \"    return sum(values) / len(values)\\n\\n\\ndef median(values):\\n    \\\"\\\u2026\n\u00b7 edit {\"new_string\": \"from stats import mean, median\", \"old_string\": \"from stats import mean\", \"path\": \"test_stats.py\"}\n\u00b7 edit {\"new_string\": \"            mean([])\\n\\n\\nclass MedianTest(unittest.TestCase):\\n    def test_odd(self):\\n        self.assertEqual(median([3, 1, 2]), 2)\\n\\n    d\u2026\n\u00b7 shell {\"command\": \"python3 -m unittest -v 2>&1 | tail -20\"}\n"
+      "peak_mb": 81.08203125
      },
      {
       "rc": 0,
       "timed_out": false,
       "stopped": null,
       "wall_s": 7.309822600102052,
-      "peak_mb": 79.84765625,
-      "stdout_tail": "Documented `mean` and `median` under `## API` in README.md with a short usage example each; all 8 tests still pass.\n\nAcross this session I fixed the `mean` divisor bug (`len(values) - 1` \u2192 `len(values)`), added a `median` function with tests, and documented both functions in the README.\n",
-      "stderr_tail": "\u00b7 edit {\"new_string\": \"Small statistics helpers.\\n\\n## API\\n\\n### `mean(values)`\\n\\nArithmetic mean of a non-empty list of numbers; raises `ValueError` on an empty lis\u2026\n\u00b7 shell {\"command\": \"python3 -m unittest 2>&1 | tail -3 && git diff --stat\"}\n"
+      "peak_mb": 79.84765625
      }
     ],
     "checks": {
@@ -272,12 +257,10 @@
     },
     "success": true,
     "over_budget": false,
-    "unintended": [],
     "unintended_changes": 0,
     "wall_s": 31.29746171995066,
     "requests": 13,
     "agent_requests": 13,
-    "errors": [],
     "first_request": {
      "prompt_tokens": 1346,
      "bytes": 4550,
@@ -306,558 +289,6 @@
     ],
     "peak_mb": 81.08203125,
     "learn_wait_s": 0.02969074249267578,
-    "final_message": "Documented `mean` and `median` under `## API` in README.md with a short usage example each; all 8 tests still pass.\n\nAcross this session I fixed the `mean` divisor bug (`len(values) - 1` \u2192 `len(values)`), added a `median` function with tests, and documented both functions in the README.",
-    "sessions": [
-     "20261118-004956-2ec8"
-    ],
-    "records": [
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 2,
-      "last_role": "user",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 1,
-      "t_arrive": 47.453172,
-      "req_bytes": 4550,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "202611180049568169312248268d9d69Jsd7KfZ",
-      "status": 200,
-      "t_first_byte": 1867.164369,
-      "t_end": 2387.358273,
-      "usage": {
-       "prompt_tokens": 1346,
-       "completion_tokens": 121,
-       "total_tokens": 1467,
-       "prompt_tokens_details": {
-        "cached_tokens": 0
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 0
-       },
-       "cost_usd": 0.000274
-      },
-      "resp_tool_calls": 2,
-      "finish_reason": "tool_calls"
-     },
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 5,
-      "last_role": "tool",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 2,
-      "t_arrive": 2435.0550430000003,
-      "req_bytes": 6502,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "20261118004959507578418268d9d6EWg5gTx1",
-      "status": 200,
-      "t_first_byte": 4143.07481,
-      "t_end": 4475.924352,
-      "usage": {
-       "prompt_tokens": 1780,
-       "completion_tokens": 95,
-       "total_tokens": 1875,
-       "prompt_tokens_details": {
-        "cached_tokens": 1280
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 0
-       },
-       "cost_usd": 0.000136
-      },
-      "resp_tool_calls": 3,
-      "finish_reason": "tool_calls"
-     },
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 9,
-      "last_role": "tool",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 3,
-      "t_arrive": 4478.132707000001,
-      "req_bytes": 8033,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "202611180050011061269498268d9d61T2VSi2X",
-      "status": 200,
-      "t_first_byte": 6357.079285,
-      "t_end": 6937.920857,
-      "usage": {
-       "prompt_tokens": 2127,
-       "completion_tokens": 134,
-       "total_tokens": 2261,
-       "prompt_tokens_details": {
-        "cached_tokens": 1664
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 43
-       },
-       "cost_usd": 0.000154
-      },
-      "resp_tool_calls": 1,
-      "finish_reason": "tool_calls"
-     },
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 11,
-      "last_role": "tool",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 4,
-      "t_arrive": 6939.889309,
-      "req_bytes": 8767,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "202611180050035574615088268d9d6GUU0bmth",
-      "status": 200,
-      "t_first_byte": 8995.869998,
-      "t_end": 9206.750974,
-      "usage": {
-       "prompt_tokens": 2332,
-       "completion_tokens": 51,
-       "total_tokens": 2383,
-       "prompt_tokens_details": {
-        "cached_tokens": 2048
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 0
-       },
-       "cost_usd": 8e-05
-      },
-      "resp_tool_calls": 1,
-      "finish_reason": "tool_calls"
-     },
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 13,
-      "last_role": "tool",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 5,
-      "t_arrive": 9247.776054999998,
-      "req_bytes": 9316,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "202611180050058629032478268d9d6Zwb20tiA",
-      "status": 200,
-      "t_first_byte": 11396.381543,
-      "t_end": 11969.86248,
-      "usage": {
-       "prompt_tokens": 2454,
-       "completion_tokens": 104,
-       "total_tokens": 2558,
-       "prompt_tokens_details": {
-        "cached_tokens": 2304
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 0
-       },
-       "cost_usd": 9.2e-05
-      },
-      "resp_tool_calls": 0,
-      "finish_reason": "stop"
-     },
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 15,
-      "last_role": "user",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 6,
-      "t_arrive": 11981.263947000001,
-      "req_bytes": 9961,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "202611180050086351117608268d9d6cUV7lB35",
-      "status": 200,
-      "t_first_byte": 14036.444252000001,
-      "t_end": 14754.053258999998,
-      "usage": {
-       "prompt_tokens": 2616,
-       "completion_tokens": 171,
-       "total_tokens": 2787,
-       "prompt_tokens_details": {
-        "cached_tokens": 2432
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 9
-       },
-       "cost_usd": 0.000138
-      },
-      "resp_tool_calls": 1,
-      "finish_reason": "tool_calls"
-     },
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 17,
-      "last_role": "tool",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 7,
-      "t_arrive": 14756.727868,
-      "req_bytes": 11168,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "202611180050113962777178268d9d65JrUYU2I",
-      "status": 200,
-      "t_first_byte": 16750.789545,
-      "t_end": 17038.073385,
-      "usage": {
-       "prompt_tokens": 2920,
-       "completion_tokens": 81,
-       "total_tokens": 3001,
-       "prompt_tokens_details": {
-        "cached_tokens": 2560
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 0
-       },
-       "cost_usd": 0.00011
-      },
-      "resp_tool_calls": 1,
-      "finish_reason": "tool_calls"
-     },
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 19,
-      "last_role": "tool",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 8,
-      "t_arrive": 17040.270711,
-      "req_bytes": 11674,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "202611180050136568550988268d9d69AC86qiG",
-      "status": 200,
-      "t_first_byte": 18760.816533,
-      "t_end": 19545.142658,
-      "usage": {
-       "prompt_tokens": 3051,
-       "completion_tokens": 203,
-       "total_tokens": 3254,
-       "prompt_tokens_details": {
-        "cached_tokens": 2816
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 0
-       },
-       "cost_usd": 0.000166
-      },
-      "resp_tool_calls": 1,
-      "finish_reason": "tool_calls"
-     },
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 21,
-      "last_role": "tool",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 9,
-      "t_arrive": 19547.402657,
-      "req_bytes": 13072,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "202611180050161664958078268d9d6AePwb7AD",
-      "status": 200,
-      "t_first_byte": 21494.506664,
-      "t_end": 21713.220717,
-      "usage": {
-       "prompt_tokens": 3443,
-       "completion_tokens": 51,
-       "total_tokens": 3494,
-       "prompt_tokens_details": {
-        "cached_tokens": 2944
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 0
-       },
-       "cost_usd": 0.000114
-      },
-      "resp_tool_calls": 1,
-      "finish_reason": "tool_calls"
-     },
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 23,
-      "last_role": "tool",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 10,
-      "t_arrive": 21753.738885,
-      "req_bytes": 13893,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "202611180050183757757868268d9d6iGbesrA0",
-      "status": 200,
-      "t_first_byte": 23625.188425,
-      "t_end": 24012.569735,
-      "usage": {
-       "prompt_tokens": 3650,
-       "completion_tokens": 91,
-       "total_tokens": 3741,
-       "prompt_tokens_details": {
-        "cached_tokens": 3328
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 0
-       },
-       "cost_usd": 0.000112
-      },
-      "resp_tool_calls": 0,
-      "finish_reason": "stop"
-     },
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 25,
-      "last_role": "user",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 11,
-      "t_arrive": 24029.647801,
-      "req_bytes": 14486,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "202611180050206511313468268d9d6HKehO8L6",
-      "status": 200,
-      "t_first_byte": 25918.54061,
-      "t_end": 26648.331419000002,
-      "usage": {
-       "prompt_tokens": 3780,
-       "completion_tokens": 194,
-       "total_tokens": 3974,
-       "prompt_tokens_details": {
-        "cached_tokens": 3584
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 0
-       },
-       "cost_usd": 0.000156
-      },
-      "resp_tool_calls": 1,
-      "finish_reason": "tool_calls"
-     },
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 27,
-      "last_role": "tool",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 12,
-      "t_arrive": 26650.782011,
-      "req_bytes": 15832,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "202611180050232838299318268d9d6F1xI914P",
-      "status": 200,
-      "t_first_byte": 28537.97694,
-      "t_end": 28895.059368,
-      "usage": {
-       "prompt_tokens": 4155,
-       "completion_tokens": 62,
-       "total_tokens": 4217,
-       "prompt_tokens_details": {
-        "cached_tokens": 3712
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 8
-       },
-       "cost_usd": 0.000114
-      },
-      "resp_tool_calls": 1,
-      "finish_reason": "tool_calls"
-     },
-     {
-      "model": "deepseek/deepseek-v4.1-flash-1017",
-      "stream": true,
-      "n_messages": 29,
-      "last_role": "tool",
-      "n_tools": 7,
-      "tools": [
-       "shell",
-       "read",
-       "write",
-       "edit",
-       "grep",
-       "glob",
-       "enable_tools"
-      ],
-      "system_chars": 1058,
-      "tools_chars": 3126,
-      "side": false,
-      "i": 13,
-      "t_arrive": 28938.809954,
-      "req_bytes": 16405,
-      "path": "/v1/chat/completions",
-      "auth": "Bearer via-\u2026",
-      "upstream_request_id": "202611180050255588645508268d9d62LfEuLY5",
-      "status": 200,
-      "t_first_byte": 30940.557103,
-      "t_end": 31324.32175,
-      "usage": {
-       "prompt_tokens": 4292,
-       "completion_tokens": 76,
-       "total_tokens": 4368,
-       "prompt_tokens_details": {
-        "cached_tokens": 4096
-       },
-       "completion_tokens_details": {
-        "reasoning_tokens": 0
-       },
-       "cost_usd": 8.8e-05
-      },
-      "resp_tool_calls": 0,
-      "finish_reason": "stop"
-     }
-    ],
     "invalid": false
    }
   ]
@@ -1224,11 +655,7 @@
  "invalid_reruns": {},
  "jev": false,
  "arms": {
-  "orca-smoke": {
-   "tools": "",
-   "cfg": "max_tokens=4096",
-   "bin": ""
-  }
+  "orca-smoke": {}
  },
  "learn": false,
  "window": null

@@ -26,7 +26,6 @@
     ],
     "editor": "replace",
     "context": "compact",
-    "web_search": "auto",
     "model": "mock-model",
     "router_mode": "local",
     "context_window": 131072,
@@ -35,13 +34,11 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openai",
     "cache": "auto",
-    "window_source": "default",
-    "bin": "/tmp/construct-fifo-before-75ae079"
+    "window_source": "default"
    },
    "after": {
     "version": "0.4.0",
@@ -68,7 +65,6 @@
     ],
     "editor": "replace",
     "context": "compact",
-    "web_search": "auto",
     "model": "mock-model",
     "router_mode": "local",
     "context_window": 131072,
@@ -77,20 +73,17 @@
      "target": 0.5,
      "keep_results": 2,
      "keep_rounds": 4,
-     "age_rounds": 0,
-     "model": ""
+     "age_rounds": 0
     },
     "dialect": "openai",
     "cache": "auto",
-    "window_source": "default",
-    "bin": "/tmp/construct-fifo-after-75ae079"
+    "window_source": "default"
    }
   },
   "dev_git_sha": "f506587432cd49aaf658743f6bacb66529ce6c40",
   "dev_dirty": true,
   "model": null,
   "bench_py_sha256": "4e7e4fbfc298fd6e0e5cab380afeefdac394f67e43bc6426eba8ff8f7da14562",
-  "host": "echo",
   "started": "2026-11-17T20:00:42Z"
  },
  "rounds": 5,

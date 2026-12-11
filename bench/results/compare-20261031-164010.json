@@ -1,6 +1,6 @@
 {
- "a": "bench/results/size-issue-127-paired.json",
- "b": "bench/results/size-issue-127-paired.json",
+ "a": "size-issue-127-paired.json",
+ "b": "size-issue-127-paired.json",
  "comparisons": [
   {
    "a": "size-issue-127-paired:before",

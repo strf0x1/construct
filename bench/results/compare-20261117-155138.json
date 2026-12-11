@@ -1,6 +1,6 @@
 {
- "a": "bench/results/mcp-writes-20261117-155056.json",
- "b": "bench/results/mcp-writes-20261117-155056.json",
+ "a": "mcp-writes-20261117-155056.json",
+ "b": "mcp-writes-20261117-155056.json",
  "comparisons": [
   {
    "a": "mcp-writes-20261117-155056:before",

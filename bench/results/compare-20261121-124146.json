@@ -1,6 +1,6 @@
 {
- "a": "/Users/brandon/.hermes/cache/scratch/local-compare-input.json",
- "b": "/Users/brandon/.hermes/cache/scratch/local-compare-input.json",
+ "a": "local-compare-input.json",
+ "b": "local-compare-input.json",
  "comparisons": [
   {
    "a": "local-compare-input:before",

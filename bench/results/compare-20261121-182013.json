@@ -1,6 +1,6 @@
 {
- "a": "bench/results/task-20261121-182005.json",
- "b": "bench/results/task-20261121-182005.json",
+ "a": "task-20261121-182005.json",
+ "b": "task-20261121-182005.json",
  "comparisons": [
   {
    "a": "task-20261121-182005:routed",

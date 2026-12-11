@@ -1,5 +1,4 @@
 {
- "script": "long",
  "commit": "b7f6e81",
  "rows": [
   {
@@ -93,7 +92,6 @@
      2322
     ]
    ],
-   "errors": [],
    "wall_s": 0.3,
    "arm": "base",
    "window": 4096
@@ -177,7 +175,6 @@
      3468
     ]
    ],
-   "errors": [],
    "wall_s": 0.28,
    "arm": "base",
    "window": 8192
@@ -225,7 +222,6 @@
      5164
     ]
    ],
-   "errors": [],
    "wall_s": 0.18,
    "arm": "base",
    "window": 16384
@@ -257,7 +253,6 @@
      7492
     ]
    ],
-   "errors": [],
    "wall_s": 0.17,
    "arm": "base",
    "window": 32768
@@ -280,7 +275,6 @@
    "first_prompt": 1087,
    "result_bytes": 154869,
    "cut_tokens": [],
-   "errors": [],
    "wall_s": 0.2,
    "arm": "base",
    "window": 131072
@@ -368,7 +362,6 @@
      2322
     ]
    ],
-   "errors": [],
    "wall_s": 0.28,
    "arm": "wide",
    "window": 4096
@@ -424,7 +417,6 @@
      3986
     ]
    ],
-   "errors": [],
    "wall_s": 0.21,
    "arm": "wide",
    "window": 8192
@@ -468,7 +460,6 @@
      7586
     ]
    ],
-   "errors": [],
    "wall_s": 0.16,
    "arm": "wide",
    "window": 16384
@@ -496,7 +487,6 @@
      6736
     ]
    ],
-   "errors": [],
    "wall_s": 0.17,
    "arm": "wide",
    "window": 32768
@@ -519,7 +509,6 @@
    "first_prompt": 1087,
    "result_bytes": 154869,
    "cut_tokens": [],
-   "errors": [],
    "wall_s": 0.19,
    "arm": "wide",
    "window": 131072

@@ -1,8 +1,10 @@
 target/
 research/src/
 research/jev/
-bench/results/logs/*.log
-bench/results/journals/
+# Bench runs write local evidence here. Publish reviewed summaries under public/.
+/bench/results/*
+!/bench/results/README.md
+!/bench/results/public/
 __pycache__/
 
 # Local credentials and runtime state
