@@ -15,27 +15,10 @@ They were recolored from the same amber diamond reference.
 
 ## Landing page
 
-[`site/index.html`](../site/index.html) is the landing page: the crystal as a
-piece of ICE that charges, breaks apart around a glowing core, drifts, and
-snaps back together, over a cyberspace grid, with the install one-liner. It is
-one dependency-free HTML file (JetBrains Mono loads from Google Fonts, with a
-system monospace fallback). Preview it with:
+[The landing page](../site/index.html) uses a separate stacked mark and an
+isometric network drawn in SVG by `site/network.js`. The diagram respects
+reduced motion and has a pause button. The peer sessions in `site/demo.js`
+are illustrative and run entirely in the browser.
 
-```sh
-python3 -m http.server 8765 --bind 127.0.0.1 --directory site
-```
-
-- Rendering is WebGL2: depth-tested solid fragments, glowing facet edges, and a
-  cheap bloom (a blurred quarter-size copy, screen-blended). Without WebGL2 a
-  static SVG diamond is shown.
-- Click the crystal (or press space) to break it on demand. The cycle repeats
-  every 13 s on its own.
-- The diamonds in the header switch palette (lavender, ocean, jade); the choice
-  is remembered.
-- Add `?lab` to the URL for shard count, separation and rotation sliders.
-- Reduced-motion preferences turn off the automatic cycle, grid scroll, grain
-  and title scramble; clicking still works.
-- The install URL in `#cmd` points at `install.sh` on `main`, which does not
-  exist yet.
-
-`assets/` holds these non-Rust resources; nothing here changes the Cargo build.
+Preview with `python3 -m http.server 8193 --directory site --bind 127.0.0.1`.
+The /docs/ routes require the separate [docs build](../docs-site/README.md).
