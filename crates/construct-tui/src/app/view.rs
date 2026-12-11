@@ -7,6 +7,7 @@ use crate::motion::peers as peer_motion;
 use crate::motion::rise;
 use crate::overlays::peers::{Decision as PeerDecision, Drawn as PeersDrawn, Tile as PeerTile};
 use crate::theme;
+use crate::picture::Shield;
 use anyhow::Result;
 use crossterm::queue;
 use crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
@@ -49,6 +50,7 @@ impl App {
         let main_h = area.height.saturating_sub(bottom);
         let is_splash = self.transcript.is_empty();
         let splash = is_splash.then(|| self.splash(width, main_h, phase));
+        let pictures = self.transcript.picture_sequences(width); // first: a picture it drops is not laid out
         let (visible, start, places) = self.transcript.frame(width, main_h, phase, &mut self.motion, splash);
         let activity = self.activity(phase);
         let status = self.status(width as usize, phase);
@@ -62,6 +64,7 @@ impl App {
         motion.turn(self.turn.busy().then(|| self.turn.running().map(|r| &r.phase)));
         let mut stdout = std::io::stdout();
         queue!(stdout, BeginSynchronizedUpdate)?;
+        stdout.write_all(pictures.as_bytes())?; // before the cells that show them
         term.draw(|f| {
             // pad from the top so short transcripts sit right above the input;
             // the splash centers itself vertically inside `main_h`.
@@ -75,11 +78,13 @@ impl App {
                 rise(f.buffer_mut(), full, shown);
             }
             f.render_widget(Paragraph::new(visible.clone()), Rect::new(0, pad, width, main_h - pad));
+            let shield = Shield::capture(f.buffer_mut(), Rect::new(0, pad, width, main_h - pad));
             motion.transcript(f.buffer_mut(), &places, start, pad, main_h - pad, is_splash);
             let peers_drawn = self.peers.draw(f, Rect::new(0, 0, width, main_h), self.prompts.is_empty(), phase);
             motion.peers(f.buffer_mut(), peer_frame(peers_drawn));
             if panel.is_some() {
                 f.render_widget(Paragraph::new(status.clone()), Rect::new(0, area.height.saturating_sub(1), width, 1));
+                shield.restore(f.buffer_mut());
                 return;
             }
             let low = area.height.saturating_sub(input_h + palette_h + 3);
@@ -115,6 +120,7 @@ impl App {
             } else {
                 motion.inspector_ghost(f.buffer_mut());
             }
+            shield.restore(f.buffer_mut()); // last: no effect may recolor a picture
         })?;
         self.motion = motion;
         queue!(stdout, EndSynchronizedUpdate)?;

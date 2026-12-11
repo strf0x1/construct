@@ -467,7 +467,7 @@ must_not_use_crates = [
 used_only_by = { crates = ["construct"], reason = "the TUI is a front end: the agent and everything under it must run without a terminal (`construct run --json`, `construct acp`, the learner); construct's cli is the one place that chooses to start it" }
 
 [crates.construct-tui.modules.app]
-may_use = ["boxed", "composer", "help", "motion", "overlays", "theme", "transcript", "turn", "worker"]
+may_use = ["boxed", "composer", "help", "motion", "overlays", "picture", "theme", "transcript", "turn", "worker"]
 
 [crates.construct-tui.modules.boxed]
 may_use = ["text", "theme"]
@@ -492,6 +492,10 @@ may_use = ["theme", "turn"]
 [crates.construct-tui.modules.overlays]
 may_use = ["markdown", "motion", "text", "theme", "transcript"]
 
+# Inline pictures through kitty Unicode placeholders: env detection, protocol bytes, and the shield that keeps motion off their cells.
+[crates.construct-tui.modules.picture]
+may_use = []
+
 [crates.construct-tui.modules.table]
 may_use = ["text", "theme"]
 
@@ -502,7 +506,7 @@ may_use = []
 may_use = []
 
 [crates.construct-tui.modules.transcript]
-may_use = ["boxed", "help", "markdown", "motion", "text", "theme"]
+may_use = ["boxed", "help", "markdown", "motion", "picture", "text", "theme"]
 
 [crates.construct-tui.modules.turn]
 may_use = []

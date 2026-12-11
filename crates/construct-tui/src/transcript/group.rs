@@ -43,6 +43,7 @@ pub(super) fn is_foldable_tool(b: &Block, idx: usize, expand: bool, pinned: &Has
         && b.tool_kind != ToolKind::Edit
         && b.out != OutputKind::Diff
         && b.children.is_empty()
+        && b.picture.is_none()
 }
 
 /// Whether block `b` at index `idx` is a settled reasoning block (or a blank

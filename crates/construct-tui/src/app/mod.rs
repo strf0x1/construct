@@ -84,7 +84,7 @@ impl App {
         let permission_mode = cfg.permissions.mode;
         Self {
             cfg,
-            transcript: Transcript::default(),
+            transcript: Transcript::with_pictures(),
             composer: Composer::default(),
             motion: Motion::from_env(),
             turn: Turn::Idle,
@@ -215,6 +215,7 @@ impl App {
     pub(crate) fn on_resize(&mut self) {
         self.transcript.clear_cache();
         self.peers.on_resize();
+        self.transcript.refresh_pictures();
     }
 
     /// Open, narrow or close the slash palette to match the input.

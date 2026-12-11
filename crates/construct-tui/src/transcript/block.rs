@@ -67,7 +67,10 @@ impl Block {
                     ]));
                 }
             }
-            Kind::Tool => out.extend(self.render_tool(ctx)),
+            Kind::Tool => {
+                out.extend(self.render_tool(ctx));
+                out.extend(self.picture_lines(ctx));
+            }
             Kind::Help => out.extend(help::lines(width, &self.text)),
             Kind::Boxes(max) => out.extend(boxed::lines(width, *max, &self.boxes, &self.text)),
             Kind::Notice(color) => {
@@ -129,6 +132,7 @@ impl Transcript {
             motion_on: motion.on(),
             diff_k,
             collapse,
+            cell: self.pictures.cell(),
         });
         // spacing: a blank line before user turns and assistant text
         if allow_gap && i > 0 && b.needs_gap_after(&self.blocks[i - 1]) {

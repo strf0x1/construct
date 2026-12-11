@@ -60,9 +60,9 @@ impl Driver {
         b.args(&cmd[1..]);
         b.env("TERM", "xterm-256color");
         b.env("COLORTERM", "truecolor");
-        // Agent shells often export NO_COLOR, and a screen with no color can't
-        // be checked for it. `--env NO_COLOR=1` puts it back.
+        // Agent shells export NO_COLOR, which hides colors; `--env NO_COLOR=1` puts it back.
         b.env_remove("NO_COLOR");
+        b.env("TERM_PROGRAM", "construct-drive"); // not the developer's: no pictures unless asked
         // An empty value unsets the variable, so callers can keep the parent's
         // settings (CONSTRUCT_MODEL, …) from leaking into the child.
         for (k, v) in env {

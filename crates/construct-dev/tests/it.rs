@@ -78,6 +78,8 @@ mod permission;
 mod permissions_classifier;
 #[path = "permissions_mode.rs"]
 mod permissions_mode;
+#[path = "pictures.rs"]
+mod pictures;
 #[path = "providers.rs"]
 mod providers;
 #[path = "proxy.rs"]
