@@ -91,6 +91,15 @@ of `config.toml` instead. That endpoint's key is `OPENAI_API_KEY`, or set
 `api_key_secret = ""` for none. `CONSTRUCT_BASE_URL` and `CONSTRUCT_MODEL`
 override them for one run.
 
+A model that takes images sees the PNG, JPEG or GIF files `read` opens.
+OpenRouter's list says which models do; for a server whose list doesn't,
+tag the model yourself:
+
+```toml
+[providers.local.models."qwen3-vl"]
+tags = ["vision"]
+```
+
 Keys come from the environment first, then the OS keyring. `construct config`
 shows the config path and the settings in effect.
 
@@ -104,6 +113,12 @@ Type `/` in the TUI to list commands (`/model`, `/skills`, `/memory`,
 tool calls, permission decisions, jobs. Resume uses it, `construct sessions`
 reads and exports it, and the agent can query its own history with read-only
 SQL.
+
+**Images.** In a terminal that speaks kitty's graphics protocol (kitty,
+Ghostty, and others; `CONSTRUCT_IMAGES=on` to force it), a PNG the agent
+reads is drawn under the tool call. A model tagged `vision` is sent the
+image itself for its next few rounds; the journal keeps a reference, and
+the bytes stay in `~/.construct/projects/<id>/blobs/`.
 
 **Background jobs.** A shell command can run in the background. The model
 gets a job id right away and keeps working. When the job finishes, the agent

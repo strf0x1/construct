@@ -81,7 +81,7 @@ fn targets(cfg: &Config) -> Vec<(String, Discover)> {
 /// harness uses: the output cap stays the user's, and a pinned top-level
 /// `context_window` is not replaced.
 fn entry_of(m: &ModelInfo, pinned: bool) -> ModelEntry {
-    let tags = [(m.reasoning, "reasoning"), (m.images, "vision")]
+    let tags = [(m.reasoning, "reasoning"), (m.images, crate::models::VISION)]
         .into_iter()
         .filter(|&(on, _t)| on)
         .map(|(_on, t)| t.to_string())

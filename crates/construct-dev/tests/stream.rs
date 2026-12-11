@@ -162,6 +162,7 @@ async fn an_unreadable_http_error_body_keeps_its_status_and_cause() {
         max_tokens: None,
         temperature: None,
         effort: Default::default(),
+        images: false,
     };
     let error = tokio::time::timeout(Duration::from_secs(5), client.stream(request, None)).await.unwrap().unwrap_err();
     let message = error.to_string();

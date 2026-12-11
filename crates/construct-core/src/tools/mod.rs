@@ -129,11 +129,27 @@ pub struct Output {
     /// What a program gets in place of `text`, shaped as `Tool::returns`
     /// says; never journaled or shown to the model.
     pub value: Option<Value>,
+    /// An image for the model to see; only attached when `Ctx::sees_images`.
+    /// The agent keeps its bytes in the blob store, never in the journal.
+    pub image: Option<Image>,
+}
+
+/// The pixels of an [`Output`]: the bytes as read, and what the model is
+/// told they are.
+pub struct Image {
+    pub bytes: Vec<u8>,
+    pub mime: &'static str,
+    pub name: String,
+    pub size: Option<(u32, u32)>,
 }
 
 impl Output {
     pub fn plain(text: impl Into<String>) -> Self {
-        Self { text: text.into(), kind: OutputKind::Plain, data: None, value: None }
+        Self { text: text.into(), kind: OutputKind::Plain, data: None, value: None, image: None }
+    }
+    pub fn with_image(mut self, image: Image) -> Self {
+        self.image = Some(image);
+        self
     }
     pub fn with_kind(mut self, kind: OutputKind) -> Self {
         self.kind = kind;

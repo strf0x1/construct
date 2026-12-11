@@ -1,10 +1,11 @@
 //! read: a text file with line numbers, or a directory listing; an image
-//! file is described, with its path and size in the result's data.
+//! file is described, with its path and size in the result's data, and its
+//! pixels attached for a model that sees images (ADR 0085).
 
 use super::fs::{encoding_error, is_utf16};
 use super::{blocking, image};
 use crate::sandbox::{Policy, open, secret_files};
-use crate::tools::{Ctx, Display, Group, Output, Tool, ToolError, ToolKind, arg, def, num, obj};
+use crate::tools::{Ctx, Display, Group, Image, Output, Tool, ToolError, ToolKind, arg, def, num, obj};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -80,8 +81,14 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<Output, ToolError> {
     let bytes = open::read_file(policy, &path)?;
     if let Some(img) = image::sniff(&bytes) {
         let shown = ctx.shows_images() && img.mime == image::DRAWN;
-        let (text, data) = image::describe(&path, bytes.len(), &img, shown);
-        return Ok(Output::plain(text).with_data(data));
+        let attach = image::Attach::decide(&img, bytes.len(), ctx.sees_images());
+        let (text, data) = image::describe(&path, bytes.len(), &img, shown, attach);
+        let out = Output::plain(text).with_data(data);
+        if attach != image::Attach::Sent {
+            return Ok(out);
+        }
+        let name = path.display().to_string();
+        return Ok(out.with_image(Image { bytes, mime: img.mime, name, size: img.size }));
     }
     if is_utf16(&bytes) {
         return Err(encoding_error(&path.display().to_string(), true));

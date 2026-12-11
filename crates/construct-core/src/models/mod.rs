@@ -19,6 +19,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 mod select;
+
+/// The tag that says a model takes images: discovery sets it from a list's
+/// input modalities, and a catalog entry can state it (ADR 0085).
+pub const VISION: &str = "vision";
 pub use select::{Defaults, WindowSource};
 
 /// Where a selector goes: a named provider (`None` is `default`) and the id
@@ -253,5 +257,18 @@ mod tests {
         assert_eq!(short_tokens(131_072), "131k");
         assert_eq!(short_tokens(32_768), "32.8k");
         assert_eq!(short_tokens(0), "—");
+    }
+
+    #[test]
+    fn a_model_sees_images_when_its_entry_or_its_providers_list_says_so() {
+        let mut c = cfg_with(CATALOG);
+        assert!(!c.sees_images());
+        c.models.get_mut("big").unwrap().tags.push(VISION.into());
+        assert!(c.sees_images(), "the user's tag");
+        let mut c = cfg_with("model = \"lp/vl\"\n[providers.lp]\nbase_url = \"http://127.0.0.1:1/v1\"\n");
+        assert!(!c.sees_images());
+        let listed = ModelEntry { tags: vec![VISION.into()], ..ModelEntry::default() };
+        c.providers.get_mut("lp").unwrap().discovered.insert("vl".into(), listed);
+        assert!(c.sees_images(), "the list's input modalities");
     }
 }

@@ -235,6 +235,7 @@ async fn test(cfg: &Config, paths: &Paths, name: &str, model: Option<String>) ->
         max_tokens: Some(512),
         temperature: None,
         effort: Default::default(),
+        images: false,
     };
     match client.complete(req).await {
         Ok(c) => {
@@ -265,6 +266,7 @@ async fn test(cfg: &Config, paths: &Paths, name: &str, model: Option<String>) ->
         max_tokens: Some(512),
         temperature: None,
         effort: Default::default(),
+        images: false,
     };
     match client.complete(req).await {
         Ok(c) if c.message.tool_calls.iter().any(|t| t.function.name == "ping") => {

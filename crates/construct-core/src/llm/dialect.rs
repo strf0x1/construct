@@ -8,8 +8,8 @@
 //! Responses need no dialect: `usage::Usage::parse` reads every provider's
 //! fields.
 
+use super::Request;
 use super::message::{DETAILS, REASONING_KEYS, ephemeral};
-use super::{Message, Request};
 use crate::config::{CacheMode, Dialect, Effort, ProviderConfig, Reasoning};
 use crate::endpoint::Endpoint;
 use serde_json::{Value, json};
@@ -201,7 +201,7 @@ fn synth_cache_key() -> String {
 pub(super) fn standard_body(req: &Request<'_>) -> Value {
     let mut body = json!({
         "model": req.model,
-        "messages": req.messages.iter().map(Message::wire).collect::<Vec<_>>(),
+        "messages": super::image::wire_messages(req.messages, req.images),
         "stream": true,
         "stream_options": { "include_usage": true },
     });

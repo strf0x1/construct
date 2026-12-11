@@ -233,6 +233,7 @@ impl Accumulator {
                     .map(String::from),
                 reasoning: if self.reasoning.is_empty() { None } else { Some(self.reasoning) },
                 reasoning_details: (!looped && !self.details.is_empty()).then_some(Value::Array(self.details)),
+                images: vec![],
             },
             usage: Usage { served: self.model, ..self.usage },
             finish_reason: if looped { THINKING_LOOP.into() } else { self.finish },

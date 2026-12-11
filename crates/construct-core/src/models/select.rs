@@ -100,6 +100,13 @@ impl Config {
         self.catalogued(selector).or_else(|| self.discovered_entry(selector))
     }
 
+    /// Whether the selected model takes images: its catalog entry or its
+    /// provider's list tags it [`super::VISION`].
+    pub fn sees_images(&self) -> bool {
+        let tagged = |e: &ModelEntry| e.tags.iter().any(|t| t == super::VISION);
+        self.catalogued(&self.model).is_some_and(tagged) || self.discovered_entry(&self.model).is_some_and(tagged)
+    }
+
     /// Where the selected model's window came from, in `select_model`'s order
     /// read backwards: the first layer that set it.
     pub fn window_source(&self) -> WindowSource {

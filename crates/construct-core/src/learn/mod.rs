@@ -80,6 +80,7 @@ async fn ask_json(client: &llm::Client, model: &str, system: &str, user: &str, m
             max_tokens: Some(max_tokens),
             temperature: None,
             effort: Effort::Default,
+            images: false,
         })
         .await?;
     let text = c.message.content.unwrap_or_default();
@@ -196,6 +197,7 @@ async fn run_loop(
                 max_tokens: Some(4000),
                 temperature: None,
                 effort: Effort::Default,
+                images: false,
             })
             .await?;
         let m = c.message;
