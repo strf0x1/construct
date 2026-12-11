@@ -91,6 +91,13 @@ of `config.toml` instead. That endpoint's key is `OPENAI_API_KEY`, or set
 `api_key_secret = ""` for none. `CONSTRUCT_BASE_URL` and `CONSTRUCT_MODEL`
 override them for one run.
 
+For a local server that pre-fills `<think>` and streams the thought as
+plain content followed by `</think>`, set `prefilled_think = true` in its
+`[providers.<name>]` table (or `[provider]` for a single endpoint).
+Construct puts the leading text in its reasoning view immediately.
+Structured reasoning still takes precedence, and requests that explicitly
+turn thinking off stream their answer as usual.
+
 Keys come from the environment first, then the OS keyring. `construct config`
 shows the config path and the settings in effect.
 

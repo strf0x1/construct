@@ -252,7 +252,8 @@ impl Client {
             let _ = tx.send(Delta::Opened);
         }
 
-        let mut acc = stream::Accumulator::default();
+        let prefilled_think = self.provider.prefilled_think && !stream::thinking_disabled(&body);
+        let mut acc = stream::Accumulator::new(prefilled_think);
         let mut sse = stream::Sse::default();
         let mut stream = resp.bytes_stream();
         let (mut deadline, mut started) = (first_deadline, false);

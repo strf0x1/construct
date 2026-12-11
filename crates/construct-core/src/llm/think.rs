@@ -37,6 +37,17 @@ pub(super) struct ThinkGate {
 }
 
 impl ThinkGate {
+    pub(super) fn new(prefilled_think: bool) -> Self {
+        Self {
+            splitter: MarkerSplitter {
+                in_think: prefilled_think,
+                allow_initial_open: prefilled_think,
+                ..MarkerSplitter::default()
+            },
+            ..Self::default()
+        }
+    }
+
     /// Lock to structured protocol reasoning and flush any buffered partial tag.
     pub(super) fn lock_protocol(
         &mut self,
@@ -120,6 +131,7 @@ pub(super) struct MarkerSplit {
 #[derive(Default)]
 pub(super) struct MarkerSplitter {
     in_think: bool,
+    allow_initial_open: bool,
     saw_any_marker: bool,
     expect_response_open: bool,
     skip_leading_ws: bool,
@@ -185,6 +197,18 @@ impl MarkerSplitter {
         let mut out = MarkerSplit::default();
         let mut seg_start = 0usize;
         let mut i = 0usize;
+        if self.allow_initial_open {
+            if buf.len() < THINK_OPEN.len() && THINK_OPEN.starts_with(&buf) {
+                self.pending = buf;
+                return out;
+            }
+            self.allow_initial_open = false;
+            if buf.starts_with(THINK_OPEN) {
+                self.saw_any_marker = true;
+                i = THINK_OPEN.len();
+                seg_start = i;
+            }
+        }
         if self.expect_response_open {
             self.expect_response_open = false;
             i = self.advance_after_close(&buf, 0);
@@ -204,6 +228,7 @@ impl MarkerSplitter {
                 if rest.starts_with(THINK_CLOSE) {
                     out.reasoning.push_str(slice(&buf, seg_start..i));
                     self.in_think = false;
+                    self.saw_any_marker = true;
                     i = self.advance_after_close(&buf, i + THINK_CLOSE.len());
                     seg_start = i;
                     continue;

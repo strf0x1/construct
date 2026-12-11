@@ -19,6 +19,17 @@ use calls::CallSlots;
 use serde_json::Value;
 use tokio::sync::mpsc;
 
+/// Read the final wire body, since request overrides and rejected fields
+/// removed on retry can change whether the template opens a thought.
+pub(super) fn thinking_disabled(body: &[u8]) -> bool {
+    let Ok(body) = serde_json::from_slice::<Value>(body) else { return false };
+    let effort_is_off = |key| matches!(body.pointer(key).and_then(Value::as_str), Some("none" | "off" | "disabled"));
+    body.pointer("/chat_template_kwargs/enable_thinking").and_then(Value::as_bool) == Some(false)
+        || effort_is_off("/chat_template_kwargs/reasoning_effort")
+        || effort_is_off("/reasoning_effort")
+        || effort_is_off("/reasoning/effort")
+}
+
 /// SSE framing: bytes in, the payload of each complete `data:` line out.
 #[derive(Default)]
 pub(super) struct Sse {
@@ -64,6 +75,10 @@ pub(super) struct Accumulator {
 }
 
 impl Accumulator {
+    pub(super) fn new(prefilled_think: bool) -> Self {
+        Self { think: ThinkGate::new(prefilled_think), ..Self::default() }
+    }
+
     /// One `data:` payload. True at `[DONE]`; an `error` object ends the stream.
     pub(super) fn data(
         &mut self,
@@ -486,14 +501,40 @@ mod tests {
     }
 
     #[test]
+    fn prefilled_think_routes_leading_chunks_before_the_closer() {
+        for opening in [&[][..], &["<th", "ink>"][..]] {
+            let mut acc = Accumulator::new(true);
+            let mut notes = crate::journal::notes::Coalescer::default();
+            let (tx, mut rx) = mpsc::unbounded_channel();
+            for chunk in opening {
+                acc.feed(&delta(json!({ "content": chunk })), Some(&tx), &mut notes);
+            }
+            acc.feed(&delta(json!({ "content": "plan" })), Some(&tx), &mut notes);
+            assert!(matches!(rx.try_recv(), Ok(Delta::Reasoning(text)) if text == "plan"));
+            assert!(rx.try_recv().is_err());
+
+            acc.feed(&delta(json!({ "content": "</th" })), Some(&tx), &mut notes);
+            assert!(rx.try_recv().is_err());
+            acc.feed(&delta(json!({ "content": "ink>answer" })), Some(&tx), &mut notes);
+            assert!(matches!(rx.try_recv(), Ok(Delta::Text(text)) if text == "answer"));
+            let message = acc.finish().unwrap().message;
+            assert_eq!(message.reasoning.as_deref(), Some("plan"));
+            assert_eq!(message.content.as_deref(), Some("answer"));
+            assert_eq!(message.reasoning_field, None);
+        }
+    }
+
+    #[test]
     fn structured_reasoning_disables_inline_think_splitting() {
-        let mut acc = Accumulator::default();
-        let mut notes = crate::journal::notes::Coalescer::default();
-        acc.feed(&delta(json!({ "reasoning_content": "real plan" })), None, &mut notes);
-        acc.feed(&delta(json!({ "content": "literal <think>tag</think> in docs" })), None, &mut notes);
-        let m = acc.finish().unwrap().message;
-        assert_eq!(m.reasoning.as_deref(), Some("real plan"));
-        assert_eq!(m.reasoning_field.as_deref(), Some("reasoning_content"));
-        assert_eq!(m.content.as_deref(), Some("literal <think>tag</think> in docs"));
+        for prefilled_think in [false, true] {
+            let mut acc = Accumulator::new(prefilled_think);
+            let mut notes = crate::journal::notes::Coalescer::default();
+            acc.feed(&delta(json!({ "reasoning_content": "real plan" })), None, &mut notes);
+            acc.feed(&delta(json!({ "content": "literal <think>tag</think> in docs" })), None, &mut notes);
+            let m = acc.finish().unwrap().message;
+            assert_eq!(m.reasoning.as_deref(), Some("real plan"));
+            assert_eq!(m.reasoning_field.as_deref(), Some("reasoning_content"));
+            assert_eq!(m.content.as_deref(), Some("literal <think>tag</think> in docs"));
+        }
     }
 }

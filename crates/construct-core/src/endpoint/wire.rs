@@ -104,6 +104,10 @@ pub struct ProviderConfig {
     /// and tensorfold do, so an effort also sets that switch (ADR 0082).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub template_thinking: bool,
+    /// The server pre-fills an inline `<think>` and sends the closing marker in
+    /// content. Route the leading content to reasoning unless thinking is off.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub prefilled_think: bool,
     /// Optional sampling parameters forwarded when configured.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub top_p: Option<f32>,
