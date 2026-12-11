@@ -120,7 +120,7 @@ fn in_app_a_b_a_restores_transcripts_context_models_and_names() {
     assert_eq!(ids.len(), 2);
     play(
         &mut d,
-        "gone \"esc to interrupt\" 3000\ntype /resume\nkey enter\nwait \"Resume session\" 3000\nwait \"Session A\" 3000\ntype Session A\nkey enter\nwait \"A historical answer\" 5000\nexpect \"First A prompt\"\nkey ctrl-o\nwait \"original A tool output\" 3000\ntype Continue A\nkey enter\nwait \"A continued answer\" 5000\n",
+        "gone \"esc to interrupt\" 3000\ntype /resume\nkey enter\nwait \"Resume session\" 3000\nwait \"Session A\" 3000\ntype Session A\nkey enter\nwait \"A historical answer\" 5000\nexpect \"First A prompt\"\nkey ctrl-o\nwait \"original A tool output\" 3000\nkey esc\ntype Continue A\nkey enter\nwait \"A continued answer\" 5000\n",
     );
     let reqs = env.requests();
     let a = reqs.last().unwrap();

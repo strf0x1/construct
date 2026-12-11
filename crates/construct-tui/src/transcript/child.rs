@@ -21,12 +21,12 @@ use unicode_width::UnicodeWidthStr;
 const SHOWN: usize = 6;
 
 pub(super) struct Child {
-    id: String,
-    title: String,
-    detail: String,
-    status: Status,
-    started: Instant,
-    ms: u64,
+    pub(super) id: String,
+    pub(super) title: String,
+    pub(super) detail: String,
+    pub(super) status: Status,
+    pub(super) started: Instant,
+    pub(super) ms: u64,
 }
 
 impl Block {

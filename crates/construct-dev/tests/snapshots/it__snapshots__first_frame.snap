@@ -18,7 +18,7 @@ expression: "screen(&env, &d)"
                                 endpoint http://127.0.0.1:[PORT]/v1
                                 session  [SESSION0]
 
-  enter send · alt+enter newline · esc interrupt · ctrl+o expand · pgup/pgdn scroll · /help commands
+  enter send · alt+enter newline · esc interrupt · ctrl+o tools · pgup/pgdn scroll · /help commands
 
 
 

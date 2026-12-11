@@ -44,6 +44,8 @@ mod e2e;
 mod hub;
 #[path = "hub_scripts.rs"]
 mod hub_scripts;
+#[path = "inspector.rs"]
+mod inspector;
 #[path = "jobs.rs"]
 mod jobs;
 #[path = "join.rs"]
