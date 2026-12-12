@@ -538,12 +538,15 @@ may_use = []
 may_use = []
 
 [crates.construct-dev.modules.drive]
-may_use = ["style"]
+may_use = ["limits", "style"]
 
 [crates.construct-dev.modules.feature_map]
 may_use = ["scratch"]
 
 [crates.construct-dev.modules.lib]
+may_use = []
+
+[crates.construct-dev.modules.limits]
 may_use = []
 
 [crates.construct-dev.modules.main]

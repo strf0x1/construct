@@ -234,12 +234,30 @@ fn a_timer_lane_is_evicted_between_ticks_and_rehydrated_from_the_journal() {
         "wk-timer",
         json!({ "steps": [{ "text": "tick one ok" }, { "text": "tick two ok" }, { "text": "tick three ok" }] }),
     );
+    // The tick scales with the slow-runner budget, so the 100 ms idle sweep
+    // has the same room between ticks however loaded the machine is.
+    let tick = budget(700);
     env.config(&format!(
         "{BASE}[wake]\nidle_evict = \"100ms\"\n\
-         [[wakes]]\nname = \"health\"\nkind = \"timer\"\nevery = \"700ms\"\nsession = \"dedicated\"\nprompt = \"Check health.\"\n"
+         [[wakes]]\nname = \"health\"\nkind = \"timer\"\nevery = \"{tick}ms\"\nsession = \"dedicated\"\nprompt = \"Check health.\"\n"
     ));
     let w = watch(&env);
     wait_rows(&env, "turn_end", 3);
+    // The eviction and the wake after it are logged by the watch loop, not
+    // journaled: wait for both before stopping, not just for the third turn.
+    let deadline = Instant::now() + Duration::from_millis(budget(15_000));
+    loop {
+        let err = file(&env, "watch.err");
+        if err.find("evicted idle session").and_then(|at| err.get(at..)).is_some_and(|rest| rest.contains("-> session"))
+        {
+            break;
+        }
+        if Instant::now() > deadline {
+            stop(&env, w);
+            panic!("no eviction followed by a wake:\n{err}");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
     stop(&env, w);
 
     // One session across all ticks, though its agent left memory between them.

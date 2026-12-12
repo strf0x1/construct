@@ -17,10 +17,10 @@ pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap().to_path_buf()
 }
 
-/// A timing limit in ms, doubled under `CONSTRUCT_E2E_SLOW=1` (set in CI).
-/// These are smoke limits that catch a hang; real timings are the bench's job.
+/// A timing limit in ms, doubled under `CONSTRUCT_E2E_SLOW=1` (set in CI);
+/// see [`construct_dev::limits::slow`], the one definition.
 pub fn budget(ms: u64) -> u64 {
-    if std::env::var_os("CONSTRUCT_E2E_SLOW").is_some_and(|v| v == "1") { ms * 2 } else { ms }
+    construct_dev::limits::slow(ms)
 }
 
 /// Whether `pid` is a live `sleep 300`, the process these tests start and

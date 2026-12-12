@@ -11,6 +11,13 @@ fn deck(code: &str, extra: &str) -> String {
     format!(r#"{{"error":{{"message":"policy refused the request","type":"{code}","code":"{code}"}}{extra}}}"#)
 }
 
+/// Each request the scripted endpoint saw, as its own log recorded it (status,
+/// `side`, `client_aborted`, timings), for a failure message that says why an
+/// unexpected request happened (#492).
+fn request_log(env: &Env) -> String {
+    std::fs::read_to_string(env.dir.join("log.jsonl")).unwrap_or_else(|e| format!("(no log.jsonl: {e})"))
+}
+
 #[test]
 fn a_credential_denial_fails_after_one_attempt() {
     let env = Env::new(
@@ -56,7 +63,8 @@ fn a_provider_server_error_still_retries() {
     let out = env.run(&["run", "--no-learn", "hi"]);
     assert!(out.status.success(), "{}", text(&out));
     assert!(text(&out).contains("recovered"));
-    assert_eq!(env.requests().len(), 2, "a real 500 keeps the retry path");
+    let got = env.requests().len();
+    assert_eq!(got, 2, "a real 500 keeps the retry path; the endpoint's log of each request:\n{}", request_log(&env));
 }
 
 #[test]

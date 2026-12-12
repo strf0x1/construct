@@ -7,6 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CONSTRUCT_E2E_SLOW: "1"
+      # Same cap as check-macos in ci.yml: the TUI e2e tests drive a real pty
+      # and miss their waits when too many run at once on a 4-vCPU runner
+      # (ee9cdb7, #492), so cap libtest's parallelism.
+      RUST_TEST_THREADS: "2"
     steps:
       - uses: actions/checkout@v4
         # full history: the rust-replay bench tasks are trees at past commits

@@ -7,7 +7,7 @@
 # ceiling (AGENTS.md convention 3). A file that drops under it leaves this
 # list; a new file over it fails until it is split or listed here.
 [lines]
-"crates/construct-dev/src/drive.rs" = 440
+"crates/construct-dev/src/drive.rs" = 409
 "crates/construct-dev/src/serve/mod.rs" = 413
 "crates/construct-dev/src/style.rs" = 375
 "crates/construct-tui/src/markdown.rs" = 336
