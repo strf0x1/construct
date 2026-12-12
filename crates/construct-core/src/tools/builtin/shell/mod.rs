@@ -7,6 +7,7 @@
 
 mod exit;
 mod gate;
+mod github_env;
 mod job;
 
 use crate::config::ShellConfig;
@@ -15,7 +16,7 @@ use crate::sandbox::report::{parse_report, swept_note};
 use crate::sandbox::{GRACE, Policy, StopOnDrop};
 use crate::tools::ctx::SHELL_STOP_AFTER;
 use crate::tools::{
-    Call, Ctx, Display, Group, Output, OutputKind, SHELL_NAME, Tool, ToolError, ToolKind, ToolSources, def, obj,
+    Call, Ctx, Deck, Display, Group, Output, OutputKind, SHELL_NAME, Tool, ToolError, ToolKind, ToolSources, def, obj,
 };
 use serde_json::{Value, json};
 use std::process::Stdio;
@@ -30,6 +31,8 @@ pub struct Shell {
     background_timeout: u64,
     /// Sources the catalog was built with, for linked-worktree failure hints.
     sources: ToolSources,
+    /// Deck surfaces active in this session, for gating Deck-only hints.
+    deck: Deck,
     /// The session's background job registry.
     jobs: crate::jobs::Jobs,
 }
@@ -43,12 +46,18 @@ impl Shell {
         Self {
             background_timeout: cfg.background_timeout.max(1),
             sources: ToolSources::default(),
+            deck: Deck::default(),
             jobs: crate::jobs::Jobs::new(&Default::default()),
         }
     }
 
     pub fn with_sources(mut self, sources: ToolSources) -> Self {
         self.sources = sources;
+        self
+    }
+
+    pub fn with_deck(mut self, deck: Deck) -> Self {
+        self.deck = deck;
         self
     }
 
@@ -129,7 +138,7 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
     ctx.can_path(Shell::NAME, Access::Read, &cwd).await?;
     let gate::Checked { mut policy, named, stopped, declined } = gate::check(ctx, command, &cwd).await?;
     if a.get("background").and_then(Value::as_bool).unwrap_or(false) {
-        let job = job::start(&shell.jobs, call, command, &cwd, &policy, shell.background_timeout, a.get("timeout"))?;
+        let job = job::start(ctx, shell, call, command, &cwd, &policy, a.get("timeout"))?;
         let (text, data) = ctx.annotate_shell_sandbox(job.text, &named, &policy, false);
         let value = json!({ "output": text, "job": job.id });
         return Ok(match data {
@@ -140,7 +149,7 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
     }
     let mut asks = 0;
     let r = loop {
-        let r = run_once(ctx, call, &policy, &shell.sources, command, &cwd, timeout).await;
+        let r = run_once(ctx, call, &policy, shell, command, &cwd, timeout).await;
         // A Landlock denial is otherwise visible only in the command's own
         // output, so asking comes after the fact: the user sees which paths
         // it named and that approving runs the command again.
@@ -184,15 +193,19 @@ async fn run_once(
     ctx: &Ctx,
     call: &Call,
     policy: &Policy,
-    sources: &ToolSources,
+    shell_tool: &Shell,
     command: &str,
     cwd: &std::path::Path,
     timeout: u64,
 ) -> Result<String, ToolError> {
+    let gh = github_env::prepare(ctx, policy, ctx.cancel_signal(), true)?;
     let shell = if std::path::Path::new("/bin/bash").exists() { "/bin/bash" } else { "/bin/sh" };
-    let mut cmd = policy.command(shell, &format!("exec 2>&1\n{command}"));
+    let mut cmd = gh.policy.command(shell, &format!("exec 2>&1\n{command}"));
     cmd.current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     cmd.env("CONSTRUCT", "1").env("GIT_PAGER", "cat").env("PAGER", "cat").process_group(0);
+    for (k, v) in &gh.env {
+        cmd.env(k, v);
+    }
     let started = Instant::now();
     let mut child = cmd.spawn().map_err(|e| crate::sandbox::spawn_error(&e))?;
     let mut guard = StopOnDrop(child.id());
@@ -200,11 +213,10 @@ async fn run_once(
         return Err("spawn failed: no pipes".into());
     };
     let mut cancel = ctx.cancel_signal();
+    let mut timer = github_env::PauseableTimer::new(Duration::from_secs(timeout), gh.pause);
     let mut buf = Vec::new();
     let mut chunk = [0u8; 16384];
     let mut live = call.output_stream();
-    let deadline = tokio::time::sleep(Duration::from_secs(timeout));
-    tokio::pin!(deadline);
     let mut stopped: Option<&str> = None;
     let mut dropped_bytes = 0usize;
     loop {
@@ -226,7 +238,7 @@ async fn run_once(
                 }
             },
             _ = live.ready() => live.flush(),
-            _ = &mut deadline => { stopped = Some("timed out"); break; }
+            _ = timer.wait() => { stopped = Some("timed out"); break; }
             _ = cancel.changed() => { if *cancel.borrow() { stopped = Some("interrupted"); break; } }
         }
     }
@@ -267,7 +279,7 @@ async fn run_once(
         )),
         (None, Some(0)) => Ok(out),
         (None, Some(c)) => {
-            let hint = exit::hint(policy, cwd, sources, &out);
+            let hint = exit::hint(policy, cwd, &shell_tool.sources, &shell_tool.deck, &out);
             let value = json!({ "output": format!("{out}{hint}"), "exit": c });
             Err(ToolError::new("exit", format!("{out}\n[exit {c}]{hint}")).with_value(value))
         }

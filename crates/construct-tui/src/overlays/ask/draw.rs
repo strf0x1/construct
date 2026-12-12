@@ -61,7 +61,13 @@ impl Prompt {
             (Request::Path(_), Choice::Session) => "Allow for this session".into(),
             (Request::Path(_), Choice::Always) => "Always allow · saved to config.toml".into(),
             (Request::Operation(_), Choice::Once) => "Allow this operation".into(),
+            (Request::Operation(o), Choice::Session) if o.grant_key.is_some() => {
+                format!("Allow {} this session", o.scope)
+            }
             (Request::Operation(_), Choice::Session) => "Allow this exact operation this session".into(),
+            (Request::Operation(o), Choice::Always) if o.persist && o.grant_key.is_some() => {
+                "Always allow · saved to config.toml".into()
+            }
             (Request::Operation(_), Choice::Always) => "Unavailable".into(),
             (Request::Command(_), Choice::Once) => "Allow and run once".into(),
             (Request::Command(_), Choice::Session) => "Allow this exact command this session".into(),
@@ -319,6 +325,7 @@ mod tests {
             scope: "github.com/owner/repo".into(),
             detail,
             headline: None,
+            ..Default::default()
         }));
         let first = text(&p.lay_out(80, 18));
         assert!(first.len() <= 18, "{first:#?}");

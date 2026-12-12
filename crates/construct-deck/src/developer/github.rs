@@ -64,6 +64,7 @@ pub(super) fn prepare(ctx: &Ctx, args: &Value) -> Result<Plan, ToolError> {
             scope: format!("github.com/{repo}"),
             detail,
             headline: None,
+            ..Default::default()
         },
         executable,
         cwd,

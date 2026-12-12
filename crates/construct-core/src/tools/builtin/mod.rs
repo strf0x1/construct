@@ -15,7 +15,7 @@ pub mod read;
 pub mod shell;
 pub mod write;
 
-use super::{Ctx, Output, Tool, ToolError, ToolSources};
+use super::{Ctx, Deck, Output, Tool, ToolError, ToolSources};
 use crate::config::ToolsConfig;
 use anyhow::{Result, bail};
 use std::sync::Arc;
@@ -31,9 +31,10 @@ pub fn canonical(name: &str) -> &str {
     RENAMED.iter().find(|(old, _)| old.contains(&name)).map_or(name, |(_, new)| new)
 }
 
-/// Construct core's built-in tools in definition order for `cfg`, `sources`, and `jobs`.
+/// Construct core's built-in tools in definition order for `cfg`, `deck`, `sources`, and `jobs`.
 pub(super) fn core_tools(
     cfg: &ToolsConfig,
+    deck: &Deck,
     sources: &ToolSources,
     jobs: &crate::jobs::Jobs,
 ) -> Result<Vec<Arc<dyn Tool>>> {
@@ -42,7 +43,9 @@ pub(super) fn core_tools(
         bail!("tools.search_name: {:?} is not a usable tool name", cfg.search_name);
     }
     Ok(vec![
-        Arc::new(shell::Shell::new(&cfg.shell).with_sources(sources.clone()).with_jobs(jobs.clone())),
+        Arc::new(
+            shell::Shell::new(&cfg.shell).with_sources(sources.clone()).with_deck(deck.clone()).with_jobs(jobs.clone()),
+        ),
         Arc::new(read::Read),
         Arc::new(write::Write),
         Arc::new(edit::Edit),

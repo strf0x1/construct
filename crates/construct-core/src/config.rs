@@ -11,6 +11,7 @@ mod baked;
 mod budget;
 pub mod context;
 pub mod deck;
+mod github;
 mod hub;
 mod jobs;
 pub mod learn;
@@ -22,6 +23,7 @@ pub mod stamp;
 mod tools;
 mod wake;
 pub use budget::Budget;
+pub use github::{GithubConfig, GithubMode, GithubToken, valid_repo};
 pub use hub::{HubConfig, WEBHOOK_BODY_MAX, Webhook};
 pub use jobs::{JobsConfig, ShellConfig};
 pub use llm::{Llm, LlmGateway};
@@ -72,6 +74,10 @@ pub struct Config {
     /// when default so an ordinary session's config hash stays unchanged.
     #[serde(default, skip_serializing_if = "PermissionsConfig::is_default")]
     pub permissions: PermissionsConfig,
+    /// Host-side GitHub CLI broker and token scoping (#496, ADR 0086). Skipped
+    /// when default so an ordinary session's config hash stays unchanged.
+    #[serde(default, skip_serializing_if = "GithubConfig::is_default")]
+    pub github: GithubConfig,
     pub tools: ToolsConfig,
     /// Deck's boundary status endpoint, set by the VM runtime (`DECK_BOUNDARY_URL`).
     /// Absent outside a Deck task, which keeps the boundary tools out of the
@@ -198,6 +204,7 @@ impl Default for Config {
             jev: JevConfig::default(),
             sandbox: SandboxConfig::default(),
             permissions: PermissionsConfig::default(),
+            github: GithubConfig::default(),
             tools: ToolsConfig::default(),
             deck: None,
             github_gateway: None,
@@ -247,6 +254,7 @@ impl Config {
         cfg.window_pinned = merged.window_pinned;
         cfg.provenance = merged.provenance;
         cfg.context.apply_env();
+        cfg.github.apply_env().map_err(anyhow::Error::msg).with_context(|| format!("in {}", path.display()))?;
         cfg.apply_deck_env();
         cfg.base_url = cfg.base_url.trim_end_matches('/').to_string();
         cfg.load_catalog(&paths.models())?;
@@ -259,6 +267,7 @@ impl Config {
             .validate_deny_read()
             .and_then(|()| cfg.sandbox.validate_network())
             .and_then(|()| cfg.permissions.validate())
+            .and_then(|()| cfg.github.validate())
             .map_err(anyhow::Error::msg)
             .with_context(|| format!("in {}", path.display()))?;
         for name in cfg.mcp.keys() {

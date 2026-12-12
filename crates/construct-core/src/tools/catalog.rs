@@ -66,7 +66,7 @@ impl Catalog {
         sources: &ToolSources,
         kit: Option<&std::path::Path>,
     ) -> Result<Catalog> {
-        let mut tools = builtin::core_tools(cfg, sources, jobs)?;
+        let mut tools = builtin::core_tools(cfg, deck, sources, jobs)?;
         tools.extend(sources.tools(cfg, deck, jobs)?);
         let mut seen = HashSet::new();
         if let Some(t) = tools.iter().find(|t| !seen.insert(t.name().to_string())) {

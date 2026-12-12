@@ -133,6 +133,7 @@ impl WakeTool {
             scope: name.clone(),
             detail: format!("Add this wake to {}:\n\n{detail}", paths.config().display()),
             headline: Some("Keeps a wake past this session, for construct watch and construct peer:".into()),
+            ..Default::default()
         };
         if !ctx.approve_operation(ask).await {
             return Err(ToolError::new(

@@ -4,11 +4,12 @@
 //! watch and `Perms` handle so callers never wire those together by hand.
 
 use super::Ctx;
-use crate::permission::{Access, OperationAsk, Outside, ShellReadSplit};
+use crate::permission::{Access, OperationAsk, Outside, Perms, ShellReadSplit};
 use crate::sandbox::Policy;
 use crate::tools::{ToolError, arg};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Blocked shell calls in one turn from which every result tells the model to
 /// stop searching and ask, no more prompts are shown, and a command that
@@ -83,6 +84,25 @@ impl Ctx {
         self.perms.shell(command, access, paths, ahead, self.cancel.clone()).await
     }
 
+    /// Attach this session's GitHub CLI broker policy (#496).
+    pub(crate) fn with_github(mut self, github: Arc<crate::github::Session>) -> Self {
+        self.github = github;
+        self
+    }
+
+    pub(in crate::tools) fn github(&self) -> Arc<crate::github::Session> {
+        self.github.clone()
+    }
+
+    pub(in crate::tools) fn perms_handle(&self) -> Arc<Perms> {
+        self.perms.clone()
+    }
+
+    /// Host-side scratch directory for per-call broker files inside `$CONSTRUCT_HOME/tmp`.
+    pub(in crate::tools) fn host_scratch(&self) -> PathBuf {
+        self.paths.home.join("tmp").join(std::process::id().to_string())
+    }
+
     /// Ask the user to approve a concrete host-authenticated operation.
     pub async fn approve_operation(&self, request: OperationAsk) -> bool {
         self.perms.operation(request, self.cancel.clone()).await
@@ -155,5 +175,15 @@ impl Ctx {
 
     fn sandbox_block_note(&self, blocked: &Outside) -> String {
         blocked.note(&self.paths.home, &self.paths.skills_dir(), self.perms.tools())
+    }
+
+    #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
+    pub(in crate::tools) fn mark_read(&self, p: &Path) {
+        self.read_files.lock().unwrap().insert(p.to_path_buf());
+    }
+
+    #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
+    pub(in crate::tools) fn was_read(&self, p: &Path) -> bool {
+        self.read_files.lock().unwrap().contains(p)
     }
 }
