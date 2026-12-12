@@ -101,6 +101,7 @@ impl Agent {
             effort = journal::saved_effort(&entries);
         }
         check_window(&cfg.context.strategy, u64::from(cfg.context_window), &cfg.model)?;
+        let git = crate::gitstate::start(&cwd); // a process (#497): overlaps setup, collected at the prompt
         let ep = cfg.endpoint();
         let client = llm::Client::new(&ep, ep.require(ep.key())?)?;
         let memory = crate::memory::Store::new(&paths, &cfg.memory).with_project(&paths, &cwd);
@@ -166,6 +167,7 @@ impl Agent {
             cfg.tools.search_tool(),
             &cfg.sandbox,
             peer_id.as_deref(),
+            git.wait().as_deref(),
         );
         let sandbox = crate::sandbox::Policy::new(&cfg.sandbox, &cwd, &paths);
         let prompt = Message::system(system);

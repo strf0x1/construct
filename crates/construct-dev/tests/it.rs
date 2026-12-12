@@ -40,6 +40,8 @@ mod deck_github;
 mod developer;
 #[path = "e2e.rs"]
 mod e2e;
+#[path = "git_state.rs"]
+mod git_state;
 #[path = "hub.rs"]
 mod hub;
 #[path = "hub_scripts.rs"]
