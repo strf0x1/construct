@@ -74,9 +74,11 @@ fn base(names: ToolNames, search: Option<&str>) -> String {
 /// (`learn::prompt_block`) adds it here. `search` is what the content-search
 /// tool is called this session (`ToolsConfig::search_tool`), or `None` when
 /// it does not exist: the prompt never names a tool the model does not have.
+/// `git` is the `gitstate` line, computed by the caller (it runs a process,
+/// so it starts early and overlaps session setup).
 #[expect(
     clippy::too_many_arguments,
-    reason = "prompt assembly takes the session's environment, stores, tool names, sandbox and optional peer id"
+    reason = "prompt assembly takes the session's environment, stores, tool names, sandbox, optional peer id and git state"
 )]
 pub fn build(
     cwd: &Path,
@@ -87,6 +89,7 @@ pub fn build(
     search: Option<&str>,
     sandbox: &SandboxConfig,
     peer_id: Option<&str>,
+    git: Option<&str>,
 ) -> String {
     let mut s = base(names, search);
     s.push_str("\n\n# Environment\n");
@@ -95,8 +98,12 @@ pub fn build(
     }
     s.push_str(&format!("- cwd: {}\n", cwd.display()));
     s.push_str(&format!("- os: {} {}\n", std::env::consts::OS, std::env::consts::ARCH));
-    if cwd.join(".git").exists() {
-        s.push_str("- git repo: yes\n");
+    // The state line (`gitstate`) says more than "is a repo"; the bare marker
+    // stays for when git could not be asked.
+    match git {
+        Some(line) => s.push_str(&format!("- {line}\n")),
+        None if cwd.join(".git").exists() => s.push_str("- git repo: yes\n"),
+        None => {}
     }
     s.push_str(&format!("- date: {}\n", today()));
     s.push_str(&sandbox_block(sandbox));
@@ -297,10 +304,24 @@ mod tests {
         let paths = crate::config::Paths { home: dir.clone() };
         let mem = memory::Store::new(&paths, &crate::config::MemoryConfig::default());
         let skills = crate::skills::Stack::new(&paths, None);
-        let local = build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), None);
+        let local = build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), None, None);
         assert!(!local.contains("- peer:"));
         let remote =
-            build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), Some("brandons-m4"));
+            build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), Some("brandons-m4"), None);
         assert!(remote.contains("- peer: brandons-m4 (remote construct connected to a hub)"), "{remote}");
+    }
+
+    #[test]
+    fn the_git_state_line_sits_in_the_environment_and_replaces_the_bare_marker() {
+        let dir = std::env::temp_dir().join(format!("construct-prompt-git-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        let paths = crate::config::Paths { home: dir.clone() };
+        let mem = memory::Store::new(&paths, &crate::config::MemoryConfig::default());
+        let skills = crate::skills::Stack::new(&paths, None);
+        let p = |git| build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), None, git);
+        let with = p(Some("git: main, no upstream, clean"));
+        assert!(with.contains("\n- git: main, no upstream, clean\n") && !with.contains("git repo: yes"), "{with}");
+        // Git could not be asked, but the directory is a repo.
+        assert!(p(None).contains("- git repo: yes"));
     }
 }

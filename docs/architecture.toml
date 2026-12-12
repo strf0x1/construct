@@ -38,7 +38,7 @@ may_use_crates = []
 may_use = ["agent", "config", "event", "jobs", "journal", "permission", "text", "tools", "wake"]
 
 [crates.construct-core.modules.agent]
-may_use = ["blobs", "compact", "config", "context", "event", "guard", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "project", "prompt", "sandbox", "text", "tools", "wake"]
+may_use = ["blobs", "compact", "config", "context", "event", "gitstate", "guard", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "project", "prompt", "sandbox", "text", "tools", "wake"]
 
 # Encoding only; the TUI's graphics protocol and the blob store's data URLs share it.
 [crates.construct-core.modules.base64]
@@ -70,6 +70,10 @@ may_use = ["secrets"]
 
 [crates.construct-core.modules.event]
 may_use = ["llm", "manifest"]
+
+# One hardened `git status` line for the system prompt (#497).
+[crates.construct-core.modules.gitstate]
+may_use = ["text"]
 
 [crates.construct-core.modules.guard]
 may_use = ["secrets"]

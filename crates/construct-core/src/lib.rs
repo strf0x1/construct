@@ -15,6 +15,7 @@ pub mod config;
 pub mod context;
 pub mod endpoint;
 pub mod event;
+pub mod gitstate;
 pub mod guard;
 pub mod home;
 pub mod http;
