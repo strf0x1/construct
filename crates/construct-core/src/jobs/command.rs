@@ -31,7 +31,7 @@ async fn execute(policy: Policy, command: String, cwd: PathBuf, mut run: Run) ->
         .process_group(0);
     let mut child = match cmd.spawn() {
         Ok(c) => c,
-        Err(e) => return failed(format!("[spawn failed: {e}]")),
+        Err(e) => return failed(format!("[{}]", crate::sandbox::spawn_error(&e))),
     };
     let mut guard = StopOnDrop(child.id());
     let (Some(mut stdout), Some(mut stderr)) = (child.stdout.take(), child.stderr.take()) else {
