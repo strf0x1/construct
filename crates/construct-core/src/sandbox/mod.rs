@@ -29,6 +29,7 @@ mod beneath;
 mod denied;
 pub(crate) use denied::is_darwin_user_temp;
 mod env;
+mod helper;
 #[cfg(target_os = "linux")]
 mod landlock;
 pub mod memory;
@@ -46,6 +47,7 @@ mod supervise;
 mod supervise;
 mod tmp;
 pub use env::{is_secret_name, scrub_env};
+pub use helper::{binary_gone, self_exe, spawn_error};
 pub use stop::{GRACE, StopOnDrop};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -223,8 +225,7 @@ impl Policy {
         I: IntoIterator<Item = S>,
         S: AsRef<std::ffi::OsStr>,
     {
-        let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("construct"));
-        let mut cmd = tokio::process::Command::new(exe);
+        let mut cmd = tokio::process::Command::new(self_exe());
         cmd.arg("__sandbox").arg(serde_json::to_string(self).unwrap_or_default()).arg("--").arg(prog);
         cmd.args(args);
         scrub_env(&mut cmd);

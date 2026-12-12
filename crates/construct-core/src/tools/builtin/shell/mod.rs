@@ -194,7 +194,7 @@ async fn run_once(
     cmd.current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     cmd.env("CONSTRUCT", "1").env("GIT_PAGER", "cat").env("PAGER", "cat").process_group(0);
     let started = Instant::now();
-    let mut child = cmd.spawn().map_err(|e| format!("spawn failed: {e}"))?;
+    let mut child = cmd.spawn().map_err(|e| crate::sandbox::spawn_error(&e))?;
     let mut guard = StopOnDrop(child.id());
     let (Some(mut stdout), Some(mut stderr)) = (child.stdout.take(), child.stderr.take()) else {
         return Err("spawn failed: no pipes".into());

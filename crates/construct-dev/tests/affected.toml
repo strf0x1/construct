@@ -85,7 +85,7 @@ paths = [
   "crates/construct-tools-jobs/",
   "crates/construct-core/src/tools/builtin/shell/job.rs",
 ]
-tests = ["crash_sweep", "e2e", "jobs", "peer_tool", "recovery", "secret_boundary", "sessions", "snapshots"]
+tests = ["crash_sweep", "e2e", "jobs", "peer_tool", "recovery", "secret_boundary", "sessions", "snapshots", "upgrade"]
 
 # MCP servers and their tools. ACP sessions name MCP servers too.
 [[area]]
@@ -127,6 +127,13 @@ tests = ["e2e", "hub_scripts", "peer_tool", "script_tools", "script_wakes", "sna
 
 # Stamped peer binaries (#363): the trailer and its config layer, and
 # `construct build`.
+# How construct finds itself to start the sandbox helper (#493). The rest of
+# sandbox/ stays unlisted: every shell call runs through it.
+[[area]]
+name = "sandbox helper"
+paths = ["crates/construct-core/src/sandbox/helper.rs"]
+tests = ["upgrade"]
+
 [[area]]
 name = "stamp"
 paths = ["crates/construct-core/src/config/stamp.rs", "crates/construct-core/src/config/baked.rs", "crates/construct/src/cli/build.rs", "crates/construct/src/cli/stamped.rs"]

@@ -3,7 +3,7 @@
 
 use super::super::{git, options, ref_format};
 use crate::developer::runner::{self, Executable, Scratch};
-use construct_core::sandbox::{GRACE, Policy, StopOnDrop};
+use construct_core::sandbox::{GRACE, Policy, StopOnDrop, binary_gone};
 use construct_core::tools::{Ctx, ToolError};
 use serde_json::json;
 use std::io::Read as _;
@@ -235,7 +235,9 @@ async fn run(ctx: &Ctx, mut command: tokio::process::Command, input: &[u8]) -> R
     if ctx.is_cancelled() {
         return Err(ToolError::new("interrupted", "Git operation interrupted before starting."));
     }
-    let mut child = command.spawn().map_err(|error| format!("starting scoped Git: {error}"))?;
+    let mut child = command.spawn().map_err(|error| {
+        format!("starting scoped Git: {}", binary_gone(&error).unwrap_or_else(|| error.to_string()))
+    })?;
     let mut guard = StopOnDrop(child.id());
     let (Some(mut stdin), Some(stdout), Some(stderr)) = (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {

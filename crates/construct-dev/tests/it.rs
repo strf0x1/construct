@@ -110,6 +110,8 @@ mod stream;
 mod tls;
 #[path = "turn.rs"]
 mod turn;
+#[path = "upgrade.rs"]
+mod upgrade;
 #[path = "vision.rs"]
 mod vision;
 #[path = "wake_files.rs"]
