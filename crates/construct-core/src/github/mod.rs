@@ -10,10 +10,12 @@
 mod broker;
 pub mod classify;
 mod exec;
+pub mod git;
 mod protocol;
 pub mod shim;
 
 pub use broker::{CallBroker, DirectEnv, prepare_direct};
+pub use git::{GitProxy, direct_git_env};
 
 use crate::config::{GithubConfig, GithubMode, GithubToken};
 use crate::sandbox::Policy;

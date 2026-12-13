@@ -49,7 +49,7 @@ impl Perms {
         let granted = if req.once_only {
             false
         } else if let Some(key) = &req.grant_key {
-            self.has_operation_grant(key, &req.operation)
+            self.has_operation_grant(key, &req.operation, &req.scope)
         } else {
             self.operations.lock().unwrap_or_else(|e| e.into_inner()).contains(&req)
         };
@@ -135,24 +135,15 @@ impl Perms {
         verdict.allows()
     }
 
-    /// Whether a scoped grant key (e.g. `"gh:write:owner/repo"`) is already
-    /// authorized for this session or in `[github] allow`, without prompting.
-    pub fn has_scoped_operation_grant(&self, grant_key: &str, operation: &str) -> bool {
-        self.has_operation_grant(grant_key, operation)
+    /// Whether a scoped grant key (e.g. `"gh:write:owner/repo"` or `"push:owner/repo"`)
+    /// is already authorized for this session or in `[github] allow`, without prompting.
+    pub fn has_scoped_operation_grant(&self, grant_key: &str, operation: &str, scope: &str) -> bool {
+        self.has_operation_grant(grant_key, operation, scope)
     }
 
-    fn has_operation_grant(&self, grant_key: &str, operation: &str) -> bool {
+    fn has_operation_grant(&self, grant_key: &str, operation: &str, scope: &str) -> bool {
         let grants = self.operation_grants.lock().unwrap_or_else(|e| e.into_inner());
-        grants.iter().any(|g| {
-            g == "*"
-                || g.eq_ignore_ascii_case(grant_key)
-                || g.eq_ignore_ascii_case(operation)
-                || g.strip_suffix(":*").is_some_and(|prefix| {
-                    grant_key.len() > prefix.len()
-                        && grant_key.get(..prefix.len()).is_some_and(|p| p.eq_ignore_ascii_case(prefix))
-                        && grant_key.as_bytes().get(prefix.len()) == Some(&b':')
-                })
-        })
+        grants.iter().any(|g| matches_operation_grant(g, grant_key, operation, scope))
     }
 
     fn remember_operation_grant(&self, grant_key: &str) {
@@ -161,6 +152,30 @@ impl Perms {
             grants.push(grant_key.to_string());
         }
     }
+}
+
+fn matches_operation_grant(rule: &str, grant_key: &str, operation: &str, scope: &str) -> bool {
+    if rule == "*" || rule.eq_ignore_ascii_case(grant_key) || rule.eq_ignore_ascii_case(operation) {
+        return true;
+    }
+    if let Some(prefix) = rule.strip_suffix(":*")
+        && grant_key.len() > prefix.len()
+        && grant_key.get(..prefix.len()).is_some_and(|p| p.eq_ignore_ascii_case(prefix))
+        && grant_key.as_bytes().get(prefix.len()) == Some(&b':')
+    {
+        return true;
+    }
+    // Branch-pattern push grants: `push:feature/*` or `push:owner/repo:feature/*`.
+    if operation.eq_ignore_ascii_case("git:push")
+        && let Some(pat) = rule.strip_prefix("push:")
+        && let Some((_, branch)) = scope.split_once(':')
+    {
+        let target = if pat.contains(':') { scope } else { branch };
+        if let Ok(glob) = globset::GlobBuilder::new(pat).case_insensitive(true).build() {
+            return glob.compile_matcher().is_match(target);
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -293,5 +308,24 @@ mod tests {
         // A Session verdict on a once_only ask is rejected defensively.
         assert!(!perms.operation(dangerous, cancel()).await);
         assert_eq!(answers.requests.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn branch_pattern_push_grants_match_glob_and_respect_repo() {
+        assert!(matches_operation_grant("push:feature/*", "push:owner/repo", "git:push", "owner/repo:feature/foo"));
+        assert!(!matches_operation_grant("push:feature/*", "push:owner/repo", "git:push", "owner/repo:main"));
+        assert!(matches_operation_grant(
+            "push:owner/repo:feature/*",
+            "push:owner/repo",
+            "git:push",
+            "owner/repo:feature/bar"
+        ));
+        assert!(!matches_operation_grant(
+            "push:other/repo:feature/*",
+            "push:owner/repo",
+            "git:push",
+            "owner/repo:feature/bar"
+        ));
+        assert!(matches_operation_grant("push:owner/repo", "push:owner/repo", "git:push", "owner/repo:any"));
     }
 }

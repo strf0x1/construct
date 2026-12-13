@@ -68,10 +68,27 @@ mid-session cannot widen scope); `"*"` allows any repository.
   `secret`, `ssh-key`, and `gpg-key` are always refused. Both stdout and stderr
   are scrubbed through `guard::Redactor` (exact active token + token patterns)
   before crossing back into the sandbox.
+- **Loopback Git Smart-HTTP proxy**: in `broker` and `read-only` modes, each
+  shell call also binds a per-call loopback HTTP/1.1 listener
+  (`http://127.0.0.1:<port>/p/<nonce>/`) and injects `GIT_CONFIG_COUNT` env
+  vars rewriting GitHub HTTPS and SSH URLs (`https://github.com/`,
+  `git@github.com:`, `ssh://git@github.com/`) to it. Real `git` runs entirely
+  inside Landlock/Seatbelt (zero host `git` execution on `.git/config`, and
+  `pre-push` hooks stay sandboxed without credentials). Only the four Smart-HTTP
+  endpoints are routed (`info/refs` and `git-upload-pack` / `git-receive-pack`)
+  for allowlisted repos. `git-upload-pack` reads run silently (with Basic auth
+  when logged in, falling back to unauthenticated for public repos).
+  `git-receive-pack` parses pkt-line ref updates before forwarding anything
+  upstream, verifies fast-forward ancestry in a throwaway bare gitdir
+  symlinking only `<workspace>/.git/objects` with an empty `config`, and gates
+  pushes through `Perms` (fast-forward non-default branch pushes support
+  `push:<owner/repo>` and branch-pattern grants like `push:feature/*`; default
+  branch pushes, deletions, tag overwrites, and force pushes are `once_only`).
+  In `direct` mode, `GIT_CONFIG_COUNT` wires a `$GH_TOKEN` credential helper.
 - **Mid-command asks and background jobs**: interactive `bash` calls pause their
-  timeout countdown while a broker permission prompt is open. Background shell
-  jobs (`background = true`) run the broker non-interactively (reads and
-  pre-existing `[github] allow` grants only).
+  timeout countdown while a `gh` or `git push` permission prompt is open.
+  Background shell jobs (`background = true`) run both handles non-interactively
+  (reads and pre-existing `[github] allow` grants only).
 - **Scoped operation approvals**: `OperationAsk` gains optional `grant_key`,
   `persist`, and `once_only` fields. Exact-plan asks (Deck `developer`,
   `wake.persist`, `script.approve`) keep their existing behavior; brokered
@@ -85,10 +102,6 @@ mid-session cannot widen scope); `"*"` allows any repository.
 (`deck.github.is_some()`), matching the boundary tools and `deck`. `worktree_note`
 is gated on the same condition so local sessions are never pointed at a tool
 they do not have. Plain local sessions drop `developer` from `enable_tools`.
-
-Git network writes (`git push`, private `git fetch`/`pull`) follow in PR 2 via a
-loopback Git Smart-HTTP proxy sharing the same `[github]` policy and repo
-allowlist.
 
 ## Consequences
 
@@ -107,7 +120,8 @@ allowlist.
 
 - Issue [#496](https://github.com/strf0x1/construct/issues/496) (revised design
   comment and PR 1 implementation on `feat/496-gh-broker`).
-- E2E coverage in `crates/construct-dev/tests/github_broker.rs` and
+- E2E coverage in `crates/construct-dev/tests/github_broker.rs`,
+  `crates/construct-dev/tests/git_proxy.rs`, and
   `crates/construct-dev/tests/deck_github.rs`, plus unit tests in
   `crates/construct-core/src/config/github.rs`,
   `crates/construct-core/src/github/`, and

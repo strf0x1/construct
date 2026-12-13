@@ -3,65 +3,95 @@
 //! mode, or injects `GH_TOKEN` + isolated `GH_CONFIG_DIR` in `direct` mode (#496).
 
 use crate::config::GithubMode;
-use crate::github::{self, CallBroker};
+use crate::github::{self, CallBroker, GitProxy};
 use crate::sandbox::Policy;
 use crate::tools::{Ctx, ToolError};
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::AtomicUsize;
 use tokio::sync::watch;
 
-/// Per-call sandbox adjustments and broker handle kept alive until the command exits.
+/// Per-call sandbox adjustments and broker handles kept alive until the command exits.
 pub(super) struct Prepared {
     pub policy: Policy,
     pub env: Vec<(String, String)>,
     pub _broker: Option<CallBroker>,
+    pub _git: Option<GitProxy>,
     pub pause: watch::Receiver<bool>,
 }
 
 pub(super) fn prepare(
     ctx: &Ctx,
     policy: &Policy,
+    cwd: &Path,
     cancel: watch::Receiver<bool>,
     interactive: bool,
 ) -> Result<Prepared, ToolError> {
     let session = ctx.github();
     let (pause_tx, pause_rx) = watch::channel(false);
     match session.mode() {
-        GithubMode::Off => Ok(Prepared { policy: policy.clone(), env: Vec::new(), _broker: None, pause: pause_rx }),
+        GithubMode::Off => {
+            Ok(Prepared { policy: policy.clone(), env: Vec::new(), _broker: None, _git: None, pause: pause_rx })
+        }
         GithubMode::Direct => {
             if policy.no_network {
-                return Ok(Prepared { policy: policy.clone(), env: Vec::new(), _broker: None, pause: pause_rx });
+                return Ok(Prepared {
+                    policy: policy.clone(),
+                    env: Vec::new(),
+                    _broker: None,
+                    _git: None,
+                    pause: pause_rx,
+                });
             }
             let direct = github::prepare_direct(&session, policy);
             let mut env = vec![("GH_CONFIG_DIR".into(), direct.config_dir.display().to_string())];
             if let Some(tok) = direct.token {
                 env.push(("GH_TOKEN".into(), tok));
+                env.extend(github::direct_git_env());
             }
-            Ok(Prepared { policy: policy.clone(), env, _broker: None, pause: pause_rx })
+            Ok(Prepared { policy: policy.clone(), env, _broker: None, _git: None, pause: pause_rx })
         }
         GithubMode::Broker | GithubMode::ReadOnly => {
+            let asking = Arc::new(AtomicUsize::new(0));
+            let perms = ctx.perms_handle();
+            let scratch = ctx.host_scratch();
             let broker = CallBroker::start(
-                session,
-                ctx.perms_handle(),
+                session.clone(),
+                perms.clone(),
                 policy,
-                ctx.host_scratch(),
-                cancel,
-                pause_tx,
+                scratch.clone(),
+                cancel.clone(),
+                pause_tx.clone(),
+                asking.clone(),
                 interactive,
             )
             .map_err(|e| ToolError::new("github_broker", e))?;
-            let Some(broker) = broker else {
-                return Ok(Prepared { policy: policy.clone(), env: Vec::new(), _broker: None, pause: pause_rx });
-            };
+            let git = GitProxy::start(
+                session,
+                perms,
+                policy,
+                cwd.to_path_buf(),
+                scratch,
+                cancel,
+                pause_tx,
+                asking,
+                interactive,
+            )
+            .map_err(|e| ToolError::new("github_broker", e))?;
             let mut run_policy = policy.clone();
-            let target = broker.shim_target().to_path_buf();
-            if !run_policy.system.contains(&target) {
-                run_policy.system.push(target);
+            let mut env = Vec::new();
+            if let Some(b) = &broker {
+                let target = b.shim_target().to_path_buf();
+                if !run_policy.system.contains(&target) {
+                    run_policy.system.push(target);
+                }
+                env.push(("PATH".into(), prepend_path(b.shims_dir())));
+                env.push((github::BROKER_ENV.into(), b.socket_path().display().to_string()));
             }
-            let env = vec![
-                ("PATH".into(), prepend_path(broker.shims_dir())),
-                (github::BROKER_ENV.into(), broker.socket_path().display().to_string()),
-            ];
-            Ok(Prepared { policy: run_policy, env, _broker: Some(broker), pause: pause_rx })
+            if let Some(g) = &git {
+                env.extend(g.env_vars());
+            }
+            Ok(Prepared { policy: run_policy, env, _broker: broker, _git: git, pause: pause_rx })
         }
     }
 }
