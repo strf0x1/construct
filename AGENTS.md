@@ -277,6 +277,11 @@ need the key files and the proxy — see the security notes above.
   `bench.py note "…" result.json`. A new task is a new directory in
   `bench/tasks/` whose `check.sh` scores the work dir, never the transcript;
   `bench.py task --tasks <name>` runs it.
+- Which window a harness really needs: `bench/context_sweep.py demand` reads an
+  uncapped run's peak prompts, `run` sweeps windows against one server, and
+  `report` finds the knee; `bench/wire_compaction.py` scores cuts, overflows and
+  re-reads from the proxy log for every harness. Hold the output cap constant
+  so a smaller window is not also a smaller answer budget.
 - A/B a construct setting with arms, not by hand: `bench.py task --arm
   auto:'web={search="auto"}' --arm ddg:'web={search="ddg"}' --no-learn
   --tasks …` writes each arm's `[tools]` overlay into its own home,
