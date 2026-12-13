@@ -196,7 +196,7 @@ agent, so editors and other harnesses can drive it.
 
 ## Development
 
-[AGENTS.md](AGENTS.md) is the working manual: layout, conventions, tests, and
+[AGENTS.md](AGENTS.md) is the working manual: conventions, tests, and
 how to run and drive the TUI against a scripted model without an API key.
 Design decisions are recorded in [`docs/adr/`](docs/adr/). The
 [benchmark results guide](bench/results/README.md) links to past findings and
