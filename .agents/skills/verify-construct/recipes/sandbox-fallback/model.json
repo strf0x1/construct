@@ -1,0 +1,7 @@
+{
+  "steps": [
+    { "call": "bash", "args": { "command": "echo first-unsandboxed > proof-1.txt" } },
+    { "call": "bash", "args": { "command": "echo second-unsandboxed > proof-2.txt" } },
+    { "text": "both commands ran" }
+  ]
+}

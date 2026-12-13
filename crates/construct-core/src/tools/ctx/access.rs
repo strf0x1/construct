@@ -24,6 +24,12 @@ impl Ctx {
         self.perms.policy()
     }
 
+    /// `[sandbox] fallback = "ask"` on a machine with no sandbox: whether
+    /// this shell command may run without one (ADR 0087).
+    pub(in crate::tools) async fn unsandboxed(&self) -> bool {
+        self.perms.unsandboxed(self.cancel.clone()).await
+    }
+
     pub(in crate::tools) async fn can_read(&self, tool: &str, args: &Value, key: &str) -> Result<Policy, ToolError> {
         self.can(tool, Access::Read, args, key).await
     }

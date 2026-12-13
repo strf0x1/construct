@@ -2,7 +2,7 @@
 //! request, including executable, working directory and input, rather than a
 //! command name or an operation kind. They never widen the shell sandbox.
 
-use super::perms::{raced, tier2::Tier2};
+use super::perms::{UNSANDBOXED, raced, tier2::Tier2};
 use super::persist;
 use super::rules::RuleOutcome;
 use super::{OperationAsk, Perms, Request, Verdict};
@@ -54,11 +54,12 @@ impl Perms {
             self.operations.lock().unwrap_or_else(|e| e.into_inner()).contains(&req)
         };
         // Never let Tier 2 auto-approve persistent wake writes, executable script
-        // approvals (ADR 0079), or dangerous `once_only` operations (#496).
+        // approvals (ADR 0079), dangerous `once_only` operations (#496), or
+        // running without a sandbox (ADR 0087).
         let jev_eligible = !granted
             && !req.once_only
             && source.is_none()
-            && !matches!(req.operation.as_str(), "wake.persist" | "script.approve");
+            && !matches!(req.operation.as_str(), "wake.persist" | "script.approve" | UNSANDBOXED);
         let shadow_ctx = (!granted).then(|| {
             self.action_context(
                 "operation",

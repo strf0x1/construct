@@ -30,7 +30,7 @@ pub(super) fn restrict(policy: &Policy) -> Result<(), String> {
         .and_then(|r| r.restrict_self())
         .map_err(|e| format!("landlock: {e}"))?;
     if status.ruleset == RulesetStatus::NotEnforced {
-        return Err("Landlock isn't available on this kernel, so commands can't be sandboxed. Set [sandbox] mode = \"off\" in config.toml to run without it.".into());
+        return Err("Landlock isn't available on this kernel, so commands can't be sandboxed. Set [sandbox] fallback = \"off\" in config.toml to run without it.".into());
     }
     Ok(())
 }

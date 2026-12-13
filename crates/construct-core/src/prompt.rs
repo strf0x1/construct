@@ -5,7 +5,7 @@
 //! in front of the model (there is no per-turn router, ADR 0081). The prompt is
 //! built once per session, so the index does not move the cached prefix.
 
-use crate::config::SandboxConfig;
+use crate::config::{SandboxConfig, SandboxFallback};
 use crate::memory;
 use std::path::Path;
 
@@ -106,7 +106,7 @@ pub fn build(
         None => {}
     }
     s.push_str(&format!("- date: {}\n", today()));
-    s.push_str(&sandbox_block(sandbox));
+    s.push_str(&sandbox_block(sandbox, sandbox.fallback_in_force()));
     for name in ["AGENTS.md", "CLAUDE.md"] {
         if let Ok(text) = std::fs::read_to_string(cwd.join(name)) {
             s.push_str(&project_instructions(name, &text));
@@ -167,9 +167,16 @@ fn skill_index(skills: &crate::skills::Stack, view: &str) -> String {
 
 /// What the tools can and cannot reach, as the model needs to know it. It
 /// mirrors `sandbox::Policy::new`, which never blocks the network itself.
-fn sandbox_block(cfg: &SandboxConfig) -> String {
+/// The sandbox as the model will meet it: `fallback` is what this machine
+/// falls back to when it can't enforce `cfg.mode` (ADR 0087).
+fn sandbox_block(cfg: &SandboxConfig, fallback: Option<SandboxFallback>) -> String {
     let secrets = "- Credentials and secrets are removed from the tools' environment.\n";
     let network = "- The network is not blocked by construct, but the machine may be offline. If a fetch fails, don't retry it; work from what is on disk.\n";
+    if fallback == Some(SandboxFallback::Off) {
+        return format!(
+            "\n# Sandbox\n- None: this computer can't sandbox commands, so tools run with the user's own permissions.\n{secrets}{network}"
+        );
+    }
     if cfg.mode == "off" {
         return format!("\n# Sandbox\n- None: tools run with the user's own permissions.\n{secrets}{network}");
     }
@@ -191,6 +198,11 @@ fn sandbox_block(cfg: &SandboxConfig) -> String {
     s.push_str(
         "- A call that goes past these limits asks the user when someone can answer, and is denied otherwise.\n",
     );
+    s.push_str(match fallback {
+        Some(SandboxFallback::Ask) => "- This computer can't sandbox shell commands. The first bash call asks the user whether to run them without one; if the answer is no, bash won't run this session.\n",
+        Some(SandboxFallback::Refuse) => "- This computer can't sandbox shell commands, so bash won't run. Use the file tools.\n",
+        _ => "",
+    });
     s.push_str(secrets);
     s.push_str(network);
     s
@@ -241,15 +253,26 @@ mod tests {
 
     #[test]
     fn the_sandbox_block_states_the_limits_in_force() {
-        let ws = sandbox_block(&sandbox("workspace"));
+        let ws = sandbox_block(&sandbox("workspace"), None);
         assert!(ws.contains("Read and write: the working directory"), "{ws}");
         assert!(ws.contains("/tmp is not writable") && ws.contains("may be offline"), "{ws}");
-        let ro = sandbox_block(&sandbox("read-only"));
+        assert!(!ws.contains("can't sandbox"), "{ws}");
+        let ro = sandbox_block(&sandbox("read-only"), None);
         assert!(ro.contains("Writable: only $TMPDIR") && !ro.contains("Read and write"), "{ro}");
-        let off = sandbox_block(&sandbox("off"));
+        let off = sandbox_block(&sandbox("off"), None);
         assert!(off.contains("None: tools run with the user's own permissions") && !off.contains("hidden"), "{off}");
         let extra = SandboxConfig { allow_read: vec!["~/notes".into()], ..sandbox("workspace") };
-        assert!(sandbox_block(&extra).contains("Also readable: ~/notes"));
+        assert!(sandbox_block(&extra, None).contains("Also readable: ~/notes"));
+    }
+
+    #[test]
+    fn a_machine_without_a_sandbox_is_named_in_the_block() {
+        let off = sandbox_block(&sandbox("workspace"), Some(SandboxFallback::Off));
+        assert!(off.contains("None: this computer can't sandbox commands") && !off.contains("hidden"), "{off}");
+        let ask = sandbox_block(&sandbox("workspace"), Some(SandboxFallback::Ask));
+        assert!(ask.contains("Read and write: the working directory") && ask.contains("first bash call asks"), "{ask}");
+        let refuse = sandbox_block(&sandbox("workspace"), Some(SandboxFallback::Refuse));
+        assert!(refuse.contains("bash won't run. Use the file tools"), "{refuse}");
     }
 
     fn tools_line(search: Option<&str>) -> String {
