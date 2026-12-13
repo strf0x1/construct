@@ -3,6 +3,9 @@
 //! correction or a hint), and each failed tool call paired with the next call
 //! of the same tool that worked. The pair is the lesson: the failure alone
 //! says what broke, the contrast says what fixed it (ReasoningBank, ExpeL).
+//! Each failing tool's whole record goes with them, since the digest keeps
+//! only the newest part of a long session: a tool that worked before it
+//! failed is not broken (ADR 0088).
 use crate::llm::Message;
 use std::fmt::Write as _;
 
@@ -12,11 +15,20 @@ pub struct FollowUp {
     pub user: String,
 }
 
-/// A failed call and the next successful call of the same tool, if any.
+/// A failed call, the next successful call of the same tool if any, and how
+/// many calls of that tool had worked before it.
 pub struct Contrast {
     pub failed: String,
     pub error: String,
     pub fixed: Option<String>,
+    pub worked_before: usize,
+}
+
+/// How one tool fared over the whole session.
+pub struct Record {
+    pub name: String,
+    pub worked: usize,
+    pub failed: usize,
 }
 
 pub fn followups(messages: &[Message]) -> Vec<FollowUp> {
@@ -49,32 +61,58 @@ pub fn followups(messages: &[Message]) -> Vec<FollowUp> {
     out
 }
 
+/// Every call in order: (id, tool name, call text).
+fn calls(messages: &[Message]) -> Vec<(String, String, String)> {
+    messages
+        .iter()
+        .flat_map(|m| &m.tool_calls)
+        .map(|c| (c.id.clone(), c.function.name.clone(), crate::text::truncate(&c.function.arguments, 240)))
+        .collect()
+}
+
+fn result<'a>(messages: &'a [Message], id: &str) -> Option<&'a str> {
+    messages
+        .iter()
+        .find(|m| m.role == "tool" && m.tool_call_id.as_deref() == Some(id))
+        .and_then(|m| m.content.as_deref())
+}
+
 pub fn contrasts(messages: &[Message]) -> Vec<Contrast> {
-    // (tool name, call text) by call id, in call order.
-    let mut calls: Vec<(String, String, String)> = Vec::new();
-    for m in messages {
-        for c in &m.tool_calls {
-            calls.push((c.id.clone(), c.function.name.clone(), crate::text::truncate(&c.function.arguments, 240)));
-        }
-    }
-    let result = |id: &str| {
-        messages
-            .iter()
-            .find(|m| m.role == "tool" && m.tool_call_id.as_deref() == Some(id))
-            .and_then(|m| m.content.as_deref())
-    };
+    let calls = calls(messages);
+    let worked = |(id, _, _): &(String, String, String)| result(messages, id).is_some_and(|t| !failed(t));
     let mut out = Vec::new();
     for (i, (id, name, args)) in calls.iter().enumerate() {
-        let Some(err) = result(id).filter(|t| failed(t)) else { continue };
-        let fixed = calls[i + 1..]
-            .iter()
-            .find(|(id2, name2, _)| name2 == name && result(id2).is_some_and(|t| !failed(t)))
-            .map(|(_, n, a)| format!("{n} {a}"));
+        let Some(err) = result(messages, id).filter(|t| failed(t)) else { continue };
+        let same = |c: &&(String, String, String)| &c.1 == name;
+        let fixed = calls[i + 1..].iter().filter(same).find(|c| worked(c)).map(|(_, n, a)| format!("{n} {a}"));
         out.push(Contrast {
             failed: format!("{name} {args}"),
             error: crate::text::truncate(tail(err, 240), 240),
             fixed,
+            worked_before: calls[..i].iter().filter(same).filter(|c| worked(c)).count(),
         });
+    }
+    out
+}
+
+/// Each tool's calls that worked and failed, in order of first use; a call
+/// with no result yet counts as neither.
+pub fn records(messages: &[Message]) -> Vec<Record> {
+    let mut out: Vec<Record> = Vec::new();
+    for (id, name, _) in calls(messages) {
+        let Some(text) = result(messages, &id) else { continue };
+        let i = match out.iter().position(|r| r.name == name) {
+            Some(i) => i,
+            None => {
+                out.push(Record { name, worked: 0, failed: 0 });
+                out.len() - 1
+            }
+        };
+        if failed(text) {
+            out[i].failed += 1;
+        } else {
+            out[i].worked += 1;
+        }
     }
     out
 }
@@ -117,6 +155,13 @@ pub fn section(messages: &[Message]) -> String {
                 Some(fix) => {
                     let _ = writeln!(s, "- failed: {}\n  error: {}\n  then worked: {fix}", x.failed, x.error);
                 }
+                None if x.worked_before > 0 => {
+                    let _ = writeln!(
+                        s,
+                        "- failed: {}\n  error: {}\n  (no later call of that tool worked, but {} earlier did)",
+                        x.failed, x.error, x.worked_before
+                    );
+                }
                 None => {
                     let _ = writeln!(
                         s,
@@ -125,6 +170,10 @@ pub fn section(messages: &[Message]) -> String {
                     );
                 }
             }
+        }
+        let _ = writeln!(s, "TOOL RECORD (every call this session, including any the digest omits):");
+        for r in records(messages).iter().filter(|r| r.failed > 0) {
+            let _ = writeln!(s, "- {}: {} worked, {} failed", r.name, r.worked, r.failed);
         }
     }
     s
@@ -182,6 +231,24 @@ mod tests {
         let c = contrasts(&msgs);
         assert_eq!(c.len(), 1, "only the missing command is a failure");
         assert_eq!(c[0].fixed.as_deref(), Some("bash make test 2>&1 | tail -3"));
+    }
+
+    #[test]
+    fn a_tool_that_worked_before_it_failed_says_so() {
+        let msgs = vec![
+            Message::user("look around"),
+            call("a", "ls"),
+            Message::tool("a", "src\n"),
+            call("b", "grep -r x ."),
+            Message::tool("b", "Not found\n"),
+            call("c", "ls src"),
+            Message::tool("c", "Error: spawn failed: No such file or directory (os error 2)"),
+        ];
+        let c = contrasts(&msgs);
+        assert_eq!((c.len(), c[0].worked_before), (1, 2));
+        let s = section(&msgs);
+        assert!(s.contains("no later call of that tool worked, but 2 earlier did"), "{s}");
+        assert!(s.contains("- bash: 2 worked, 1 failed"), "{s}");
     }
 
     #[test]

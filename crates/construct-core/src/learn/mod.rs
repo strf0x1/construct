@@ -17,6 +17,7 @@ mod overlap;
 pub mod playbook;
 mod prompts;
 mod review;
+mod transient;
 pub mod workflow;
 
 pub use curator::curate;
