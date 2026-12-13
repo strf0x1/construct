@@ -198,7 +198,7 @@ async fn run_once(
     cwd: &std::path::Path,
     timeout: u64,
 ) -> Result<String, ToolError> {
-    let gh = github_env::prepare(ctx, policy, ctx.cancel_signal(), true)?;
+    let gh = github_env::prepare(ctx, policy, cwd, ctx.cancel_signal(), true)?;
     let shell = if std::path::Path::new("/bin/bash").exists() { "/bin/bash" } else { "/bin/sh" };
     let mut cmd = gh.policy.command(shell, &format!("exec 2>&1\n{command}"));
     cmd.current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());

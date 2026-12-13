@@ -48,6 +48,7 @@ pub struct CallBroker {
 impl CallBroker {
     /// Start a broker for one shell call when `[github]` is `broker` or `read-only`
     /// and the sandbox has network access. Returns `Ok(None)` otherwise.
+    #[expect(clippy::too_many_arguments, reason = "internal call-scoped broker wiring")]
     pub fn start(
         session: Arc<Session>,
         perms: Arc<Perms>,
@@ -55,6 +56,7 @@ impl CallBroker {
         scratch_root: PathBuf,
         cancel: watch::Receiver<bool>,
         pause: watch::Sender<bool>,
+        asking: Arc<AtomicUsize>,
         interactive: bool,
     ) -> Result<Option<Self>, String> {
         if !matches!(session.mode(), GithubMode::Broker | GithubMode::ReadOnly) || policy.no_network {
@@ -82,7 +84,7 @@ impl CallBroker {
             scratch_root,
             cancel,
             pause,
-            asking: AtomicUsize::new(0),
+            asking,
             interactive,
         });
         let task = tokio::spawn(accept_loop(listener, ctx));
@@ -119,7 +121,7 @@ struct BrokerCtx {
     scratch_root: PathBuf,
     cancel: watch::Receiver<bool>,
     pause: watch::Sender<bool>,
-    asking: AtomicUsize,
+    asking: Arc<AtomicUsize>,
     interactive: bool,
 }
 
@@ -203,7 +205,8 @@ async fn handle_request(ctx: &BrokerCtx, req: Request) -> Response {
             let scope = target_repo.clone().unwrap_or_else(|| "github.com".into());
             let grant_key = (!dangerous).then(|| format!("gh:write:{}", scope.to_ascii_lowercase()));
             let approved = if !ctx.interactive {
-                !dangerous && grant_key.as_deref().is_some_and(|k| ctx.perms.has_scoped_operation_grant(k, operation))
+                !dangerous
+                    && grant_key.as_deref().is_some_and(|k| ctx.perms.has_scoped_operation_grant(k, operation, &scope))
             } else {
                 let ask = OperationAsk {
                     operation: operation.clone(),

@@ -71,9 +71,9 @@ may_use = ["secrets"]
 [crates.construct-core.modules.event]
 may_use = ["llm", "manifest"]
 
-# Host-side GitHub CLI credential broker and sandbox shim (#496, ADR 0086).
+# Host-side GitHub CLI credential broker, loopback Git proxy and sandbox shim (#496, ADR 0086).
 [crates.construct-core.modules.github]
-may_use = ["clock", "config", "guard", "permission", "sandbox", "secrets"]
+may_use = ["base64", "clock", "config", "guard", "http", "permission", "sandbox", "secrets"]
 
 # One hardened `git status` line for the system prompt (#497).
 [crates.construct-core.modules.gitstate]

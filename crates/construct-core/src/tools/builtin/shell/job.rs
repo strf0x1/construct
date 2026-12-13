@@ -34,12 +34,12 @@ pub(super) fn start(
     // The call can ask for less than the limit, never more.
     let max_secs = shell.background_timeout;
     let secs = asked.and_then(Value::as_u64).map_or(max_secs, |s| s.clamp(1, max_secs));
-    let gh = github_env::prepare(ctx, policy, watch::channel(false).1, false)?;
+    let gh = github_env::prepare(ctx, policy, cwd, watch::channel(false).1, false)?;
     let inner = jobs::command_body_with_env(gh.policy, command.to_string(), cwd.to_path_buf(), gh.env);
-    let broker = gh._broker;
+    let (broker, git) = (gh._broker, gh._git);
     let body: jobs::Body = Box::new(move |run| {
         Box::pin(async move {
-            let _keep_broker = broker;
+            let (_keep_broker, _keep_git) = (broker, git);
             inner(run).await
         })
     });
