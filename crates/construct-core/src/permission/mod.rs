@@ -71,8 +71,8 @@ pub struct PathAsk {
     pub ahead: bool,
 }
 
-/// A frozen developer operation awaiting explicit approval.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// A frozen developer operation or brokered GitHub write awaiting explicit approval.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OperationAsk {
     pub operation: String,
     pub scope: String,
@@ -82,6 +82,18 @@ pub struct OperationAsk {
     /// operation: host authentication outside the shell sandbox.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub headline: Option<String>,
+    /// When set, `Session` remembers this grant key (e.g. `"gh:write:owner/repo"`)
+    /// instead of requiring exact-plan equality on `detail` (#496).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grant_key: Option<String>,
+    /// When `true` alongside `grant_key`, `Always` is offered and persists
+    /// `grant_key` to `[github] allow` in `config.toml` (#496).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub persist: bool,
+    /// When `true`, only `Once` and `Deny` are offered (dangerous operations
+    /// that can never be granted for the session or persisted, #496).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub once_only: bool,
 }
 
 /// A shell command flagged by the risk analyzer or a `[permissions] ask` rule (#451).
@@ -105,10 +117,14 @@ pub enum Request {
 
 impl Request {
     /// The answers on offer, in the order shown. Nothing is offered that the
-    /// answer couldn't deliver: an operation's or command's grant is never written down.
+    /// answer couldn't deliver: an exact operation's or command's grant is
+    /// never written down, while scoped persistable grants (`persist`) offer
+    /// `Always` and dangerous ones (`once_only`) offer only `Once` and `Deny`.
     pub fn offers(&self) -> Vec<Verdict> {
         use Verdict::{Always, Deny, Once, Session};
         match self {
+            Request::Operation(o) if o.once_only => vec![Once, Deny],
+            Request::Operation(o) if o.persist && o.grant_key.is_some() => vec![Once, Session, Always, Deny],
             Request::Operation(_) | Request::Command(_) => vec![Once, Session, Deny],
             Request::Path(_) => vec![Once, Session, Always, Deny],
         }

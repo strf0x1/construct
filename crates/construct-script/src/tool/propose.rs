@@ -92,6 +92,7 @@ impl Propose {
                 "Lets a JS tool this project wrote run in its sessions, with the session's own tools and permissions:"
                     .into(),
             ),
+            ..Default::default()
         };
         if !ctx.approve_operation(ask).await {
             return Err(ToolError::new(

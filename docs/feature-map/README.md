@@ -35,7 +35,7 @@ This directory is the maintained source for the user-facing behavior of construc
 ## Features
 
 - [Resume saved sessions](./session-browser.md) — browse, name, switch and recover conversations from this directory
-- [Approved developer operations](./developer-operations.md) — approve authenticated issue, commit, push, and pull request operations
+- [Deck developer operations](./developer-operations.md) — controlled commit, push, and pull request operations in Deck VM tasks (`DECK_GITHUB_URL`)
 - [Permission prompt](./permission-prompt.md) — a tool reaching past the sandbox asks the user: once, for the session, always, or deny
 - [Sandbox fallback](./sandbox-fallback.md) — a machine that can't sandbox commands (no Landlock): `[sandbox] fallback` asks, runs without one, or refuses, and the splash and status line say so
 - [Permission modes and command gating](./permission-mode.md) — `/mode` and `--mode` (`default`/`auto`/`strict`), deterministic `[permissions]` rules, `Request::Command` gating, and status-line badge

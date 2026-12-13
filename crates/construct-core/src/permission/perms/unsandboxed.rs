@@ -28,6 +28,7 @@ impl Perms {
                 "{why}. A command allowed to run without one has your own permissions: every file you can reach, the network, and construct's own keys. Set [sandbox] fallback = \"off\" in config.toml to stop asking."
             ),
             headline: Some("This computer can't sandbox shell commands. Run them without one?".into()),
+            ..Default::default()
         };
         let allowed = self.operation(req, cancel.clone()).await;
         if !allowed && !*cancel.borrow() {

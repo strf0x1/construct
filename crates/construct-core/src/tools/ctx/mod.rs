@@ -44,6 +44,8 @@ pub struct Ctx {
     skills: Stack,
     /// Who may be asked, and what has been approved (`permission`).
     perms: Arc<Perms>,
+    /// Session-scoped GitHub CLI broker policy (`github`, #496).
+    github: Arc<crate::github::Session>,
     read_files: Mutex<HashSet<PathBuf>>,
     /// Shell calls the sandbox blocked this turn (`shell::STOP_AFTER`).
     shell_blocked: AtomicUsize,
@@ -90,6 +92,7 @@ impl Ctx {
             memory,
             skills,
             perms,
+            github: Arc::new(crate::github::Session::off()),
             read_files: Mutex::new(HashSet::new()),
             shell_blocked: Default::default(),
             output_max: OUTPUT_MAX.into(),
@@ -272,16 +275,6 @@ impl Ctx {
     /// Count one more blocked shell call; the new total.
     fn shell_blocked(&self) -> usize {
         self.shell_blocked.fetch_add(1, Ordering::Relaxed) + 1
-    }
-
-    #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
-    pub(in crate::tools) fn mark_read(&self, p: &Path) {
-        self.read_files.lock().unwrap().insert(p.to_path_buf());
-    }
-
-    #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
-    pub(in crate::tools) fn was_read(&self, p: &Path) -> bool {
-        self.read_files.lock().unwrap().contains(p)
     }
 }
 

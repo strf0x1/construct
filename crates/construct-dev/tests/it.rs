@@ -36,12 +36,14 @@ mod deck;
 mod deck_control;
 #[path = "deck_github.rs"]
 mod deck_github;
-#[path = "developer.rs"]
-mod developer;
 #[path = "e2e.rs"]
 mod e2e;
+#[path = "git_proxy.rs"]
+mod git_proxy;
 #[path = "git_state.rs"]
 mod git_state;
+#[path = "github_broker.rs"]
+mod github_broker;
 #[path = "hub.rs"]
 mod hub;
 #[path = "hub_scripts.rs"]

@@ -16,7 +16,7 @@ mod spec;
 
 use crate::config::JobsConfig;
 pub use crate::event::payload::{Delivered, Info, Kind, Started, Status};
-pub use command::body as command_body;
+pub use command::{body as command_body, body_with_env as command_body_with_env};
 pub use info::{TAIL_MAX, Tail, highest_id, render, unconsumed};
 pub use spec::{Body, Cancel, Finish, Run, Sink, Spec};
 

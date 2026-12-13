@@ -100,7 +100,7 @@ impl Agent {
             }
             effort = journal::saved_effort(&entries);
         }
-        check_window(&cfg.context.strategy, u64::from(cfg.context_window), &cfg.model)?;
+        limits::check_window(&cfg.context.strategy, u64::from(cfg.context_window), &cfg.model)?;
         let git = crate::gitstate::start(&cwd); // a process (#497): overlaps setup, collected at the prompt
         let ep = cfg.endpoint();
         let client = llm::Client::new(&ep, ep.require(ep.key())?)?;
@@ -172,9 +172,16 @@ impl Agent {
         let sandbox = crate::sandbox::Policy::new(&cfg.sandbox, &cwd, &paths);
         let prompt = Message::system(system);
         let system_recorded = context.set_system(prompt.clone());
-        let perms = Arc::new(crate::permission::Perms::for_session(&paths, sandbox, named, &cfg.permissions, &cfg.jev));
-        let ctx =
-            Arc::new(Ctx::with_perms(cwd, paths.clone(), memory, cancel_rx, perms.clone()).with_redactor(redactor));
+        let perms = Arc::new(
+            crate::permission::Perms::for_session(&paths, sandbox, named, &cfg.permissions, &cfg.jev)
+                .with_operation_grants(&cfg.github.allow),
+        );
+        let github = Arc::new(crate::github::Session::new(&cfg.github, &cwd, deck.github.is_some()));
+        let ctx = Arc::new(
+            Ctx::with_perms(cwd, paths.clone(), memory, cancel_rx, perms.clone())
+                .with_redactor(redactor)
+                .with_github(github),
+        );
         let entries = writer.entries()?;
         let bytes_per_token = learned_ratio(&entries).unwrap_or(4.0);
         let totals = journal::Totals::of(&entries);
@@ -268,15 +275,6 @@ impl Agent {
     }
 }
 
-/// `optchat`'s view alone can reach about 32k tokens, so it is for large
-/// windows only (ADR 0043 decision 1). `compact` has no such floor.
-fn check_window(strategy: &str, window: u64, model: &str) -> Result<()> {
-    if strategy == crate::context::OPTCHAT && window < 65536 {
-        anyhow::bail!("context.optchat needs a context window of at least 65536 tokens; {model} has {window}");
-    }
-    Ok(())
-}
-
 /// The ratio the session last measured: the newest request and the usage
 /// that answered it. A resumed process starts with it instead of the 4.0
 /// guess; sized by the guess, a dense prompt (logs run near 2.4 bytes a
@@ -341,9 +339,9 @@ mod tests {
 
     #[test]
     fn optchat_refuses_a_window_under_65536_and_compact_accepts_any() {
-        check_window(crate::context::COMPACT, 4096, "small").expect("compact accepts any window");
-        check_window(crate::context::OPTCHAT, 65536, "big").expect("the minimum is enough");
-        let err = check_window(crate::context::OPTCHAT, 32000, "small").expect_err("a small window refuses");
+        limits::check_window(crate::context::COMPACT, 4096, "small").expect("compact accepts any window");
+        limits::check_window(crate::context::OPTCHAT, 65536, "big").expect("the minimum is enough");
+        let err = limits::check_window(crate::context::OPTCHAT, 32000, "small").expect_err("a small window refuses");
         assert_eq!(err.to_string(), "context.optchat needs a context window of at least 65536 tokens; small has 32000");
     }
 }

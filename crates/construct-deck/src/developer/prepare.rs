@@ -235,6 +235,7 @@ mod tests {
                 scope: "github.com/o/r".into(),
                 detail: "review".into(),
                 headline: None,
+                ..Default::default()
             },
             executable: runner::Executable::fake(file),
             cwd: runner::private_root(ctx).unwrap(),
