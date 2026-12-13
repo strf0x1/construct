@@ -158,11 +158,11 @@ fn prefix_break_note_attributes_tools_changed_and_stays_quiet_when_stable() {
     let changed = Env::new(
         "notes-prefix-tools",
         json!({ "steps": [
-            { "call": "enable_tools", "args": { "groups": ["memory"] } },
+            { "call": "enable_tools", "args": { "groups": ["skill-write"] } },
             { "text": "enabled" }
         ] }),
     );
-    let out = changed.run(&["run", "--no-learn", "turn on memory"]);
+    let out = changed.run(&["run", "--no-learn", "turn on skill-write"]);
     assert!(out.status.success(), "{}", text(&out));
     let breaks: Vec<Value> = notes(&changed).into_iter().filter(|n| n["class"] == "cache").collect();
     assert_eq!(breaks.len(), 1, "{breaks:?}");

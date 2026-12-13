@@ -44,9 +44,10 @@ fn a_background_command_returns_a_handle_and_its_end_starts_a_turn() {
     assert_eq!(role, "user");
     assert!(body.contains(r#"<job id="j1" kind="shell" status="completed" exit="0""#), "{body}");
     assert!(body.contains("done\n</job>"), "{body}");
-    // The job tool joined the request once there was a job to look at.
-    assert!(!tool_names(&reqs[0]).contains(&"job".to_string()));
-    assert!(tool_names(&reqs[2]).contains(&"job".to_string()));
+    // `job` is on from the first request by default, so starting a background
+    // job never mutates the tool list or breaks the prompt cache.
+    assert!(tool_names(&reqs[0]).contains(&"job".to_string()));
+    assert_eq!(reqs[0]["tools"], reqs[2]["tools"]);
 
     // The journal: start, end, then a delivery that names it and carries the
     // message, between two turns; and the only user row is the user's.

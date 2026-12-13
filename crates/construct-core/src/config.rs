@@ -32,7 +32,7 @@ pub use sandbox::{
     Fallback as SandboxFallback, PROBE_ENV as SANDBOX_PROBE_ENV, SandboxConfig, missing as sandbox_missing,
     warning as sandbox_warning,
 };
-pub use tools::{CodeModeConfig, SEARCH_TOOL, ToolsConfig, WebConfig};
+pub use tools::{CodeModeConfig, DEFAULT_INITIAL, SEARCH_TOOL, ToolsConfig, WebConfig};
 pub use wake::{WakeRuntimeConfig, WakeTriggerConfig, parse_duration, validate as validate_wakes};
 pub use {context::ContextConfig, deck::DeckConfig, learn::LearnConfig, mcp::McpServer};
 

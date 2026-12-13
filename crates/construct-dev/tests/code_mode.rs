@@ -106,7 +106,7 @@ fn only_mode_shows_codemode_alone_and_refuses_a_direct_call() {
         "codemode-only",
         json!({ "steps": [
             { "call": "read", "args": { "path": "notes.txt" } },
-            { "call": "enable_tools", "args": { "groups": ["memory"] } },
+            { "call": "enable_tools", "args": { "groups": ["skill-write"] } },
             { "call": "codemode", "args": { "code": "return await tools.read({ path: \"notes.txt\" });" } },
             { "text": "read it" },
             { "text": "still here" },
@@ -125,16 +125,16 @@ fn only_mode_shows_codemode_alone_and_refuses_a_direct_call() {
     assert_eq!(tool_names(&reqs[0]), ["codemode", "enable_tools"]);
     let first = codemode_description(&reqs[0]);
     assert!(first.contains("```ts\ninterface Tools {") && first.contains("  read(args: {\n"), "{first}");
-    assert!(!first.contains("  memory(args"), "memory is not on yet: {first}");
+    assert!(!first.contains("  skill_manage(args"), "skill-write is not on yet: {first}");
     let (_, read) = first.split_once("  read(args: {\n").unwrap();
     assert!(read.split_once("\n  }): ").unwrap().1.starts_with("Promise<string>;"), "read gives its text: {first}");
     assert!(first.contains("}): Promise<{\n") && first.contains("    matches: {\n"), "grep gives a value: {first}");
     let refused = last_tool_result(&reqs[1]);
     assert!(refused.contains("read is not called directly") && refused.contains("tools.read("), "{refused}");
-    assert!(codemode_description(&reqs[2]).contains("  memory(args"), "switched on, so signed");
+    assert!(codemode_description(&reqs[2]).contains("  skill_manage(args"), "switched on, so signed");
     assert!(last_tool_result(&reqs[3]).contains("item one"), "{}", last_tool_result(&reqs[3]));
     assert_eq!(tool_names(&reqs[4]), ["codemode", "enable_tools"], "still code mode alone after the resume");
-    assert!(codemode_description(&reqs[4]).contains("  memory(args"), "the resume keeps memory on");
+    assert!(codemode_description(&reqs[4]).contains("  skill_manage(args"), "the resume keeps skill-write on");
 
     let rows = env.journal();
     let ends: Vec<&Value> = rows.iter().filter(|r| r.ty == "tool_end").map(|r| &r.payload).collect();

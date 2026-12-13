@@ -15,9 +15,9 @@ use crate::common::*;
 use construct_dev::drive;
 use serde_json::{Value, json};
 
-/// The plain first request must stay under this many bytes (AGENTS.md: keep
-/// the first request small).
-const PLAIN_LIMIT: usize = 6000;
+/// The plain first request (core + everyday built-in groups) must stay under
+/// this many bytes.
+const PLAIN_LIMIT: usize = 10_000;
 
 /// Replace what legitimately varies between runs and machines: temp paths,
 /// session ids, the date and os lines of the system prompt.

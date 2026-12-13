@@ -3,8 +3,8 @@ source: crates/construct-dev/tests/snapshots.rs
 expression: "shaped(&env, &req)"
 ---
 {
-  "bytes": 5421,
-  "n_tools": 7,
+  "bytes": 9029,
+  "n_tools": 13,
   "request": {
     "model": "openrouter/free",
     "messages": [
@@ -200,8 +200,177 @@ expression: "shaped(&env, &req)"
       {
         "type": "function",
         "function": {
+          "name": "web_search",
+          "description": "Search the web. Returns titles, URLs, dates when known, and snippets.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string"
+              },
+              "limit": {
+                "type": "integer"
+              },
+              "recency": {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "month",
+                  "year"
+                ],
+                "description": "Only results from the last day, week, month or year"
+              },
+              "domains": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Only these sites, e.g. docs.rs"
+              }
+            },
+            "required": [
+              "query"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "web_fetch",
+          "description": "Fetch a URL and return it as markdown (HTML is converted).",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "url"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "memory",
+          "description": "Durable memory injected into future sessions. target 'user' = who the user is and how they like to work; 'memory' = facts about this machine and its tools; 'project' = how the current repo works (build/test steps, landmines, conventions), shown only when working in this repo. Both are capped: pass all changes as one operations array (applied atomically, cap checked on the result), removing stale entries to make room. Save preferences, corrections and stable facts; skip task progress and things easy to rediscover.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "memory",
+                  "project"
+                ]
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "add",
+                        "replace",
+                        "remove"
+                      ]
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "old_text": {
+                      "type": "string",
+                      "description": "Unique substring of the entry to replace/remove"
+                    }
+                  },
+                  "required": [
+                    "action"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "target",
+              "operations"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "recall_result",
+          "description": "Return the full original output of an earlier tool call in this project, by its call id. Use when an earlier result was cut, summarized or is no longer in view.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The tool call id"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "journal_query",
+          "description": "Read-only SQLite over this project's journal: every past session's messages and tool calls. One SELECT (or WITH) statement; at most 200 rows / 16 KB come back, and a query is stopped after 5 s.\nTable events(seq INTEGER PRIMARY KEY, session_id TEXT, type TEXT, v INT, at_ms INT unix ms, payload TEXT JSON).\ntype and its payload fields: head (cwd, model; a session's first row), user / assistant (message.content; assistant also message.tool_calls), tool_start (id, name, args), tool_end (id, name, ok, ms, code, output), tool_result (id, message.content), route (groups, skills), request, usage, turn_start, turn_end, compacted, error.\nRead a field with json_extract(payload, '$.name'), e.g. WHERE type = 'tool_end' AND json_extract(payload, '$.ok') = 0.\nKeyword search over user, assistant and tool_result text: SELECT e.session_id, e.type, snippet(events_fts, 0, '[', ']', '…', 12) FROM events_fts JOIN events e ON e.seq = events_fts.rowid WHERE events_fts MATCH 'word' ORDER BY rank LIMIT 20.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "sql": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sql"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "job",
+          "description": "Look at or stop a background job. You are told when a job ends, so don't poll: use check to read one that is still running, or to read a result again (id left out lists them all). cancel stops a job; a cancelled job never tells you anything.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "check",
+                  "cancel"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "The job's id, as the call that started it returned it"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
           "name": "enable_tools",
-          "description": "Switch on more tools for this session when you need them: web (web_search, web_fetch); wakes (be woken later by a timer, a command, a file change or a log line); scripts (write and run JS tools: script); memory (durable memory of the user and machine); history (search past sessions); skills (load saved procedures); skill-write (write the skill library); mcp:calc (calculator arithmetic add numbers).",
+          "description": "Switch on more tools for this session when you need them: wakes (be woken later by a timer, a command, a file change or a log line); scripts (write and run JS tools: script); skills (load saved procedures); skill-write (write the skill library); mcp:calc (calculator arithmetic add numbers).",
           "parameters": {
             "type": "object",
             "properties": {
@@ -210,11 +379,8 @@ expression: "shaped(&env, &req)"
                 "items": {
                   "type": "string",
                   "enum": [
-                    "web",
                     "wakes",
                     "scripts",
-                    "memory",
-                    "history",
                     "skills",
                     "skill-write",
                     "mcp:calc"
