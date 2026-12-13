@@ -31,6 +31,14 @@ but not the solution.
 | `rust-replay-journal-query` | #43 | journal, history tools | 6 e2e | 427 |
 | `rust-replay-child-key-issue` | #76 | the same as `child-key`, prompted with issue #65 verbatim | 2 e2e (`delegate.rs`) | 57 |
 | `rust-replay-child-key-plan` | #76 | the same as `child-key`, plus a step plan written from the issue and the fixture only | 2 e2e (`delegate.rs`) | 57 |
+| `rust-replay-openrouter-key` | #359 | models, endpoint keys | 1 e2e (`models.rs`) | 147 |
+| `rust-replay-pending-redial` | #393 | peer/hub links, reconnects | 2 e2e (`peer_restart.rs`) | 149 |
+| `rust-replay-tool-loop` | #340 | the agent loop | 2 e2e (`e2e.rs`) | 324 |
+
+The last three were picked from the ChatStrata archive (Jev `benchmark-candidacy`
+labels over real Claude Code sessions on this repo), each tied to the issue
+and PR the session produced. Their hidden tests live in the `it` target, so
+`names` are `module::test`.
 
 No `llm/` task: every merged PR in that area also changed golden snapshots or
 the bench. Add one as `bench/tasks/rust-replay-<name>/` (copy a `task.toml`,

@@ -1,0 +1,37 @@
+# Replay of PR #359 (models, endpoint keys): redo a merged change from its
+# intent; the PR's own tests score it (bench/replay.py, docs/rust-eval.md).
+# Found through ChatStrata (benchmark-candidacy good_eval_candidate 2.53).
+git = "d279558602f26d6a85c44668f2356555d5505ea6"
+timeout_s = 3600
+check_timeout_s = 3600
+# Code, tests, docs; a stray file anywhere else is unintended.
+changes = ["crates/*", "docs/*", "AGENTS.md", "README.md", "Cargo.toml", "Cargo.lock", ".agents/*"]
+turns = [
+"""Fix this: OpenRouter models are fetched and shown on a machine with no OpenRouter key.
+
+What happens: with no OpenRouter key, the `/model` picker lists OpenRouter models, and construct may fetch OpenRouter's public `/models` list. This confuses someone who only uses local models. The paths are in `crates/construct-core/src/llm/overlay.rs`: `targets()` adds the `default` provider whenever its dialect is OpenRouter without checking for a key; `prepare()` fetches `default` when it is the selected provider; and `lay_lists()` lays its cached list under the catalog whenever `default` is OpenRouter, key or not. The cache is never removed, and `llm::catalog::read` falls back to a stale cache when a fetch fails, so one earlier run that selected OpenRouter leaves its rows in the picker indefinitely.
+
+Repro: plant `$CONSTRUCT_HOME/models/https___openrouter_ai_api_v1.json` with any OpenRouter list, run with no `OPENROUTER_API_KEY`, open `/model` and type `haiku`: the OpenRouter rows appear.
+
+Wanted:
+- Startup and `construct models` make no request to OpenRouter's model list unless the `default` endpoint's key resolves. An explicitly keyless endpoint (`api_key_secret = ""`) counts as no key here.
+- Without a key, the OpenRouter cache is left on disk untouched but is not laid under the catalog: no OpenRouter rows and no OpenRouter context windows.
+- `construct models` (and `/models`) without a key say why, with an error containing `no key for OpenRouter`.
+- With the key present, behaviour is unchanged.
+- ADR 0020 decision 1 fetches the list with no key on purpose. This reverses it, so amend the ADR in the same change.
+
+Work the way AGENTS.md says: follow its conventions, add tests for what you change (prefer an e2e scenario), and run `cargo xtask check` until it prints `ok`. Don't edit golden snapshots by hand. When you are done, end with a short summary: what you changed, where, and how you verified it.""",
+]
+
+[budget]
+max_requests = 400
+
+[replay]
+pr = 359
+merge = "81bedaf99ca608e7beb98f0edf556e077d50a840"
+hidden = ["crates/construct-dev/tests/models.rs"]
+
+[[replay.tests]]
+package = "construct-dev"
+test = "it"
+names = ["models::a_keyless_run_fetches_nothing_and_lays_no_cached_list"]
