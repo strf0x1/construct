@@ -133,6 +133,17 @@ would also have to forward signals to the peer and keep its pid.
     present): one speculative run, which exited 77 at once ("needs a new
     join"). It was not restarted.
   - `--uninstall` booted out the job and removed the plist.
-- Still to record: a reboot with the agent installed, and a LaunchDaemon
-  with `--system --user` (both need a person at the machine and `sudo`).
-  Linux `--user` is covered only by unit tests and CI.
+- Live cross-machine test, 2026-12-02, release 0.7.0: Linux hub on
+  Tailscale, macOS LaunchAgent and Linux systemd user peer in separate homes.
+  Both joined and rejoined after installation. Killing each peer with SIGKILL
+  restarted it: launchd reported two runs and signal 9, systemd reported
+  one restart. Both reconnected to the hub. The Linux unit had the expected
+  home and exit-77 restart prevention, with no `User=` or secret; lingering
+  was enabled. Revoking each peer deleted its key and left a stop reason;
+  launchd showed exit 77 with two runs, and systemd showed exit 77 with one
+  restart, unchanged after 31 seconds. Both services uninstalled cleanly.
+  Prompts reached the hub but failed because it had no API key, so tool
+  execution was not verified.
+- Still to record: real reboot checks for both user services, and the macOS
+  LaunchDaemon and Linux system unit with `--system --user`. Sudo was not
+  available for the system-service tests.
