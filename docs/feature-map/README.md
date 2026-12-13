@@ -37,6 +37,7 @@ This directory is the maintained source for the user-facing behavior of construc
 - [Resume saved sessions](./session-browser.md) — browse, name, switch and recover conversations from this directory
 - [Approved developer operations](./developer-operations.md) — approve authenticated issue, commit, push, and pull request operations
 - [Permission prompt](./permission-prompt.md) — a tool reaching past the sandbox asks the user: once, for the session, always, or deny
+- [Sandbox fallback](./sandbox-fallback.md) — a machine that can't sandbox commands (no Landlock): `[sandbox] fallback` asks, runs without one, or refuses, and the splash and status line say so
 - [Permission modes and command gating](./permission-mode.md) — `/mode` and `--mode` (`default`/`auto`/`strict`), deterministic `[permissions]` rules, `Request::Command` gating, and status-line badge
 - [Background jobs](./background-jobs.md) — a shell command runs in the background; its ending wakes the agent, a cancel never does
 - [Agent wakes](./agent-wakes.md) — the `wake` tool: timers, commands, files or logs that start a turn when they fire; persistent ones only with the user's yes

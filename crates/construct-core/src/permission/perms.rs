@@ -24,6 +24,7 @@ use tokio::sync::mpsc::WeakUnboundedSender;
 use tokio::sync::watch;
 
 pub use ask::ShellReadSplit;
+pub(super) use unsandboxed::OPERATION as UNSANDBOXED;
 
 #[derive(Default)]
 pub(super) struct TurnState {
@@ -50,6 +51,8 @@ pub struct Perms {
     base: Policy,
     ask: Mutex<Arc<dyn Ask>>,
     grants: Mutex<Roots>,
+    /// The user said no to shell commands without a sandbox (ADR 0086).
+    declined_unsandboxed: Mutex<bool>,
     /// Weak: a sender kept here would hold the event stream open, and the
     /// printer at the other end waits for every sender to be gone.
     sink: Mutex<Option<(Arc<Writer>, WeakUnboundedSender<Event>)>>,
@@ -73,6 +76,7 @@ pub(super) async fn raced(fut: impl Future<Output = Decision>, mut cancel: watch
 mod ask;
 mod command;
 pub(super) mod tier2;
+mod unsandboxed;
 
 impl Perms {
     pub fn new(paths: &Paths, base: Policy) -> Self {
@@ -89,6 +93,7 @@ impl Perms {
             base,
             ask: Mutex::new(Arc::new(NoAsk)),
             grants: Mutex::new(Roots::default()),
+            declined_unsandboxed: Mutex::new(false),
             sink: Mutex::new(None),
             tools: super::PolicyTools::default(),
         }

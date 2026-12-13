@@ -131,6 +131,7 @@ impl Env {
             ("CONSTRUCT_MODEL".into(), String::new()),
             ("CONSTRUCT_JEV".into(), String::new()),
             ("CONSTRUCT_SANDBOX".into(), String::new()),
+            ("CONSTRUCT_SANDBOX_PROBE".into(), String::new()),
             ("DECK_BOUNDARY_URL".into(), String::new()),
             ("DECK_MANAGED".into(), String::new()),
             ("DECK_CONTROL_URL".into(), String::new()),

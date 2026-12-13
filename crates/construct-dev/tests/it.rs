@@ -88,6 +88,8 @@ mod providers;
 mod proxy;
 #[path = "recovery.rs"]
 mod recovery;
+#[path = "sandbox_fallback.rs"]
+mod sandbox_fallback;
 #[path = "sandbox_memory.rs"]
 mod sandbox_memory;
 #[path = "script_tools.rs"]

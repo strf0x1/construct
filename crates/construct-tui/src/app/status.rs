@@ -155,7 +155,16 @@ impl App {
                 Some((Span::styled(" · ", theme::faint()), Span::styled("[strict]", Style::new().fg(theme::YELLOW))))
             }
         };
-        let badge_w = mode_badge.as_ref().map_or(0, |(a, b)| a.content.width() + b.content.width());
+        // A machine that can't sandbox commands says so for the whole session (ADR 0086).
+        let sandbox_badge = self.cfg.sandbox.fallback_in_force().map(|f| {
+            let (word, color) = match f {
+                construct_core::config::SandboxFallback::Off => ("[sandbox off]", theme::RED),
+                _ => ("[no sandbox]", theme::YELLOW),
+            };
+            (Span::styled(" · ", theme::faint()), Span::styled(word, Style::new().fg(color)))
+        });
+        let badges: Vec<_> = mode_badge.into_iter().chain(sandbox_badge).collect();
+        let badge_w: usize = badges.iter().map(|(a, b)| a.content.width() + b.content.width()).sum();
         let right_w = w(&extras) + must_w;
         let model_room = width.saturating_sub(right_w + 3 + 1 + badge_w);
         let model = self.cfg.qualified_model();
@@ -168,7 +177,7 @@ impl App {
             m
         };
         let mut left = vec![Span::styled(" ◆ ", Style::new().fg(theme::ACCENT2)), Span::styled(model, theme::dim())];
-        if let Some((sep, badge)) = mode_badge {
+        for (sep, badge) in badges {
             left.push(sep);
             left.push(badge);
         }

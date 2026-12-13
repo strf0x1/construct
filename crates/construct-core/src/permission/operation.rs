@@ -2,7 +2,7 @@
 //! request, including executable, working directory and input, rather than a
 //! command name or an operation kind. They never widen the shell sandbox.
 
-use super::perms::{raced, tier2::Tier2};
+use super::perms::{UNSANDBOXED, raced, tier2::Tier2};
 use super::rules::RuleOutcome;
 use super::{OperationAsk, Perms, Request, Verdict};
 use crate::event::Event;
@@ -44,9 +44,11 @@ impl Perms {
             }
         }
         let granted = self.operations.lock().unwrap_or_else(|e| e.into_inner()).contains(&req);
-        // Never let Tier 2 auto-approve persistent wake writes or executable script approvals (ADR 0079).
-        let jev_eligible =
-            !granted && source.is_none() && !matches!(req.operation.as_str(), "wake.persist" | "script.approve");
+        // Never let Tier 2 auto-approve persistent wake writes, executable
+        // script approvals (ADR 0079) or running without a sandbox (ADR 0086).
+        let jev_eligible = !granted
+            && source.is_none()
+            && !matches!(req.operation.as_str(), "wake.persist" | "script.approve" | UNSANDBOXED);
         let shadow_ctx = (!granted).then(|| {
             self.action_context(
                 "operation",

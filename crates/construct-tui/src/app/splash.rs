@@ -9,6 +9,7 @@ use super::App;
 use crate::motion::Place;
 use crate::motion::splash::{HINTS, ROWS, RULE, TAGLINE, TITLE};
 use crate::theme;
+use construct_core::config::SandboxFallback;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthStr;
@@ -31,6 +32,15 @@ const HINTS_KEYS: [(&str, &str); 6] = [
     ("/help", "commands"),
 ];
 
+/// The splash's sandbox row on a machine that can't sandbox commands.
+fn sandbox_row(f: SandboxFallback) -> &'static str {
+    match f {
+        SandboxFallback::Off => "off: this computer can't sandbox commands",
+        SandboxFallback::Ask => "none here: asks before the first command",
+        SandboxFallback::Refuse => "none here: shell commands won't run",
+    }
+}
+
 impl App {
     pub(super) fn splash(&self, width: u16, height: u16, phase: f32) -> (Vec<Line<'static>>, Vec<Place>) {
         let w = width as usize;
@@ -42,6 +52,11 @@ impl App {
         let mut info = vec![("model", self.cfg.model.clone()), ("endpoint", self.cfg.endpoint().base_url)];
         if !self.session.is_empty() {
             info.push(("session", self.session.clone()));
+        }
+        // A machine that can't sandbox commands says so before anything runs (ADR 0086).
+        let fallback = self.cfg.sandbox.fallback_in_force();
+        if let Some(f) = fallback {
+            info.push(("sandbox", sandbox_row(f).into()));
         }
         let info_w = info.iter().map(|(_, v)| 9 + v.width()).max().unwrap_or(0).max(title_w);
         let col_pad = |block_w: usize| {
@@ -94,10 +109,15 @@ impl App {
         // 4. Session info rows
         let first = lines.len();
         for (k, v) in info {
+            let style = match (k, fallback) {
+                ("sandbox", Some(SandboxFallback::Off)) => Style::new().fg(theme::RED),
+                ("sandbox", _) => Style::new().fg(theme::YELLOW),
+                _ => theme::dim(),
+            };
             lines.push(Line::from(vec![
                 Span::raw(" ".repeat(info_pad)),
                 Span::styled(format!("{k:<9}"), theme::faint()),
-                Span::styled(v, theme::dim()),
+                Span::styled(v, style),
             ]));
         }
         parts[ROWS] = (first, lines.len() - first, info_pad);

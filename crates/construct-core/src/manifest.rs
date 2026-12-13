@@ -71,6 +71,10 @@ pub struct Manifest {
     pub memory_max: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_max_bytes: Option<u64>,
+    /// The `[sandbox] fallback` in force because this machine can't sandbox
+    /// commands (`ask`, `off`, `refuse`); absent when it can. ADR 0086.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sandbox_fallback: String,
 }
 
 impl Manifest {
@@ -100,6 +104,7 @@ impl Manifest {
             window_source: String::new(),
             memory_max: String::new(),
             memory_max_bytes: None,
+            sandbox_fallback: String::new(),
         }
     }
 
@@ -128,6 +133,7 @@ impl Manifest {
             window_source: cfg.window_source().code().into(),
             memory_max: cfg.sandbox.memory_max.clone(),
             memory_max_bytes: cfg.sandbox.memory_max_bytes().ok().flatten(),
+            sandbox_fallback: cfg.sandbox.fallback_in_force().map(|f| f.word().into()).unwrap_or_default(),
         }
     }
 

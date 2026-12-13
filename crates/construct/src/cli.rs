@@ -182,6 +182,7 @@ pub fn run() -> Result<()> {
             rt.block_on(construct_tui::run(cfg, paths, resume, cli.resume == Some(None), cli.model, sources, hub))
         }
         Some(Cmd::Run { prompt, json, no_learn }) => {
+            headless::warn_unsandboxed(&cfg);
             let resume = resolve_resume(&cli.resume, cli.cont, &paths, false)?;
             let mut text = prompt.join(" ");
             if text == "-" || (text.is_empty() && !std::io::stdin().is_terminal()) {
@@ -200,8 +201,12 @@ pub fn run() -> Result<()> {
                 tool_sources(),
             ))
         }
-        Some(Cmd::Acp) => rt.block_on(acp::stdio::run(cfg, paths, tool_sources())),
+        Some(Cmd::Acp) => {
+            headless::warn_unsandboxed(&cfg);
+            rt.block_on(acp::stdio::run(cfg, paths, tool_sources()))
+        }
         Some(Cmd::Watch(args)) => {
+            headless::warn_unsandboxed(&cfg);
             let scripts = Scripts::for_home();
             rt.block_on(watch::run_watch(cfg, paths, tool_sources(), wake_sources(&scripts), scripts, args))
         }
@@ -279,6 +284,7 @@ pub fn run() -> Result<()> {
         Some(Cmd::Hub(args)) => rt.block_on(hub::run(cfg, &paths, args)),
         #[cfg(feature = "peer")]
         Some(Cmd::Peer(args)) => {
+            headless::warn_unsandboxed(&cfg);
             let scripts = Scripts::for_home();
             rt.block_on(peer::run(cfg, paths, tool_sources(), wake_sources(&scripts), scripts, args))
         }
