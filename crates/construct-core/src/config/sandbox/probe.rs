@@ -1,5 +1,5 @@
 //! Whether this machine can sandbox shell commands at all, asked once per
-//! process, and what construct says when it can't (ADR 0086).
+//! process, and what construct says when it can't (ADR 0087).
 //!
 //! The design choice a reader must know: the answer is a fact about the
 //! kernel, like the RAM `memory_max` is a share of, so it lives with the

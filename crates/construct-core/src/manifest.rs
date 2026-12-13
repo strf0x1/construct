@@ -72,7 +72,7 @@ pub struct Manifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_max_bytes: Option<u64>,
     /// The `[sandbox] fallback` in force because this machine can't sandbox
-    /// commands (`ask`, `off`, `refuse`); absent when it can. ADR 0086.
+    /// commands (`ask`, `off`, `refuse`); absent when it can. ADR 0087.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub sandbox_fallback: String,
 }

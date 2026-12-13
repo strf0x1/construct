@@ -8,7 +8,7 @@ verified_deps: 128f0f039fe96a02
 ---
 # Sandbox fallback
 
-On a machine that can't sandbox shell commands (a kernel without Landlock, such as Raspberry Pi OS's), `[sandbox] fallback` decides what happens, and construct says so (ADR 0086). With the default, `ask`, the splash shows a yellow `sandbox  none here: asks before the first command` row and the status line a yellow `[no sandbox]` badge. The first `bash` call opens a PERMISSION panel headed "This computer can't sandbox shell commands. Run them without one?" (`sandbox.off (shell commands)`). Allowing it once runs that command without a sandbox, and allowing it for the session runs every later one too. A "no" holds for the session, and the model is told not to call bash again. `off` runs every command without a sandbox and shows a red `[sandbox off]` badge; `refuse` never runs one. Headless commands print `construct: warning: …` on stderr.
+On a machine that can't sandbox shell commands (a kernel without Landlock, such as Raspberry Pi OS's), `[sandbox] fallback` decides what happens, and construct says so (ADR 0087). With the default, `ask`, the splash shows a yellow `sandbox  none here: asks before the first command` row and the status line a yellow `[no sandbox]` badge. The first `bash` call opens a PERMISSION panel headed "This computer can't sandbox shell commands. Run them without one?" (`sandbox.off (shell commands)`). Allowing it once runs that command without a sandbox, and allowing it for the session runs every later one too. A "no" holds for the session, and the model is told not to call bash again. `off` runs every command without a sandbox and shows a red `[sandbox off]` badge; `refuse` never runs one. Headless commands print `construct: warning: …` on stderr.
 
 ## Sub-features
 

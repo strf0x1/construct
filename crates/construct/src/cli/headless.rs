@@ -10,7 +10,7 @@ use construct_core::tools::ToolSources;
 use std::io::Write;
 
 /// Say on stderr, once, that this machine can't sandbox commands: where the
-/// operator of a run, a watch, ACP or a peer looks (ADR 0086). The TUI shows
+/// operator of a run, a watch, ACP or a peer looks (ADR 0087). The TUI shows
 /// it on its splash and status line instead.
 pub(super) fn warn_unsandboxed(cfg: &Config) {
     if let Some(f) = cfg.sandbox.fallback_in_force() {

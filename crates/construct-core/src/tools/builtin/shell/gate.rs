@@ -1,6 +1,6 @@
 //! Pre-exec shell permission and secret-file checks (#450, #451): runs before
 //! spawning any foreground or background shell command. On a machine that
-//! can't sandbox commands, `[sandbox] fallback` is settled here first (ADR 0086).
+//! can't sandbox commands, `[sandbox] fallback` is settled here first (ADR 0087).
 
 use crate::config::SandboxFallback;
 use crate::permission::{Access, Outside, outside};

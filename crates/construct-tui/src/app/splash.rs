@@ -53,7 +53,7 @@ impl App {
         if !self.session.is_empty() {
             info.push(("session", self.session.clone()));
         }
-        // A machine that can't sandbox commands says so before anything runs (ADR 0086).
+        // A machine that can't sandbox commands says so before anything runs (ADR 0087).
         let fallback = self.cfg.sandbox.fallback_in_force();
         if let Some(f) = fallback {
             info.push(("sandbox", sandbox_row(f).into()));

@@ -32,7 +32,7 @@ sandbox, and the splash and status line say so. Set `[sandbox] fallback =
 "off"` to run them without one and skip the question (what an unattended
 `construct peer` or `watch` needs, since nobody is there to answer), or
 `"refuse"` to never run them. See
-[ADR 0086](docs/adr/0086-sandbox-fallback-without-landlock.md).
+[ADR 0087](docs/adr/0087-sandbox-fallback-without-landlock.md).
 
 To build from source:
 

@@ -54,7 +54,7 @@ pub struct Perms {
     base: Policy,
     ask: Mutex<Arc<dyn Ask>>,
     grants: Mutex<Roots>,
-    /// The user said no to shell commands without a sandbox (ADR 0086).
+    /// The user said no to shell commands without a sandbox (ADR 0087).
     declined_unsandboxed: Mutex<bool>,
     /// Weak: a sender kept here would hold the event stream open, and the
     /// printer at the other end waits for every sender to be gone.

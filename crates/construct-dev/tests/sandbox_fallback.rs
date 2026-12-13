@@ -1,5 +1,5 @@
 //! A machine that can't sandbox shell commands (a kernel without Landlock,
-//! ADR 0086): `[sandbox] fallback` runs them without one and says so,
+//! ADR 0087): `[sandbox] fallback` runs them without one and says so,
 //! refuses them before anything spawns, or asks once, and a "no" (or nobody
 //! to ask) holds for the session. `CONSTRUCT_SANDBOX_PROBE=missing` stands in
 //! for such a kernel on any machine.

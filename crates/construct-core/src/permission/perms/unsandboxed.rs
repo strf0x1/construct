@@ -1,5 +1,5 @@
 //! Running a shell command without a sandbox on a machine that has none,
-//! under `[sandbox] fallback = "ask"` (ADR 0086): one operation question.
+//! under `[sandbox] fallback = "ask"` (ADR 0087): one operation question.
 //!
 //! The design choice a reader must know: a "no", or nobody there to answer,
 //! is remembered for the session, so a model that retries bash never puts the

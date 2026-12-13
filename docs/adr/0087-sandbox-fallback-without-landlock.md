@@ -1,4 +1,4 @@
-# 0086 — A machine without a sandbox falls back by `[sandbox] fallback`
+# 0087 — A machine without a sandbox falls back by `[sandbox] fallback`
 
 Status: accepted, 2026-12-12. Amends 0004 (Landlock via re-exec), whose
 "if Landlock is unavailable the command fails" it replaces with a setting.

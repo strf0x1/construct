@@ -168,7 +168,7 @@ fn skill_index(skills: &crate::skills::Stack, view: &str) -> String {
 /// What the tools can and cannot reach, as the model needs to know it. It
 /// mirrors `sandbox::Policy::new`, which never blocks the network itself.
 /// The sandbox as the model will meet it: `fallback` is what this machine
-/// falls back to when it can't enforce `cfg.mode` (ADR 0086).
+/// falls back to when it can't enforce `cfg.mode` (ADR 0087).
 fn sandbox_block(cfg: &SandboxConfig, fallback: Option<SandboxFallback>) -> String {
     let secrets = "- Credentials and secrets are removed from the tools' environment.\n";
     let network = "- The network is not blocked by construct, but the machine may be offline. If a fetch fails, don't retry it; work from what is on disk.\n";

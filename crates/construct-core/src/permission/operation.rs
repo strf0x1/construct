@@ -55,7 +55,7 @@ impl Perms {
         };
         // Never let Tier 2 auto-approve persistent wake writes, executable script
         // approvals (ADR 0079), dangerous `once_only` operations (#496), or
-        // running without a sandbox (ADR 0086).
+        // running without a sandbox (ADR 0087).
         let jev_eligible = !granted
             && !req.once_only
             && source.is_none()

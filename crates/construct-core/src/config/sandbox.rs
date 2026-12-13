@@ -2,7 +2,7 @@
 //!
 //! `fallback` says what happens on a machine with no sandbox to enforce
 //! `mode` (a kernel without Landlock): ask, run without one, or refuse
-//! (ADR 0086). Whether the machine has one is `probe.rs`'s to say.
+//! (ADR 0087). Whether the machine has one is `probe.rs`'s to say.
 //!
 //! `memory_max` is a share of this machine's RAM by default, never a fixed
 //! number: one fixed size is wrong on either an 8 GB laptop or a 128 GB
@@ -48,7 +48,7 @@ pub struct SandboxConfig {
     /// may hold before it is killed: a share of RAM (`"50%"`), a size
     /// (`"8G"`, `"512M"`, bytes), or `"off"`. Applies with any `mode`.
     pub memory_max: String,
-    /// What shell commands do when this machine can't sandbox them (ADR 0086).
+    /// What shell commands do when this machine can't sandbox them (ADR 0087).
     pub fallback: Fallback,
 }
 

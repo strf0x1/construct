@@ -21,7 +21,7 @@
 //! directory; "off" removes the boundary but keeps the helper, because
 //! process lifetime is hygiene, not part of the filesystem boundary. A
 //! machine that can't enforce the mode (`config::sandbox_missing`) gets
-//! `[sandbox] fallback` instead (ADR 0086).
+//! `[sandbox] fallback` instead (ADR 0087).
 
 use crate::config::{McpServer, Paths, SandboxConfig, SandboxFallback};
 use serde::{Deserialize, Serialize};

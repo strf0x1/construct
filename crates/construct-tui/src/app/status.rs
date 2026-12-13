@@ -155,7 +155,7 @@ impl App {
                 Some((Span::styled(" · ", theme::faint()), Span::styled("[strict]", Style::new().fg(theme::YELLOW))))
             }
         };
-        // A machine that can't sandbox commands says so for the whole session (ADR 0086).
+        // A machine that can't sandbox commands says so for the whole session (ADR 0087).
         let sandbox_badge = self.cfg.sandbox.fallback_in_force().map(|f| {
             let (word, color) = match f {
                 construct_core::config::SandboxFallback::Off => ("[sandbox off]", theme::RED),
