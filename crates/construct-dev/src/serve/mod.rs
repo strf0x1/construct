@@ -24,6 +24,7 @@ mod http;
 mod key;
 mod models;
 mod receipt;
+mod record;
 mod script;
 
 pub use key::resolve_key;
@@ -140,34 +141,6 @@ fn ms(s: &Shared) -> f64 {
     s.start.elapsed().as_secs_f64() * 1000.0
 }
 
-fn summarize(body: &Value) -> Value {
-    let tools: Vec<String> = body["tools"]
-        .as_array()
-        .map(|t| {
-            t.iter().filter_map(|x| x.pointer("/function/name").and_then(Value::as_str).map(String::from)).collect()
-        })
-        .unwrap_or_default();
-    let msgs = body["messages"].as_array().cloned().unwrap_or_default();
-    let system_chars: usize = msgs
-        .iter()
-        .filter(|m| m["role"] == "system")
-        .map(|m| match &m["content"] {
-            Value::String(s) => s.len(),
-            other => other.to_string().len(),
-        })
-        .sum();
-    json!({
-        "model": body["model"],
-        "stream": body["stream"],
-        "n_messages": msgs.len(),
-        "last_role": msgs.last().map(|m| m["role"].clone()).unwrap_or(Value::Null),
-        "n_tools": tools.len(),
-        "tools": tools,
-        "system_chars": system_chars,
-        "tools_chars": body["tools"].to_string().len(),
-    })
-}
-
 async fn chat(State(s): State<Arc<Shared>>, headers: HeaderMap, uri: axum::http::Uri, body: Bytes) -> Response {
     if !uri.path().ends_with("chat/completions") {
         // e.g. Hermes probes Ollama's /api/show on loopback endpoints
@@ -183,7 +156,7 @@ async fn chat(State(s): State<Arc<Shared>>, headers: HeaderMap, uri: axum::http:
     if let Some(d) = &s.cfg.dump_dir {
         let _ = std::fs::write(d.join(format!("req-{idx:04}.json")), &body);
     }
-    let mut rec = summarize(&req);
+    let mut rec = record::summarize(&req);
     // A tool-less request is a summary or another side call, not an agent step.
     rec["side"] = json!(req["tools"].as_array().is_none_or(|t| t.is_empty()));
     rec["i"] = json!(idx);
