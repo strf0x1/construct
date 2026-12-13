@@ -608,6 +608,61 @@ fn hybrid_keeps_a_fact_as_a_bullet_and_a_procedure_as_a_skill_it_points_to() {
     assert!(sys.contains("repo-release: Use when cutting a release"), "{sys}");
 }
 
+/// A tool that worked and then failed had a transient fault (ADR 0088): the
+/// reflection is shown the whole record, and a bullet that calls the tool
+/// broken anyway never reaches the playbook, while the session's real lesson
+/// does.
+#[test]
+fn a_tool_that_worked_is_never_recorded_as_broken() {
+    const SPAWN_FAILED: &str = "echo 'spawn failed: No such file or directory (os error 2)' >&2; exit 1";
+    let reflection = json!({ "add": [
+        { "text": "The `bash` tool never works in this workspace — every call returns `spawn failed`; use grep, glob and read instead.", "scope": "project" },
+        { "text": "Run the tests with make test", "scope": "project" }
+    ] });
+    let env = Env::new(
+        "transient",
+        json!({ "steps": [
+            { "call": "shell", "args": { "command": "echo one" } },
+            { "call": "shell", "args": { "command": "echo two" } },
+            { "call": "shell", "args": { "command": SPAWN_FAILED } },
+            { "call": "shell", "args": { "command": SPAWN_FAILED } },
+            { "text": "Looked around." }
+        ], "side": [reflection.to_string()] }),
+    );
+    env.config("");
+    let repo = env.work.join("r");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::write(repo.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    let in_repo = |args: &[&str]| {
+        let mut c = Command::new(construct());
+        c.args(args).current_dir(&repo).env_remove("TYPESAFE_API_KEY");
+        for (k, v) in env.env() {
+            if !v.is_empty() {
+                c.env(k, v);
+            }
+        }
+        c.output().unwrap()
+    };
+    assert!(in_repo(&["run", "--no-learn", "look around the repo"]).status.success());
+    let session = env.journal_in(&repo).into_iter().find(|r| r.ty == "head").unwrap().session;
+    let out = in_repo(&["learn", "--session", &session]);
+    assert!(out.status.success(), "{}", text(&out));
+    let reflection = env
+        .requests()
+        .into_iter()
+        .find(|r| r["messages"][0]["content"].as_str().unwrap_or("").contains("Each lesson has a shape"))
+        .expect("a failed call is evidence: the session gets a reflection");
+    let task = reflection["messages"][1]["content"].as_str().unwrap();
+    assert!(task.contains("- bash: 2 worked, 2 failed"), "{task}");
+    assert!(task.contains("no later call of that tool worked, but 2 earlier did"), "{task}");
+    let kit = std::fs::read_dir(env.home.join("projects")).unwrap().flatten().next().unwrap().path();
+    let playbook = std::fs::read_to_string(kit.join("PLAYBOOK.json")).unwrap();
+    assert!(!playbook.contains("never works"), "{playbook}");
+    assert!(playbook.contains("Run the tests with make test"), "{playbook}");
+    let log = std::fs::read_to_string(env.home.join("learn.log")).unwrap();
+    assert!(log.contains("refused: calls bash broken, but it worked this session"), "{log}");
+}
+
 #[test]
 fn a_session_with_nothing_to_learn_costs_no_review() {
     let env = Env::new(

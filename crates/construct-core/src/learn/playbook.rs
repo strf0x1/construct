@@ -73,6 +73,7 @@ pub fn prompt_block(memory_dir: &Path, kit: Option<&Path>) -> String {
 pub(super) const SYSTEM: &str = "You maintain an agent's playbook: short, specific lessons that make its next session in this place go better. You read a finished session and the current playbook, and reply with JSON edits only.
 - tag: for each existing bullet that was relevant this session, \"helpful\" if following it (or what it says) worked, \"harmful\" if it was followed and misled the agent. Leave irrelevant bullets out.
 - add: a lesson this session taught that isn't in the playbook. Only: a procedure or fact the user had to supply, a convention the user enforced, or a failed approach and what replaced it. Write it as an instruction with the exact command or rule (\"Run tests with ./tools/test; python -m unittest fails here (src layout)\"). Never task progress, the task itself, or anything a retry fixed. scope \"project\" for how this repo works; \"global\" only for something about the user that holds in every repo.
+- Never a lesson that a tool or the environment is broken (\"X never works\", \"every call fails\") from one session's failures. A tool the TOOL RECORD shows working had a transient failure, not a rule. Record a failure only with what replaced it, and write the replacement, not a ban.
 - Never record a credential (password, API key, token, a connection string with a password), even one the user pasted: write where it comes from instead (\"the deploy token is in secretspec as DEPLOY_TOKEN\"). A value the user gave that isn't a credential (a seed, a port, a path, a team convention) is exactly the lesson: keep it verbatim.
 - update: rewrite a bullet that was incomplete or partly wrong, by id.
 - remove: ids of bullets that are wrong or duplicated.
@@ -253,8 +254,9 @@ pub async fn reflect(cfg: &Config, paths: &Paths, messages: &[Message]) -> Resul
     let mut books = Books::load(paths);
     let task = format!("{}{}", session_text(messages), books.listing());
     let v: Value = ask_json(&client, &cfg.wire_id(cfg.learn_model()), SYSTEM, &task, 1500).await?;
-    let d: Delta = serde_json::from_value(v).unwrap_or_default();
-    let actions = books.apply(&d);
+    let mut d: Delta = serde_json::from_value(v).unwrap_or_default();
+    let mut actions = super::transient::refuse(&mut d, messages);
+    actions.extend(books.apply(&d));
     let summary = if actions.is_empty() { "Nothing to save.".into() } else { "Playbook updated.".into() };
     Ok(Outcome { summary, actions })
 }
