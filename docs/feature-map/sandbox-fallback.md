@@ -1,8 +1,10 @@
 ---
 id: sandbox-fallback
-status: built
+status: verified
 surfaces: [tui, cli]
 depends: [crates/construct-core/src/config/sandbox/probe.rs, crates/construct-core/src/permission/perms/unsandboxed.rs, crates/construct-core/src/tools/builtin/shell/gate.rs, crates/construct-tui/src/app/splash.rs, crates/construct-tui/src/app/status.rs]
+verified_at: ef0e8af
+verified_deps: 128f0f039fe96a02
 ---
 # Sandbox fallback
 
