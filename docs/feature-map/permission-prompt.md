@@ -3,8 +3,8 @@ id: permission-prompt
 status: verified
 surfaces: [tui]
 depends: [crates/construct-core/src/permission, crates/construct-tui/src/overlays/ask, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs, crates/construct-dev/tests/permission.rs]
-verified_at: 5c925a8
-verified_deps: c1ca10614cc9fb78
+verified_at: c8a44da
+verified_deps: 55fd69043adb5929
 ---
 # Permission prompt
 
