@@ -49,9 +49,19 @@ pub struct Env<'a> {
     /// Estimated prompt tokens for a candidate message list, tools included.
     pub size: &'a (dyn Fn(&[Message]) -> u64 + Send + Sync),
     pub budget: u64,
+    /// The model's full context window (before subtracting the output reserve),
+    /// so a fork can check whether `prefix + summary_max_tokens` fits without
+    /// double-counting the turn's output reserve.
+    pub window: u64,
     pub bytes_per_token: f64,
     pub cfg: &'a Config,
     pub llm: &'a dyn Complete,
+    /// The live tool definitions, so a compaction fork keeps the provider's
+    /// cached prefix byte-identical.
+    pub tools: &'a [Value],
+    /// Whether the provider's prefix cache still holds this conversation's
+    /// prefix (same route, recent request, not recovering from overflow).
+    pub warm: bool,
 }
 
 /// One tool-less completion, for a strategy's own model calls. Usage is
@@ -65,6 +75,19 @@ pub trait Complete: Send + Sync {
         messages: Vec<Message>,
         max_tokens: Option<u32>,
     ) -> (Result<llm::Completion, String>, Usage);
+
+    /// One completion carrying the conversation's live tool definitions so a
+    /// compaction fork reuses the provider's cached prefix.
+    async fn complete_fork(
+        &self,
+        model: &str,
+        messages: Vec<Message>,
+        tools: &[Value],
+        max_tokens: Option<u32>,
+    ) -> (Result<llm::Completion, String>, Usage) {
+        let _ = tools;
+        self.complete(model, messages, max_tokens).await
+    }
 }
 
 /// The message list the model is sent, and the policy that keeps it in budget.

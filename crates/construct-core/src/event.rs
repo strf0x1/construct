@@ -174,6 +174,10 @@ pub enum Event {
         summary_completion: u64,
         #[serde(default)]
         summary_cached: u64,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        summary_fork: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        summary_hit: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         summary_cost: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]

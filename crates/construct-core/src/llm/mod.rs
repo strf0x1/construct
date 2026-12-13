@@ -8,6 +8,7 @@ pub mod catalog;
 pub mod deck;
 pub mod dialect;
 pub mod discover;
+mod fork;
 pub mod image;
 mod learned;
 mod loop_detect;
