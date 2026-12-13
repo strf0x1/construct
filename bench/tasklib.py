@@ -189,7 +189,10 @@ def materialize(task: Task, dest: Path, vars: dict, remote=None, warm=True, src=
     git("init", "-q")
     if remote:
         git("remote", "add", "origin", remote)
-    git("add", "-A")
+    # A `git` fixture is exactly the commit's tracked tree, some of it
+    # force-added past a .gitignore (the search tasks' decoys): -f keeps it
+    # tracked here, or the fixture's own `cargo xtask check` fails on it.
+    git("add", "-A", *(["-f"] if task.git else []))
     git("-c", "user.name=bench", "-c", "user.email=bench@example.com", "commit", "-qm", "init")
     if task.git and warm:
         seed_target(task, dest)
