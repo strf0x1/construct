@@ -5,6 +5,15 @@ use super::{Agent, Event, Events};
 use crate::config::Config;
 use crate::llm::Usage;
 
+/// `optchat`'s view alone can reach about 32k tokens, so it is for large
+/// windows only (ADR 0043 decision 1). `compact` has no such floor.
+pub(super) fn check_window(strategy: &str, window: u64, model: &str) -> anyhow::Result<()> {
+    if strategy == crate::context::OPTCHAT && window < 65536 {
+        anyhow::bail!("context.optchat needs a context window of at least 65536 tokens; {model} has {window}");
+    }
+    Ok(())
+}
+
 /// Request bytes per prompt token a completed request measured, when it is
 /// big enough to say: fixed overheads would skew a small one. The same ratio
 /// sizes the next request and, on resume, the first one of the next turn.

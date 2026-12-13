@@ -162,6 +162,7 @@ async fn explicit_rules_respect_precedence_and_never_open_secret_files() {
         scope: "owner/repo".into(),
         detail: "plan".into(),
         headline: None,
+        ..Default::default()
     };
     let op_deny = OperationAsk { operation: "issue_delete".into(), ..op_allow.clone() };
     assert!(perms.operation(op_allow, no_cancel()).await);
@@ -209,6 +210,7 @@ async fn enforce_classifier_fails_closed_when_jev_off_and_never_bypasses_bucket2
         scope: "config.toml".into(),
         detail: "append wake".into(),
         headline: None,
+        ..Default::default()
     };
     assert!(!perms.operation(wake_op, no_cancel()).await);
 }

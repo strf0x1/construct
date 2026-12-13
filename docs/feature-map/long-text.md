@@ -3,8 +3,8 @@ id: long-text
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/table.rs, crates/construct-tui/src/overlays/ask/draw.rs, crates/construct-tui/src/markdown.rs]
-verified_at: f4e3b90
-verified_deps: 0675aae932ac8515
+verified_at: 5c925a8
+verified_deps: cd833c32344504ae
 ---
 # Long text wraps
 

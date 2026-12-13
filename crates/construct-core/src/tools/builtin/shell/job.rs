@@ -1,14 +1,17 @@
 //! Starting a shell command as a background job: the call returns a handle at
 //! once, and the registry (`jobs`) owns the command from there. The command
 //! runs under the same sandbox policy the foreground call would, with the
-//! permission questions already settled at spawn by `shell::run`.
+//! permission questions already settled at spawn by `shell::run` and a
+//! non-interactive GitHub broker handle (#496).
 
-use crate::jobs::{self, Jobs, Kind};
+use super::{Shell, github_env};
+use crate::jobs::{self, Kind};
 use crate::sandbox::Policy;
-use crate::tools::{Call, ToolError};
+use crate::tools::{Call, Ctx, ToolError};
 use serde_json::Value;
 use std::path::Path;
 use std::time::Duration;
+use tokio::sync::watch;
 
 /// The handle a started job gives back.
 pub(super) struct Started {
@@ -17,27 +20,38 @@ pub(super) struct Started {
 }
 
 pub(super) fn start(
-    jobs: &Jobs,
+    ctx: &Ctx,
+    shell: &Shell,
     call: &Call,
     command: &str,
     cwd: &Path,
     policy: &Policy,
-    max_secs: u64,
     asked: Option<&Value>,
 ) -> Result<Started, ToolError> {
     let Some(sink) = call.sink() else {
         return Err(ToolError::new("no_session", "background jobs need a session to report to"));
     };
     // The call can ask for less than the limit, never more.
+    let max_secs = shell.background_timeout;
     let secs = asked.and_then(Value::as_u64).map_or(max_secs, |s| s.clamp(1, max_secs));
-    let id = jobs
+    let gh = github_env::prepare(ctx, policy, watch::channel(false).1, false)?;
+    let inner = jobs::command_body_with_env(gh.policy, command.to_string(), cwd.to_path_buf(), gh.env);
+    let broker = gh._broker;
+    let body: jobs::Body = Box::new(move |run| {
+        Box::pin(async move {
+            let _keep_broker = broker;
+            inner(run).await
+        })
+    });
+    let id = shell
+        .jobs
         .start(jobs::Spec {
             kind: Kind::Shell,
             label: command.to_string(),
             call_id: call.id.clone(),
             timeout: Duration::from_secs(secs),
             sink: (sink.0, sink.1),
-            body: jobs::command_body(policy.clone(), command.to_string(), cwd.to_path_buf()),
+            body,
         })
         .map_err(|e| ToolError::new("job_limit", e))?;
     let text = format!(

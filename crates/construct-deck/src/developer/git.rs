@@ -265,7 +265,7 @@ pub(super) async fn prepare(ctx: &Ctx, args: &Value) -> Result<Plan, ToolError> 
     };
     detail.push_str(&format!("\nHost executable: {}", executable.identity()));
     Ok(Plan {
-        request: OperationAsk { operation: operation.into(), scope, detail, headline: None },
+        request: OperationAsk { operation: operation.into(), scope, detail, headline: None, ..Default::default() },
         executable,
         cwd,
         body,

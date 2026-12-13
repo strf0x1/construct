@@ -35,6 +35,9 @@ pub(super) struct TurnState {
 pub struct Perms {
     pub(super) paths: Paths,
     pub(super) operations: Mutex<Vec<super::OperationAsk>>,
+    /// Scoped operation grant keys approved for this session or loaded from
+    /// `[github] allow` (e.g. `"gh:write:owner/repo"`, #496).
+    pub(super) operation_grants: Mutex<Vec<String>>,
     /// Exact shell commands approved for this session (`Request::Command`, #451).
     pub(super) commands: Mutex<Vec<String>>,
     /// Active session permission mode (`default`, `auto`, `strict`), switchable via `/mode`.
@@ -79,6 +82,7 @@ impl Perms {
         Self {
             paths: paths.clone(),
             operations: Mutex::new(Vec::new()),
+            operation_grants: Mutex::new(Vec::new()),
             commands: Mutex::new(Vec::new()),
             mode: Mutex::new(PermissionMode::Default),
             rules: Rules::default(),
@@ -111,6 +115,19 @@ impl Perms {
         self.rules = Rules::from_config(cfg);
         self.classifier = cfg.classifier;
         self.classifier_max_denials = cfg.max_denials();
+        self
+    }
+
+    /// Pre-load persistent scoped grants (such as `[github] allow`, #496).
+    pub fn with_operation_grants(self, grants: &[String]) -> Self {
+        let mut list = self.operation_grants.lock().unwrap_or_else(|e| e.into_inner());
+        for g in grants {
+            let trimmed = g.trim();
+            if !trimmed.is_empty() && !list.iter().any(|x| x.eq_ignore_ascii_case(trimmed)) {
+                list.push(trimmed.to_string());
+            }
+        }
+        drop(list);
         self
     }
 
