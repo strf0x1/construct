@@ -178,7 +178,7 @@ pub fn run() -> Result<()> {
                 &paths,
                 std::io::stdin().is_terminal() && std::io::stdout().is_terminal(),
             )?;
-            let (sources, hub) = (tool_sources(), peer_hub(&paths));
+            let (sources, hub) = (tool_sources(&cfg), peer_hub(&paths));
             rt.block_on(construct_tui::run(cfg, paths, resume, cli.resume == Some(None), cli.model, sources, hub))
         }
         Some(Cmd::Run { prompt, json, no_learn }) => {
@@ -192,23 +192,26 @@ pub fn run() -> Result<()> {
             if text.trim().is_empty() {
                 bail!("nothing to run: pass a prompt");
             }
+            let sources = tool_sources(&cfg);
             rt.block_on(headless::run(
                 cfg,
                 paths,
                 resume,
                 headless::Prompt { text, json, learn: !no_learn },
                 cli.model,
-                tool_sources(),
+                sources,
             ))
         }
         Some(Cmd::Acp) => {
             headless::warn_unsandboxed(&cfg);
-            rt.block_on(acp::stdio::run(cfg, paths, tool_sources()))
+            let sources = tool_sources(&cfg);
+            rt.block_on(acp::stdio::run(cfg, paths, sources))
         }
         Some(Cmd::Watch(args)) => {
             headless::warn_unsandboxed(&cfg);
-            let scripts = Scripts::for_home();
-            rt.block_on(watch::run_watch(cfg, paths, tool_sources(), wake_sources(&scripts), scripts, args))
+            let scripts = Scripts::for_home(&cfg);
+            let sources = tool_sources(&cfg);
+            rt.block_on(watch::run_watch(cfg, paths, sources, wake_sources(&scripts), scripts, args))
         }
         Some(Cmd::Wake(args)) => rt.block_on(watch::run_wake(&cfg, &paths, args)),
         Some(Cmd::Learn { session, curate }) => rt.block_on(learning::run(cfg, paths, session, curate)),
@@ -275,7 +278,8 @@ pub fn run() -> Result<()> {
         Some(Cmd::PermEval) => rt.block_on(evals::perm_eval(cfg)),
         Some(Cmd::Config) => config_view::show(&cfg, &paths, &std::env::current_dir()?),
         Some(Cmd::Manifest) => {
-            let catalog = tools::Catalog::build_extended(&cfg.tools, None, &tools::Deck::default(), &tool_sources())?;
+            let catalog =
+                tools::Catalog::build_extended(&cfg.tools, None, &tools::Deck::default(), &tool_sources(&cfg))?;
             let m = manifest::Manifest::new(&cfg, catalog.names()).with_features(features::FEATURES).with_binary_hash();
             println!("{}", serde_json::to_string_pretty(&m)?);
             Ok(())
@@ -285,8 +289,9 @@ pub fn run() -> Result<()> {
         #[cfg(feature = "peer")]
         Some(Cmd::Peer(args)) => {
             headless::warn_unsandboxed(&cfg);
-            let scripts = Scripts::for_home();
-            rt.block_on(peer::run(cfg, paths, tool_sources(), wake_sources(&scripts), scripts, args))
+            let scripts = Scripts::for_home(&cfg);
+            let sources = tool_sources(&cfg);
+            rt.block_on(peer::run(cfg, paths, sources, wake_sources(&scripts), scripts, args))
         }
         #[cfg(feature = "hub")]
         Some(Cmd::Build(args)) => rt.block_on(build::run(&paths, args)),

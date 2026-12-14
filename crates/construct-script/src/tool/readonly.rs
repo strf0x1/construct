@@ -8,11 +8,12 @@
 //! the watch process's own working directory and sandbox, since a filter
 //! decides before any lane or session exists; and nobody can be asked, so a
 //! call that would need a permission is refused, never queued. Each run has
-//! `CALLS_MAX` calls and `TIME` of tool time, held off the script's clock.
+//! its `[script.wakes]` calls and tool time (#436), held off the script's
+//! clock.
 
-use super::host;
+use super::host::{self, PARALLEL_MAX};
 use super::{Host, serve_on};
-use construct_core::config::{Config, Paths};
+use construct_core::config::{Config, Paths, parse_duration};
 use construct_core::event::payload::ChildTool;
 use construct_core::tools::{Call, Catalog, Ctx, program_definition};
 use serde_json::Value;
@@ -20,13 +21,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
-
-/// The most tools one wake script may call on one event: the bus can fire
-/// often, and a filter is a glance, not a job.
-pub const CALLS_MAX: usize = 4;
-/// The most tool time one script may spend on one event, before its calls
-/// are cancelled and the script is stopped.
-pub const TIME: Duration = Duration::from_secs(5);
 
 /// The read-only tools wake scripts call, and what they run with. Cheap to
 /// clone.
@@ -41,6 +35,12 @@ struct Inner {
     ctx: Ctx,
     /// Set when a run's tool time is up; cleared before the next.
     cancel: watch::Sender<bool>,
+    /// The most tool calls one script may make on one event
+    /// (`[script.wakes]`).
+    calls: usize,
+    /// How long a run may spend in tool calls before it is stopped
+    /// (`[script.wakes]`).
+    tool_time: Duration,
 }
 
 impl WakeTools {
@@ -48,6 +48,14 @@ impl WakeTools {
     /// under `cfg`'s `[sandbox]`, with no one to ask.
     pub fn new(cfg: &Config, paths: &Paths, cwd: PathBuf) -> anyhow::Result<Self> {
         let catalog = Catalog::build(&cfg.tools, None)?;
+        let calls = cfg.script.wakes.calls;
+        if calls == 0 {
+            anyhow::bail!("script.wakes.calls must be at least 1");
+        }
+        let tool_time = parse_duration(&cfg.script.wakes.tool_time).map_err(anyhow::Error::msg)?;
+        if tool_time.is_zero() {
+            anyhow::bail!("script.wakes.tool_time must be positive");
+        }
         let callable = catalog
             .names()
             .into_iter()
@@ -59,7 +67,7 @@ impl WakeTools {
         let policy = construct_core::sandbox::Policy::new(&cfg.sandbox, &cwd, paths);
         let memory = construct_core::memory::Store::new(paths, &cfg.memory);
         let ctx = Ctx::new(cwd, paths.clone(), memory, rx, policy);
-        Ok(Self { inner: Arc::new(Inner { catalog, callable, ctx, cancel }) })
+        Ok(Self { inner: Arc::new(Inner { catalog, callable, ctx, cancel, calls, tool_time }) })
     }
 
     /// The names a wake script may call.
@@ -77,14 +85,14 @@ impl WakeTools {
         let me = &self.inner;
         me.cancel.send_replace(false);
         let call = Call::detached(parent);
-        let run = serve_on(Some(&me.catalog), me.callable.clone(), &me.ctx, &call, CALLS_MAX, job);
+        let run = serve_on(Some(&me.catalog), me.callable.clone(), &me.ctx, &call, me.calls, PARALLEL_MAX, job);
         tokio::pin!(run);
         tokio::select! {
             out = &mut run => out,
-            () = tokio::time::sleep(TIME) => {
+            () = tokio::time::sleep(me.tool_time) => {
                 me.cancel.send_replace(true);
                 let (_, rows) = run.await;
-                (Err(format!("its tool calls ran past {}s", TIME.as_secs())), rows)
+                (Err(format!("its tool calls ran past {:.1}s", me.tool_time.as_secs_f32())), rows)
             }
         }
     }

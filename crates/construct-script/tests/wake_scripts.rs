@@ -3,11 +3,13 @@
 //! edit, and trust that a script can raise but never lower. With tools
 //! attached, a script can look before it decides: read-only tools only, in
 //! the watch process's work dir and sandbox, nobody asked, a few calls an
-//! event, each carried on the event it passes (#435).
+//! event, each carried on the event it passes (#435). A project's approved
+//! scripts (#436) load from their kit beside the operator's, never shadow
+//! it, and keep state under their own key.
 
-use construct_core::config::{Config, Paths};
+use construct_core::config::{Config, Paths, ScriptConfig};
 use construct_core::wake::{FilterDecision, SessionPolicy, WakeEvent, WakeFilter, WakeTrust};
-use construct_script::{EVENT_FAILED, Limits, NOTE_CLASS, RELOAD_FAILED, WAKE_CALLS_MAX, WakeScripts, WakeTools};
+use construct_script::{EVENT_FAILED, Limits, NOTE_CLASS, RELOAD_FAILED, WakeScripts, WakeTools};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
@@ -262,8 +264,8 @@ async fn a_script_has_a_few_calls_an_event() {
     let s = home.scripts_with_tools();
     let woke = pass(&s, event("svc", WakeTrust::Trusted)).await.expect("passes");
     let ok = woke.data.as_array().into_iter().flatten().filter(|v| *v == "fulfilled").count();
-    assert_eq!(ok, WAKE_CALLS_MAX);
-    assert_eq!(woke.looked.len(), WAKE_CALLS_MAX);
+    assert_eq!(ok, ScriptConfig::default().wakes.calls);
+    assert_eq!(woke.looked.len(), ScriptConfig::default().wakes.calls);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -281,4 +283,144 @@ async fn without_tools_attached_ctx_tools_is_empty() {
     let woke = pass(&home.scripts(), event("svc", WakeTrust::Trusted)).await.expect("passes");
     assert_eq!(woke.data["tools"], json!([]));
     assert!(woke.data["err"].as_str().is_some_and(|e| e.contains("not a function")), "{}", woke.data["err"]);
+}
+
+/// A kit holding one project's approved wake scripts, as a proposal installs.
+fn kit_of(home: &Home, tag: &str) -> PathBuf {
+    let kit = home.root.join(format!("kit-{tag}"));
+    std::fs::create_dir_all(kit.join("scripts").join("wakes")).unwrap_or_else(|e| panic!("{e}"));
+    kit
+}
+
+fn write_kit(kit: &Path, name: &str, src: &str) {
+    std::fs::write(kit.join("scripts").join("wakes").join(name), src).unwrap_or_else(|e| panic!("{e}"));
+}
+
+#[tokio::test]
+async fn a_project_script_wakes_from_its_kit_and_keeps_its_own_state() {
+    let home = Home::new("proj");
+    let kit = kit_of(&home, "a");
+    write_kit(
+        &kit,
+        "gate.js",
+        r#"export const wake = { on: ["disk"] };
+           export async function onEvent(event, ctx) {
+             const n = (ctx.state.get("n") ?? 0) + 1;
+             ctx.state.set("n", n);
+             if (n >= 2) ctx.wake({ summary: `twice ${n}` });
+           }"#,
+    );
+    let s = home.scripts();
+    s.add_project(kit);
+    // The first event is the script's to drop; the second wakes, on state
+    // kept between firings under this project's key.
+    assert!(pass(&s, event("disk", WakeTrust::Trusted)).await.is_none());
+    let woke = pass(&s, event("disk", WakeTrust::Trusted)).await.expect("wakes on the second");
+    assert_eq!(woke.summary, "twice 2");
+}
+
+#[tokio::test]
+async fn a_projects_state_never_meets_the_operators() {
+    let home = Home::new("isolate");
+    // Both scripts count on the same state key, `n`. The operator runs
+    // first, and a script that does not wake drops the event: on 1 the
+    // operator is quiet and the project never runs; on 2 the operator
+    // wakes but the project, at its own 1, drops; on 3 the operator wakes
+    // but the project, at its own 2, drops; on 4 the project reaches its
+    // 3 and wakes. Keyed apart, each counts from zero; shared, the project
+    // would ride the operator's count and pass the event on 2.
+    home.write(
+        "op.js",
+        r#"export const wake = { on: ["tick"] };
+           export async function onEvent(event, ctx) {
+             const n = (ctx.state.get("n") ?? 0) + 1;
+             ctx.state.set("n", n);
+             if (n >= 2) ctx.wake({ summary: `op ${n}` });
+           }"#,
+    );
+    let kit = kit_of(&home, "iso");
+    write_kit(
+        &kit,
+        "pr.js",
+        r#"export const wake = { on: ["tick"] };
+           export async function onEvent(event, ctx) {
+             const n = (ctx.state.get("n") ?? 0) + 1;
+             ctx.state.set("n", n);
+             if (n >= 3) ctx.wake({ summary: `pr ${n}` });
+           }"#,
+    );
+    let s = home.scripts();
+    s.add_project(kit);
+    assert!(pass(&s, event("tick", WakeTrust::Trusted)).await.is_none(), "op 1: quiet, drops the event");
+    assert!(pass(&s, event("tick", WakeTrust::Trusted)).await.is_none(), "op 2: wakes, pr 1 drops");
+    assert!(pass(&s, event("tick", WakeTrust::Trusted)).await.is_none(), "op 3: wakes, pr 2 drops");
+    let woke = pass(&s, event("tick", WakeTrust::Trusted)).await.expect("pr 3: wakes");
+    assert_eq!(woke.summary, "pr 3", "the last script shaping the event wins");
+}
+
+#[tokio::test]
+async fn a_project_script_never_shadows_the_operators_name() {
+    let home = Home::new("shadow");
+    home.write("gate.js", THRESHOLD);
+    let kit = kit_of(&home, "shadow");
+    write_kit(
+        &kit,
+        "gate.js",
+        r#"export const wake = { on: ["tick"] };
+           export async function onEvent(event, ctx) {
+             ctx.wake({ summary: "project's version" });
+           }"#,
+    );
+    let s = home.scripts();
+    s.add_project(kit);
+    // The operator's script handles "tick" first and drops until its third
+    // tick; the project's, which would wake every time, never runs.
+    assert!(pass(&s, event("tick", WakeTrust::Trusted)).await.is_none());
+    assert!(pass(&s, event("tick", WakeTrust::Trusted)).await.is_none());
+    let woke = pass(&s, event("tick", WakeTrust::Trusted)).await.expect("third tick wakes");
+    assert_eq!(woke.summary, "tick x3");
+
+    // Even when the operator's script fails to load on first sight, the
+    // project's script of the same name still never runs.
+    let broken_home = Home::new("shadow-broken");
+    broken_home.write("gate.js", "export const wake = { on: [\"tick\"] }; export function onEvent( {");
+    let broken_kit = kit_of(&broken_home, "shadow");
+    write_kit(
+        &broken_kit,
+        "gate.js",
+        r#"export const wake = { on: ["tick"] };
+           export async function onEvent(event, ctx) {
+             ctx.wake({ summary: "project's version" });
+           }"#,
+    );
+    let bs = broken_home.scripts();
+    bs.add_project(broken_kit);
+    let passed = pass(&bs, event("tick", WakeTrust::Trusted)).await.expect("no live filter handles tick");
+    assert_eq!(passed.summary, "tick", "project script did not run under the operator's broken name");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn configured_wake_calls_ceiling_applies_at_runtime() {
+    let home = Home::new("cfg-calls");
+    std::fs::create_dir_all(home.work()).unwrap_or_else(|e| panic!("{e}"));
+    let paths = Paths { home: home.root.join("home") };
+    let wakes = paths.home.join("scripts").join("wakes");
+    std::fs::create_dir_all(&wakes).unwrap_or_else(|e| panic!("{e}"));
+    std::fs::write(
+        wakes.join("greedy.js"),
+        r#"export const wake = { on: ["svc"] };
+           export async function onEvent(event, ctx) {
+             const r = await Promise.allSettled(Array.from({ length: 4 }, () => ctx.tools.glob({ pattern: "*" })));
+             ctx.wake({ data: r.map((x) => x.status) });
+           }"#,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let mut cfg = Config::default();
+    cfg.script.wakes.calls = 1;
+    let s = WakeScripts::for_home(&paths, &cfg.script);
+    s.set_tools(WakeTools::new(&cfg, &paths, home.work()).unwrap_or_else(|e| panic!("{e:#}")));
+    let woke = pass(&s, event("svc", WakeTrust::Trusted)).await.expect("passes");
+    let ok = woke.data.as_array().into_iter().flatten().filter(|v| *v == "fulfilled").count();
+    assert_eq!(ok, 1, "only the configured 1 call succeeded: {:?}", woke.data);
+    assert_eq!(woke.looked.len(), 1);
 }

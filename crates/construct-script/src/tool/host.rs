@@ -10,8 +10,8 @@
 //! cancelled turn stops the script at its next instruction. Children run at
 //! the same time as the agent runs the model's own calls: read-only tools
 //! together, and a tool that changes things alone, after every call asked
-//! before it (a fair lock taken in the order asked), at most
-//! `PARALLEL_MAX` at once. The script's answer is returned only once every
+//! before it (a fair lock taken in the order asked), at most the role's
+//! `parallel` at once. The script's answer is returned only once every
 //! call it asked for has ended, awaited or not.
 
 use super::bridge::{Ask, Host};
@@ -30,7 +30,8 @@ use tokio::sync::{RwLock, mpsc};
 
 /// The most of a child call's output its journal row keeps, in bytes.
 const ROW_OUTPUT_MAX: usize = 2 << 10;
-/// The most child calls one script runs at once; more wait their turn.
+/// The most child calls one script runs at once, for a role that does not
+/// configure its own (#436); more wait their turn.
 pub const PARALLEL_MAX: usize = 8;
 
 /// Whether a call of `caller` may run `tool`: any tool but scripts,
@@ -56,17 +57,18 @@ fn callable(catalog: Option<&Catalog>, caller: &str) -> Vec<(String, Value)> {
 
 /// Run `job` (the script) on a blocking thread with a `Host` for `caller`'s
 /// call, serving its tool calls until it has ended and so have they. At
-/// most `calls` tool calls.
+/// most `calls` tool calls, `parallel` at once.
 pub(crate) async fn serve(
     ctx: &Ctx,
     call: &Call,
     caller: &str,
     calls: usize,
+    parallel: usize,
     job: impl FnOnce(Host) -> Result<String, String> + Send + 'static,
 ) -> Result<String, String> {
     let catalog = call.catalog();
     let callable = callable(catalog.as_deref(), caller);
-    serve_on(catalog.as_deref(), callable, ctx, call, calls, job).await.0
+    serve_on(catalog.as_deref(), callable, ctx, call, calls, parallel, job).await.0
 }
 
 /// `serve` over a given catalog and set of `callable` tools, for a role with
@@ -79,6 +81,7 @@ pub(crate) async fn serve_on<R: Send + 'static>(
     ctx: &Ctx,
     call: &Call,
     calls: usize,
+    parallel: usize,
     job: impl FnOnce(Host) -> Result<R, String> + Send + 'static,
 ) -> (Result<R, String>, Vec<ChildTool>) {
     let (asks, mut asked) = mpsc::unbounded_channel::<Ask>();
@@ -93,7 +96,7 @@ pub(crate) async fn serve_on<R: Send + 'static>(
     let mut running = FuturesUnordered::new();
     let (mut result, mut rows) = (None, Vec::new());
     loop {
-        while running.len() < PARALLEL_MAX
+        while running.len() < parallel.max(1)
             && let Some(ask) = queued.pop_front()
         {
             running.push(child(catalog, ctx, call, &order, ask));

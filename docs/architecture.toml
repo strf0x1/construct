@@ -374,6 +374,12 @@ may_use = ["state"]
 [crates.construct-script.modules.lib]
 may_use = []
 
+# Proposing, listing and removing project tool and wake scripts (#433, #436).
+# Sits above both `tool` and `wake` (and implements `ToolSource` for
+# `ToolScripts`) so `construct-script` stays acyclic.
+[crates.construct-script.modules.propose]
+may_use = ["reload", "sandbox", "tool", "wake"]
+
 # Pushing, listing and removing wake scripts from the hub (#421).
 [crates.construct-script.modules.push]
 may_use = ["reload", "wake"]

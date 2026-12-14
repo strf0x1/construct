@@ -77,6 +77,7 @@ pub(super) async fn run_watch(
         None => std::env::current_dir()?,
     };
     scripts.attach_tools(&cfg, &cwd);
+    scripts.attach_project(&paths, &cwd);
     let (cancel_tx, cancel_rx) = tokio_watch::channel(false);
     let sig_tx = cancel_tx.clone();
     tokio::spawn(async move {

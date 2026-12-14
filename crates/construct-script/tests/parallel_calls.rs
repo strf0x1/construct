@@ -4,7 +4,7 @@
 //! program's answer comes back only after every call it made has ended,
 //! awaited or not. A slow test tool records how many calls overlap.
 
-use construct_core::config::ToolsConfig;
+use construct_core::config::{ScriptConfig, ToolsConfig};
 use construct_core::jobs::Jobs;
 use construct_core::tools::{
     Catalog, Ctx, Deck, Group, Output, Tool, ToolError, ToolSource, ToolSources, contract::Scratch, def,
@@ -79,7 +79,8 @@ impl ToolSource for SlowTools {
 fn catalog(tag: &str) -> (Arc<Catalog>, Arc<Seen>) {
     let root = std::env::temp_dir().join(format!("cs-par-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    let scripts = ToolScripts::new(root.join("tools"), root.join("state.sqlite"), Limits::default());
+    let scripts =
+        ToolScripts::new(root.join("tools"), root.join("state.sqlite"), Limits::default(), &ScriptConfig::default());
     let seen = Arc::new(Seen::default());
     let sources = ToolSources::default().with(scripts).with(SlowTools(seen.clone()));
     let mut cfg = ToolsConfig::default();

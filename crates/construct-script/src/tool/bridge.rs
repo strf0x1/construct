@@ -29,8 +29,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
-/// The most tools one run of a tool script may call.
-pub const CALLS_MAX: usize = 32;
 /// What `ctx.tools` itself answers to, so no tool's method can hide them.
 const OWN: [&str; 3] = ["list", "describe", "call"];
 

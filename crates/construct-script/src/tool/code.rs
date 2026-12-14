@@ -17,7 +17,7 @@
 //! catalog refuses a direct call to one of them.
 
 use super::bridge::{self, Host};
-use super::host::{self, PARALLEL_MAX};
+use super::host;
 use super::inflight::{self, Inflight};
 use super::signature;
 use crate::bridge::{Call as Bridged, log_fn, to_json};
@@ -30,19 +30,9 @@ use construct_core::tools::{
 use rquickjs::{Function, Object};
 use serde_json::{Value, json};
 use std::rc::Rc;
-use std::time::Duration;
 
-/// The most tools one program may call: room for a sweep.
-pub const CALLS_MAX: usize = 64;
 /// What `console` answers to; each adds a line after the result.
 const CONSOLE: [&str; 5] = ["log", "info", "warn", "error", "debug"];
-
-/// What one program may use. Time spent in the tools it calls is not
-/// counted (`sandbox::Clock`); the model sees at most the session's output
-/// cap, the rest kept in a file (`Ctx::cap_output`).
-pub fn limits() -> Limits {
-    Limits { memory: 64 << 20, timeout: Duration::from_secs(10), output: 256 << 10 }
-}
 
 /// How the model meets code mode (`[tools.codemode] mode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +57,10 @@ impl Mode {
 
 pub(crate) struct CodeMode {
     limits: Limits,
+    /// The most tool calls one program may make (`[script.codemode]`).
+    calls: usize,
+    /// The most child calls running at once (`[script.codemode]`).
+    parallel: usize,
     mode: Mode,
     description: String,
 }
@@ -74,7 +68,7 @@ pub(crate) struct CodeMode {
 impl CodeMode {
     pub const NAME: &str = "codemode";
 
-    pub(crate) fn new(limits: Limits, mode: Mode, cfg: &ToolsConfig) -> Self {
+    pub(crate) fn new(limits: Limits, calls: usize, parallel: usize, mode: Mode, cfg: &ToolsConfig) -> Self {
         let lead = match mode {
             Mode::On => {
                 "Run a short JavaScript program that calls your other tools and returns only what you need. Use it \
@@ -90,14 +84,14 @@ impl CodeMode {
                  single call is a one-line program."
             }
         };
-        let mut description = format!("{lead}\n{}", usage());
+        let mut description = format!("{lead}\n{}", usage(calls, parallel));
         if mode == Mode::On {
             description.push_str(&format!(
                 "\nWhat these tools give a program (`tools.describe(name).returns` is any tool's):\n```ts\n{}```",
                 signature::returned(&core_definitions(cfg))
             ));
         }
-        Self { limits, mode, description }
+        Self { limits, calls, parallel, mode, description }
     }
 
     fn schema() -> Value {
@@ -117,7 +111,7 @@ fn core_definitions(cfg: &ToolsConfig) -> Vec<Value> {
 }
 
 /// How to write a program, the same in either mode.
-fn usage() -> String {
+fn usage(calls: usize, parallel: usize) -> String {
     let (read, shell) = (Read::NAME, Shell::NAME);
     format!(
         "`code` is the body of an async function: use `await` and `return` at the top level. Call a tool as \
@@ -132,8 +126,8 @@ fn usage() -> String {
          changes things runs alone, after the calls started before it), so start independent calls together \
          and await them with `Promise.allSettled`, which keeps the rest when one fails. There is no fs, \
          network, timers, require or import: everything goes through tools, and each still asks for \
-         permission as it would when called directly. At most {CALLS_MAX} tool calls per program, \
-         {PARALLEL_MAX} at once."
+         permission as it would when called directly. At most {calls} tool calls per program, \
+         {parallel} at once."
     )
 }
 
@@ -215,7 +209,8 @@ impl Tool for CodeMode {
             return Err(ToolError::new("bad_args", "codemode needs `code`: the body of an async JS function"));
         };
         let limits = self.limits;
-        let result = host::serve(ctx, call, Self::NAME, CALLS_MAX, move |h| run(&code, &limits, h)).await;
+        let result =
+            host::serve(ctx, call, Self::NAME, self.calls, self.parallel, move |h| run(&code, &limits, h)).await;
         let text = result.map_err(|e| {
             ToolError::new("program_failed", format!("{e}\n(tool calls the program made before failing did run)"))
         })?;

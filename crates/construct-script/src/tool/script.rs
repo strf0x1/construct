@@ -5,16 +5,61 @@
 //! The design choice: state commits only on a clean return; tool calls act
 //! at once (`tool/bridge.rs`).
 
-use super::bridge::{self, CALLS_MAX, Host};
+use super::bridge::{self, Host};
 use super::inflight::{self, Inflight};
-use super::{Origin, StoreCell, host};
+use super::{Origin, PARALLEL_MAX, StoreCell, host};
 use crate::bridge::Call as Bridged;
 use crate::sandbox::{self, Compiled, Limits};
 use crate::state::Txn;
 use construct_core::tools::{Call, Ctx, Group, Output, Tool, ToolError, def};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::rc::Rc;
 use std::sync::Arc;
+
+/// The longest tool name: the provider's limit.
+const NAME_MAX: usize = 64;
+
+/// Whether `name` can name a tool: letters, digits, `_` or `-`, at most
+/// the provider's limit.
+pub(crate) fn plain(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= NAME_MAX
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+/// Compile and dry-run a tool script: a plain name, an exported `run`, and
+/// `meta.description`; `meta.schema` defaults to an object with no fields.
+pub(super) fn load(origin: &Origin, source: &str, limits: &Limits, calls: usize) -> Result<ScriptTool, String> {
+    let name = origin.name.as_str();
+    if !plain(name) {
+        return Err(format!("the file name must be a tool name: letters, digits, _ or -, at most {NAME_MAX}"));
+    }
+    let compiled = sandbox::compile(&origin.label, source)?;
+    let meta = sandbox::run(&compiled, limits, |ctx, ns| {
+        let run: rquickjs::Value = ns.get("run")?;
+        if !run.is_function() {
+            return Err(rquickjs::Exception::throw_message(ctx, "must export a function run(args, ctx)"));
+        }
+        let meta: rquickjs::Value = ns.get("meta")?;
+        ctx.json_stringify(meta)?.map(|s| s.to_string()).transpose()
+    })?;
+    let meta: Value = meta.as_deref().and_then(|m| serde_json::from_str(m).ok()).unwrap_or(Value::Null);
+    if let Some(n) = meta.get("name").and_then(Value::as_str)
+        && n != name
+    {
+        return Err(format!("meta.name is {n:?}, but a tool script is named by its file ({name:?})"));
+    }
+    let description = meta.get("description").and_then(Value::as_str).map(str::trim).unwrap_or_default();
+    if description.is_empty() {
+        return Err("must export const meta = { description: \"...\", schema: { ... } }".into());
+    }
+    let schema = match meta.get("schema") {
+        None | Some(Value::Null) => json!({ "type": "object", "properties": {} }),
+        Some(s) if s.get("type").and_then(Value::as_str) == Some("object") => s.clone(),
+        Some(_) => return Err("meta.schema must be a JSON schema with type \"object\"".into()),
+    };
+    Ok(ScriptTool::new(origin, description, schema, compiled, *limits, calls))
+}
 
 #[derive(Clone)]
 pub(crate) struct ScriptTool {
@@ -27,11 +72,20 @@ pub(crate) struct ScriptTool {
     schema: Value,
     compiled: Compiled,
     limits: Limits,
+    /// The most tool calls this script may make on one run (`[script.tools]`).
+    calls: usize,
     store: Arc<StoreCell>,
 }
 
 impl ScriptTool {
-    pub(crate) fn new(origin: &Origin, description: &str, schema: Value, compiled: Compiled, limits: Limits) -> Self {
+    pub(crate) fn new(
+        origin: &Origin,
+        description: &str,
+        schema: Value,
+        compiled: Compiled,
+        limits: Limits,
+        calls: usize,
+    ) -> Self {
         Self {
             name: origin.name.clone(),
             label: origin.label.clone(),
@@ -40,6 +94,7 @@ impl ScriptTool {
             schema,
             compiled,
             limits,
+            calls,
             store: origin.store.clone(),
         }
     }
@@ -93,7 +148,8 @@ impl Tool for ScriptTool {
     }
     async fn call_with(&self, ctx: &Ctx, call: &Call, args: Value) -> Result<Output, ToolError> {
         let me = self.clone();
-        let result = host::serve(ctx, call, &self.name, CALLS_MAX, move |h| me.run(args.to_string(), h)).await;
+        let result =
+            host::serve(ctx, call, &self.name, me.calls, PARALLEL_MAX, move |h| me.run(args.to_string(), h)).await;
         let text = result.map_err(|e| ToolError::new("script_failed", format!("{}: {e}", self.label)))?;
         Ok(Output::plain(ctx.cap_output(&self.name, &text)))
     }

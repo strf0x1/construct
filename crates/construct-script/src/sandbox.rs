@@ -10,6 +10,7 @@
 //! `net`, `process`, `env` or timers. Everything a script can reach is what
 //! the caller puts on the object it hands in (`bridge.rs`).
 
+use construct_core::config::parse_duration;
 use rquickjs::context::intrinsic;
 use rquickjs::module::WriteOptions;
 use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Module, Object, Runtime, Value};
@@ -31,6 +32,29 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self { memory: 16 << 20, timeout: Duration::from_millis(500), output: 16 << 10 }
+    }
+}
+
+impl Limits {
+    /// The ceilings a `[script]` table asks for (#436): megabytes of heap,
+    /// a duration string, kilobytes of output. A zero or an unparseable
+    /// value names the unit it broke; `Config::load` already rejected
+    /// those, so this only fails on a hand-built config.
+    pub fn from_cfg(memory_mb: usize, timeout: &str, output_kb: usize) -> Result<Self, String> {
+        if memory_mb == 0 {
+            return Err("memory must be at least 1 MB".to_string());
+        }
+        let memory = memory_mb.checked_mul(1 << 20).ok_or_else(|| "memory_mb is too large".to_string())?;
+        let timeout =
+            parse_duration(timeout).map_err(|e| format!("timeout must be a positive duration like \"500ms\": {e}"))?;
+        if timeout.is_zero() {
+            return Err(format!("timeout must be a positive duration like \"500ms\", got {timeout:?}"));
+        }
+        if output_kb == 0 {
+            return Err("output must be at least 1 KB".to_string());
+        }
+        let output = output_kb.checked_mul(1 << 10).ok_or_else(|| "output_kb is too large".to_string())?;
+        Ok(Self { memory, timeout, output })
     }
 }
 

@@ -8,17 +8,22 @@
 //! its value, `read` its text; `console.log` lines follow the answer; and
 //! a broken or runaway program fails in prose that says what it printed.
 
-use construct_core::config::ToolsConfig;
+use construct_core::config::{ScriptConfig, ToolsConfig};
 use construct_core::tools::{Catalog, Deck, Group, ToolSources, contract::Scratch};
-use construct_script::{CODE_CALLS_MAX, Limits, ToolScripts};
+use construct_script::{Limits, ToolScripts};
 use serde_json::json;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// The call ceiling a code mode program runs under (`[script.codemode]`).
+fn code_calls() -> usize {
+    ScriptConfig::default().codemode.calls
+}
+
 fn scripts(tag: &str) -> ToolScripts {
     let root: PathBuf = std::env::temp_dir().join(format!("cs-code-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    ToolScripts::new(root.join("tools"), root.join("state.sqlite"), Limits::default())
+    ToolScripts::new(root.join("tools"), root.join("state.sqlite"), Limits::default(), &ScriptConfig::default())
 }
 
 fn config(mode: &str) -> ToolsConfig {
@@ -174,12 +179,10 @@ async fn a_broken_or_runaway_program_fails_and_says_what_it_printed() {
     assert!(msg.contains("boom") && msg.contains("console:\nbefore"), "{msg}");
     assert!(msg.contains("tool calls the program made before failing did run"), "{msg}");
 
-    let many = format!(
-        "for (let i = 0; i < {}; i++) await tools.glob({{ pattern: \"*.txt\" }}); return 1;",
-        CODE_CALLS_MAX + 1
-    );
+    let many =
+        format!("for (let i = 0; i < {}; i++) await tools.glob({{ pattern: \"*.txt\" }}); return 1;", code_calls() + 1);
     let (_, msg) = program(&s, &c, &many).await.err().unwrap_or_default();
-    assert!(msg.contains(&format!("at most {CODE_CALLS_MAX} calls")), "{msg}");
+    assert!(msg.contains(&format!("at most {} calls", code_calls())), "{msg}");
 
     let ambient = program(&s, &c, "return typeof require + typeof fetch + typeof setTimeout;").await;
     assert_eq!(ambient, Ok("undefinedundefinedundefined".to_string()));
@@ -194,4 +197,26 @@ async fn a_program_with_no_session_has_no_tools() {
         .await
         .unwrap_or_else(|e| panic!("{}", e.message));
     assert_eq!(out.text, "0");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn configured_codemode_calls_ceiling_applies_at_runtime() {
+    let root: PathBuf = std::env::temp_dir().join(format!("cs-code-cfg-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let mut script = ScriptConfig::default();
+    script.codemode.calls = 2;
+    let ts = ToolScripts::new(root.join("tools"), root.join("state.sqlite"), Limits::default(), &script);
+    let c = Arc::new(
+        Catalog::build_extended(&config("on"), None, &Deck::default(), &ToolSources::default().with(ts))
+            .unwrap_or_else(|e| panic!("{e:#}")),
+    );
+    let s = Scratch::new("codemode-cfg-calls");
+    let ok = program(&s, &c, r#"await tools.glob({ pattern: "*" }); await tools.glob({ pattern: "*" }); return "ok";"#)
+        .await;
+    assert_eq!(ok, Ok("ok".to_string()));
+    let (_, msg) = program(&s, &c, r#"for (let i = 0; i < 3; i++) await tools.glob({ pattern: "*" }); return 1;"#)
+        .await
+        .err()
+        .unwrap_or_default();
+    assert!(msg.contains("at most 2 calls"), "{msg}");
 }
