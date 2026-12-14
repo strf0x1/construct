@@ -4,7 +4,14 @@ title: Providers
 
 # Providers
 
-construct speaks the OpenAI chat-completions shape. Any server that implements it can be a provider: OpenRouter, OpenAI itself, a local llama.cpp or vLLM server, Ollama, LM Studio, or a gateway in front of several models.
+Use OpenRouter for a first hosted session or point construct at an OpenAI-compatible server you already run. For example, with Ollama running on its usual local port and a model installed, run these commands once.
+
+```sh
+construct providers add ollama-local --url http://127.0.0.1:11434/v1
+construct providers test ollama-local
+```
+
+Check the model list, reply and tool call separately. A server can answer a chat prompt even when the selected model can’t use tools. Use `construct providers` to find the model ID, then start `construct --model ollama-local/MODEL_ID` with that ID.
 
 A provider is a named endpoint. It has one base URL, one optional key secret, one dialect, and its own model catalog. Requests carry the key of the provider they go to and no other.
 

@@ -4,7 +4,13 @@ title: Tools
 
 # Tools
 
-A session has exactly the tools in its catalog. A tool that is not in the catalog does not exist: the model cannot call it. The catalog is built once from `[tools]` in `config.toml` and grows during the session as groups are switched on.
+Ask for an answer you can check. In a project with a README, try this in the terminal UI.
+
+> Find the command the README recommends for running tests. Locate the build file that defines it and show me the matching lines. Don’t change files.
+
+Look for a search followed by a file read. If the two sources disagree, ask the agent which command CI actually runs. You can inspect the tool results before deciding whether to run anything.
+
+Construct builds a list of available tools from `[tools]` in your config. The model starts with the core tools and can enable additional groups as it works.
 
 ## The core tools
 

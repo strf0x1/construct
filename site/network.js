@@ -96,24 +96,32 @@ function label(x, y, name, hub = false) {
             "</text>";
     });
 }
-for (const route of [
+// Stagger the three links. Each comet occupies 22% of its path, like
+// the TUI rule. The path continues under the machines at both ends.
+const routes = [
     "M103 180v53l192 96",
     "M510 163v58L295 329",
     "M295 329l154 77 62-31",
-]) {
+];
+routes.forEach((route, index) => {
     path(
         route,
         "none",
-        'stroke="' + signalColor + '" stroke-width="2" stroke-dasharray="4 4"',
+        'stroke="var(--signal,#ff4a10)" stroke-width="2" stroke-dasharray="4 4"',
     );
-    path(
-        route,
-        "none",
-        'stroke="' +
-            signalColor +
-            '" stroke-width="5" stroke-dasharray="13 107" class="flow"',
-    );
-}
+    art += '<g class="packet" style="--delay:' + -1.25 * index + 's">';
+    repeat(8, (i) => {
+        const strength = (i + 1) / 8;
+        path(
+            route,
+            "none",
+            `class="flow" pathLength="100" stroke="currentColor"
+            opacity="${strength ** 1.6}" stroke-width="${2 + 2 * strength}"
+            stroke-dasharray="0 ${3 * i} 2.25 ${147.75 - 3 * i}"`,
+        );
+    });
+    art += "</g>";
+});
 // Compact desktop
 device(103, 169, 78, 78, () => {
     box(-36, -36, 0, 72, 72, 6, ink, ink, ink);
@@ -215,7 +223,7 @@ document.querySelector("#network").innerHTML = art + "</g>";
 const motion = document.querySelector("#motion");
 const preference = matchMedia("(prefers-reduced-motion: reduce)");
 function pause(stopped) {
-    document.querySelector("#network").classList.toggle("paused", stopped);
+    document.documentElement.classList.toggle("paused", stopped);
     motion.textContent = stopped ? "▷ Play" : "Ⅱ Pause";
     motion.onclick = () => pause(!stopped);
 }

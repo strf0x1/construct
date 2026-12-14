@@ -4,7 +4,14 @@ title: Build and bundles
 
 # Build and bundles
 
-The workspace builds one binary, `construct`, from `crates/construct`. That crate is the composition root: it picks the TUI, the tool crates, and the optional hub and peer pieces. Everything testable lives in `construct-core` and the other library crates.
+Use the [installer](install.md) for a normal workstation. Build from source when you want to choose which tools ship in the binary. For a standalone machine that needs neither hub nor peer support, try the lean build. Keep the full build on the laptop if it needs to run the hub.
+
+```sh
+cargo build --release -p construct --no-default-features --features lean
+target/release/construct --help
+```
+
+Check the commands in that output against the features you need before copying the binary to another machine. To prepare a peer for a different CPU, see [stamped peers](#stamped-peers).
 
 ## A release build
 

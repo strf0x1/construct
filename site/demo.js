@@ -20,6 +20,7 @@ const sessions = {
         "The timer ran at 02:00. The next run is scheduled for tomorrow at 02:00.",
     ],
 };
+const log = document.querySelector("#log");
 const choices = document.querySelector("#choices");
 for (const [name, lines] of Object.entries(sessions)) {
     const button = document.createElement("button");
@@ -28,28 +29,43 @@ for (const [name, lines] of Object.entries(sessions)) {
     button.onclick = () => {
         for (const item of choices.children)
             item.setAttribute("aria-pressed", item === button);
-        document.querySelector("#log").replaceChildren(
+        log.replaceChildren(
             ...lines.map((line) => {
                 const row = document.createElement("div");
                 row.textContent = line;
                 return row;
             }),
-            document.createElement("i"),
+            document.createElement("hr"),
         );
     };
 }
+// Run the sample once when it comes into view. Never rotate away from
+// a peer the visitor selected.
 choices.firstChild.click();
+const demoEntry = new IntersectionObserver(
+    ([entry]) => {
+        if (!entry.isIntersecting) return;
+        log.classList.add("ready");
+        demoEntry.disconnect();
+    },
+    { threshold: 0.35 },
+);
+demoEntry.observe(log);
 const copy = document.querySelector("#copy");
 copy.onclick = async () => {
     const code = document.querySelector("code");
     try {
         await navigator.clipboard.writeText(code.innerText);
         copy.textContent = "Copied";
+        copy.classList.add("confirmed");
     } catch {
         window.getSelection().selectAllChildren(code);
         copy.textContent = "Select & copy";
     }
-    setTimeout(() => (copy.textContent = "Copy"), 2200);
+    setTimeout(() => {
+        copy.classList.remove("confirmed");
+        copy.textContent = "Copy";
+    }, 2200);
 };
 
 const picker = document.querySelector("dialog");

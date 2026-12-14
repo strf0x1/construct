@@ -267,9 +267,19 @@ kbd {
 #log div:nth-child(2) {
     color: var(--muted, #acab9f);
 }
-#log i {
-    border-radius: 0;
-    height: 15px;
+#log hr {
+    border: 0;
+    height: 2px;
+    background: var(--rule);
+    overflow: hidden;
+}
+#log div:last-of-type::after {
+    content: "";
+    display: inline-block;
+    width: 0.55em;
+    height: 1em;
+    margin-left: 0.35em;
+    vertical-align: text-bottom;
     background: var(--signal, #76e4ee);
 }
 .features h2 {
@@ -315,54 +325,6 @@ code {
 }
 footer {
     padding: 30px 0;
-}
-.flow {
-    animation: send 3s linear infinite;
-}
-.led {
-    animation: flash 1.6s steps(2) infinite;
-}
-.paused * {
-    animation-play-state: paused;
-}
-@keyframes send {
-    to {
-        stroke-dashoffset: -120;
-    }
-}
-@keyframes flash {
-    50% {
-        opacity: 0.25;
-    }
-}
-@media (prefers-reduced-motion: no-preference) {
-    html {
-        scroll-behavior: smooth;
-    }
-    #log div {
-        animation: rise 0.35s both;
-    }
-    #log div:nth-child(2) {
-        animation-delay: 0.12s;
-    }
-    #log div:nth-child(3) {
-        animation-delay: 0.24s;
-    }
-    @supports (animation-timeline: view()) {
-        article,
-        .terminal,
-        .command {
-            animation: rise linear both;
-            animation-timeline: view();
-            animation-range: entry 0% entry 75%;
-        }
-    }
-    @keyframes rise {
-        from {
-            opacity: 0;
-            transform: translateY(18px);
-        }
-    }
 }
 @media (max-width: 900px) {
     .hero,
@@ -535,7 +497,7 @@ dialog button:focus {
         transparent 68%
     );
 }
-:root:not([data-theme="paper"]) .flow {
+:root:not([data-theme="paper"]) .packet {
     filter: drop-shadow(0 0 4px var(--signal));
 }
 :root:not([data-theme="paper"]) :is(.copy small, #log div:nth-child(2)) {
@@ -557,5 +519,177 @@ dialog button:focus {
     #theme {
         padding: 6px;
         font-size: 11px;
+    }
+}
+
+/* Keep the completed frame legible throughout, including a paused page. */
+.packet {
+    color: var(--signal, #ff4a10);
+}
+.flow {
+    animation: send 3.75s linear var(--delay) infinite;
+}
+.led {
+    animation: blink 2s steps(2) infinite;
+}
+@keyframes send {
+    from {
+        stroke-dashoffset: 24;
+    }
+    to {
+        stroke-dashoffset: -126;
+    }
+}
+@keyframes blink {
+    50% {
+        opacity: 0.35;
+    }
+}
+.paused .packet {
+    display: none;
+}
+.paused .flow,
+.paused .led {
+    animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.paused) {
+        scroll-behavior: smooth;
+    }
+    /* The splash beam crosses the headline once, then a softer sheen follows. */
+    html:not(.paused) h1 em {
+        background: linear-gradient(
+                105deg,
+                currentColor 41%,
+                var(--signal, #ffac7f) 48%,
+                white 50%,
+                currentColor 56%
+            )
+            100% 0/260% 100%;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        animation:
+            beam 850ms ease-in-out 100ms,
+            beam 680ms ease-out 1030ms;
+    }
+    html:not(.paused) .brand span {
+        animation: unfurl 430ms ease-out;
+    }
+    html:not(.paused) dialog[open]::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        border: 1px solid var(--signal, #76e4ee);
+        border-radius: inherit;
+        animation: trace 550ms ease-out both;
+    }
+    html:not(.paused) dialog[open] > button {
+        animation: unfurl 220ms ease-out both;
+    }
+    html:not(.paused) #log.ready div:nth-child(2) {
+        animation: unfurl 260ms ease-out both;
+    }
+    html:not(.paused) #log.ready div:nth-child(3) {
+        animation: ink 600ms 210ms ease-out both;
+    }
+    html:not(.paused) #log.ready div:last-of-type::after {
+        animation: blink 650ms ease-in-out 2;
+    }
+    html:not(.paused) #log.ready hr {
+        animation: dock 900ms 720ms ease-out;
+    }
+    html:not(.paused) #log.ready hr::after,
+    html:not(.paused) article::before {
+        content: "";
+        display: block;
+        height: 100%;
+        width: 22%;
+        background: linear-gradient(
+            90deg,
+            transparent,
+            var(--accent),
+            var(--signal, #76e4ee) 93%,
+            white
+        );
+        animation: comet 720ms linear both;
+    }
+    html:not(.paused) article {
+        view-timeline: --feature block;
+        position: relative;
+        overflow: hidden;
+    }
+    html:not(.paused) article::before {
+        position: absolute;
+        top: 0;
+        height: 2px;
+        animation: none;
+        transform: translateX(-100%);
+    }
+    @supports not (animation-timeline: view()) {
+        html:not(.paused) article:hover::before {
+            animation: comet 850ms ease-out both;
+        }
+    }
+    html:not(.paused) #copy.confirmed {
+        animation: confirm 480ms ease-out;
+    }
+    @supports (animation-timeline: view()) {
+        html:not(.paused) article::before {
+            animation: comet linear both;
+            animation-timeline: --feature;
+            animation-range: entry 0% cover 35%;
+        }
+    }
+}
+@keyframes beam {
+    to {
+        background-position: 0 0;
+    }
+}
+@keyframes comet {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(460%);
+    }
+}
+@keyframes dock {
+    from {
+        background: var(--accent);
+    }
+}
+@keyframes ink {
+    from {
+        color: #ebeeff;
+        text-shadow: 0 0 6px #86aaff88;
+    }
+}
+@keyframes unfurl {
+    from {
+        clip-path: inset(0 0 100%);
+    }
+    to {
+        clip-path: inset(0);
+    }
+}
+@keyframes trace {
+    from {
+        clip-path: inset(0 100% 90% 0);
+    }
+    55% {
+        clip-path: inset(0);
+    }
+    to {
+        opacity: 0;
+    }
+}
+@keyframes confirm {
+    30% {
+        background: #b4f7ce;
+        color: #111210;
+        transform: scale(1.045);
     }
 }

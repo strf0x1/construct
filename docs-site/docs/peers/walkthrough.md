@@ -2,16 +2,15 @@
 title: A real deployment
 ---
 
-# A real deployment
+# Connect a Raspberry Pi
 
-This is one deployment, in the order you would do it. A laptop runs the hub on a tailnet. A Raspberry Pi 4 on the same tailnet becomes the first peer. A NAS on the LAN becomes the second. A cloud box outside the network is the optional third case.
+Keep your laptop at your desk and let the Pi report on its own filesystem. You’ll need Tailscale on both machines, a 64-bit Linux Pi, and SSH access. The examples assume `ssh pi` reaches the Pi as user `pi`.
 
-!!! note "CLI today"
-    This flow is commands. The TUI shows a peers tile with state and open questions, and `/peer <name>` opens a peer's session, but stamping, joining and the hub subcommands are CLI for now.
+Start with just these two machines. Once the Pi shows up in **Ctrl+G**, you can [send it a task](index.md#work-from-the-terminal-ui). The NAS and cloud examples are optional.
 
 ## The whole flow
 
-Four blocks, in order. Each step is explained below.
+Follow these steps once. The detailed walkthrough below covers the same setup.
 
 **On the laptop: start the hub.**
 
@@ -33,24 +32,31 @@ construct build --name pi --tailscale --cwd /home/pi/work \
   --target aarch64-unknown-linux-musl --invite
 ```
 
-**On the Pi: copy, join once, install the service.**
+**From the laptop, copy the binary and start the Pi.**
+
+Replace the token placeholder with the single-use invite. Once the hub shows the Pi online, stop the foreground peer with Ctrl+C before installing the service.
 
 ```sh
 scp construct-pi pi:/home/pi/construct-pi
 ssh pi 'mkdir -p ~/work && chmod +x ~/construct-pi && CONSTRUCT_JOIN=<token> ~/construct-pi'
+```
+
+Install the service from the laptop.
+
+```sh
 ssh pi '~/construct-pi --install'
 ssh pi 'systemctl --user status construct-peer-pi'
 ```
 
-**On the laptop: send work, read it, answer, revoke.**
+**On the laptop, check the connection.**
 
 ```sh
-construct hub prompt pi --wait "what is using the most disk here"
+construct hub status
+construct hub prompt pi --wait "How much space is free on the filesystem containing this directory?"
 construct hub session pi
-construct hub answer pi once
-construct hub model pi <provider>/<model>
-construct hub revoke pi
 ```
+
+You should see the Pi online, then its answer and the transcript. You can also [switch to the Pi in the TUI](index.md#work-from-the-terminal-ui). Leave the hub running while you work. The steps below explain the commands you just used.
 
 ## Topology
 
@@ -263,7 +269,9 @@ construct build --name cloud --url wss://<machine>.<tailnet>.ts.net \
 
 In every case the cloud binary dials the public hostname. The cloud box itself accepts no inbound connection, and the hub never has to be exposed directly.
 
-## Step 6: revoke the peer
+## Optional cleanup: revoke the peer
+
+Only do this when you want to retire the Pi. To reconnect after revocation, you’ll need a fresh invite and key.
 
 ```sh
 construct hub revoke pi
