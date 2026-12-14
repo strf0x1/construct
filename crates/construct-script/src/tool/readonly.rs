@@ -49,7 +49,13 @@ impl WakeTools {
     pub fn new(cfg: &Config, paths: &Paths, cwd: PathBuf) -> anyhow::Result<Self> {
         let catalog = Catalog::build(&cfg.tools, None)?;
         let calls = cfg.script.wakes.calls;
+        if calls == 0 {
+            anyhow::bail!("script.wakes.calls must be at least 1");
+        }
         let tool_time = parse_duration(&cfg.script.wakes.tool_time).map_err(anyhow::Error::msg)?;
+        if tool_time.is_zero() {
+            anyhow::bail!("script.wakes.tool_time must be positive");
+        }
         let callable = catalog
             .names()
             .into_iter()

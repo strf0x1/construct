@@ -121,6 +121,11 @@ impl<T> Library<T> {
         self.live.contains_key(name)
     }
 
+    /// Whether `name` was present on disk at the last `refresh`, live or broken.
+    pub fn has(&self, name: &str) -> bool {
+        self.live.contains_key(name) || self.broken.contains_key(name)
+    }
+
     /// Every script live or failed at the last `refresh`, in name order.
     pub fn status(&self) -> Vec<Status> {
         let names: std::collections::BTreeSet<&String> = self.live.keys().chain(self.broken.keys()).collect();

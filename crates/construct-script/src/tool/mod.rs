@@ -24,7 +24,6 @@ mod bridge;
 mod code;
 mod host;
 mod inflight;
-mod propose;
 mod readonly;
 mod script;
 mod signature;
@@ -36,14 +35,13 @@ pub(crate) use inflight::{Inflight, drive};
 pub use readonly::WakeTools;
 
 use crate::reload::{Change, Library};
-use crate::sandbox::{self, Limits};
+use crate::sandbox::Limits;
 use crate::state::Store;
 use construct_core::config::{Paths, ScriptConfig, ToolsConfig};
-use construct_core::jobs::Jobs;
+use construct_core::tools::Tool;
 use construct_core::tools::live::{LiveTools, Note, Refreshed};
-use construct_core::tools::{Deck, Tool, ToolSource};
-use script::ScriptTool;
-use serde_json::{Value, json};
+pub(crate) use script::plain;
+use script::{ScriptTool, load};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -52,8 +50,6 @@ use std::time::Duration;
 /// The `class` of the notes tool scripts leave, and their kind.
 pub const NOTE_CLASS: &str = "script";
 pub const RELOAD_FAILED: &str = "reload_failed";
-/// The longest tool name: the provider's limit.
-const NAME_MAX: usize = 64;
 
 /// What one run of a tool script may use: more time and output than a wake
 /// filter, since a tool's answer goes to the model. The fallback when a
@@ -183,35 +179,36 @@ impl ToolScripts {
     pub(crate) fn operator_status(&self) -> Vec<crate::reload::Status> {
         self.lock().library.status()
     }
-}
 
-impl ToolSource for ToolScripts {
-    fn tools(&self, cfg: &ToolsConfig, _deck: &Deck, _jobs: &Jobs) -> anyhow::Result<Vec<Arc<dyn Tool>>> {
+    /// The `[script]` config this source was built with.
+    pub(crate) fn script_config(&self) -> ScriptConfig {
+        self.lock().script.clone()
+    }
+
+    /// The `codemode` tool for `cfg`, when `[tools.codemode]` is enabled.
+    pub(crate) fn codemode(&self, cfg: &ToolsConfig) -> anyhow::Result<Option<Arc<dyn Tool>>> {
         let script = self.lock().script.clone();
-        let wake_limits = Limits::from_cfg(script.wakes.memory_mb, &script.wakes.timeout, script.wakes.output_kb)
-            .map_err(anyhow::Error::msg)?;
-        let mut tools: Vec<Arc<dyn Tool>> = vec![Arc::new(propose::Propose::new(self.clone(), wake_limits))];
         match code::Mode::parse(&cfg.codemode.mode) {
-            None => {}
+            None => Ok(None),
             Some(Ok(mode)) => {
                 let limits =
                     Limits::from_cfg(script.codemode.memory_mb, &script.codemode.timeout, script.codemode.output_kb)
                         .map_err(anyhow::Error::msg)?;
-                tools.push(Arc::new(code::CodeMode::new(
+                Ok(Some(Arc::new(code::CodeMode::new(
                     limits,
                     script.codemode.calls,
                     script.codemode.parallel,
                     mode,
                     cfg,
-                )));
+                ))))
             }
             Some(Err(e)) => anyhow::bail!("[tools.codemode] mode: {e}"),
         }
-        Ok(tools)
     }
 
-    fn live(&self, _cfg: &ToolsConfig, kit: Option<&Path>) -> Option<Arc<dyn LiveTools>> {
-        Some(Arc::new(View { scripts: self.clone(), kit: kit.map(Path::to_path_buf), seen: Mutex::new(None) }))
+    /// A catalog's live view of this source, scoped to `kit` when in a project.
+    pub(crate) fn live_view(&self, kit: Option<&Path>) -> Arc<dyn LiveTools> {
+        Arc::new(View { scripts: self.clone(), kit: kit.map(Path::to_path_buf), seen: Mutex::new(None) })
     }
 }
 
@@ -243,9 +240,10 @@ impl LiveTools for View {
         *seen = Some(g.generation);
         let mut tools: Vec<Arc<dyn Tool>> =
             g.library.iter().map(|(_, t)| -> Arc<dyn Tool> { Arc::new(t.as_ref().clone()) }).collect();
-        // The operator's script wins a name both have.
+        // The operator's script wins a name both have, even if the operator's
+        // version failed to load.
         if let Some(lib) = self.kit.as_ref().and_then(|k| g.projects.get(k)) {
-            let theirs = lib.iter().filter(|(n, _)| !g.library.is_live(n));
+            let theirs = lib.iter().filter(|(n, _)| !g.library.has(n));
             tools.extend(theirs.map(|(_, t)| -> Arc<dyn Tool> { Arc::new(t.as_ref().clone()) }));
         }
         Refreshed { tools: Some(tools), notes }
@@ -275,48 +273,6 @@ fn report(generation: &mut u64, changes: impl Iterator<Item = Change>, label: im
         }
     }
     notes
-}
-
-/// Whether `name` can name a tool: letters, digits, `_` or `-`, at most
-/// the provider's limit.
-pub(crate) fn plain(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= NAME_MAX
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
-}
-
-/// Compile and dry-run a tool script: a plain name, an exported `run`, and
-/// `meta.description`; `meta.schema` defaults to an object with no fields.
-fn load(origin: &Origin, source: &str, limits: &Limits, calls: usize) -> Result<ScriptTool, String> {
-    let name = origin.name.as_str();
-    if !plain(name) {
-        return Err(format!("the file name must be a tool name: letters, digits, _ or -, at most {NAME_MAX}"));
-    }
-    let compiled = sandbox::compile(&origin.label, source)?;
-    let meta = sandbox::run(&compiled, limits, |ctx, ns| {
-        let run: rquickjs::Value = ns.get("run")?;
-        if !run.is_function() {
-            return Err(rquickjs::Exception::throw_message(ctx, "must export a function run(args, ctx)"));
-        }
-        let meta: rquickjs::Value = ns.get("meta")?;
-        ctx.json_stringify(meta)?.map(|s| s.to_string()).transpose()
-    })?;
-    let meta: Value = meta.as_deref().and_then(|m| serde_json::from_str(m).ok()).unwrap_or(Value::Null);
-    if let Some(n) = meta.get("name").and_then(Value::as_str)
-        && n != name
-    {
-        return Err(format!("meta.name is {n:?}, but a tool script is named by its file ({name:?})"));
-    }
-    let description = meta.get("description").and_then(Value::as_str).map(str::trim).unwrap_or_default();
-    if description.is_empty() {
-        return Err("must export const meta = { description: \"...\", schema: { ... } }".into());
-    }
-    let schema = match meta.get("schema") {
-        None | Some(Value::Null) => json!({ "type": "object", "properties": {} }),
-        Some(s) if s.get("type").and_then(Value::as_str) == Some("object") => s.clone(),
-        Some(_) => return Err("meta.schema must be a JSON schema with type \"object\"".into()),
-    };
-    Ok(ScriptTool::new(origin, description, schema, compiled, *limits, calls))
 }
 
 fn status(line: &str) {

@@ -14,6 +14,7 @@
 //! QuickJS. Core only offers the `WakeFilter` seam.
 
 mod bridge;
+mod propose;
 mod push;
 mod reload;
 pub mod sandbox;

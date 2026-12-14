@@ -379,4 +379,48 @@ async fn a_project_script_never_shadows_the_operators_name() {
     assert!(pass(&s, event("tick", WakeTrust::Trusted)).await.is_none());
     let woke = pass(&s, event("tick", WakeTrust::Trusted)).await.expect("third tick wakes");
     assert_eq!(woke.summary, "tick x3");
+
+    // Even when the operator's script fails to load on first sight, the
+    // project's script of the same name still never runs.
+    let broken_home = Home::new("shadow-broken");
+    broken_home.write("gate.js", "export const wake = { on: [\"tick\"] }; export function onEvent( {");
+    let broken_kit = kit_of(&broken_home, "shadow");
+    write_kit(
+        &broken_kit,
+        "gate.js",
+        r#"export const wake = { on: ["tick"] };
+           export async function onEvent(event, ctx) {
+             ctx.wake({ summary: "project's version" });
+           }"#,
+    );
+    let bs = broken_home.scripts();
+    bs.add_project(broken_kit);
+    let passed = pass(&bs, event("tick", WakeTrust::Trusted)).await.expect("no live filter handles tick");
+    assert_eq!(passed.summary, "tick", "project script did not run under the operator's broken name");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn configured_wake_calls_ceiling_applies_at_runtime() {
+    let home = Home::new("cfg-calls");
+    std::fs::create_dir_all(home.work()).unwrap_or_else(|e| panic!("{e}"));
+    let paths = Paths { home: home.root.join("home") };
+    let wakes = paths.home.join("scripts").join("wakes");
+    std::fs::create_dir_all(&wakes).unwrap_or_else(|e| panic!("{e}"));
+    std::fs::write(
+        wakes.join("greedy.js"),
+        r#"export const wake = { on: ["svc"] };
+           export async function onEvent(event, ctx) {
+             const r = await Promise.allSettled(Array.from({ length: 4 }, () => ctx.tools.glob({ pattern: "*" })));
+             ctx.wake({ data: r.map((x) => x.status) });
+           }"#,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let mut cfg = Config::default();
+    cfg.script.wakes.calls = 1;
+    let s = WakeScripts::for_home(&paths, &cfg.script);
+    s.set_tools(WakeTools::new(&cfg, &paths, home.work()).unwrap_or_else(|e| panic!("{e:#}")));
+    let woke = pass(&s, event("svc", WakeTrust::Trusted)).await.expect("passes");
+    let ok = woke.data.as_array().into_iter().flatten().filter(|v| *v == "fulfilled").count();
+    assert_eq!(ok, 1, "only the configured 1 call succeeded: {:?}", woke.data);
+    assert_eq!(woke.looked.len(), 1);
 }

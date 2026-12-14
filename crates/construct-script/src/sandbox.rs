@@ -41,19 +41,19 @@ impl Limits {
     /// value names the unit it broke; `Config::load` already rejected
     /// those, so this only fails on a hand-built config.
     pub fn from_cfg(memory_mb: usize, timeout: &str, output_kb: usize) -> Result<Self, String> {
-        let memory = memory_mb
-            .checked_mul(1 << 20)
-            .filter(|m| *m > 0)
-            .ok_or_else(|| "memory must be at least 1 MB".to_string())?;
+        if memory_mb == 0 {
+            return Err("memory must be at least 1 MB".to_string());
+        }
+        let memory = memory_mb.checked_mul(1 << 20).ok_or_else(|| "memory_mb is too large".to_string())?;
         let timeout =
             parse_duration(timeout).map_err(|e| format!("timeout must be a positive duration like \"500ms\": {e}"))?;
         if timeout.is_zero() {
             return Err(format!("timeout must be a positive duration like \"500ms\", got {timeout:?}"));
         }
-        let output = output_kb
-            .checked_mul(1 << 10)
-            .filter(|o| *o > 0)
-            .ok_or_else(|| "output must be at least 1 KB".to_string())?;
+        if output_kb == 0 {
+            return Err("output must be at least 1 KB".to_string());
+        }
+        let output = output_kb.checked_mul(1 << 10).ok_or_else(|| "output_kb is too large".to_string())?;
         Ok(Self { memory, timeout, output })
     }
 }

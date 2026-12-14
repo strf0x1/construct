@@ -374,6 +374,12 @@ may_use = ["state"]
 [crates.construct-script.modules.lib]
 may_use = []
 
+# Proposing, listing and removing project tool and wake scripts (#433, #436).
+# Sits above both `tool` and `wake` (and implements `ToolSource` for
+# `ToolScripts`) so `construct-script` stays acyclic.
+[crates.construct-script.modules.propose]
+may_use = ["reload", "sandbox", "tool", "wake"]
+
 # Pushing, listing and removing wake scripts from the hub (#421).
 [crates.construct-script.modules.push]
 may_use = ["reload", "wake"]
@@ -387,11 +393,8 @@ may_use = []
 [crates.construct-script.modules.state]
 may_use = []
 
-# The `script` tool dry-runs a proposed wake filter with the wake role's
-# loader (#436); the wake role's read-only ctx.tools is the tool role's
-# bridge (#435), the pair both edges make is recorded in ratchets.
 [crates.construct-script.modules.tool]
-may_use = ["bridge", "reload", "sandbox", "state", "wake"]
+may_use = ["bridge", "reload", "sandbox", "state"]
 
 # A wake script's read-only `ctx.tools` is the tool role's bridge (#435).
 [crates.construct-script.modules.wake]

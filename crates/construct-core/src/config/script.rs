@@ -151,8 +151,14 @@ fn ceilings(memory_mb: usize, timeout: &str, output_kb: usize, field: &str) -> R
     if memory_mb == 0 {
         return Err(format!("{field}.memory_mb must be at least 1"));
     }
+    if memory_mb.checked_mul(1 << 20).is_none() {
+        return Err(format!("{field}.memory_mb is too large"));
+    }
     if output_kb == 0 {
         return Err(format!("{field}.output_kb must be at least 1"));
+    }
+    if output_kb.checked_mul(1 << 10).is_none() {
+        return Err(format!("{field}.output_kb is too large"));
     }
     duration(timeout, &format!("{field}.timeout")).map(|_| ())
 }
@@ -211,5 +217,15 @@ mod tests {
             ..Default::default()
         };
         assert!(zero_time.validate().is_err());
+        let huge_mem = ScriptConfig {
+            tools: ScriptToolsConfig { memory_mb: usize::MAX, ..Default::default() },
+            ..Default::default()
+        };
+        assert!(huge_mem.validate().is_err());
+        let huge_out = ScriptConfig {
+            wakes: ScriptWakesConfig { output_kb: usize::MAX, ..Default::default() },
+            ..Default::default()
+        };
+        assert!(huge_out.validate().is_err());
     }
 }

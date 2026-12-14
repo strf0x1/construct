@@ -198,3 +198,25 @@ async fn a_program_with_no_session_has_no_tools() {
         .unwrap_or_else(|e| panic!("{}", e.message));
     assert_eq!(out.text, "0");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn configured_codemode_calls_ceiling_applies_at_runtime() {
+    let root: PathBuf = std::env::temp_dir().join(format!("cs-code-cfg-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let mut script = ScriptConfig::default();
+    script.codemode.calls = 2;
+    let ts = ToolScripts::new(root.join("tools"), root.join("state.sqlite"), Limits::default(), &script);
+    let c = Arc::new(
+        Catalog::build_extended(&config("on"), None, &Deck::default(), &ToolSources::default().with(ts))
+            .unwrap_or_else(|e| panic!("{e:#}")),
+    );
+    let s = Scratch::new("codemode-cfg-calls");
+    let ok = program(&s, &c, r#"await tools.glob({ pattern: "*" }); await tools.glob({ pattern: "*" }); return "ok";"#)
+        .await;
+    assert_eq!(ok, Ok("ok".to_string()));
+    let (_, msg) = program(&s, &c, r#"for (let i = 0; i < 3; i++) await tools.glob({ pattern: "*" }); return 1;"#)
+        .await
+        .err()
+        .unwrap_or_default();
+    assert!(msg.contains("at most 2 calls"), "{msg}");
+}

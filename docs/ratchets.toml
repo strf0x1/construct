@@ -10,9 +10,6 @@
 "crates/construct-dev/src/drive.rs" = 409
 "crates/construct-dev/src/serve/mod.rs" = 386
 "crates/construct-dev/src/style.rs" = 375
-"crates/construct-script/src/tool/mod.rs" = 324
-"crates/construct-script/src/tool/propose.rs" = 370
-"crates/construct-script/src/wake/mod.rs" = 325
 "crates/construct-tui/src/markdown.rs" = 336
 
 # Module pairs that use each other both ways, per crate (`a <-> b`),
@@ -25,13 +22,6 @@ construct-core = [
     # they add `impl Config` blocks. Cut only the dependency, not the path.
     "config <-> models",
     "config <-> providers",
-]
-
-construct-script = [
-    # Intended (#435, #436): the wake role serves a script's read-only
-    # ctx.tools through the tool role's bridge, and the script tool
-    # dry-runs a proposed wake filter with the wake role's loader.
-    "tool <-> wake",
 ]
 
 # Every group of three or more modules joined into one cycle, per crate (a

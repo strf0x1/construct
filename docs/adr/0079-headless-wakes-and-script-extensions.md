@@ -697,9 +697,12 @@ until now.
   its kit to `WakeScripts` beside the operator's library, refreshed between
   firings like any edit. A project filter runs per event exactly like an
   operator one: same ceilings, same read-only `ctx.tools` (#435), same
-  `child_tool` rows. A project script never shadows the operator's name;
-  where both handle a trigger, the operator's runs and the project's is
-  skipped.
+  `child_tool` rows. A project script never shadows the operator's name
+  (even if the operator's script failed to load); where both handle a
+  trigger, the operator's runs and the project's is skipped. Hub-pushed
+  wake scripts (#421) remain operator-only (`$CONSTRUCT_HOME/scripts/wakes/`),
+  since an operator push already overrides any project script of the same
+  name.
 - **State is keyed by origin.** `ctx.state` keeps the bare name for an
   operator filter, so state kept before project scripts existed stays the
   operator's, and `project/<kit>/wakes/<name>` for a project's, so two
