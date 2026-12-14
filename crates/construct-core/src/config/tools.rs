@@ -10,6 +10,13 @@ use serde::{Deserialize, Serialize};
 /// otherwise (ADR 0024).
 pub const SEARCH_TOOL: &str = "grep";
 
+/// Everyday built-in tool groups enabled on the first request by default: their
+/// schemas are small and keeping them off would otherwise invalidate the entire
+/// prompt cache the first time one is switched on (ADR 0063). Rarer groups
+/// (`wakes`, `scripts`, `skill-write`, `peers`) and lazy MCP servers stay behind
+/// `enable_tools`. Set `[tools] initial = []` for a core-only first request.
+pub const DEFAULT_INITIAL: &[&str] = &["web", "memory", "history", "jobs"];
+
 /// Which tools exist this session. A profile for an experiment is just a
 /// config file with a different `[tools]` table.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -24,11 +31,12 @@ pub struct ToolsConfig {
     pub web: WebConfig,
     pub shell: super::ShellConfig,
     pub codemode: CodeModeConfig,
-    /// Tool groups on from the first request instead of when routed or
-    /// asked for (`web`, `memory`, `history`, `skills`, `developer`, `jobs`, ...).
-    /// Every group switched on later changes the `tools` array, which comes
-    /// first in a provider's cached prefix, so the next request misses the
-    /// cache entirely (#187). Empty by default: the first request stays small.
+    /// Tool groups on from the first request instead of when asked for
+    /// (`web`, `memory`, `history`, `skills`, `developer`, `jobs`, ...).
+    /// Every group switched on later changes the `tools` array, which leads
+    /// a provider's cached prefix, so the next request misses the cache
+    /// entirely (ADR 0063). Defaults to [`DEFAULT_INITIAL`]; set `[]` for
+    /// core-only.
     pub initial: Vec<String>,
 }
 
@@ -48,7 +56,7 @@ impl Default for ToolsConfig {
             web: WebConfig::default(),
             shell: Default::default(),
             codemode: CodeModeConfig::default(),
-            initial: vec![],
+            initial: DEFAULT_INITIAL.iter().map(|&s| s.into()).collect(),
         }
     }
 }
