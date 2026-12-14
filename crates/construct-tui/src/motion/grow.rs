@@ -23,6 +23,8 @@ pub(super) const SETTLE: Duration = Duration::from_millis(540);
 const TOGGLE: Duration = Duration::from_millis(320);
 /// How long an edit header's `+N −M` counters take to tick up.
 const DIFF_COUNT: Duration = Duration::from_millis(750);
+/// Leave a short preview through the end of the highlighter pass.
+const DIFF_PREVIEW: Duration = Duration::from_millis(1800);
 /// How long the permission panel takes to rise.
 const RISE: Duration = Duration::from_millis(320);
 /// How long the panel's room takes to close once its ghost is gone.
@@ -69,6 +71,7 @@ impl Motion {
         self.wake();
         let now = Instant::now();
         for (block, from) in heights {
+            self.diff_tick.retain(|(i, _)| *i != block);
             self.set_resize(Resize { block, from, since: now, dur: TOGGLE, collapse: false });
         }
     }
@@ -77,6 +80,15 @@ impl Motion {
     pub(super) fn tick_diff(&mut self, i: usize) {
         self.diff_tick.retain(|(b, _)| *b != i);
         self.diff_tick.push((i, Instant::now()));
+    }
+
+    /// Fold back to the header after the highlighter has finished.
+    pub(crate) fn diff_rows(&self, i: usize, rows: usize) -> Option<usize> {
+        let (_, since) = self.diff_tick.iter().find(|(b, _)| *b == i)?;
+        let elapsed = since.elapsed().saturating_sub(DIFF_PREVIEW);
+        let k = ease_out(elapsed.as_secs_f32() / TOGGLE.as_secs_f32());
+        let shown = (rows as f32 * (1.0 - k)).ceil() as usize;
+        (shown > 0).then_some(shown)
     }
 
     /// 0..1 progress for block `i`'s diff `+N −M` counters (`1.0` when settled or off).
@@ -110,6 +122,10 @@ impl Motion {
         (shown > target).then_some(shown)
     }
 
+    pub(crate) fn resizing(&self, i: usize) -> bool {
+        self.resize.iter().any(|r| r.block == i)
+    }
+
     fn set_resize(&mut self, r: Resize) {
         self.resize.retain(|x| x.block != r.block);
         self.resize.push(r);
@@ -120,7 +136,6 @@ impl Motion {
     /// `target`.
     pub(crate) fn clip(&mut self, i: usize, lines: &mut Vec<Line<'static>>) {
         self.resize.retain(|r| r.since.elapsed() < r.dur);
-        self.diff_tick.retain(|(_, s)| s.elapsed() < DIFF_COUNT);
         let Some(r) = self.resize.iter().find(|r| r.block == i) else { return };
         if r.collapse {
             // Tail collapse is driven directly in `tool_block` via `collapse_rows`.
@@ -178,10 +193,15 @@ impl Motion {
         self.sink = self.panel.as_ref().map(|p| (p.area.height, Instant::now()));
     }
 
+    /// Retire expired previews before layout so the last frame paints the folded header.
+    pub(crate) fn settle_diffs(&mut self) {
+        self.diff_tick.retain(|(_, s)| s.elapsed() < DIFF_PREVIEW + TOGGLE);
+    }
+
     /// Layout or counters are still moving.
     pub(super) fn moving(&self) -> bool {
         self.resize.iter().any(|r| r.since.elapsed() < r.dur)
-            || self.diff_tick.iter().any(|(_, s)| s.elapsed() < DIFF_COUNT)
+            || !self.diff_tick.is_empty()
             || self.rise.is_some()
             || self.sink.is_some_and(|(_, s)| s.elapsed() < SINK + Duration::from_millis(u64::from(GHOST_MS)))
     }

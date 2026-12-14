@@ -131,3 +131,120 @@ fn multi_step_reasoning_and_tools_still_roll_up_into_one_capsule() {
     );
     d.kill();
 }
+
+#[test]
+fn edits_fold_and_reopen_with_numbered_context_without_growing_the_model_result() {
+    let env = Env::new(
+        "edit-view",
+        json!({"steps":[
+            {"call":"edit","args":{"path":"demo.rs","edits":[
+                {"old_text":"row-05","new_text":"first\ninserted"},
+                {"old_text":"row-16","new_text":"last"}
+            ]}},
+            {"call":"edit","args":{"path":"other.toml","old_string":"false","new_string":"true"}},
+            {"text":"Changed `enabled`."}
+        ]}),
+    );
+    let file: String = (1..=20).map(|i| format!("row-{i:02}\n")).collect();
+    let secret = format!("sk-{}", "a".repeat(24));
+    std::fs::write(env.work.join("demo.rs"), file.replace("row-03", &secret)).unwrap();
+    std::fs::write(env.work.join("other.toml"), "enabled = false\n").unwrap();
+    let mut vars = env.env();
+    vars.extend([
+        ("COLORFGBG".into(), "15;0".into()),
+        ("CONSTRUCT_CODE_BG".into(), "on".into()),
+        ("CONSTRUCT_EDIT_MOUSE".into(), "on".into()),
+    ]);
+    let mut d =
+        drive::Driver::spawn(&[construct().display().to_string()], &vars, Some(env.work.to_str().unwrap()), 90, 42)
+            .unwrap();
+    play(
+        &mut d,
+        r#"
+wait "ask construct" 5000
+type make two edits
+key enter
+wait "2 edits" 8000
+expect "+4 −3"
+expect-style enabled fg=#bb9af7 bg=#24283b
+"#,
+    );
+    assert!(!d.text().contains("inserted"));
+    // The display must come from the recorded edit even when the file has changed.
+    std::fs::write(env.work.join("demo.rs"), "replaced\n").unwrap();
+    play(
+        &mut d,
+        r#"
+click demo.rs
+wait "inserted" 3000
+expect "2   row-02"
+expect "5 - row-05"
+expect "6 + inserted"
+expect "16 - row-16"
+expect "17 + last"
+expect "20   row-19"
+expect-style "row-16" bg=#37232f
+expect-style "inserted" bg=#20312c
+"#,
+    );
+    let screen = d.text();
+    for absent in ["row-01", "row-10", "row-20", "enabled = true", "replaced"] {
+        assert!(!screen.contains(absent), "{absent} leaked into the patch:\n{screen}");
+    }
+    play(
+        &mut d,
+        r#"
+click "2 edits"
+wait "enabled = true" 3000
+expect "inserted"
+click "2 edits"
+gone "inserted" 3000
+gone "enabled = true" 3000
+key alt-o
+wait "inserted" 3000
+key alt-o
+gone "inserted" 3000
+key ctrl-o
+wait "inspector" 3000
+expect "1 + enabled = true"
+"#,
+    );
+    let end = env.journal().into_iter().find(|r| r.ty == "tool_end").unwrap().payload;
+    assert!(!end.to_string().contains(&secret));
+    assert!(end["data"]["diff_preview"].as_str().unwrap().contains("[REDACTED"));
+    let model = last_tool_result(&env.requests()[1]);
+    assert!(model.contains("+inserted") && !model.contains("@@") && !model.contains("row-02"), "{model}");
+    d.kill();
+}
+
+#[test]
+fn edits_on_light_terminals_keep_native_colors_and_mouse_opt_out() {
+    let env = Env::new(
+        "light-edits",
+        json!({"steps":[
+            {"call":"edit","args":{"path":"a.rs","old_string":"false","new_string":"true"}},
+            {"text":"Changed `flag`."}
+        ]}),
+    );
+    std::fs::write(env.work.join("a.rs"), "let flag = false;\n").unwrap();
+    let mut vars = env.env();
+    vars.extend([("COLORFGBG".into(), "0;15".into()), ("CONSTRUCT_EDIT_MOUSE".into(), "off".into())]);
+    let mut d =
+        drive::Driver::spawn(&[construct().display().to_string()], &vars, Some(env.work.to_str().unwrap()), 58, 20)
+            .unwrap();
+    play(
+        &mut d,
+        r#"
+wait "ask construct" 5000
+type go
+key enter
+wait "1 edit" 8000
+expect-style flag bg=default underline
+key alt-o
+wait "1 + let" 3000
+expect-style true fg=default bg=default
+"#,
+    );
+    assert!(!d.raw.windows(8).any(|w| w == b"\x1b[?1000h"));
+    d.kill();
+}

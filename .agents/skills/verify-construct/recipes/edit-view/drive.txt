@@ -1,0 +1,31 @@
+resize 80 34
+wait "ask construct" 5000
+type Soften the accent and give untitled edits a label
+key enter
+wait "2 edits" 8000
+gone "Keep untitled" 1000
+expect-style "label()" fg=#bb9af7 bg=#24283b
+snap --style collapsed
+image {evidence}/collapsed.png
+click "config.toml"
+wait "[display]" 3000
+expect "4 + accent"
+expect-style "orange" bg=#37232f
+expect-style "lavender" bg=#20312c
+gone "Keep untitled" 1000
+image {evidence}/one.png
+click "2 edits"
+wait "Keep untitled" 3000
+expect "7 +"
+expect-style "pub" fg=#bb9af7
+expect-style "Keep untitled" bg=#20312c
+expect-style "@@" fg=#75a2ca
+snap --style expanded
+image {evidence}/expanded.png
+click "2 edits"
+gone "[display]" 3000
+gone "Keep untitled" 3000
+key ctrl-o
+wait "inspector" 3000
+expect "Keep untitled"
+image {evidence}/inspector.png

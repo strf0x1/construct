@@ -1,0 +1,5 @@
+{"steps":[
+  {"call":"edit","args":{"path":"config.toml","old_string":"accent = \"orange\"","new_string":"accent = \"lavender\""}},
+  {"call":"edit","args":{"path":"view.rs","old_string":"        return String::new();","new_string":"        // Keep untitled edits visible.\n        return \"Untitled\".into();"}},
+  {"text":"Updated `accent` to `lavender`. **Empty paths** now show `Untitled` in `label()`."}
+]}

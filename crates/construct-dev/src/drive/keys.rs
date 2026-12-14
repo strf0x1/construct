@@ -20,6 +20,7 @@ pub(super) fn bytes(name: &str) -> Result<Vec<u8>> {
         "alt-pgdn" => b"\x1b[6;3~".to_vec(),
         "pgup" => b"\x1b[5~".to_vec(),
         "pgdn" => b"\x1b[6~".to_vec(),
+        "alt-o" => b"\x1bo".to_vec(),
         "alt-enter" => b"\x1b\r".to_vec(),
         k if k.starts_with("ctrl-") && k.len() == 6 => {
             let c = k.as_bytes()[5].to_ascii_lowercase();
@@ -27,4 +28,22 @@ pub(super) fn bytes(name: &str) -> Result<Vec<u8>> {
         }
         other => bail!("unknown key {other}"),
     })
+}
+
+/// SGR left press and release at the first matching glyph. Use cell positions
+/// so a wide glyph before the match cannot throw the click off.
+pub(super) fn click(screen: &vt100::Screen, needle: &str) -> Result<Vec<u8>> {
+    for r in 0..screen.size().0.get() {
+        let cells = crate::style::row(screen, r);
+        let text: String = cells.iter().map(|(s, _, _)| s.as_str()).collect();
+        let Some(mut offset) = text.find(needle) else { continue };
+        for (s, _, c) in cells {
+            if offset < s.len() {
+                let (x, y) = (c + 1, r + 1);
+                return Ok(format!("\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m").into_bytes());
+            }
+            offset -= s.len();
+        }
+    }
+    bail!("cannot click {needle:?}: not on screen")
 }

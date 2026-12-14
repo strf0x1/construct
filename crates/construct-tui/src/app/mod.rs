@@ -8,6 +8,8 @@ mod commands;
 mod events;
 mod input;
 mod listing;
+mod mouse;
+pub(crate) use mouse::OFF as MOUSE_OFF;
 mod restore;
 mod splash;
 mod status;
@@ -40,6 +42,7 @@ pub(crate) struct App {
     transcript: Transcript,
     composer: Composer,
     motion: Motion,
+    mouse: mouse::Mouse,
     turn: Turn,
     last_activity: Instant,
     started: Instant,
@@ -87,6 +90,7 @@ impl App {
             transcript: Transcript::with_pictures(),
             composer: Composer::default(),
             motion: Motion::from_env(),
+            mouse: mouse::Mouse::default(),
             turn: Turn::Idle,
             last_activity: Instant::now(),
             started: Instant::now(),

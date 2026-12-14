@@ -95,7 +95,7 @@ fn parse_color(s: &str) -> Result<vt100::Color> {
 
 /// One screen row as (text, style, column) per glyph; wide glyphs take two
 /// columns and appear once.
-fn row(screen: &vt100::Screen, r: u16) -> Vec<(String, Style, u16)> {
+pub(crate) fn row(screen: &vt100::Screen, r: u16) -> Vec<(String, Style, u16)> {
     let (_, cols) = screen.size();
     (0..cols.get())
         .filter_map(|c| {

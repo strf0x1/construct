@@ -39,7 +39,7 @@ impl App {
             return Line::default();
         }
         if !self.turn.busy() {
-            return Line::default();
+            return self.transcript.edit_summary();
         }
         let since = self.last_activity.elapsed().as_secs_f32();
         let running = self.turn.running();

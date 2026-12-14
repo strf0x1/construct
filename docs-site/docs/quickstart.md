@@ -47,6 +47,12 @@ Useful first commands inside the TUI:
 
 The default permission mode is `default`: routine work in the workspace runs without a prompt, and anything outside it asks. `auto` also allows benign reads outside the workspace, and `strict` asks before every shell command and outside path. The sandbox is on in every mode.
 
+### Review an edit
+
+Click a finished edit's header to see the changed lines and up to three lines of context on each side. Removed lines use the old line numbers. Additions and context use the new ones. Click the edit totals above the input while idle to open or fold all edits together.
+
+Press **Alt+O** to toggle all tool output or **Ctrl+O** to inspect a single call. While edit controls are visible, use Shift-drag to select text in terminals that support it. Set `CONSTRUCT_EDIT_MOUSE=off` to keep native mouse selection throughout. Set `CONSTRUCT_CODE_BG=off` to use your terminal's background for code and patches.
+
 ## Run one prompt headless
 
 ```sh

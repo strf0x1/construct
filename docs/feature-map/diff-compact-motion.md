@@ -3,12 +3,12 @@ id: diff-compact-motion
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/motion/mod.rs, crates/construct-tui/src/motion/compact.rs, crates/construct-tui/src/motion/grow.rs, crates/construct-tui/src/transcript/tool.rs, crates/construct-tui/src/transcript/events.rs, crates/construct-tui/src/app/events.rs, crates/construct-tui/src/app/status.rs, crates/construct-tui/src/app/view.rs]
-verified_at: 02d1efb
-verified_deps: e575a949efd242c1
+verified_at: 576da82
+verified_deps: 4051c27f7bdf79fc
 ---
 # Motion: diff highlighter and compaction
 
-When an edit finishes, its header shows green `+N` and red `−M` diff counters that tick up as its diff trickles in, then a white highlighter pass sweeps it left to right and the `+`/`-` lines settle to green and red. When construct compacts history, the transcript stays on screen (only what the model is sent shrinks), so nothing is dissolved away: a lavender wash over the transcript above the `◇ compacted history` notice clears from the top down into it, the notice resolves out of quadrant block glyphs, and when the next usage report shows the context share dropped by ten points or more, the `ctx` gauge drains down to it over ~0.9 s instead of jumping. `CONSTRUCT_MOTION=off` draws none of it (ADR 0065).
+When an edit finishes, its header shows green `+N` and red `−M` diff counters that tick up as its diff trickles in, then a white highlighter pass sweeps it left to right over the numbered preview. The added and removed lines have green and rose tints. The patch then folds into the header. Click to reopen it. When construct compacts history, the transcript stays on screen (only what the model is sent shrinks), so nothing is dissolved away: a lavender wash over the transcript above the `◇ compacted history` notice clears from the top down into it, the notice resolves out of quadrant block glyphs, and when the next usage report shows the context share dropped by ten points or more, the `ctx` gauge drains down to it over ~0.9 s instead of jumping. `CONSTRUCT_MOTION=off` draws none of it (ADR 0065).
 
 ## Sub-features
 
@@ -23,7 +23,7 @@ When an edit finishes, its header shows green `+N` and red `−M` diff counters 
 
 ## Done when
 
-- Just after an edit, an added line is white mid-pass (`fg=#ebeeff`); later it is green.
+- Just after an edit, an added line is white mid-pass (`fg=#ebeeff`); then the preview folds away and the totals remain.
 - Just after `◇ compacted history` appears, its text is still partly quadrant blocks; later it reads whole.
 - The gauge drain and the wave are pinned by `motion::compact` unit tests: a drop drains and lands on the new share, a rise does not, and a compaction targets the rows above its notice and the notice itself.
 

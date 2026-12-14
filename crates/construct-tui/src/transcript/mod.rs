@@ -5,6 +5,8 @@
 
 mod block;
 mod child;
+pub(crate) mod diff;
+mod edits;
 mod events;
 mod group;
 mod inspect;
@@ -78,6 +80,8 @@ pub(super) struct Block {
     /// For tool blocks: lines of output to preview, how to render it, and live tail.
     preview: usize,
     out: OutputKind,
+    changes: Option<(usize, usize)>,
+    edit_open: Option<bool>,
     live: Vec<(String, Instant)>,
     partial: String,
     had_live: bool,
@@ -105,6 +109,8 @@ impl Block {
             version: 0,
             preview: 0,
             out: OutputKind::Plain,
+            changes: None,
+            edit_open: None,
             live: Vec::new(),
             partial: String::new(),
             had_live: false,
@@ -189,6 +195,7 @@ pub(crate) struct Transcript {
     scroll: usize,
     last_total: usize,
     last_view_end: usize,
+    reveal_edit: Option<usize>,
     expand: bool,
     /// Block indices pinned expanded individually via the Tool Inspector.
     pinned: HashSet<usize>,
@@ -209,6 +216,7 @@ impl Transcript {
     }
 
     pub(crate) fn scroll_by(&mut self, op: Scroll) {
+        self.reveal_edit = None;
         match op {
             Scroll::Up(n) => self.scroll += n,
             Scroll::Down(n) => self.scroll = self.scroll.saturating_sub(n),
@@ -226,26 +234,12 @@ impl Transcript {
             .filter(|(_, b)| b.is_expandable())
             .filter_map(|(i, _)| self.rows.get(i).map(|r| (i, r.len.saturating_sub(1))))
             .collect();
+        for b in &mut self.blocks {
+            b.edit_open = None;
+        }
         self.expand = !self.expand;
         self.cache.clear();
         heights
-    }
-
-    /// Pin or unpin one tool/reasoning block expanded in the transcript.
-    /// Returns `(prev_body_rows, now_pinned)` for `motion` easing.
-    pub(crate) fn toggle_pin(&mut self, block_idx: usize) -> Option<(usize, bool)> {
-        if !self.blocks.get(block_idx).is_some_and(Block::is_expandable) {
-            return None;
-        }
-        let prev = self.rows.get(block_idx).map_or(0, |r| r.len.saturating_sub(1));
-        let now_pinned = if self.pinned.remove(&block_idx) {
-            false
-        } else {
-            self.pinned.insert(block_idx);
-            true
-        };
-        self.cache.clear();
-        Some((prev, now_pinned))
     }
 
     pub(crate) fn push(&mut self, item: Item) {

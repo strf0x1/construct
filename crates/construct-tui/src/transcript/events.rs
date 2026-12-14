@@ -75,7 +75,11 @@ impl Transcript {
             }
             Event::ToolEnd { id, ok, output, ms, kind, data, .. } => {
                 if let Some(i) = self.blocks.iter().rposition(|b| b.matches_tool(id)) {
-                    let from_live = self.blocks[i].finish_tool(*ok, output.clone(), *ms, *kind);
+                    let block = &mut self.blocks[i];
+                    let from_live = block.finish_tool(*ok, output.clone(), *ms, *kind);
+                    if *ok && *kind == OutputKind::Diff {
+                        block.attach_diff(data.as_ref());
+                    }
                     self.attach_picture(i, data.as_ref());
                     if let Some((anchor, _)) = group::capsule_of(&self.blocks, i, self.expand, &self.pinned) {
                         motion.capsule_pulse(anchor, *ok);
@@ -137,7 +141,7 @@ impl Transcript {
         self.blocks.clear();
         self.cache.clear();
         self.pinned.clear();
-        self.scroll = 0;
+        self.scroll_by(super::Scroll::Bottom);
         self.last_total = 0;
         self.last_view_end = 0;
         let started: BTreeSet<&str> = entries
