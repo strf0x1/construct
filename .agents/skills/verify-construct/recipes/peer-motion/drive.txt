@@ -3,7 +3,7 @@
 # approving pops the choice and dissolves green. Then a peer read opens the PEER
 # popup while the tile shows an orbiting working beacon, /peer opens the attach
 # view with scroll fade and dissolves cyan on esc, and --model sweeps lavender.
-resize 120 34
+resize 140 36
 wait "ask construct" 5000
 wait "JOIN · old-pc" 8000
 snap --style arrive-1

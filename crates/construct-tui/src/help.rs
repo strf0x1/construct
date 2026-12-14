@@ -30,7 +30,7 @@ pub(super) const COMMANDS: &[Entry] = &[
     entry("/memory", "", "show what construct remembers"),
     entry("/learn", "", "run the learning pass now"),
     entry("/status", "", "session id, journal and totals"),
-    entry("/rail", "[on|off]", "toggle the right-side ambient rail on wide terminals"),
+    entry("/rail", "[on|off]", "toggle the right-side rail (wide terminals)"),
     entry("/peer", "[name] [prompt]", "list peers, watch one or its lanes, or prompt it"),
     entry("/copy", "[error|status]", "last reply, tool error, or status to clipboard"),
     entry("/help", "", "this list (also /?)"),

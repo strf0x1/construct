@@ -6,6 +6,7 @@ expression: "screen(&env, &d)"
 
 
 
+
   ╭─ commands ─────────────────────────────────────────────────────────────────╮
   │ /resume [id]           browse saved sessions here, or resume by id         │
   │ /rename <title>        name the current session                            │
@@ -19,8 +20,7 @@ expression: "screen(&env, &d)"
   │ /memory                show what construct remembers                       │
   │ /learn                 run the learning pass now                           │
   │ /status                session id, journal and totals                      │
-  │ /rail [on|off]         toggle the right-side ambient rail on wide          │
-  │                        terminals                                           │
+  │ /rail [on|off]         toggle the right-side rail (wide terminals)         │
   │ /peer [name] [prompt]  list peers, watch one or its lanes, or prompt it    │
   │ /copy [error|status]   last reply, tool error, or status to clipboard      │
   │ /help                  this list (also /?)                                 │
