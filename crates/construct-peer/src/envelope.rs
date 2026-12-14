@@ -7,6 +7,7 @@
 //! carries peer lifecycle messages (`Hello`, ping/pong, close, join, revoke).
 
 use crate::error::WireError;
+use construct_core::config::Llm;
 use serde::{Deserialize, Serialize};
 
 /// Noise protocol ceiling for a single transport message (2-byte length in the
@@ -149,12 +150,16 @@ pub struct Hello {
     /// every `session/new` and `session/load`, so the peer owns its `cwd`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
+    /// Where this peer's model calls go (`local` or `hub`, #371, #514).
+    /// `None` for older peers that did not report it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub llm: Option<Llm>,
 }
 
 impl Hello {
     #[must_use]
     pub fn new(peer_id: impl Into<String>) -> Self {
-        Self { version: PROTOCOL_VERSION, peer_id: peer_id.into(), join_token: None, cwd: None }
+        Self { version: PROTOCOL_VERSION, peer_id: peer_id.into(), join_token: None, cwd: None, llm: None }
     }
 
     #[must_use]
@@ -174,6 +179,12 @@ impl Hello {
         self.cwd = Some(cwd.into());
         self
     }
+
+    #[must_use]
+    pub fn with_llm(mut self, llm: Llm) -> Self {
+        self.llm = Some(llm);
+        self
+    }
 }
 
 #[cfg(test)]
@@ -182,8 +193,13 @@ mod tests {
 
     #[test]
     fn control_hello_round_trip() {
-        let msg = Control::Hello(Hello::new("old-pc").with_join_token("tok-123").with_cwd("/srv/work"));
+        let msg =
+            Control::Hello(Hello::new("old-pc").with_join_token("tok-123").with_cwd("/srv/work").with_llm(Llm::Hub));
         let env = Envelope::control(&msg).unwrap();
         assert_eq!(env.decode_control().unwrap(), msg);
+        // Older peers omit `llm`; decoding stays compatible.
+        let legacy = br#"{"type":"hello","version":1,"peer_id":"old-pc"}"#;
+        let decoded = Envelope::new(Channel::Control, legacy.to_vec()).decode_control().unwrap();
+        assert_eq!(decoded, Control::Hello(Hello::new("old-pc")));
     }
 }

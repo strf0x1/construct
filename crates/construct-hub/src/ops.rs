@@ -177,6 +177,7 @@ impl Shared {
         }
         self.registry.revoke(id, offered)?;
         self.remotes.remove(id);
+        self.llm_mode.remove(id);
         self.save();
         if let Some(conn) = self.online.get_mut(id) {
             conn.waiting = None;

@@ -37,6 +37,7 @@ fn row(p: PeerStatus) -> PeerRow {
     let model = p.model().map(|(m, set)| (m.to_string(), set));
     PeerRow {
         model,
+        llm_mode: p.llm_mode,
         version: p.version,
         lanes: p
             .lanes

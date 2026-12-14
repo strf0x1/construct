@@ -69,6 +69,9 @@ pub(crate) async fn run(
             matches!(admission, Admission::Pending { .. }).then(|| Waiting { key, code: code.clone(), until });
         if !matches!(admission, Admission::Refused(_) | Admission::Revoked) {
             s.online.insert(id.clone(), Conn { id: conn, remote: remote.clone(), tx, waiting });
+            if let Some(mode) = hello.llm {
+                s.llm_mode.insert(id.clone(), mode);
+            }
         }
         // A pin, a strike or a burnt slot all change the file.
         s.save();

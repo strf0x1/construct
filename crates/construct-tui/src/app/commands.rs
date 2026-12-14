@@ -10,7 +10,6 @@ use crate::theme;
 use crate::transcript::Item;
 use crate::worker::Cmd;
 use construct_core::config::{Effort, Paths, PermissionMode};
-use construct_core::llm::catalog::cached;
 use tokio::sync::mpsc;
 
 impl App {
@@ -51,9 +50,28 @@ impl App {
                 let _ = cmd.send(Cmd::New);
             }
             // The notice and the new limits come back as an `Event::Model` once
-            // the agent has switched (or an error if it could not).
-            "model" if !arg.is_empty() => {
-                let _ = cmd.send(Cmd::Model(arg.to_string()));
+            // the agent has switched (or an error if it could not). When focused
+            // on a peer, targets that peer's hub override instead (#514).
+            "model" => {
+                if self.peers.focused().is_some() {
+                    self.focused_model(arg);
+                } else if !arg.is_empty() {
+                    let _ = cmd.send(Cmd::Model(arg.to_string()));
+                } else {
+                    match Picker::open(&self.cfg) {
+                        Some(p) => self.picker = Some(p),
+                        None => {
+                            let file = Paths::resolve().map(|p| p.models().display().to_string()).unwrap_or_default();
+                            self.transcript.push(Item::Notice(
+                                theme::DIM,
+                                format!(
+                                    "no models in the catalog yet: add [models.\"<id>\"] entries (label, context_window, max_tokens) to {file}, or switch by id with /model <id>\nrunning: {}",
+                                    self.cfg.model
+                                ),
+                            ));
+                        }
+                    }
+                }
             }
             // Like `/model`, the change comes back as an `Event::Model`.
             "effort" => match Effort::ALL.into_iter().find(|e| e.name() == arg) {
@@ -93,35 +111,12 @@ impl App {
                 }
             },
             "models" => {
-                if let Err(e) = construct_core::llm::overlay::check_default_list(&self.cfg, &self.cfg.endpoint().name) {
-                    self.transcript.push(Item::Notice(theme::DIM, e.to_string()));
+                if self.peers.focused().is_some() {
+                    self.open_peer_picker(arg, true);
                 } else {
-                    let models =
-                        Paths::resolve().map(|p| cached(&p, &self.cfg.endpoint().base_url)).unwrap_or_default();
-                    if models.is_empty() {
-                        let none = "no model list cached yet: construct fetches OpenRouter's at startup, or run `construct models`";
-                        self.transcript.push(Item::Notice(theme::DIM, none.into()));
-                    } else {
-                        match listing::models(&models, arg) {
-                            Ok(item) => self.transcript.push(item),
-                            Err(none) => self.transcript.push(Item::Notice(theme::DIM, none)),
-                        }
-                    }
+                    self.transcript.push(listing::models_for(&self.cfg, arg));
                 }
             }
-            "model" => match Picker::open(&self.cfg) {
-                Some(p) => self.picker = Some(p),
-                None => {
-                    let file = Paths::resolve().map(|p| p.models().display().to_string()).unwrap_or_default();
-                    self.transcript.push(Item::Notice(
-                        theme::DIM,
-                        format!(
-                            "no models in the catalog yet: add [models.\"<id>\"] entries (label, context_window, max_tokens) to {file}, or switch by id with /model <id>\nrunning: {}",
-                            self.cfg.model
-                        ),
-                    ));
-                }
-            },
             "learn" => {
                 let _ = cmd.send(Cmd::LearnNow);
             }
@@ -162,6 +157,7 @@ impl App {
             "peer" => {
                 if let Some((color, text)) = self.peers.command(arg) {
                     if self.peers.focused().is_some() {
+                        self.peers.push_focused(Item::Notice(color, text.clone()));
                         self.toast = Some((text.clone(), color, std::time::Instant::now()));
                     }
                     self.transcript.push(Item::Notice(color, text));
@@ -182,6 +178,57 @@ impl App {
             other => self.run_skill(other, arg, rest, cmd),
         }
         false
+    }
+
+    /// Show a peer-scoped notice in the focused view (and toast) rather than
+    /// the hidden local transcript; falls back to local transcript when detached.
+    pub(super) fn notify_peer(&mut self, color: ratatui::style::Color, text: String) {
+        if self.peers.focused().is_some() {
+            self.peers.push_focused(Item::Notice(color, text.clone()));
+            self.toast = Some((text, color, std::time::Instant::now()));
+        } else {
+            self.transcript.push(Item::Notice(color, text));
+        }
+    }
+
+    /// `/model [id | --clear]` while focused on a peer (#514).
+    fn focused_model(&mut self, arg: &str) {
+        if arg.is_empty() {
+            self.open_peer_picker("", false);
+            return;
+        }
+        let Some(id) = self.peers.focused().map(|f| f.id.to_string()) else { return };
+        let model = (arg != "--clear").then(|| arg.to_string());
+        if let Some((color, text)) = self.peers.set_model(&id, model) {
+            self.notify_peer(color, text);
+        }
+    }
+
+    fn open_peer_picker(&mut self, query: &str, allow_listing: bool) {
+        let Some(res) = self.peers.focused_model_target() else { return };
+        let t = match res {
+            Ok(t) => t,
+            Err((color, text)) => return self.notify_peer(color, text),
+        };
+        if let Some(p) = Picker::open_for_peer(&self.cfg, t.id.clone(), t.current.clone(), t.override_set, query) {
+            self.picker = Some(p);
+            return;
+        }
+        if allow_listing {
+            self.peers.push_focused(listing::models_for(&self.cfg, query));
+            return;
+        }
+        let file = Paths::resolve().map(|p| p.models().display().to_string()).unwrap_or_default();
+        let now = match (&t.current, t.override_set) {
+            (Some(m), true) => format!("{m} (hub override; /model --clear goes back)"),
+            (Some(m), false) => format!("{m} (its own)"),
+            (None, _) => "its own model (no call through the hub yet)".into(),
+        };
+        let msg = format!(
+            "no models in the catalog yet: add [models.\"<id>\"] entries to {file}, or set a hub override for {} with /model <id>\n{}: {now}",
+            t.id, t.id
+        );
+        self.notify_peer(theme::DIM, msg);
     }
 
     /// `/<skill> text` (or `/skills <skill> text`): the line goes in the
