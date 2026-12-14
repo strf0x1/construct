@@ -88,6 +88,8 @@ mod pictures;
 mod providers;
 #[path = "proxy.rs"]
 mod proxy;
+#[path = "rail.rs"]
+mod rail;
 #[path = "recovery.rs"]
 mod recovery;
 #[path = "sandbox_fallback.rs"]

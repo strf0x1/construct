@@ -33,6 +33,7 @@ pub(crate) struct Ready {
     pub(crate) canceller: tokio::sync::watch::Sender<bool>,
     pub(crate) entries: Vec<Entry>,
     pub(crate) catalog: Arc<construct_core::tools::Catalog>,
+    pub(crate) mcp_changes: Option<tokio::sync::watch::Receiver<u64>>,
     pub(crate) spent: Totals,
     pub(crate) jobs: construct_core::jobs::Jobs,
     pub(crate) cfg: Config,
@@ -46,12 +47,14 @@ impl Ready {
         let session = a.session_id().to_string();
         let tag = format!("{session}:{}", GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         let spent = Totals::of(&entries);
+        let catalog = a.catalog();
         Ok(Self {
             ack: None,
             tag,
             session,
             canceller: a.canceller(),
-            catalog: a.catalog(),
+            mcp_changes: catalog.mcp_changed(),
+            catalog,
             spent,
             entries,
             jobs: a.jobs(),

@@ -21,6 +21,7 @@ pub mod live;
 pub mod repair;
 mod source;
 
+pub use crate::mcp::{McpSnapshot, McpStatus};
 pub use builtin::{canonical, edit, glob, grep, mcp, read, shell, write};
 pub use call::Call;
 pub use catalog::Catalog;
@@ -30,6 +31,7 @@ pub use source::{Deck, ToolSource, ToolSources, policy_tools};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 /// The switch the model uses to turn on a group; its description lists
 /// every group it can switch on. The agent answers it itself; it is not a
@@ -85,6 +87,11 @@ pub trait Tool: Send + Sync {
     /// events up through `call`. Most tools ignore it.
     async fn call_with(&self, ctx: &Ctx, _call: &Call, args: Value) -> Result<Output, ToolError> {
         self.call(ctx, args).await
+    }
+    /// A read-only wake snapshot source this tool owns (the `wake` tool's
+    /// ephemeral registry); the ambient rail reads it without blocking.
+    fn wake_status(&self) -> Option<Arc<dyn crate::wake::WakeStatus>> {
+        None
     }
 }
 

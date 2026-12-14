@@ -32,7 +32,7 @@ paths = [
   "crates/construct-dev/src/drive/",
   "crates/construct-dev/src/style.rs",
 ]
-tests = ["catalog", "e2e", "git_proxy", "github_broker", "inspector", "jobs", "optchat", "peer_tui", "permission", "permissions_mode", "pictures", "providers", "recovery", "sessions", "slash", "snapshots", "turn"]
+tests = ["catalog", "e2e", "git_proxy", "github_broker", "inspector", "jobs", "optchat", "peer_tui", "permission", "permissions_mode", "pictures", "providers", "rail", "recovery", "sessions", "slash", "snapshots", "turn"]
 
 # The repo's own tooling: compiled into the test binary, run by none of it.
 [[area]]
@@ -91,7 +91,7 @@ tests = ["crash_sweep", "e2e", "jobs", "peer_tool", "recovery", "secret_boundary
 [[area]]
 name = "mcp"
 paths = ["crates/construct-core/src/mcp/", "crates/construct-core/src/tools/builtin/mcp.rs", "crates/construct-dev/src/mcp_fake.rs"]
-tests = ["acp", "acp_keys", "acp_payloads", "deck", "e2e", "mcp", "snapshots"]
+tests = ["acp", "acp_keys", "acp_payloads", "deck", "e2e", "mcp", "rail", "snapshots"]
 
 # Routed tools only a few tests call.
 [[area]]
@@ -145,7 +145,7 @@ tests = ["e2e", "stamp"]
 [[area]]
 name = "wakes"
 paths = ["crates/construct-core/src/sessions/", "crates/construct/src/cli/watch.rs"]
-tests = ["peer_wakes", "script_wakes", "wakes"]
+tests = ["peer_wakes", "rail", "script_wakes", "wakes"]
 
 # Wake scripts (#417, ADR 0079): the QuickJS crate and its registration in
 # `sources.rs` (named under `peer-tool` too). Its own contract tests run in
@@ -167,4 +167,4 @@ tests = ["wake_files", "wake_tool", "wakes"]
 [[area]]
 name = "wake tool"
 paths = ["crates/construct-tools-wake/", "crates/construct-core/src/permission/persist.rs"]
-tests = ["permission", "wake_tool"]
+tests = ["permission", "rail", "wake_tool"]

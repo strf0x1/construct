@@ -23,7 +23,7 @@ use construct_core::config::{Config, Paths, ToolsConfig};
 use construct_core::jobs;
 use construct_core::permission::{OperationAsk, add_wake};
 use construct_core::tools::{Call, Ctx, Deck, Display, Group, Output, Tool, ToolError, ToolSource, arg, def, obj};
-use construct_core::wake::WakeSources;
+use construct_core::wake::{WakeSources, WakeStatus};
 use live::{Host, Live};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -186,6 +186,9 @@ impl Tool for WakeTool {
     }
     fn display(&self) -> Display {
         Display { primary_arg: "kind", preview_lines: 6 }
+    }
+    fn wake_status(&self) -> Option<Arc<dyn WakeStatus>> {
+        Some(Arc::new(self.live.clone()))
     }
     async fn call(&self, ctx: &Ctx, args: Value) -> Result<Output, ToolError> {
         self.call_with(ctx, &Call::detached(""), args).await

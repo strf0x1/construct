@@ -1,5 +1,6 @@
 # Focused /model and /models target the focused peer's hub override, leaving
 # the hub's own model untouched; an llm = "local" peer warns instead (#514).
+resize 120 34
 wait "ask construct" 5000
 wait "hub-pc online" 8000
 wait "local-pc online" 5000

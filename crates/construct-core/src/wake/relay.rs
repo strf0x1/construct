@@ -119,6 +119,7 @@ mod tests {
             cwd: "/".into(),
             paths: Paths { home: "/nonexistent".into() },
             sandbox: SandboxConfig::default(),
+            status: Default::default(),
         };
         let (tx, mut rx) = mpsc::unbounded_channel();
         let (_stop, cancel) = watch::channel(false);

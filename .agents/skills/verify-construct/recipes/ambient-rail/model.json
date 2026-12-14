@@ -1,0 +1,5 @@
+{"steps":[
+  {"calls":[{"call":"enable_tools","args":{"groups":["mcp:calc"]}}]},
+  {"call":"wake","args":{"action":"create","kind":"timer","every":"1h","fires":1,"note":"watch disk"}},
+  {"text":"both are on"}
+]}

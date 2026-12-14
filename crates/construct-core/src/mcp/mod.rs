@@ -17,12 +17,13 @@
 use crate::config::{McpServer, Paths, SandboxConfig};
 use crate::sandbox::Policy;
 use anyhow::{Context, Result, anyhow};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, watch};
 
 mod conn;
 mod content;
@@ -72,21 +73,66 @@ pub struct Called {
     pub structured: Option<Value>,
 }
 
+/// What one configured MCP server is doing, as the ambient rail shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum McpStatus {
+    /// Configured but not started yet: servers start lazily.
+    Idle,
+    Starting,
+    Connected {
+        tools: usize,
+    },
+    Failed {
+        error: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct McpSnapshot {
+    pub name: String,
+    pub status: McpStatus,
+}
+
 pub struct Manager {
     servers: BTreeMap<String, McpServer>,
     policies: BTreeMap<String, Policy>,
     slots: BTreeMap<String, Mutex<Option<Arc<conn::Conn>>>>,
+    /// Non-blocking status for the UI; never waits on a server slot.
+    status: StdMutex<BTreeMap<String, McpStatus>>,
+    changed: watch::Sender<u64>,
 }
 
 impl Manager {
     pub fn new(servers: BTreeMap<String, McpServer>, sandbox: &SandboxConfig, cwd: &Path, paths: &Paths) -> Self {
         let policies = servers.iter().map(|(n, s)| (n.clone(), Policy::for_mcp(sandbox, s, cwd, paths))).collect();
         let slots = servers.keys().map(|n| (n.clone(), Mutex::new(None))).collect();
-        Self { servers, policies, slots }
+        let status = servers.keys().map(|n| (n.clone(), McpStatus::Idle)).collect();
+        let (changed, _) = watch::channel(0);
+        Self { servers, policies, slots, status: StdMutex::new(status), changed }
     }
 
     pub fn servers(&self) -> &BTreeMap<String, McpServer> {
         &self.servers
+    }
+
+    fn set_status(&self, name: &str, state: McpStatus) {
+        {
+            let mut status = self.status.lock().unwrap_or_else(|e| e.into_inner());
+            status.insert(name.to_string(), state);
+        }
+        self.changed.send_modify(|v| *v = v.wrapping_add(1));
+    }
+
+    /// Every configured server and its state, in name order. Never blocks.
+    pub fn statuses(&self) -> Vec<McpSnapshot> {
+        let status = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        status.iter().map(|(name, status)| McpSnapshot { name: name.clone(), status: status.clone() }).collect()
+    }
+
+    /// A signal that bumps whenever any server's status changes.
+    pub fn changed(&self) -> watch::Receiver<u64> {
+        self.changed.subscribe()
     }
 
     /// Start a server if needed; the tools it listed.
@@ -125,13 +171,22 @@ impl Manager {
             return Ok(c.clone());
         }
         *slot = None;
-        let c = Arc::new(
-            conn::start(&self.servers[name], &self.policies[name])
-                .await
-                .with_context(|| format!("starting MCP server {name}"))?,
-        );
-        *slot = Some(c.clone());
-        Ok(c)
+        self.set_status(name, McpStatus::Starting);
+        match conn::start(&self.servers[name], &self.policies[name])
+            .await
+            .with_context(|| format!("starting MCP server {name}"))
+        {
+            Ok(c) => {
+                let c = Arc::new(c);
+                *slot = Some(c.clone());
+                self.set_status(name, McpStatus::Connected { tools: c.tools.len() });
+                Ok(c)
+            }
+            Err(e) => {
+                self.set_status(name, McpStatus::Failed { error: format!("{e:#}") });
+                Err(e)
+            }
+        }
     }
 
     pub async fn call(&self, server: &str, tool: &str, args: Value) -> Result<Called, String> {

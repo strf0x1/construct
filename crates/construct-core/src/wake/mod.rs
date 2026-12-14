@@ -14,6 +14,7 @@ pub mod fence;
 pub mod relay;
 pub mod socket;
 pub mod source;
+pub mod status;
 
 use crate::event::payload::{ChildTool, WakeReceived};
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,7 @@ pub use bus::{WakeBatch, WakeBus};
 pub use fence::{delivered_payload, escape_wake_close, render, unconsumed};
 pub use relay::{Delivery, RelaySource};
 pub use source::{FilterDecision, MatchFilter, SourceCtx, WakeFilter, WakeSource, WakeSources};
+pub use status::{WakeBoard, WakeSnapshot, WakeStatus, WatcherStatus};
 
 /// Whether a wake event's payload comes from a trusted operator/timer or from
 /// external/untrusted data that must be fenced against prompt injection.

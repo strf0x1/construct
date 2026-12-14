@@ -7,6 +7,8 @@ use crate::theme;
 use crate::transcript::Item;
 use crate::turn::Phase;
 use construct_core::agent::Event;
+use construct_core::config::DEFAULT_INITIAL;
+use construct_core::tools::ENABLE_TOOLS;
 use std::time::Instant;
 
 impl App {
@@ -78,7 +80,16 @@ impl App {
             Event::Text { text } => self.turn.wrote(text.len()),
             Event::ToolPending { name } => self.turn.set_phase(Phase::Tool(format!("preparing {name}"))),
             Event::ToolStart { name, .. } => self.turn.set_phase(Phase::Tool(name)),
-            Event::ToolEnd { .. } => {
+            Event::ToolEnd { name, data, .. } => {
+                if name == ENABLE_TOOLS
+                    && let Some(labels) = data.as_ref().and_then(|d| d.get("groups")).and_then(|v| v.as_array())
+                {
+                    for label in labels.iter().filter_map(|v| v.as_str()) {
+                        if !DEFAULT_INITIAL.contains(&label) && !self.groups.iter().any(|g| g == label) {
+                            self.groups.push(label.to_string());
+                        }
+                    }
+                }
                 if !any_tool {
                     self.turn.set_phase(Phase::Waiting);
                 }

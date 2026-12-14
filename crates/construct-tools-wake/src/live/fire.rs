@@ -56,6 +56,8 @@ impl Live {
             let mut reg = self.reg();
             reg.wakes.iter_mut().find(|w| w.id == id).map(|w| {
                 w.fires_left = w.fires_left.saturating_sub(1);
+                w.run_count = w.run_count.saturating_add(1);
+                w.next_fire = w.every.map(|d| Instant::now() + d);
                 w.job = None;
                 (w.fires_left, w.expires.saturating_duration_since(Instant::now()))
             })

@@ -42,9 +42,14 @@ pub async fn run(
     mut cancel: watch::Receiver<bool>,
     mut on_msg: impl FnMut(WatchMsg),
 ) -> Result<()> {
-    let mut bus = WakeBus::start(&cfg.wake, &cfg.wakes, wake_sources.filters().to_vec(), cancel.clone());
-    let sock_task = wake::socket::serve(&paths, cfg.wakes.clone(), bus.ingress.clone(), cancel.clone()).await?;
-    let source_ctx = SourceCtx { cwd: opts.cwd.clone(), paths: paths.clone(), sandbox: cfg.sandbox.clone() };
+    let filters = wake_sources.filters().to_vec();
+    let board = wake::WakeBoard::new(&cfg.wakes);
+    let watcher = wake::WatcherStatus::new(board.clone(), filters.clone());
+    let mut bus = WakeBus::start_with_board(&cfg.wake, &cfg.wakes, filters, cancel.clone(), board.clone());
+    let sock_task =
+        wake::socket::serve(&paths, cfg.wakes.clone(), bus.ingress.clone(), watcher, cancel.clone()).await?;
+    let source_ctx =
+        SourceCtx { cwd: opts.cwd.clone(), paths: paths.clone(), sandbox: cfg.sandbox.clone(), status: board };
     let source_tasks = wake_sources.start_all(&cfg.wakes, &source_ctx, &bus.ingress, &cancel)?;
     on_msg(WatchMsg::Status(format!(
         "watching {} wake trigger(s) on {}",

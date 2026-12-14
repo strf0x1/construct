@@ -5,7 +5,7 @@
 //! timestamps explicitly, so every coalescing, cooldown, dedup and expiry rule
 //! is deterministically unit-tested without wall-clock sleeps.
 
-use super::{FilterDecision, MatchFilter, SessionPolicy, WakeEvent, WakeFilter};
+use super::{FilterDecision, MatchFilter, SessionPolicy, WakeBoard, WakeEvent, WakeFilter};
 use crate::config::{WakeRuntimeConfig, WakeTriggerConfig};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -149,6 +149,8 @@ impl BusState {
 pub struct WakeBus {
     pub ingress: mpsc::UnboundedSender<WakeEvent>,
     pub batches: mpsc::UnboundedReceiver<WakeBatch>,
+    /// Persistent-wake counters updated as batches are delivered.
+    pub board: WakeBoard,
     pub task: JoinHandle<()>,
 }
 
@@ -159,13 +161,26 @@ impl WakeBus {
         runtime: &WakeRuntimeConfig,
         triggers: &[WakeTriggerConfig],
         extra_filters: Vec<Arc<dyn WakeFilter>>,
+        cancel: watch::Receiver<bool>,
+    ) -> Self {
+        Self::start_with_board(runtime, triggers, extra_filters, cancel, WakeBoard::new(triggers))
+    }
+
+    /// `start`, using an existing board (shared with the socket status reply
+    /// and the wake sources).
+    pub fn start_with_board(
+        runtime: &WakeRuntimeConfig,
+        triggers: &[WakeTriggerConfig],
+        extra_filters: Vec<Arc<dyn WakeFilter>>,
         mut cancel: watch::Receiver<bool>,
+        board: WakeBoard,
     ) -> Self {
         let mut filters: Vec<Arc<dyn WakeFilter>> = vec![Arc::new(MatchFilter::from_config(triggers))];
         filters.extend(extra_filters);
         let mut state = BusState::new(runtime, triggers);
         let (ingress, mut raw_rx) = mpsc::unbounded_channel::<WakeEvent>();
         let (batch_tx, batches) = mpsc::unbounded_channel::<WakeBatch>();
+        let counted = board.clone();
         let task = tokio::spawn(async move {
             loop {
                 let next = state.next_deadline();
@@ -184,6 +199,7 @@ impl WakeBus {
                         }
                     } => {
                         for batch in state.flush_due(Instant::now()) {
+                            counted.record_run(&batch.trigger);
                             if batch_tx.send(batch).is_err() {
                                 return;
                             }
@@ -201,16 +217,17 @@ impl WakeBus {
                             }
                         }
                         let Some(event) = current else { continue };
-                        if let Some(batch) = state.push(event, Instant::now(), super::now_ms())
-                            && batch_tx.send(batch).is_err()
-                        {
-                            return;
+                        if let Some(batch) = state.push(event, Instant::now(), super::now_ms()) {
+                            counted.record_run(&batch.trigger);
+                            if batch_tx.send(batch).is_err() {
+                                return;
+                            }
                         }
                     }
                 }
             }
         });
-        Self { ingress, batches, task }
+        Self { ingress, batches, board, task }
     }
 }
 

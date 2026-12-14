@@ -6,6 +6,7 @@ use super::App;
 use crate::motion::peers as peer_motion;
 use crate::motion::rise;
 use crate::overlays::peers::{Decision as PeerDecision, Drawn as PeersDrawn, Tile as PeerTile};
+use crate::overlays::rail;
 use crate::picture::Shield;
 use crate::theme;
 use anyhow::Result;
@@ -48,10 +49,20 @@ impl App {
             }
         };
         let main_h = area.height.saturating_sub(bottom);
+        let rail_margin = self.rail.observe(width);
+        let content_w = width.saturating_sub(rail_margin);
+        let rail_plan = (rail_margin > 0).then(|| {
+            rail::plan(
+                &self.peers,
+                self.catalog.as_deref(),
+                &self.rail,
+                Rect::new(width.saturating_sub(rail::WIDTH), 0, rail::WIDTH, main_h),
+            )
+        });
         let is_splash = self.transcript.is_empty();
-        let splash = is_splash.then(|| self.splash(width, main_h, phase));
-        let pictures = self.transcript.picture_sequences(width); // first: a picture it drops is not laid out
-        let (visible, start, places) = self.transcript.frame(width, main_h, phase, &mut self.motion, splash);
+        let splash = is_splash.then(|| self.splash(content_w, main_h, phase));
+        let pictures = self.transcript.picture_sequences(content_w); // first: a picture it drops is not laid out
+        let (visible, start, places) = self.transcript.frame(content_w, main_h, phase, &mut self.motion, splash);
         let activity = self.activity(phase);
         let status = self.status(width as usize, phase);
         let input_scroll = (input.len() as u16).saturating_sub(input_h);
@@ -78,10 +89,17 @@ impl App {
                 motion.panel(f.buffer_mut(), full);
                 rise(f.buffer_mut(), full, shown);
             }
-            f.render_widget(Paragraph::new(visible.clone()), Rect::new(0, pad, width, main_h - pad));
-            let shield = Shield::capture(f.buffer_mut(), Rect::new(0, pad, width, main_h - pad));
+            f.render_widget(Paragraph::new(visible.clone()), Rect::new(0, pad, content_w, main_h - pad));
+            let shield = Shield::capture(f.buffer_mut(), Rect::new(0, pad, content_w, main_h - pad));
             motion.transcript(f.buffer_mut(), &places, start, pad, main_h - pad, is_splash);
-            let peers_drawn = self.peers.draw(f, Rect::new(0, 0, width, main_h), self.prompts.is_empty(), phase);
+            if let Some(plan) = &rail_plan {
+                rail::render(f, plan);
+            }
+            let mut peers_drawn =
+                self.peers.draw(f, Rect::new(0, 0, content_w, main_h), self.prompts.is_empty(), phase);
+            if let Some(plan) = &rail_plan {
+                peers_drawn.tile = plan.tile.clone();
+            }
             motion.peers(f.buffer_mut(), peer_frame(peers_drawn));
             if panel.is_some() {
                 f.render_widget(Paragraph::new(status.clone()), Rect::new(0, area.height.saturating_sub(1), width, 1));

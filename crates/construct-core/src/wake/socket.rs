@@ -2,7 +2,7 @@
 //! `construct wake emit <name> [--json <payload>]` and `construct wake list`
 //! (ADR 0079, #416). Matches `hub.sock`'s framing and permissions.
 
-use super::{SessionPolicy, WakeEvent, WakeTrust, next_id, now_ms};
+use super::{SessionPolicy, WakeEvent, WakeSnapshot, WakeTrust, WatcherStatus, next_id, now_ms};
 use crate::config::{Paths, WakeTriggerConfig};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -49,6 +49,8 @@ pub enum EmitRequest {
         untrusted: Option<bool>,
     },
     Ping,
+    /// Live counters and schedules for the ambient rail (#517).
+    Status,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -56,7 +58,18 @@ pub enum EmitRequest {
 pub enum EmitReply {
     Ok { id: String, trigger: String },
     Pong { triggers: Vec<String> },
+    Status { wakes: Vec<WakeSnapshot>, scripts: Vec<WakeSnapshot> },
     Error { message: String },
+}
+
+impl EmitReply {
+    /// The watcher's status, or `None` for any other reply.
+    pub fn status(&self) -> Option<(Vec<WakeSnapshot>, Vec<WakeSnapshot>)> {
+        match self {
+            Self::Status { wakes, scripts } => Some((wakes.clone(), scripts.clone())),
+            _ => None,
+        }
+    }
 }
 
 /// Bind `$CONSTRUCT_HOME/wake.sock` (mode `0600`) and forward emitted events
@@ -65,6 +78,7 @@ pub async fn serve(
     paths: &Paths,
     triggers: Vec<WakeTriggerConfig>,
     ingress: mpsc::UnboundedSender<WakeEvent>,
+    status: WatcherStatus,
     mut cancel: watch::Receiver<bool>,
 ) -> Result<JoinHandle<()>> {
     let path = socket_path(paths);
@@ -94,8 +108,9 @@ pub async fn serve(
                     let Ok((stream, _)) = accepted else { break };
                     let triggers = triggers.clone();
                     let ingress = ingress.clone();
+                    let status = status.clone();
                     tokio::spawn(async move {
-                        let _ = handle_conn(stream, &triggers, &ingress).await;
+                        let _ = handle_conn(stream, &triggers, &ingress, &status).await;
                     });
                 }
             }
@@ -109,6 +124,7 @@ async fn handle_conn(
     stream: UnixStream,
     triggers: &[WakeTriggerConfig],
     ingress: &mpsc::UnboundedSender<WakeEvent>,
+    status: &WatcherStatus,
 ) -> Result<()> {
     let (read_half, mut write_half) = stream.into_split();
     let mut reader = BufReader::new(read_half);
@@ -118,6 +134,10 @@ async fn handle_conn(
     }
     let reply = match serde_json::from_str::<EmitRequest>(line.trim()) {
         Ok(EmitRequest::Ping) => EmitReply::Pong { triggers: triggers.iter().map(|t| t.name.clone()).collect() },
+        Ok(EmitRequest::Status) => {
+            let (wakes, scripts) = status.reply();
+            EmitReply::Status { wakes, scripts }
+        }
         Ok(EmitRequest::Emit { name, summary, data, dedup_key, untrusted }) => {
             match triggers.iter().find(|t| t.name == name) {
                 Some(cfg) => {
@@ -191,4 +211,9 @@ async fn send_to(path: &Path, req: &EmitRequest) -> Result<EmitReply> {
 /// Whether a local watcher is currently listening on `wake.sock`.
 pub async fn is_listening(paths: &Paths) -> bool {
     matches!(send(paths, &EmitRequest::Ping).await, Ok(EmitReply::Pong { .. }))
+}
+
+/// Ask a running watcher (if any) for its wake and script snapshots.
+pub async fn status(paths: &Paths) -> Option<(Vec<WakeSnapshot>, Vec<WakeSnapshot>)> {
+    send(paths, &EmitRequest::Status).await.ok().and_then(|r| r.status())
 }

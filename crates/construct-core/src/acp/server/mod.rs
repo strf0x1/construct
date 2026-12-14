@@ -27,6 +27,7 @@
 //! this same loop reads, so a question never waits on a turn.
 
 mod load;
+mod setup;
 mod turns;
 mod wakes;
 
@@ -39,7 +40,7 @@ use super::{VERSION, cwd, rpc};
 use crate::agent::Agent;
 use crate::config::{Config, Paths};
 use crate::tools::ToolSources;
-use crate::wake::{self, SourceCtx, WakeBatch, WakeBus, WakeSources};
+use crate::wake::{WakeBatch, WakeSources};
 use anyhow::Result;
 use rpc::Incoming;
 use serde_json::{Value, json};
@@ -93,22 +94,7 @@ pub async fn serve_with_wakes(
 ) -> Result<()> {
     let (wake_cancel_tx, wake_cancel_rx) = watch::channel(false);
     let mut wake_tasks = Vec::new();
-    let mut wake_batches = if !cfg.wakes.is_empty() {
-        let bus = WakeBus::start(&cfg.wake, &cfg.wakes, wake_sources.filters().to_vec(), wake_cancel_rx.clone());
-        let ctx = SourceCtx { cwd: cwd.clone(), paths: paths.clone(), sandbox: cfg.sandbox.clone() };
-        match wake_sources.start_all(&cfg.wakes, &ctx, &bus.ingress, &wake_cancel_rx) {
-            Ok(handles) => wake_tasks.extend(handles),
-            Err(e) => eprintln!("acp: failed to start wake sources: {e:#}"),
-        }
-        match wake::socket::serve(&paths, cfg.wakes.clone(), bus.ingress.clone(), wake_cancel_rx.clone()).await {
-            Ok(h) => wake_tasks.push(h),
-            Err(e) => eprintln!("acp: wake socket disabled: {e:#}"),
-        }
-        wake_tasks.push(bus.task);
-        Some(bus.batches)
-    } else {
-        None
-    };
+    let mut wake_batches = setup::start(&cfg, &paths, wake_sources, &cwd, wake_cancel_rx, &mut wake_tasks).await;
 
     let max_concurrent_wakes = cfg.wake.max_concurrent_turns.max(1);
     let idle_evict = cfg.wake.idle_evict_duration().unwrap_or(Duration::from_secs(300));

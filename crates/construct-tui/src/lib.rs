@@ -32,6 +32,7 @@ use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
 use futures::StreamExt;
 use overlays::ask::Prompt;
 use overlays::peers::Msg as PeerMsg;
+use overlays::rail::{self, Msg as RailMsg};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 use std::io::Write;
@@ -172,12 +173,17 @@ async fn run_inner(
         out,
     ));
 
-    // The hub is polled only now that the first frame is up.
+    // The hub and the watcher socket are polled only now that the first frame is up.
     let (peer_tx, mut peer_rx) = mpsc::unbounded_channel::<PeerMsg>();
     if let Some(hub) = hub {
         app.start_peers(hub, peer_tx);
     }
+    let (rail_tx, mut rail_rx) = mpsc::unbounded_channel::<RailMsg>();
+    rail::start(paths.clone(), rail_tx);
+    let (mcp_tx, mut mcp_rx) = mpsc::unbounded_channel::<()>();
     let mut events = EventStream::new();
+    let mut rail_tick = tokio::time::interval(Duration::from_secs(1));
+    rail_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut tick = tokio::time::interval(Duration::from_millis(50));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut dirty = false;
@@ -190,8 +196,22 @@ async fn run_inner(
                 app.on_models_landed(&paths);
                 dirty = true;
             }
-            Some(ready) = ready_rx.recv() => {
+            Some(mut ready) = ready_rx.recv() => {
+                if let Some(watch) = ready.mcp_changes.take() {
+                    let tx = mcp_tx.clone();
+                    tokio::spawn(async move {
+                        let mut watch = watch;
+                        while watch.changed().await.is_ok() {
+                            if tx.send(()).is_err() {
+                                break;
+                            }
+                        }
+                    });
+                }
                 app.restore(ready);
+                dirty = true;
+            }
+            Some(()) = mcp_rx.recv() => {
                 dirty = true;
             }
             Some(()) = refused_rx.recv() => {
@@ -200,6 +220,10 @@ async fn run_inner(
             }
             Some(msg) = peer_rx.recv() => {
                 app.on_peer_msg(msg);
+                dirty = true;
+            }
+            Some(msg) = rail_rx.recv() => {
+                app.on_rail_msg(msg);
                 dirty = true;
             }
             Some(prompt) = prompt_rx.recv() => {
@@ -226,6 +250,7 @@ async fn run_inner(
                 dirty = true;
             }
             _ = tick.tick(), if animating => { dirty = true; }
+            _ = rail_tick.tick(), if app.rail_ticking() => { dirty = true; }
             // motion (a comet, an unfurl) wants ~30fps; it runs only while something moves
             _ = tokio::time::sleep(Duration::from_millis(33)), if app.motion_running() => { dirty = true; }
             // a frame held back by the redraw cap still gets drawn
@@ -239,6 +264,7 @@ async fn run_inner(
         }
     }
     app.cancel();
+    drop(mcp_tx);
     drop(cmd_tx);
     drop(_guard);
     let _ = tokio::time::timeout(Duration::from_millis(1500), worker).await;
