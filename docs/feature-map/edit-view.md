@@ -10,6 +10,10 @@ verified_deps: 9c12abfccbb58dc5
 
 Finished edits fold down to a path, change counts and a disclosure arrow. Open an edit to read the patch as it was made, even after later edits to that file.
 
+![Two expanded patches with line numbers, changed rows and surrounding context](./images/edit-view/expanded.png)
+
+[Collapsed headers](./images/edit-view/collapsed.png) · [Inspector](./images/edit-view/inspector.png)
+
 ## Sub-features
 
 - `edit-hunks` shows old line numbers on removals, new numbers elsewhere, and up to three lines of context on either side.
@@ -32,6 +36,8 @@ Run `.agents/skills/verify-construct/recipes/edit-view` from the baseline. Its s
 - **All edits.** Drive: click `2 edits`. Expect: both patches with syntax colors, green additions and rose removals. Click again to fold.
 - **Inspector.** Drive: press Ctrl+O. Expect: the Rust change with its line numbers.
 - **Second view.** Drive: run the recipe's `check.sh`. Expect: both files changed, both previews in the journal and mouse reporting turned on then off.
+
+The [layout comparison](./images/edit-view/layouts.png) shows how the open gutter saves two rows per patch. The [inline code comparison](./images/edit-view/chips.png) shows lavender, cyan and ice against the same prose.
 
 ## Gotchas
 
