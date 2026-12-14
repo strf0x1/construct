@@ -109,18 +109,68 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<Output, ToolError> {
     let text = String::from_utf8(bytes).map_err(|_| encoding_error(&shown, false))?;
     let updated = replace::replace_batch(&text, &edits)?;
     // Compute the diff before writing: any failure leaves the file unchanged.
-    let diff = diff_summary(&text, &updated)?;
+    let changes = similar::TextDiff::from_lines(&text, &updated);
+    let diff = summary(&changes)?;
+    let mut preview = display_preview(&changes);
+    // ToolEnd.data is journaled separately from the scrubbed model result.
+    preview.diff_preview = ctx.redact(&preview.diff_preview).text;
     open::write_file(policy, &path, updated.as_bytes())?;
     ctx.mark_read(&path);
     let value = json!({ "path": display(ctx.cwd(), &path), "diff": diff });
-    Ok(Output::plain(format!("edited {}\n{diff}", path.display())).with_kind(OutputKind::Diff).with_value(value))
+    Ok(Output::plain(format!("edited {}\n{diff}", path.display()))
+        .with_kind(OutputKind::Diff)
+        .with_data(json!(preview))
+        .with_value(value))
 }
 
-/// A compact unified diff so the model (and the UI) can see what changed.
+/// The compact unified diff sent to the model and code mode.
 /// Computed before the write; an empty diff is an internal error, not a
 /// success.
 pub fn diff_summary(before: &str, after: &str) -> Result<String, ToolError> {
-    let diff = similar::TextDiff::from_lines(before, after);
+    summary(&similar::TextDiff::from_lines(before, after))
+}
+
+/// Display metadata in ToolEnd.data. The model and code mode keep the compact summary.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct DiffPreview {
+    pub diff_preview: String,
+    pub added: usize,
+    pub removed: usize,
+}
+
+fn display_preview(diff: &similar::TextDiff<'_, '_, str>) -> DiffPreview {
+    // Bound journal growth and the number of rows a replay can expand.
+    let mut body = String::new();
+    let (mut added, mut removed) = (0, 0);
+    let mut rows = 0;
+    let mut cut = false;
+    for hunk in diff.unified_diff().context_radius(3).iter_hunks() {
+        if !cut {
+            body.push_str(&format!("{}\n", hunk.header()));
+        }
+        for change in hunk.iter_changes() {
+            match change.tag() {
+                similar::ChangeTag::Insert => added += 1,
+                similar::ChangeTag::Delete => removed += 1,
+                similar::ChangeTag::Equal => {}
+            }
+            if cut {
+                continue;
+            }
+            let line = change.value().trim_end_matches(['\r', '\n']);
+            if rows >= 400 || body.len() + line.len() > 32 * 1024 {
+                body.push_str("[… diff preview truncated]\n");
+                cut = true;
+                continue;
+            }
+            rows += 1;
+            body.push_str(&format!("{}{line}\n", change.tag()));
+        }
+    }
+    DiffPreview { diff_preview: body, added, removed }
+}
+
+fn summary(diff: &similar::TextDiff<'_, '_, str>) -> Result<String, ToolError> {
     let groups = diff.grouped_ops(1);
     let mut out = String::new();
     for group in groups.iter().take(6) {
@@ -149,4 +199,19 @@ pub fn diff_summary(before: &str, after: &str) -> Result<String, ToolError> {
         return Err(ToolError::new("no_change", "edit produced no diff"));
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_bounds_the_journal_but_counts_the_entire_edit() {
+        let after = "changed\n".repeat(500);
+        let diff = similar::TextDiff::from_lines("before\n", &after);
+        let preview = display_preview(&diff);
+        assert_eq!((preview.added, preview.removed), (500, 1));
+        assert!(preview.diff_preview.contains("preview truncated"));
+        assert_eq!(preview.diff_preview.lines().count(), 402);
+    }
 }

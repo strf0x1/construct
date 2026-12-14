@@ -24,7 +24,7 @@ pub(super) fn fmt_ms(ms: u64) -> String {
     if ms >= 1000 { format!("{:.1}s", ms as f32 / 1000.0) } else { format!("{ms}ms") }
 }
 
-pub(super) fn format_preview(item: &Item, show_args: bool) -> Vec<Line<'static>> {
+pub(super) fn format_preview(item: &Item, show_args: bool, width: usize) -> Vec<Line<'static>> {
     let (icon, icon_col) = status_icon(item);
     let mut head = vec![
         Span::styled(format!("{icon} "), Style::new().fg(icon_col)),
@@ -83,17 +83,8 @@ pub(super) fn format_preview(item: &Item, show_args: bool) -> Vec<Line<'static>>
     }
 
     match &item.kind {
-        Kind::Tool { out: OutputKind::Diff, .. } => {
-            for l in item.output.lines() {
-                let st = if l.starts_with('+') && !l.starts_with("+++") {
-                    Style::new().fg(theme::GREEN)
-                } else if l.starts_with('-') && !l.starts_with("---") {
-                    Style::new().fg(theme::RED)
-                } else {
-                    theme::dim()
-                };
-                out.push(Line::from(Span::styled(l.replace('\t', "  "), st)));
-            }
+        Kind::Tool { out: OutputKind::Diff, detail, .. } if item.status == Status::Ok => {
+            out.extend(crate::transcript::diff::render(&item.output, detail, width, false, usize::MAX));
         }
         Kind::Reasoning => {
             let st = Style::new().fg(theme::DIM).add_modifier(Modifier::ITALIC);

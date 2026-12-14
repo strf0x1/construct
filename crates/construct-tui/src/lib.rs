@@ -62,6 +62,7 @@ fn restore(kbd: bool) {
     if kbd {
         let _ = execute!(out, PopKeyboardEnhancementFlags);
     }
+    let _ = out.write_all(app::MOUSE_OFF);
     let _ = out.write_all(ALT_SCROLL_OFF.as_bytes());
     let _ = execute!(out, DisableBracketedPaste, LeaveAlternateScreen, crossterm::cursor::Show);
     let _ = terminal::disable_raw_mode();
@@ -216,6 +217,7 @@ async fn run_inner(
                         fold_events(&mut app, &mut ev_rx);
                         if app.handle_key(k, &cmd_tx) { break; }
                     }
+                    CEvent::Mouse(m) if app.handle_mouse(m) => {}
                     CEvent::Paste(s) => app.paste(&s),
                     CEvent::Resize(..) => app.on_resize(),
                     _ => continue,

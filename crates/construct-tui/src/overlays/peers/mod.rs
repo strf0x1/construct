@@ -1,16 +1,7 @@
-//! Peers in the TUI (#365, ADR 0074): the tile in the upper right, the popup
-//! that approves a join or answers a peer's permission question, the `ctrl+g`
-//! peer switcher, `/peer`, and the focused peer view of a peer's session or one
-//! of its wake lanes (#418). A lane whose turn failed is said once in the
-//! transcript; one asking a question comes up in the popup like any other;
-//! routine lanes stay quiet.
-//!
-//! The TUI never names the hub crate (ADR 0069): the binary hands it a
-//! [`PeerHub`], which speaks the hub's control socket, and a background task
-//! polls it (fast while watching a working peer), after the first frame. No
-//! hub, no tile. The one design choice: a peer's question is answered only by
-//! a key pressed in the peer popup. Nothing on the agent's side holds a
-//! `PeerHub`, so the coordinator's model can never approve anything on a peer.
+//! Peer tile, question popup, switcher and focused session or wake lane.
+//! The binary supplies a [`PeerHub`] polled after the first frame (ADR 0069).
+//! Only a key in the popup can answer a peer question. The coordinator's
+//! model never holds a hub or approves a peer operation (ADR 0074).
 
 mod attach;
 mod command;
@@ -77,6 +68,10 @@ impl Peers {
     /// The popup is up or a focused peer is working (drives frame animation).
     pub(crate) fn animating(&self) -> bool {
         self.popup.asking() || self.focused().is_some_and(|f| f.working)
+    }
+
+    pub(crate) fn covers_transcript(&self) -> bool {
+        self.attach.is_some() || self.switcher.is_some() || self.popup.asking()
     }
 
     /// Currently focused peer session, if any.

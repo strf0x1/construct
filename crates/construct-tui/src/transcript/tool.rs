@@ -44,6 +44,18 @@ pub(super) struct RenderCtx {
 }
 
 impl Block {
+    pub(super) fn attach_diff(&mut self, data: Option<&serde_json::Value>) {
+        let preview =
+            data.and_then(|d| serde_json::from_value::<construct_core::tools::edit::DiffPreview>(d.clone()).ok());
+        self.changes = Some(if let Some(preview) = preview {
+            let summary = self.text.lines().next().unwrap_or_default();
+            self.text = format!("{summary}\n{}", preview.diff_preview);
+            (preview.added, preview.removed)
+        } else {
+            count_diff(&self.text)
+        });
+    }
+
     pub(super) fn push_live(&mut self, chunk: &str) {
         let now = Instant::now();
         for ch in chunk.chars() {
@@ -79,7 +91,7 @@ impl Block {
 
     /// Render this tool block with `ctx`. `ctx.diff_k` is the 0..1 tick-up progress
     /// for `+N −M` counters; `ctx.collapse` is the current collapsing row count
-    /// (`Some(n)` while a live tail shrinks toward its compact preview).
+    /// (`Some(n)` while a live tail or temporary diff preview folds up).
     pub(super) fn render_tool(&self, ctx: RenderCtx) -> Vec<Line<'static>> {
         let RenderCtx { width: w, phase, expand, pinned, motion_on, diff_k, collapse, .. } = ctx;
         let show_expand = expand || pinned;
@@ -90,9 +102,7 @@ impl Block {
             Status::Ok => ("✓".into(), theme::GREEN),
             Status::Err => ("✗".into(), theme::RED),
         };
-        let diff_counts = (self.status == Status::Ok && self.out == OutputKind::Diff)
-            .then(|| count_diff(&self.text))
-            .filter(|&(p, m)| p > 0 || m > 0);
+        let diff_counts = self.changes;
         let diff_spans = diff_counts.map(|(added, removed)| {
             let p = (added as f32 * diff_k).round() as usize;
             let m = (removed as f32 * diff_k).round() as usize;
@@ -103,14 +113,23 @@ impl Block {
             _ if self.ms >= 1000 => format!(" {:.1}s", self.ms as f32 / 1000.0),
             _ => format!(" {}ms", self.ms),
         };
-        let pin_tag = if show_pin { " ◈" } else { "" };
+        let pin_tag = if diff_counts.is_some() {
+            if show_expand { " ▾" } else { " ▸" }
+        } else if show_pin {
+            " ◈"
+        } else {
+            ""
+        };
         let diff_w = diff_spans.as_ref().map_or(0, |(p, m)| p.width() + m.width());
         let room = w.saturating_sub(5 + self.title.width() + diff_w + time.width() + pin_tag.width());
         let mut head = vec![
             Span::styled(format!("  {icon} "), Style::new().fg(color)),
             Span::styled(self.title.clone(), Style::new().fg(theme::ACCENT).add_modifier(Modifier::BOLD)),
             Span::raw(" "),
-            Span::styled(fit(&self.detail, room), theme::dim()),
+            Span::styled(
+                fit(&self.detail, room),
+                if diff_counts.is_some() { Style::new().fg(theme::SOFT) } else { theme::dim() },
+            ),
         ];
         if let Some((p, m)) = diff_spans {
             head.push(Span::styled(p, Style::new().fg(theme::GREEN)));
@@ -132,7 +151,11 @@ impl Block {
         }
         match self.out {
             OutputKind::Tail => self.render_tail(w, show_expand, collapse, &mut out),
-            OutputKind::Diff => self.render_diff(w, show_expand, &mut out),
+            OutputKind::Diff if self.status == Status::Err => self.render_plain(w, show_expand, &mut out),
+            OutputKind::Diff if show_expand || collapse.is_some() => {
+                out.extend(super::diff::render(&self.text, &self.detail, w, true, collapse.unwrap_or(usize::MAX)));
+            }
+            OutputKind::Diff => {}
             OutputKind::Plain => self.render_plain(w, show_expand, &mut out),
         }
         out
@@ -211,34 +234,6 @@ impl Block {
         }
     }
 
-    fn render_diff(&self, w: usize, expand: bool, out: &mut Vec<Line<'static>>) {
-        let max = if expand {
-            60
-        } else if self.status == Status::Err {
-            4
-        } else {
-            self.preview
-        };
-        let lines: Vec<&str> = self.text.lines().skip(1).collect();
-        for l in lines.iter().take(max) {
-            let style = match l.chars().next() {
-                Some('+') => Style::new().fg(theme::GREEN),
-                Some('-') => Style::new().fg(theme::RED),
-                _ => theme::faint(),
-            };
-            out.push(Line::from(vec![
-                Span::styled("    │ ", theme::faint()),
-                Span::styled(fit(&l.replace('\t', "  "), w.saturating_sub(6)), style),
-            ]));
-        }
-        if lines.len() > max {
-            out.push(Line::from(Span::styled(
-                format!("    │ … {} more lines{}", lines.len() - max, if expand { "" } else { " (ctrl+o)" }),
-                theme::faint(),
-            )));
-        }
-    }
-
     fn render_plain(&self, w: usize, expand: bool, out: &mut Vec<Line<'static>>) {
         let max = if expand {
             60
@@ -267,7 +262,7 @@ impl Block {
 }
 
 /// Added and removed lines in a diff body (skipping the edit summary first line).
-pub(super) fn count_diff(out: &str) -> (usize, usize) {
+fn count_diff(out: &str) -> (usize, usize) {
     let (mut added, mut removed) = (0, 0);
     for l in out.lines().skip(1) {
         if l.starts_with('+') && !l.starts_with("+++") {
@@ -313,6 +308,7 @@ mod tests {
         b.title = "edit".into();
         b.detail = "a.rs".into();
         b.out = OutputKind::Diff;
+        b.attach_diff(None);
         let rendered = b.render_tool(RenderCtx {
             width: 80,
             phase: 0.0,

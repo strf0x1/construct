@@ -229,7 +229,7 @@ impl Inspector {
         f.render_widget(pane_block, area);
         let Some(item) = self.current() else { return };
 
-        let lines = format_preview(item, self.show_args);
+        let lines = format_preview(item, self.show_args, inner.width as usize);
         let max_scroll = lines.len().saturating_sub(inner.height as usize).min(usize::from(u16::MAX)) as u16;
         self.last_max_scroll = max_scroll;
         self.output_scroll = self.output_scroll.min(max_scroll);

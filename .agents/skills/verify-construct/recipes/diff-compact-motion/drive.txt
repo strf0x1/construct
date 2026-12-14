@@ -16,6 +16,9 @@ snap --style diff-3
 snap --style diff-4
 wait "tidied the router" 8000
 wait "ask construct anything… (/help)" 8000
+gone "g.push(Web)" 4000
+expect "1 edit"
+image {evidence}/folded.png
 type read the big files
 key enter
 wait "compacted history" 20000

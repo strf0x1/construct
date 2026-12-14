@@ -15,7 +15,6 @@ use ratatui::widgets::{Block, BorderType, Borders, Cell, Clear, Padding, Paragra
 use unicode_width::UnicodeWidthStr;
 
 const SELECTED_BG: Color = Color::Rgb(44, 48, 72);
-const CHIP_BG: Color = Color::Rgb(36, 40, 59);
 /// Inner width from which the details sit beside the list.
 const SPLIT_FROM: u16 = 86;
 const DETAIL_W: u16 = 38;
@@ -210,7 +209,7 @@ fn details(r: &Row, group: Option<&Group>, target: &Target) -> Vec<Line<'static>
     if !r.tags.is_empty() {
         let mut chips = vec![];
         for t in &r.tags {
-            chips.push(Span::styled(format!(" {t} "), Style::new().fg(theme::CYAN).bg(CHIP_BG)));
+            chips.push(Span::styled(format!(" {t} "), Style::new().fg(theme::CYAN).bg(theme::CHIP_BG)));
             chips.push(Span::raw(" "));
         }
         out.push(Line::default());

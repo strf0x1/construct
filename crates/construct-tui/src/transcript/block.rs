@@ -108,12 +108,16 @@ impl Transcript {
         motion: &Motion,
         allow_gap: bool,
     ) -> Vec<Line<'static>> {
-        let expand = self.expand;
         let pinned = self.pinned.contains(&i);
         let b = &self.blocks[i];
+        let expand = b.edit_open.unwrap_or(self.expand);
+
         let diff_k = motion.diff_progress(i);
-        let collapse =
-            b.is_settled_tool().then(|| motion.collapse_rows(i, b.settled_tail_rows(expand || pinned))).flatten();
+        let collapse = if b.changes.is_some() && !expand && !pinned {
+            motion.diff_rows(i, b.preview)
+        } else {
+            b.is_settled_tool().then(|| motion.collapse_rows(i, b.settled_tail_rows(expand || pinned))).flatten()
+        };
         let dynamic = b.status == Status::Running || diff_k < 1.0 || collapse.is_some() || !allow_gap;
         if !dynamic
             && let Some((w, v, e, p, lines)) = self.cache.get(&i)
@@ -155,6 +159,7 @@ impl Transcript {
         motion: &mut Motion,
         splash: Option<(Vec<Line<'static>>, Vec<Place>)>,
     ) -> (Vec<Line<'static>>, usize, Vec<Place>) {
+        motion.settle_diffs();
         let (body, places) = match splash {
             Some(s) => s,
             None => {
@@ -198,6 +203,19 @@ impl Transcript {
         let total = body.len();
         if self.scroll > 0 && total > self.last_total {
             self.scroll += total - self.last_total;
+        }
+        // A long patch can push its own header above the viewport. Keep
+        // that header visible while the clicked block opens, then let go.
+        if let Some(i) = self.reveal_edit
+            && let Some(place) = self.rows.get(i)
+        {
+            let end = total.saturating_sub(self.scroll);
+            if place.start < end.saturating_sub(main_h as usize) || place.start >= end {
+                self.scroll = total.saturating_sub(place.start + main_h as usize);
+            }
+            if !motion.resizing(i) {
+                self.reveal_edit = None;
+            }
         }
         self.last_total = total;
         let max_scroll = total.saturating_sub(main_h as usize);

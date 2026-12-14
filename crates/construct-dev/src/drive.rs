@@ -5,10 +5,9 @@
 //!   gone <text> [timeout_ms]   block until <text> is no longer on screen
 //!   type <text>                type literal text (\n is not special; use key enter)
 //!   key <name>                 enter esc tab backspace up down left right pgup pgdn
-//!                              ctrl-<c> alt-enter
+//!   click <text>               left click the first match on screen
 //!   sleep <ms>
-//!   snap [--style] [label]     print the screen; --style marks colored and
-//!                              bold/dim/inverse runs as ⟦fg=#7aa2f7 bold⟧text⟦/⟧
+//!   snap [--style] [label]     print the screen with optional marked-up styles
 //!   expect <text>              fail unless <text> is on screen now
 //!   expect-style <text> <attrs>  fail unless every glyph of <text> has <attrs>:
 //!                              fg=#rrggbb|0-255|default bg=… bold dim italic
@@ -325,6 +324,7 @@ pub fn run_script(d: &mut Driver, script: &str, out: &mut dyn Write) -> Result<V
                     waits.push(json!({ "line": n + 1, "text": text, "ms": at.as_secs_f64() * 1000.0, "kind": cmd }));
                 }
                 "type" => d.send(unquote(rest).as_bytes())?,
+                "click" => d.send(&keys::click(d.parser.screen(), &unquote(rest))?)?,
                 "key" => {
                     d.key(rest.trim())?;
                     d.pump(Duration::from_millis(1));

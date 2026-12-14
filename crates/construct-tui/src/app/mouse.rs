@@ -1,0 +1,78 @@
+//! Request clicks and wheel events only while an edit control is on screen.
+//! Track the last painted rectangles so padding, scrolling and motion agree.
+
+use super::App;
+use crate::transcript::Scroll;
+use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+use ratatui::layout::{Position, Rect};
+use ratatui::text::Line;
+use std::io::{Result, Write};
+
+// Normal tracking + SGR coordinates. Avoid all-motion tracking and idle redraws.
+const ON: &[u8] = b"\x1b[?1000h\x1b[?1006h";
+pub(crate) const OFF: &[u8] = b"\x1b[?1006l\x1b[?1000l";
+
+#[derive(Default)]
+pub(super) struct Mouse {
+    targets: Vec<(Rect, Option<usize>)>,
+}
+
+impl App {
+    pub(super) fn edit_targets(
+        &mut self,
+        out: &mut impl Write,
+        visible: &[Line<'_>],
+        start: usize,
+        main_h: u16,
+        activity: &Line<'_>,
+    ) -> Result<()> {
+        let targets = &mut self.mouse.targets;
+        let was_on = !targets.is_empty();
+        targets.clear();
+        if self.browser.is_none()
+            && self.picker.is_none()
+            && self.inspector.is_none()
+            && self.prompts.is_empty()
+            && !self.peers.covers_transcript()
+            && !self.turn.switching()
+            && std::env::var("CONSTRUCT_EDIT_MOUSE").as_deref() != Ok("off")
+        {
+            let pad = main_h.saturating_sub(visible.len() as u16);
+            for (i, row) in self.transcript.edit_headers() {
+                if let Some(offset) = row.checked_sub(start)
+                    && let Some(line) = visible.get(offset)
+                {
+                    targets
+                        .push((Rect::new(2, pad + offset as u16, (line.width() as u16).saturating_sub(2), 1), Some(i)));
+                }
+            }
+            if !self.turn.busy() && activity.width() > 2 {
+                targets.push((Rect::new(2, main_h, activity.width() as u16 - 2, 1), None));
+            }
+        }
+        let on = !targets.is_empty();
+        if was_on != on {
+            out.write_all(if on { ON } else { OFF })?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn handle_mouse(&mut self, event: MouseEvent) -> bool {
+        if self.mouse.targets.is_empty() {
+            return false;
+        }
+        match event.kind {
+            MouseEventKind::ScrollUp => self.transcript.scroll_by(Scroll::Up(3)),
+            MouseEventKind::ScrollDown => self.transcript.scroll_by(Scroll::Down(3)),
+            MouseEventKind::Down(MouseButton::Left) => {
+                let pos = Position::new(event.column, event.row);
+                let Some((_, index)) = self.mouse.targets.iter().find(|(rect, _)| rect.contains(pos)) else {
+                    return false;
+                };
+                self.transcript.toggle_edits(*index, &mut self.motion);
+            }
+            _ => return false,
+        }
+        true
+    }
+}

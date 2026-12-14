@@ -64,6 +64,7 @@ impl App {
         motion.turn(self.turn.busy().then(|| self.turn.running().map(|r| &r.phase)));
         let mut stdout = std::io::stdout();
         queue!(stdout, BeginSynchronizedUpdate)?;
+        self.edit_targets(&mut stdout, &visible, start, main_h, &activity)?;
         stdout.write_all(pictures.as_bytes())?; // before the cells that show them
         term.draw(|f| {
             // pad from the top so short transcripts sit right above the input;
