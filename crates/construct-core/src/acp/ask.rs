@@ -84,6 +84,7 @@ fn title(req: &Request) -> String {
         }
         Request::Operation(o) => format!("{} ({})", o.operation, o.scope),
         Request::Command(c) => format!("run flagged command ({}): {}", c.reason, c.command),
+        Request::Sudo(s) => format!("sudo {}", s.argv.join(" ")),
     }
 }
 
@@ -93,7 +94,7 @@ fn kind(req: &Request) -> &str {
         Request::Path(p) if p.rerun => "execute",
         Request::Path(p) if p.access == Access::Write => "edit",
         Request::Path(_) => "read",
-        Request::Operation(_) | Request::Command(_) => "execute",
+        Request::Operation(_) | Request::Command(_) | Request::Sudo(_) => "execute",
     }
 }
 
@@ -188,5 +189,25 @@ mod tests {
         assert_eq!(picked("y"), Decision::DENY);
         assert_eq!(decision(&json!({ "outcome": { "outcome": "cancelled" } })), Decision::CANCEL);
         assert_eq!(decision(&json!({})), Decision::DENY);
+    }
+
+    #[tokio::test]
+    async fn acp_client_ask_refuses_sudo_secret_prompts() {
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let client = ClientAsk::new(tx);
+        assert!(!client.supports_secret());
+        let reply = client
+            .ask_secret(crate::permission::SudoAsk {
+                argv: vec!["id".into()],
+                command: vec!["id".into()],
+                target_user: None,
+                target_group: None,
+                cwd: "/tmp".into(),
+                attempt: 1,
+                max_attempts: 3,
+                notice: None,
+            })
+            .await;
+        assert!(matches!(reply, crate::permission::SecretReply::Unsupported));
     }
 }

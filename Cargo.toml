@@ -67,6 +67,8 @@ proptest = { version = "1", default-features = false, features = ["std"] }
 # Loopback TLS test fixtures (dev-only; never linked into shipped binaries).
 rcgen = "0.13"
 time = { version = "0.3", default-features = false, features = ["std"] }
+# In-memory secret zeroization for transient sudo passwords (#519, ADR 0090).
+zeroize = "1"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "warn"

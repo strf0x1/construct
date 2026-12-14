@@ -997,6 +997,7 @@ dependencies = [
  "toml_edit",
  "unicode-normalization",
  "webpki-root-certs",
+ "zeroize",
 ]
 
 [[package]]
@@ -1199,6 +1200,7 @@ dependencies = [
  "tokio",
  "toml",
  "unicode-width 0.2.2",
+ "zeroize",
 ]
 
 [[package]]

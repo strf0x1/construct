@@ -112,6 +112,8 @@ mod special_files;
 mod stamp;
 #[path = "stream.rs"]
 mod stream;
+#[path = "sudo_broker.rs"]
+mod sudo_broker;
 #[path = "tls.rs"]
 mod tls;
 #[path = "turn.rs"]

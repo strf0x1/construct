@@ -21,6 +21,7 @@ mod perms;
 mod persist;
 pub mod risk;
 mod rules;
+mod sudo;
 
 pub use grants::protected;
 pub use named::{Outside, PolicyTools, outside};
@@ -31,6 +32,7 @@ pub use risk::{Bucket, Risk};
 pub use rules::{RuleOutcome, Rules};
 
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
 
 /// What a path is wanted for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,12 +109,63 @@ pub struct CommandAsk {
     pub cwd: String,
 }
 
+/// A `sudo` invocation awaiting masked password authentication in the local TUI (#519).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SudoAsk {
+    /// Exact raw arguments passed to `sudo` (excluding `argv[0]`).
+    pub argv: Vec<String>,
+    /// Resolved command and its arguments (after sudo flags).
+    pub command: Vec<String>,
+    /// Target user if `-u` / `--user` was specified.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_user: Option<String>,
+    /// Target group if `-g` / `--group` was specified.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_group: Option<String>,
+    /// Canonical working directory where `sudo` will run.
+    pub cwd: String,
+    /// 1-based attempt number (`1..=max_attempts`).
+    pub attempt: u8,
+    /// Maximum password attempts allowed before failing cleanly.
+    pub max_attempts: u8,
+    /// Optional retry notice shown on attempts > 1 (e.g. `"Incorrect password — try again"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notice: Option<String>,
+}
+
+/// Reply to an interactive secret-input prompt (`Request::Sudo`).
+///
+/// Never implements `Serialize` and never prints its value in `Debug`; password
+/// bytes are zeroized on drop via [`Zeroizing`].
+pub enum SecretReply {
+    /// Password entered by the user; zeroized on drop.
+    Secret(Zeroizing<String>),
+    /// User explicitly denied (e.g. pressed `Esc`).
+    Denied,
+    /// Active turn was cancelled (e.g. `Ctrl+C`).
+    Cancelled,
+    /// Front end does not support interactive secret prompts (headless, ACP, background).
+    Unsupported,
+}
+
+impl std::fmt::Debug for SecretReply {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Secret(_) => f.write_str("Secret(<redacted>)"),
+            Self::Denied => f.write_str("Denied"),
+            Self::Cancelled => f.write_str("Cancelled"),
+            Self::Unsupported => f.write_str("Unsupported"),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Request {
     Path(PathAsk),
     Operation(OperationAsk),
     Command(CommandAsk),
+    Sudo(SudoAsk),
 }
 
 impl Request {
@@ -127,6 +180,7 @@ impl Request {
             Request::Operation(o) if o.persist && o.grant_key.is_some() => vec![Once, Session, Always, Deny],
             Request::Operation(_) | Request::Command(_) => vec![Once, Session, Deny],
             Request::Path(_) => vec![Once, Session, Always, Deny],
+            Request::Sudo(_) => vec![Deny],
         }
     }
 
@@ -134,7 +188,7 @@ impl Request {
     pub fn folder(&self) -> Option<&str> {
         match self {
             Request::Path(p) => p.folder.as_deref(),
-            Request::Operation(_) | Request::Command(_) => None,
+            Request::Operation(_) | Request::Command(_) | Request::Sudo(_) => None,
         }
     }
 }
@@ -186,10 +240,20 @@ impl Decision {
 #[async_trait::async_trait]
 pub trait Ask: Send + Sync {
     async fn ask(&self, req: Request) -> Decision;
+    /// Present a masked secret-input prompt (e.g. `Request::Sudo`). Only the
+    /// local TUI implements this; headless (`NoAsk`) and ACP (`ClientAsk`)
+    /// inherit `Unsupported` so `sudo` refuses cleanly without prompting.
+    async fn ask_secret(&self, _req: SudoAsk) -> SecretReply {
+        SecretReply::Unsupported
+    }
     /// False when nobody will answer, so the caller denies without recording
     /// a decision nobody made.
     fn interactive(&self) -> bool {
         true
+    }
+    /// True when this front end supports interactive secret-input prompts.
+    fn supports_secret(&self) -> bool {
+        false
     }
 }
 

@@ -31,6 +31,7 @@ tachyonfx = { version = "0.25.2", default-features = false, features = ["std"] }
 tokio = { workspace = true, features = ["rt", "macros", "sync", "time"] }
 toml.workspace = true
 unicode-width = "0.2"
+zeroize.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

@@ -59,6 +59,7 @@ tokio = { workspace = true, features = ["rt-multi-thread", "macros", "process", 
 toml.workspace = true
 toml_edit.workspace = true
 unicode-normalization = "0.1"
+zeroize.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 landlock = "0.4"

@@ -8,16 +8,17 @@
 //! tell the UI a question went stale.
 
 mod draw;
+mod queue;
+mod sudo;
+
+pub(crate) use queue::{AskOutcome, PromptQueue};
 
 use crate::theme::GRACE;
-use construct_core::permission::{Ask, Decision, Request, Verdict};
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::Frame;
-use ratatui::layout::Rect;
+use construct_core::permission::{Ask, Decision, Request, SecretReply, SudoAsk, Verdict};
 use std::cell::Cell;
-use std::collections::VecDeque;
 use std::time::Instant;
 use tokio::sync::{mpsc, oneshot};
+use zeroize::{Zeroize, Zeroizing};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Choice {
@@ -57,28 +58,62 @@ impl Choice {
     }
 }
 
+enum Reply {
+    Decision(oneshot::Sender<Decision>),
+    Secret(oneshot::Sender<SecretReply>),
+}
+
+impl Reply {
+    fn is_closed(&self) -> bool {
+        match self {
+            Self::Decision(tx) => tx.is_closed(),
+            Self::Secret(tx) => tx.is_closed(),
+        }
+    }
+}
+
 pub(crate) struct Prompt {
-    request: Request,
-    reply: Option<oneshot::Sender<Decision>>,
+    pub(super) request: Request,
+    reply: Option<Reply>,
     shown: Instant,
     /// Grant the folder rather than the path (a path request that has one).
-    folder: bool,
-    selected: usize,
-    scroll: usize,
-    scroll_limit: Cell<usize>,
+    pub(super) folder: bool,
+    pub(super) selected: usize,
+    pub(super) scroll: usize,
+    pub(super) scroll_limit: Cell<usize>,
+    /// Masked password buffer for `Request::Sudo`, automatically zeroized on drop.
+    pub(super) secret_input: Zeroizing<String>,
 }
 
 impl Prompt {
     pub(crate) fn new(request: Request, reply: oneshot::Sender<Decision>) -> Self {
         Self {
             request,
-            reply: Some(reply),
+            reply: Some(Reply::Decision(reply)),
             shown: Instant::now(),
             folder: false,
             selected: 0,
             scroll: 0,
             scroll_limit: Cell::new(0),
+            secret_input: Zeroizing::new(String::new()),
         }
+    }
+
+    pub(crate) fn new_secret(request: SudoAsk, reply: oneshot::Sender<SecretReply>) -> Self {
+        Self {
+            request: Request::Sudo(request),
+            reply: Some(Reply::Secret(reply)),
+            shown: Instant::now(),
+            folder: false,
+            selected: 0,
+            scroll: 0,
+            scroll_limit: Cell::new(0),
+            secret_input: Zeroizing::new(String::new()),
+        }
+    }
+
+    pub(super) fn is_sudo(&self) -> bool {
+        matches!(self.request, Request::Sudo(_))
     }
 
     /// What can be answered, in the order shown (`Request::offers`).
@@ -91,26 +126,34 @@ impl Prompt {
         self.request.folder()
     }
 
-    fn ready(&self) -> bool {
+    pub(super) fn ready(&self) -> bool {
         self.shown.elapsed() >= GRACE
     }
 
     /// The asker gave up (its call was cancelled).
-    fn stale(&self) -> bool {
-        self.reply.as_ref().is_none_or(|r| r.is_closed())
+    pub(super) fn stale(&self) -> bool {
+        self.reply.as_ref().is_none_or(Reply::is_closed)
     }
 
-    fn toggle_folder(&mut self) {
+    pub(super) fn toggle_folder(&mut self) {
         if self.folder_offered().is_some() {
             self.folder = !self.folder;
         }
     }
 
     /// Send the answer; what to say about it in the transcript.
-    fn answer(&mut self, verdict: Verdict) -> String {
-        let decision = Decision { verdict, folder: self.folder && self.folder_offered().is_some() };
-        if let Some(r) = self.reply.take() {
-            let _ = r.send(decision);
+    pub(super) fn answer(&mut self, verdict: Verdict) -> String {
+        self.secret_input.zeroize();
+        match self.reply.take() {
+            Some(Reply::Decision(r)) => {
+                let decision = Decision { verdict, folder: self.folder && self.folder_offered().is_some() };
+                let _ = r.send(decision);
+            }
+            Some(Reply::Secret(r)) => {
+                let msg = if verdict == Verdict::Cancel { SecretReply::Cancelled } else { SecretReply::Denied };
+                let _ = r.send(msg);
+            }
+            None => {}
         }
         let what = self.summary();
         let how = match verdict {
@@ -123,7 +166,16 @@ impl Prompt {
         format!("{how}: {what}")
     }
 
-    fn choose(&mut self, c: Choice) -> String {
+    /// Submit the typed password for `Request::Sudo`, zeroizing the prompt's own buffer.
+    pub(super) fn submit_secret(&mut self) -> String {
+        let secret = std::mem::take(&mut self.secret_input);
+        if let Some(Reply::Secret(r)) = self.reply.take() {
+            let _ = r.send(SecretReply::Secret(secret));
+        }
+        format!("authenticating: {}", self.summary())
+    }
+
+    pub(super) fn choose(&mut self, c: Choice) -> String {
         self.answer(c.verdict())
     }
 
@@ -141,119 +193,11 @@ impl Prompt {
             Request::Command(c) => {
                 format!("command ({}): {}", c.bucket, construct_core::text::truncate(&c.command, 80))
             }
+            Request::Sudo(s) => {
+                let clean = sudo::sanitize_text(&s.argv.join(" "));
+                format!("sudo {}", construct_core::text::truncate(&clean, 80))
+            }
         }
-    }
-}
-
-/// What a key did to the permission prompt queue.
-pub(crate) enum AskOutcome {
-    /// No prompt was active.
-    Inactive,
-    /// Key was handled inside the prompt panel (navigation, scroll, or grace guard).
-    Consumed,
-    /// User answered the front prompt.
-    Answered { text: String, allowed: bool },
-    /// User pressed Esc or Ctrl+C: every queued prompt was cancelled; caller should cancel the turn.
-    Cancelled(Vec<String>),
-}
-
-/// Questions waiting for a key, oldest first; the front one is on screen.
-#[derive(Default)]
-pub(crate) struct PromptQueue {
-    prompts: VecDeque<Prompt>,
-}
-
-impl PromptQueue {
-    pub(crate) fn push(&mut self, prompt: Prompt) {
-        self.prompts.push_back(prompt);
-    }
-
-    pub(crate) fn clear(&mut self) {
-        self.prompts.clear();
-    }
-
-    /// Drop questions whose call has gone (interrupted, timed out).
-    pub(crate) fn prune(&mut self) {
-        self.prompts.retain(|p| !p.stale());
-    }
-
-    pub(crate) fn is_empty(&self) -> bool {
-        self.prompts.is_empty()
-    }
-
-    pub(crate) fn panel_height(&self, width: u16, max: u16) -> Option<u16> {
-        self.prompts.front().map(|p| p.height(width, max))
-    }
-
-    pub(crate) fn render_front(&self, f: &mut Frame, area: Rect, phase: f32) {
-        if let Some(p) = self.prompts.front() {
-            p.render(f, area, self.prompts.len() - 1, phase);
-        }
-    }
-
-    /// Handle a key while a permission question may be on screen: while active
-    /// it takes every key, so typing can't reach the input line or answer by accident.
-    pub(crate) fn key(&mut self, k: KeyEvent) -> AskOutcome {
-        self.prune();
-        if self.prompts.is_empty() {
-            return AskOutcome::Inactive;
-        }
-        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-        // Interrupting is always allowed: the question goes with the turn.
-        if k.code == KeyCode::Esc || (ctrl && k.code == KeyCode::Char('c')) {
-            let mut texts = Vec::with_capacity(self.prompts.len());
-            while let Some(mut p) = self.prompts.pop_front() {
-                texts.push(p.answer(Verdict::Cancel));
-            }
-            return AskOutcome::Cancelled(texts);
-        }
-        let Some(p) = self.prompts.front_mut() else {
-            return AskOutcome::Inactive;
-        };
-        if !p.ready() {
-            return AskOutcome::Consumed;
-        }
-        let choices = p.choices();
-        let pick = match k.code {
-            KeyCode::Up | KeyCode::Char('k') => {
-                p.selected = (p.selected + choices.len() - 1) % choices.len();
-                None
-            }
-            KeyCode::Down | KeyCode::Left | KeyCode::Right | KeyCode::Char('j') => {
-                p.selected = (p.selected + 1) % choices.len();
-                None
-            }
-            KeyCode::PageUp => {
-                p.scroll = p.scroll.min(p.scroll_limit.get()).saturating_sub(5);
-                None
-            }
-            KeyCode::PageDown => {
-                p.scroll = p.scroll.min(p.scroll_limit.get()).saturating_add(5).min(p.scroll_limit.get());
-                None
-            }
-            KeyCode::Home => {
-                p.scroll = 0;
-                None
-            }
-            KeyCode::End => {
-                p.scroll = p.scroll_limit.get();
-                None
-            }
-            KeyCode::Tab | KeyCode::BackTab => {
-                p.toggle_folder();
-                None
-            }
-            KeyCode::Enter => choices.get(p.selected).copied(),
-            KeyCode::Char(c) if !ctrl => choices.iter().copied().find(|ch| ch.key() == c.to_ascii_lowercase()),
-            _ => None,
-        };
-        if let Some(choice) = pick
-            && let Some(mut front) = self.prompts.pop_front()
-        {
-            let text = front.choose(choice);
-            return AskOutcome::Answered { text, allowed: choice != Choice::Deny };
-        }
-        AskOutcome::Consumed
     }
 }
 
@@ -271,5 +215,17 @@ impl Ask for TuiAsk {
         }
         // A prompt dropped unanswered (the UI went away) is not a yes.
         answer.await.unwrap_or(Decision::CANCEL)
+    }
+
+    async fn ask_secret(&self, request: SudoAsk) -> SecretReply {
+        let (reply, answer) = oneshot::channel();
+        if self.tx.send(Prompt::new_secret(request, reply)).is_err() {
+            return SecretReply::Denied;
+        }
+        answer.await.unwrap_or(SecretReply::Cancelled)
+    }
+
+    fn supports_secret(&self) -> bool {
+        true
     }
 }
