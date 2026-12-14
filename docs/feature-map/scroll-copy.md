@@ -3,16 +3,16 @@ id: scroll-copy
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/app/clip.rs, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/transcript, crates/construct-tui/src/app/input.rs, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs]
-verified_at: ace5363
-verified_deps: 22f88b86747939db
+verified_at: 576da82
+verified_deps: aa70f1861ec4c590
 ---
 # Scroll and copy
 
-The transcript scrolls with the mouse wheel, `up`/`down` and `pgup`/`pgdn` without construct capturing the mouse, so the terminal's own text selection keeps working. `esc` (when no turn is running) jumps back to the bottom. `/copy` puts the last reply on the system clipboard through the terminal (OSC 52, which also works over SSH) and says how many characters it copied; `/copy error` copies the last failed tool's output and `/copy status` the `/status` block.
+The transcript scrolls with the mouse wheel, `up`/`down` and `pgup`/`pgdn` with native selection until clickable edit controls appear. While those controls are visible, construct handles wheel events directly. Use Shift-drag for selection or set `CONSTRUCT_EDIT_MOUSE=off` to keep native selection. `esc` (when no turn is running) jumps back to the bottom. `/copy` puts the last reply on the system clipboard through the terminal (OSC 52, which also works over SSH) and says how many characters it copied; `/copy error` copies the last failed tool's output and `/copy status` the `/status` block.
 
 ## Sub-features
 
-- `scroll-wheel` the wheel scrolls the transcript: the terminal sends it as up/down keys (alternate scroll mode), and mouse capture stays off.
+- `scroll-wheel` the wheel scrolls the transcript through alternate scroll mode or through direct events while edit controls are active.
 - `scroll-keys` `up`/`down` scroll 3 lines, `pgup`/`pgdn` 10.
 - `scroll-bottom` `esc` while idle returns to the newest line.
 - `copy-reply` `/copy` sends the last assistant reply as OSC 52 and shows `copied last reply (N chars)`.
@@ -43,7 +43,7 @@ Preconditions:
 
 ## Gotchas
 
-- The pty driver has no mouse; the wheel is proven by alternate scroll being on (the terminal turns the wheel into the same up/down keys the drive sends), not by a wheel event.
+- This recipe has no edits, so the wheel is proven by alternate scroll being on (the terminal turns the wheel into the same up/down keys the drive sends), not by a wheel event.
 - OSC 52 has no reply: the terminal may ignore it, so the proof is the bytes in `raw.log`, not the clipboard.
 - `up`/`down` always scroll (input history is `ctrl+p`/`ctrl+n`), except while the `/` palette is open, where they move its selection.
 - `copy-error`, `copy-status` and `scroll-keys`' `pgup`/`pgdn` are not driven by the recipe; add steps to the recipe before changing them.

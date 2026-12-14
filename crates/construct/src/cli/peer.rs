@@ -148,7 +148,7 @@ pub(super) async fn run(
         keyfile::load_or_create(&path).context("peer key")?
     };
     let token = args.join.or_else(|| std::env::var("CONSTRUCT_JOIN").ok()).filter(|t| !t.is_empty());
-    let mut hello = Hello::new(&id).with_cwd(cwd.display().to_string());
+    let mut hello = Hello::new(&id).with_cwd(cwd.display().to_string()).with_llm(cfg.llm);
     if let Some(t) = token {
         hello = hello.with_join_token(t);
     }

@@ -7,6 +7,7 @@ use crate::overlays::Outcome;
 use crate::overlays::ask::AskOutcome;
 use crate::overlays::inspector::Outcome as InspectorOutcome;
 use crate::overlays::peers::AttachAction;
+use crate::overlays::picker::Target as PickerTarget;
 use crate::theme;
 use crate::transcript::{Item, Scroll};
 use crate::worker::Cmd;
@@ -59,14 +60,20 @@ impl App {
         if self.peers.switcher_key(k, &self.session, self.turn.busy()) {
             return false;
         }
-        if let Some(p) = self.picker.as_mut() {
+        if let Some(mut p) = self.picker.take() {
             match p.key(k) {
-                Outcome::Stay => {}
-                Outcome::Close => self.picker = None,
-                Outcome::Pick(id) => {
-                    self.picker = None;
-                    let _ = cmd.send(Cmd::Model(id));
-                }
+                Outcome::Stay => self.picker = Some(p),
+                Outcome::Close => {}
+                Outcome::Pick(id) => match p.target() {
+                    PickerTarget::Local => {
+                        let _ = cmd.send(Cmd::Model(id));
+                    }
+                    PickerTarget::Peer { id: peer_id, .. } => {
+                        if let Some((color, text)) = self.peers.set_model(peer_id, Some(id)) {
+                            self.notify_peer(color, text);
+                        }
+                    }
+                },
             }
             return false;
         }

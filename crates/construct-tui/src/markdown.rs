@@ -290,7 +290,7 @@ pub fn render(text: &str, width: usize) -> Vec<Line<'static>> {
                     c.spans.push(Span::styled(t.to_string(), st));
                 }
             }
-            Event::Code(t) => c.spans.push(Span::styled(t.to_string(), Style::new().fg(theme::ORANGE))),
+            Event::Code(t) => c.spans.push(Span::styled(t.to_string(), theme::inline_code())),
             Event::SoftBreak => c.spans.push(Span::raw(" ")),
             Event::HardBreak => c.flush_para(),
             Event::Rule => {

@@ -1,6 +1,7 @@
 //! Wire types and the [`PeerHub`] trait shared across the peer tile, popup,
 //! attach view and poller. Pure data and sanitizers with no UI state.
 
+use construct_core::config::Llm;
 use construct_core::event::Event;
 use construct_core::journal::Totals;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -19,6 +20,13 @@ pub(crate) struct Focused<'a> {
     pub(crate) session: Option<&'a str>,
     pub(crate) scroll: usize,
     pub(crate) totals: &'a Totals,
+}
+
+/// Resolved target when opening the model picker for the focused peer (#514).
+pub(crate) struct ModelTarget {
+    pub(crate) id: String,
+    pub(crate) current: Option<String>,
+    pub(crate) override_set: bool,
 }
 
 /// What `attach_key` wants the app to do (besides consuming or ignoring).
@@ -88,6 +96,8 @@ pub struct PeerRow {
     pub questions: Vec<Question>,
     /// The model its calls use, and whether the hub set it (#390).
     pub model: Option<(String, bool)>,
+    /// Where the peer's model calls go (`local` or `hub`), reported on connect (#514).
+    pub llm_mode: Option<Llm>,
     /// The peer's construct version, from ACP `initialize`.
     pub version: Option<String>,
     /// Its wake lanes, most recent first (#418).
@@ -172,7 +182,11 @@ pub(crate) type Watched = Option<(String, Option<String>)>;
 pub(crate) enum Msg {
     Peers(Option<Vec<PeerRow>>),
     /// An act finished: what to say about it, or why it failed.
-    Done(Result<String, String>),
+    /// `show_focused` mirrors the notice into the focused peer view.
+    Done {
+        show_focused: bool,
+        res: Result<String, String>,
+    },
     /// `(peer, lane)` and its session's structured snapshot/delta.
     Session(String, Option<String>, Box<Result<PeerSession, String>>),
 }
@@ -202,6 +216,7 @@ pub(super) fn test_row(id: &str, standing: Standing) -> PeerRow {
         expires: None,
         questions: vec![],
         model: None,
+        llm_mode: None,
         version: None,
         lanes: vec![],
     }

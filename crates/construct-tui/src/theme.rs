@@ -1,5 +1,5 @@
-//! Colors. Foreground-only on the terminal's own background, so construct
-//! sits inside whatever theme the user already runs.
+//! Most text sits on the terminal background. Only short code spans, changed
+//! rows and selected controls carry their own fill.
 
 use ratatui::style::{Color, Modifier, Style};
 
@@ -13,7 +13,27 @@ pub const ORANGE: Color = Color::Rgb(255, 158, 100);
 pub const SOFT: Color = Color::Rgb(150, 158, 192); // a number among faint labels
 pub const DIM: Color = Color::Rgb(110, 118, 150);
 pub const FAINT: Color = Color::Rgb(70, 76, 102);
-/// A permission panel's selected choice: the one background construct draws
+pub const CHIP_BG: Color = Color::Rgb(36, 40, 59);
+pub const ADD_BG: Color = Color::Rgb(32, 49, 44);
+pub const REMOVE_BG: Color = Color::Rgb(55, 35, 47);
+
+/// Use the terminal's own colors when it advertises a light background.
+/// No startup query, and an explicit opt-out for terminals without COLORFGBG.
+pub fn code_fills() -> bool {
+    static FILLS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *FILLS.get_or_init(|| {
+        let bg = std::env::var("COLORFGBG").unwrap_or_default();
+        std::env::var_os("NO_COLOR").is_none()
+            && std::env::var("CONSTRUCT_CODE_BG").as_deref() != Ok("off")
+            && !matches!(bg.rsplit(';').next(), Some("7" | "15"))
+    })
+}
+
+pub fn inline_code() -> Style {
+    if code_fills() { Style::new().fg(ACCENT2).bg(CHIP_BG) } else { Style::new().add_modifier(Modifier::UNDERLINED) }
+}
+
+/// A permission panel's selected choice
 /// (`prompt.rs`), and how `motion` finds that row in a drawn frame.
 pub const SELECTED_BG: Color = Color::Rgb(44, 48, 72);
 /// Keys are ignored for this long after a question panel appears (the local

@@ -1,9 +1,9 @@
-//! Read-only snapshot extraction for the Tool Inspector overlay: walks
+//! Pinning and snapshot extraction for the Tool Inspector overlay: walks
 //! [`Transcript`] blocks and emits flat inspectable rows with turn numbers,
 //! wave numbers, raw arguments, outputs, child calls, and the best initial
 //! selection for the current viewport.
 
-use super::{Kind, Status, Transcript, tool};
+use super::{Block, Kind, Status, Transcript};
 use construct_core::tools::OutputKind;
 
 /// Status of an inspectable entry.
@@ -69,6 +69,24 @@ impl From<Status> for InspectStatus {
 }
 
 impl Transcript {
+    /// Pin or unpin one tool/reasoning block expanded in the transcript.
+    /// Returns `(prev_body_rows, now_pinned)` for `motion` easing.
+    pub(crate) fn toggle_pin(&mut self, block_idx: usize) -> Option<(usize, bool)> {
+        if !self.blocks.get(block_idx).is_some_and(Block::is_expandable) {
+            return None;
+        }
+        let prev = self.rows.get(block_idx).map_or(0, |r| r.len.saturating_sub(1));
+        self.blocks[block_idx].edit_open = None;
+        let now_pinned = if self.pinned.remove(&block_idx) {
+            false
+        } else {
+            self.pinned.insert(block_idx);
+            true
+        };
+        self.cache.clear();
+        Some((prev, now_pinned))
+    }
+
     /// Collect all tool and reasoning blocks for the Tool Inspector overlay,
     /// picking the latest item (or the item nearest the viewport bottom when
     /// scrolled up) as the initial selection.
@@ -89,9 +107,7 @@ impl Transcript {
                         in_wave = true;
                     }
                     let effective_turn = turn.max(1);
-                    let diff = (b.status == Status::Ok && b.out == OutputKind::Diff)
-                        .then(|| tool::count_diff(&b.text))
-                        .filter(|&(p, m)| p > 0 || m > 0);
+                    let diff = b.changes;
                     let ms = if b.status == Status::Running { b.started.elapsed().as_millis() as u64 } else { b.ms };
                     let children = b
                         .children

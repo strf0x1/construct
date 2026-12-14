@@ -17,8 +17,15 @@ use ratatui::widgets::TableState;
 
 /// Resolved window and label for `id`, matching what the picker would show.
 pub(crate) fn model_summary(cfg: &Config, id: &str) -> (u64, String) {
-    let r = Row::of(cfg, id);
+    let r = Row::of(cfg, id, None);
     (r.window, r.label)
+}
+
+/// What picking a model changes: the local session, or one peer's hub override (#514).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Target {
+    Local,
+    Peer { id: String, current: Option<String>, override_set: bool },
 }
 
 /// One selectable model, with everything the box shows about it.
@@ -45,7 +52,7 @@ pub(super) struct Row {
 }
 
 impl Row {
-    fn of(cfg: &Config, id: &str) -> Self {
+    fn of(cfg: &Config, id: &str, active: Option<&str>) -> Self {
         let mut c = cfg.clone();
         let _ = c.select_model(id);
         let e = c.entry().cloned().unwrap_or_default();
@@ -66,7 +73,7 @@ impl Row {
             endpoint: ep.base_url.clone(),
             key: ep.key_secret().unwrap_or_default().to_string(),
             provider: ep.name,
-            current: id == cfg.model,
+            current: active == Some(id),
             catalogued: c.entry().is_some(),
         }
     }
@@ -78,6 +85,7 @@ impl Row {
 }
 
 pub(crate) struct Picker {
+    target: Target,
     rows: Vec<Row>,
     query: String,
     /// Indexes into `rows` that match the query, best first.
@@ -140,21 +148,55 @@ impl Picker {
     /// The catalog as rows, the running model selected; none when the
     /// catalog is empty, since a list of one is no choice.
     pub(crate) fn open(cfg: &Config) -> Option<Self> {
-        // The user's entries first, each provider's, then the endpoint's list.
+        Self::open_for(cfg, Target::Local, "")
+    }
+
+    /// Open the picker targeting one peer's hub model override (#514),
+    /// optionally pre-filtered with `query`.
+    pub(crate) fn open_for_peer(
+        cfg: &Config,
+        id: String,
+        current: Option<String>,
+        override_set: bool,
+        query: &str,
+    ) -> Option<Self> {
+        Self::open_for(cfg, Target::Peer { id, current, override_set }, query)
+    }
+
+    fn open_for(cfg: &Config, target: Target, query: &str) -> Option<Self> {
         let mut ids = cfg.catalog_ids();
         if ids.is_empty() {
             return None;
         }
-        if !ids.contains(&cfg.model) {
-            ids.insert(0, cfg.model.clone());
+        let active = match &target {
+            Target::Local => Some(cfg.model.as_str()),
+            Target::Peer { current, .. } => current.as_deref(),
+        };
+        if let Some(a) = active
+            && !ids.iter().any(|id| id == a)
+        {
+            ids.insert(0, a.to_string());
         }
-        let rows: Vec<Row> = ids.iter().map(|id| Row::of(cfg, id)).collect();
+        let rows: Vec<Row> = ids.iter().map(|id| Row::of(cfg, id, active)).collect();
         let groups = if cfg.has_named_providers() { headers(cfg) } else { Default::default() };
-        let mut p =
-            Self { rows, query: String::new(), shown: vec![], selected: 0, table: TableState::default(), groups };
+        let mut p = Self {
+            target,
+            rows,
+            query: query.to_string(),
+            shown: vec![],
+            selected: 0,
+            table: TableState::default(),
+            groups,
+        };
         p.refilter();
-        p.selected = p.shown.iter().position(|&i| p.rows[i].current).unwrap_or(0);
+        if p.query.is_empty() {
+            p.selected = p.shown.iter().position(|&i| p.rows[i].current).unwrap_or(0);
+        }
         Some(p)
+    }
+
+    pub(crate) fn target(&self) -> &Target {
+        &self.target
     }
 
     /// Where each row of the table is: a provider's header, or `shown[n]`.
@@ -178,11 +220,7 @@ impl Picker {
     /// and models from before it until reopened.
     pub(crate) fn refresh(&mut self, cfg: &Config) {
         let keep = self.current().map(|r| r.id.clone());
-        let Some(mut fresh) = Self::open(cfg) else { return };
-        fresh.query = std::mem::take(&mut self.query);
-        if !fresh.query.is_empty() {
-            fresh.refilter();
-        }
+        let Some(mut fresh) = Self::open_for(cfg, self.target.clone(), &self.query) else { return };
         if let Some(n) = keep.and_then(|id| fresh.shown.iter().position(|&i| fresh.rows[i].id == id)) {
             fresh.selected = n;
         }
@@ -221,8 +259,9 @@ impl Picker {
             KeyCode::Esc => return Outcome::Close,
             KeyCode::Char('c' | 'd') if ctrl => return Outcome::Close,
             KeyCode::Enter => {
+                let already = matches!(self.target, Target::Local | Target::Peer { override_set: true, .. });
                 return match self.current() {
-                    Some(r) if r.current => Outcome::Close,
+                    Some(r) if r.current && already => Outcome::Close,
                     Some(r) => Outcome::Pick(r.id.clone()),
                     None => Outcome::Stay,
                 };
@@ -364,5 +403,29 @@ mod tests {
         p.key(key(KeyCode::Up));
         assert_eq!(p.current().unwrap().id, "c/three", "wraps");
         assert_eq!(p.key(key(KeyCode::Esc)), Outcome::Close);
+    }
+
+    #[test]
+    fn peer_target_highlights_peer_model_prefilters_and_survives_refresh() {
+        // Active override: highlighted and enter is a no-op.
+        let mut p = Picker::open_for_peer(&cfg(), "old-pc".into(), Some("a/one".into()), true, "").unwrap();
+        assert_eq!(p.current().unwrap().id, "a/one");
+        assert!(p.current().unwrap().current);
+        assert_eq!(p.key(key(KeyCode::Enter)), Outcome::Close, "active hub override: no-op");
+        p.key(key(KeyCode::Down));
+        assert_eq!(p.key(key(KeyCode::Enter)), Outcome::Pick("b/two".into()));
+
+        // Non-override asked model: enter still lets the user pin it as an override.
+        let mut p = Picker::open_for_peer(&cfg(), "old-pc".into(), Some("a/one".into()), false, "").unwrap();
+        assert_eq!(p.current().unwrap().id, "a/one");
+        assert_eq!(p.key(key(KeyCode::Enter)), Outcome::Pick("a/one".into()));
+
+        // Pre-filtered query and refresh preserve target.
+        let mut p = Picker::open_for_peer(&cfg(), "old-pc".into(), None, false, "thr").unwrap();
+        assert_eq!(p.shown.len(), 1);
+        assert_eq!(p.current().unwrap().id, "c/three");
+        p.refresh(&cfg());
+        assert_eq!(p.target(), &Target::Peer { id: "old-pc".into(), current: None, override_set: false });
+        assert_eq!(p.current().unwrap().id, "c/three");
     }
 }

@@ -3,8 +3,8 @@ id: interrupt-quit
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/app/input.rs, crates/construct-tui/src/composer, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/status.rs, crates/construct-core/src/agent.rs, crates/construct-tui/src/lib.rs, crates/construct-tui/src/app/events.rs]
-verified_at: d6cd52e
-verified_deps: c812887d1f9e2fa1
+verified_at: 576da82
+verified_deps: 6cc31e71763fc57d
 ---
 # Interrupt and quit
 

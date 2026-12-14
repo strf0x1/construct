@@ -13,7 +13,7 @@ use super::tile::Tile;
 use super::types::{Lane, PeerSession, clean};
 use crate::motion::Motion;
 use crate::theme;
-use crate::transcript::{Scroll, Transcript};
+use crate::transcript::{Item, Scroll, Transcript};
 use construct_core::journal::Totals;
 use construct_core::tools::Catalog;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -48,6 +48,7 @@ pub(super) enum AttachKey {
 }
 
 /// The focused peer view: one peer's session, kept live by incremental deltas.
+#[derive(Default)]
 pub(super) struct Attach {
     id: String,
     lane: Option<String>,
@@ -58,19 +59,21 @@ pub(super) struct Attach {
     err: Option<String>,
     seen_events: usize,
     cancel_armed: Option<Instant>,
+    /// Local UI notices/boxes pushed before the first session snapshot arrived.
+    pending: Vec<Item>,
 }
 
 impl Attach {
     pub(super) fn new(id: String, lane: Option<String>) -> Self {
-        Self {
-            id,
-            lane,
-            transcript: Transcript::default(),
-            totals: Totals::default(),
-            meta: None,
-            err: None,
-            seen_events: 0,
-            cancel_armed: None,
+        Self { id, lane, ..Self::default() }
+    }
+
+    pub(super) fn push(&mut self, item: Item) {
+        if self.meta.is_some() {
+            self.transcript.push(item);
+            self.transcript.scroll_by(Scroll::Bottom);
+        } else {
+            self.pending.push(item);
         }
     }
 
@@ -117,6 +120,12 @@ impl Attach {
                     self.seen_events += 1;
                 }
                 self.meta = Some(s);
+                if !self.pending.is_empty() {
+                    for item in self.pending.drain(..) {
+                        self.transcript.push(item);
+                    }
+                    self.transcript.scroll_by(Scroll::Bottom);
+                }
             }
         }
     }
@@ -158,20 +167,14 @@ impl Attach {
                 self.transcript.clear_cache();
                 AttachKey::Consumed
             }
-            KeyCode::Up => {
-                self.transcript.scroll_by(Scroll::Up(3));
-                AttachKey::Consumed
-            }
-            KeyCode::Down => {
-                self.transcript.scroll_by(Scroll::Down(3));
-                AttachKey::Consumed
-            }
-            KeyCode::PageUp => {
-                self.transcript.scroll_by(Scroll::Up(10));
-                AttachKey::Consumed
-            }
-            KeyCode::PageDown => {
-                self.transcript.scroll_by(Scroll::Down(10));
+            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => {
+                let s = match k.code {
+                    KeyCode::Up => Scroll::Up(3),
+                    KeyCode::Down => Scroll::Down(3),
+                    KeyCode::PageUp => Scroll::Up(10),
+                    _ => Scroll::Down(10),
+                };
+                self.transcript.scroll_by(s);
                 AttachKey::Consumed
             }
             _ => AttachKey::Ignored,
@@ -203,17 +206,17 @@ impl Attach {
         f.render_widget(block, area);
 
         if inner.width == 0 || inner.height == 0 {
-            return AttachDrawn { area, inner, id: self.id.clone(), top: 0, text_len: self.seen_events, working };
+            return self.drawn(area, inner, 0, working);
         }
         if let Some(e) = &self.err {
             let msg =
                 Line::from(Span::styled(format!("session unavailable: {}", clean(e)), Style::new().fg(theme::RED)));
             f.render_widget(Paragraph::new(msg), inner);
-            return AttachDrawn { area, inner, id: self.id.clone(), top: 0, text_len: self.seen_events, working };
+            return self.drawn(area, inner, 0, working);
         }
         let Some(meta) = &self.meta else {
             f.render_widget(Paragraph::new(Line::from(Span::styled("loading…", theme::dim()))), inner);
-            return AttachDrawn { area, inner, id: self.id.clone(), top: 0, text_len: 0, working };
+            return self.drawn(area, inner, 0, working);
         };
 
         let header_line = meta_line(&self.id, meta);
@@ -222,7 +225,7 @@ impl Attach {
 
         let body_area = Rect::new(inner.x, inner.y + 1, inner.width, inner.height.saturating_sub(1));
         if body_area.height == 0 {
-            return AttachDrawn { area, inner, id: self.id.clone(), top: 0, text_len: self.seen_events, working };
+            return self.drawn(area, inner, 0, working);
         }
         let mut no_motion = Motion::default();
         if self.transcript.is_empty() {
@@ -232,20 +235,17 @@ impl Attach {
                 Line::from(Span::styled("no messages yet — type below to prompt this peer", theme::faint()))
             };
             f.render_widget(Paragraph::new(empty), body_area);
-            return AttachDrawn {
-                area,
-                inner: body_area,
-                id: self.id.clone(),
-                top: 0,
-                text_len: self.seen_events,
-                working,
-            };
+            return self.drawn(area, body_area, 0, working);
         }
         let (visible, start, _) = self.transcript.frame(body_area.width, body_area.height, phase, &mut no_motion, None);
         let pad = body_area.height.saturating_sub(visible.len() as u16);
         let target = Rect::new(body_area.x, body_area.y + pad, body_area.width, body_area.height - pad);
         f.render_widget(Paragraph::new(visible), target);
-        AttachDrawn { area, inner: body_area, id: self.id.clone(), top: start, text_len: self.seen_events, working }
+        self.drawn(area, body_area, start, working)
+    }
+
+    fn drawn(&self, area: Rect, inner: Rect, top: usize, working: bool) -> AttachDrawn {
+        AttachDrawn { area, inner, id: self.id.clone(), top, text_len: self.seen_events, working }
     }
 
     /// The title's spans and whether the session on screen is working: the
