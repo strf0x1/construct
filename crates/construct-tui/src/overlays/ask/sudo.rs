@@ -1,5 +1,5 @@
 //! Bounded, scrollable, anti-spoofing masked password dialog for
-//! `Request::Sudo` (#519, ADR 0090).
+//! `Request::Sudo` (#519, ADR 0091).
 //!
 //! The design choice: render inside the bottom permission panel without
 //! clearing the transcript above, cap height so conversation context stays

@@ -1,5 +1,5 @@
 //! FIFO queue and key routing for active permission and `sudo` prompts
-//! (#519, ADR 0090).
+//! (#519, ADR 0091).
 //!
 //! The design choice: while a prompt is on screen it captures every key so
 //! typing cannot leak into the composer or answer by accident; `Ctrl+C`

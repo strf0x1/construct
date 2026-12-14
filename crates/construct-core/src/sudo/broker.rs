@@ -1,5 +1,5 @@
 //! Host-side Unix socket listener and TUI password loop for one shell call
-//! (#519, ADR 0090).
+//! (#519, ADR 0091).
 //!
 //! The design choice: each shell call binds its own `0600` Unix socket in
 //! `$TMPDIR`, symlinks `sudo` and `sudoedit` into `$TMPDIR/sudo-shims`,

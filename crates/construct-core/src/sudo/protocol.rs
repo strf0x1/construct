@@ -1,5 +1,5 @@
 //! Length-prefixed JSON wire framing between the sandboxed `sudo` shim and
-//! the host-side sudo broker over a per-call Unix socket (#519, ADR 0090).
+//! the host-side sudo broker over a per-call Unix socket (#519, ADR 0091).
 //!
 //! The design choice: every message is a 4-byte big-endian length prefix plus
 //! a bounded JSON payload, matching `github::protocol` so the synchronous shim

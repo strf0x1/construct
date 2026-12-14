@@ -1,5 +1,5 @@
 //! End-to-end tests for the host-side `sudo` broker and masked TUI password
-//! dialog (#519, ADR 0090).
+//! dialog (#519, ADR 0091).
 //!
 //! A fake host `sudo` executable (`CONSTRUCT_SUDO_BIN`, installed outside the
 //! workspace) emulates `/usr/bin/sudo -S -k -p <sentinel> [flags] -- <cmd>`,

@@ -1,4 +1,4 @@
-# 0090 — Host-side `sudo` broker and masked TUI password dialog
+# 0091 — Host-side `sudo` broker and masked TUI password dialog
 
 Status: accepted. 2026-12-14. Builds on ADR 0086.
 

@@ -1,5 +1,5 @@
 //! Host-side direct `execve` of `/usr/bin/sudo` for one authentication attempt
-//! (#519, ADR 0090).
+//! (#519, ADR 0091).
 //!
 //! The design choice: spawn `/usr/bin/sudo` directly via
 //! `tokio::process::Command::new` (never a shell wrapper), pass `-S -k -p

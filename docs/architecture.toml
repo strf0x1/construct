@@ -142,7 +142,7 @@ may_use = ["agent", "config", "event", "jobs", "journal", "tools", "wake"]
 [crates.construct-core.modules.skills]
 may_use = ["clock", "guard", "home", "project"]
 
-# Host-side sudo broker and sandbox shim (#519, ADR 0090).
+# Host-side sudo broker and sandbox shim (#519, ADR 0091).
 [crates.construct-core.modules.sudo]
 may_use = ["base64", "clock", "guard", "permission", "sandbox"]
 

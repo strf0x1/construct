@@ -1,4 +1,4 @@
-//! Host-side `sudo` broker and sandbox shim (#519, ADR 0090).
+//! Host-side `sudo` broker and sandbox shim (#519, ADR 0091).
 //!
 //! The design choice: every shell call prepends a `sudo`/`sudoedit` symlink
 //! (`shim`) on `PATH` talking to a per-call `0600` Unix socket in `$TMPDIR`

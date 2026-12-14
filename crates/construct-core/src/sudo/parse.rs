@@ -1,4 +1,4 @@
-//! Strict `sudo` argument parser and flag allowlist (#519, ADR 0090).
+//! Strict `sudo` argument parser and flag allowlist (#519, ADR 0091).
 //!
 //! The design choice: parse all sudo options before the command explicitly so
 //! interactive/ambiguous flags (`-i`, `-s`, `-b`, `-v`, `-e`, `sudoedit`,

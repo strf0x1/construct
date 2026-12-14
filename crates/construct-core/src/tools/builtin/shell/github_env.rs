@@ -1,6 +1,6 @@
 //! Wiring host-side brokers (`[github]` and `sudo`) into a shell command's
 //! sandbox policy and environment: starts a per-call host `sudo` broker on
-//! every shell call (#519, ADR 0090), plus a host `gh` broker in `broker` /
+//! every shell call (#519, ADR 0091), plus a host `gh` broker in `broker` /
 //! `read-only` mode or `GH_TOKEN` + isolated `GH_CONFIG_DIR` in `direct` mode
 //! (#496, ADR 0086).
 

@@ -1,6 +1,6 @@
 //! Sandbox-side `sudo` / `sudoedit` shim: invoked when `argv[0]` ends in
 //! `sudo` or `sudoedit` and `CONSTRUCT_SUDO_BROKER` points at the host
-//! broker's Unix socket (#519, ADR 0090).
+//! broker's Unix socket (#519, ADR 0091).
 //!
 //! The design choice: runs synchronously before tokio starts, captures `cwd`
 //! and bounded piped `stdin` inside the sandbox, forwards `(program, argv,

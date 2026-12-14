@@ -1,4 +1,4 @@
-//! Transient `sudo` authentication prompts on `Perms` (#519, ADR 0090).
+//! Transient `sudo` authentication prompts on `Perms` (#519, ADR 0091).
 //!
 //! The design choice: `Perms` only mediates the prompt channel, turn
 //! cancellation, and password-free audit journaling. Passwords are never
