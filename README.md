@@ -26,6 +26,14 @@ The sandbox is Landlock on Linux and a Seatbelt profile on macOS. The macOS
 build is new and has had less testing; what it does not do yet is in
 [ADR 0028](docs/adr/0028-seatbelt-sandbox-on-macos.md).
 
+Some kernels have no Landlock (Raspberry Pi OS's, for one). There construct
+asks before the first shell command whether to run commands without a
+sandbox, and the splash and status line say so. Set `[sandbox] fallback =
+"off"` to run them without one and skip the question (what an unattended
+`construct peer` or `watch` needs, since nobody is there to answer), or
+`"refuse"` to never run them. See
+[ADR 0087](docs/adr/0087-sandbox-fallback-without-landlock.md).
+
 To build from source:
 
 ```sh
@@ -188,7 +196,7 @@ agent, so editors and other harnesses can drive it.
 
 ## Development
 
-[AGENTS.md](AGENTS.md) is the working manual: layout, conventions, tests, and
+[AGENTS.md](AGENTS.md) is the working manual: conventions, tests, and
 how to run and drive the TUI against a scripted model without an API key.
 Design decisions are recorded in [`docs/adr/`](docs/adr/). The
 [benchmark results guide](bench/results/README.md) links to past findings and

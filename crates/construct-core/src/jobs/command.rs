@@ -11,14 +11,25 @@ use tokio::io::AsyncReadExt;
 
 /// A body that runs `command` in `cwd` under `policy`.
 pub fn body(policy: Policy, command: String, cwd: PathBuf) -> Body {
-    Box::new(move |run| Box::pin(execute(policy, command, cwd, run)))
+    body_with_env(policy, command, cwd, Vec::new())
+}
+
+/// `body` with extra environment variables applied after `scrub_env`.
+pub fn body_with_env(policy: Policy, command: String, cwd: PathBuf, extra_env: Vec<(String, String)>) -> Body {
+    Box::new(move |run| Box::pin(execute(policy, command, cwd, extra_env, run)))
 }
 
 fn failed(note: String) -> Finish {
     Finish { status: Status::Failed, exit: None, note }
 }
 
-async fn execute(policy: Policy, command: String, cwd: PathBuf, mut run: Run) -> Finish {
+async fn execute(
+    policy: Policy,
+    command: String,
+    cwd: PathBuf,
+    extra_env: Vec<(String, String)>,
+    mut run: Run,
+) -> Finish {
     let shell = if std::path::Path::new("/bin/bash").exists() { "/bin/bash" } else { "/bin/sh" };
     let mut cmd = policy.command(shell, &format!("exec 2>&1\n{command}"));
     cmd.current_dir(&cwd)
@@ -29,9 +40,12 @@ async fn execute(policy: Policy, command: String, cwd: PathBuf, mut run: Run) ->
         .env("GIT_PAGER", "cat")
         .env("PAGER", "cat")
         .process_group(0);
+    for (k, v) in extra_env {
+        cmd.env(k, v);
+    }
     let mut child = match cmd.spawn() {
         Ok(c) => c,
-        Err(e) => return failed(format!("[spawn failed: {e}]")),
+        Err(e) => return failed(format!("[{}]", crate::sandbox::spawn_error(&e))),
     };
     let mut guard = StopOnDrop(child.id());
     let (Some(mut stdout), Some(mut stderr)) = (child.stdout.take(), child.stderr.take()) else {

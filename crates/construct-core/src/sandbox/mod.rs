@@ -19,9 +19,11 @@
 //! temp dir and construct's spill dir; read system paths and toolchains;
 //! nothing else under $HOME. "read-only" drops write access to the working
 //! directory; "off" removes the boundary but keeps the helper, because
-//! process lifetime is hygiene, not part of the filesystem boundary.
+//! process lifetime is hygiene, not part of the filesystem boundary. A
+//! machine that can't enforce the mode (`config::sandbox_missing`) gets
+//! `[sandbox] fallback` instead (ADR 0087).
 
-use crate::config::{McpServer, Paths, SandboxConfig};
+use crate::config::{McpServer, Paths, SandboxConfig, SandboxFallback};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -29,6 +31,7 @@ mod beneath;
 mod denied;
 pub(crate) use denied::is_darwin_user_temp;
 mod env;
+mod helper;
 #[cfg(target_os = "linux")]
 mod landlock;
 pub mod memory;
@@ -46,6 +49,7 @@ mod supervise;
 mod supervise;
 mod tmp;
 pub use env::{is_secret_name, scrub_env};
+pub use helper::{binary_gone, self_exe, spawn_error};
 pub use stop::{GRACE, StopOnDrop};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -79,11 +83,16 @@ pub struct Policy {
     /// `config.toml`; only these (never folder grants) opt out of secret denies.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allow_files: Vec<PathBuf>,
+    /// The `[sandbox] fallback` in force because this machine can't enforce
+    /// the mode; `Off` already set `off`. Never sent to the helper.
+    #[serde(skip)]
+    pub fallback: Option<SandboxFallback>,
 }
 
 impl Policy {
     pub fn new(cfg: &SandboxConfig, cwd: &Path, paths: &Paths) -> Self {
-        let off = cfg.mode == "off";
+        let fallback = cfg.fallback_in_force();
+        let off = cfg.mode == "off" || fallback == Some(SandboxFallback::Off);
         let home = std::env::var_os("HOME").map(PathBuf::from);
         let expand = expand_home;
         let scratch = paths.home.join("tmp").join(std::process::id().to_string());
@@ -134,6 +143,7 @@ impl Policy {
             memory_max: cfg.memory_max_bytes().ok().flatten(),
             deny_read: cfg.deny_read.clone(),
             allow_files,
+            fallback,
         }
     }
 
@@ -223,8 +233,7 @@ impl Policy {
         I: IntoIterator<Item = S>,
         S: AsRef<std::ffi::OsStr>,
     {
-        let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("construct"));
-        let mut cmd = tokio::process::Command::new(exe);
+        let mut cmd = tokio::process::Command::new(self_exe());
         cmd.arg("__sandbox").arg(serde_json::to_string(self).unwrap_or_default()).arg("--").arg(prog);
         cmd.args(args);
         scrub_env(&mut cmd);

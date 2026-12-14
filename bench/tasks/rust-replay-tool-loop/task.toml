@@ -1,0 +1,39 @@
+# Replay of PR #340 (the agent loop): redo a merged change from its
+# intent; the PR's own tests score it (bench/replay.py, docs/rust-eval.md).
+# Found through ChatStrata (the #232 session).
+git = "3b3aee2d341a08d7a82c731e052f1e80407d1e50"
+timeout_s = 3600
+check_timeout_s = 3600
+# Code, tests, docs; a stray file anywhere else is unintended.
+changes = ["crates/*", "docs/*", "AGENTS.md", "README.md", "Cargo.toml", "Cargo.lock", ".agents/*"]
+turns = [
+"""Add a guard against a model that makes the same tool call round after round.
+
+Problem: a model can spiral, making the same tool call every round. Construct's only bound today is `max_steps` (200), so a spiral runs until that cap or until the user interrupts; one bench run spent 200 requests and 11M prompt tokens that way.
+
+Wanted, at the round boundary of the agent loop:
+- Compare each round's tool calls with the previous round's by tool name and canonical arguments (object keys sorted, calls sorted, so order does not matter), never by call ids or results. A round with no tool calls (plain text) resets the count.
+- A new `max_repeats` setting in config (default 5; 0 turns the guard off).
+- After `max_repeats` identical rounds in a row, tell the model once: a user-role `<system-reminder>` message that says it has made the same tool call N times in a row (with N = 5 by default the text must contain `same tool call 5 times`), names the tool and its arguments, and quotes the last result. Journal it as a `Nudge` event with `why` = `tool_loop`, so it replays on resume.
+- If the next round is still identical, or the model loops again later in the same turn, end the turn with an `Error` event whose message names the tool and contains `(max_repeats)`, instead of running to `max_steps`.
+- A model that heeds the reminder finishes the turn normally, with no error.
+
+Not in this change: an in-stream thinking-loop detector, or a TUI notice.
+
+Work the way AGENTS.md says: follow its conventions, add tests for what you change (prefer an e2e scenario with a scripted model), and run `cargo xtask check` until it prints `ok`. Don't edit golden snapshots by hand. When you are done, end with a short summary: what you changed, where, and how you verified it.""",
+]
+
+[budget]
+max_requests = 400
+
+[replay]
+pr = 340
+# the PR also re-registered the module graph and lowered a ratchet, both checked by `cargo xtask check`
+reference_paths = ["crates", "docs/architecture.toml", "docs/ratchets.toml"]
+merge = "e0efd20f85f6d3f950b037845c09eb81d3950e50"
+hidden = ["crates/construct-dev/tests/e2e.rs"]
+
+[[replay.tests]]
+package = "construct-dev"
+test = "it"
+names = ["e2e::a_model_repeating_the_same_tool_call_is_told_then_stopped", "e2e::the_loop_guard_lets_a_heeded_reminder_finish_and_can_be_turned_off"]

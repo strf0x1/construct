@@ -24,6 +24,7 @@ use tokio::sync::mpsc::WeakUnboundedSender;
 use tokio::sync::watch;
 
 pub use ask::ShellReadSplit;
+pub(super) use unsandboxed::OPERATION as UNSANDBOXED;
 
 #[derive(Default)]
 pub(super) struct TurnState {
@@ -35,6 +36,9 @@ pub(super) struct TurnState {
 pub struct Perms {
     pub(super) paths: Paths,
     pub(super) operations: Mutex<Vec<super::OperationAsk>>,
+    /// Scoped operation grant keys approved for this session or loaded from
+    /// `[github] allow` (e.g. `"gh:write:owner/repo"`, #496).
+    pub(super) operation_grants: Mutex<Vec<String>>,
     /// Exact shell commands approved for this session (`Request::Command`, #451).
     pub(super) commands: Mutex<Vec<String>>,
     /// Active session permission mode (`default`, `auto`, `strict`), switchable via `/mode`.
@@ -50,6 +54,8 @@ pub struct Perms {
     base: Policy,
     ask: Mutex<Arc<dyn Ask>>,
     grants: Mutex<Roots>,
+    /// The user said no to shell commands without a sandbox (ADR 0087).
+    declined_unsandboxed: Mutex<bool>,
     /// Weak: a sender kept here would hold the event stream open, and the
     /// printer at the other end waits for every sender to be gone.
     sink: Mutex<Option<(Arc<Writer>, WeakUnboundedSender<Event>)>>,
@@ -73,12 +79,14 @@ pub(super) async fn raced(fut: impl Future<Output = Decision>, mut cancel: watch
 mod ask;
 mod command;
 pub(super) mod tier2;
+mod unsandboxed;
 
 impl Perms {
     pub fn new(paths: &Paths, base: Policy) -> Self {
         Self {
             paths: paths.clone(),
             operations: Mutex::new(Vec::new()),
+            operation_grants: Mutex::new(Vec::new()),
             commands: Mutex::new(Vec::new()),
             mode: Mutex::new(PermissionMode::Default),
             rules: Rules::default(),
@@ -89,6 +97,7 @@ impl Perms {
             base,
             ask: Mutex::new(Arc::new(NoAsk)),
             grants: Mutex::new(Roots::default()),
+            declined_unsandboxed: Mutex::new(false),
             sink: Mutex::new(None),
             tools: super::PolicyTools::default(),
         }
@@ -111,6 +120,19 @@ impl Perms {
         self.rules = Rules::from_config(cfg);
         self.classifier = cfg.classifier;
         self.classifier_max_denials = cfg.max_denials();
+        self
+    }
+
+    /// Pre-load persistent scoped grants (such as `[github] allow`, #496).
+    pub fn with_operation_grants(self, grants: &[String]) -> Self {
+        let mut list = self.operation_grants.lock().unwrap_or_else(|e| e.into_inner());
+        for g in grants {
+            let trimmed = g.trim();
+            if !trimmed.is_empty() && !list.iter().any(|x| x.eq_ignore_ascii_case(trimmed)) {
+                list.push(trimmed.to_string());
+            }
+        }
+        drop(list);
         self
     }
 

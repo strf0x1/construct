@@ -4,7 +4,8 @@
 Every harness gets its own fresh home, its own recording endpoint
 (`construct-dev serve`), a warm-up run, and then interleaved rounds. All
 model traffic goes through that endpoint, so timings and token counts are
-measured the same way, outside the harnesses.
+measured the same way, outside the harnesses. pi and Oh My Pi (`--harness pi
+omp`) run only when named; like hermes and opencode they run under bwrap.
 
   bench.py size
   bench.py frame     [--rounds N]                 first frame / ready, in a pty
@@ -47,11 +48,14 @@ import optchat
 import process
 import provider
 import tasklib
+import wire_compaction
 import triage
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "bench" / "results"
-DEV = ROOT / "target" / "debug" / "construct-dev"
+# Overridable like BENCH_CONSTRUCT: a long bench can run from a copy that a
+# target-cache GC cannot evict mid-run.
+DEV = Path(os.environ.get("BENCH_DEV", ROOT / "target" / "debug" / "construct-dev"))
 CONSTRUCT = Path(os.environ.get("BENCH_CONSTRUCT", ROOT / "target" / "release" / "construct"))
 def resolve_bin(name: str, env_var: str):
     """Find a competitor binary without pinning a version or a machine: an
@@ -76,6 +80,10 @@ def resolve_bin(name: str, env_var: str):
 # Resolved lazily-ish at import; may be None when the tool isn't installed.
 HERMES = resolve_bin("hermes", "BENCH_HERMES")
 OPENCODE = resolve_bin("opencode", "BENCH_OPENCODE")
+PI = resolve_bin("pi", "BENCH_PI")
+OMP = resolve_bin("omp", "BENCH_OMP")
+# Every competitor binary by harness name: preflight() and the manifest read this.
+COMPETITORS = {"hermes": HERMES, "opencode": OPENCODE, "pi": PI, "omp": OMP}
 # Install dir (for the `size` suite only): the real path mise points at, not
 # the shim. Best-effort — None when hermes isn't installed.
 try:
@@ -88,6 +96,8 @@ except Exception:
 INSTALL_HINTS = {
     "hermes": "mise use -g pipx:hermes-agent   (or set BENCH_HERMES=/path/to/hermes)",
     "opencode": "mise use -g opencode           (or set BENCH_OPENCODE=/path/to/opencode)",
+    "pi": "mise use -g pi                 (or set BENCH_PI=/path/to/pi)",
+    "omp": "see oh-my-pi's install docs    (or set BENCH_OMP=/path/to/omp)",
 }
 KEY_FILE = Path.home() / ".config" / "construct-bench.key"
 JEV_KEY_FILE = Path.home() / ".config" / "construct-bench-jev.key"
@@ -140,8 +150,9 @@ _HOME_RO = [".local/share/mise", ".config/mise", ".local/bin", ".rustup", ".nvm"
 _HOME_RW = [".cargo", ".local/state/mise", ".cache", ".npm", ".bun/install", "go/pkg"]
 
 
-def bwrap_prefix(cwd: Path) -> list:
-    """The bwrap argv that a competitor command is launched behind."""
+def bwrap_prefix(cwd: Path, extra_ro=()) -> list:
+    """The bwrap argv that a competitor command is launched behind.
+    `extra_ro`: more paths bound read-only (the harness's own install)."""
     if not BWRAP:
         if os.environ.get("BENCH_ALLOW_UNSANDBOXED") == "1":
             print("!!! BENCH_ALLOW_UNSANDBOXED=1: launching a competitor harness WITHOUT a sandbox", file=sys.stderr)
@@ -158,6 +169,8 @@ def bwrap_prefix(cwd: Path) -> list:
         argv += ["--ro-bind-try", str(home / rel), str(home / rel)]
     for rel in _HOME_RW:
         argv += ["--bind-try", str(home / rel), str(home / rel)]
+    for p in extra_ro:
+        argv += ["--ro-bind-try", str(p), str(p)]
     argv += ["--bind", str(WORK), str(WORK)]
     argv += ["--setenv", "TMPDIR", "/tmp", "--chdir", str(cwd), "--"]
     return argv
@@ -170,7 +183,11 @@ class Sandboxed:
     def wrap(self, cmd: list, cwd) -> list:
         if cwd is None:
             raise ValueError(f"{self.name}: a sandboxed harness needs cwd to confine the run")
-        return bwrap_prefix(Path(cwd)) + cmd
+        # The binary's own install dir, wherever it lives (~/.opencode/bin,
+        # a tern or mise install): outside it the sandbox cannot exec it.
+        exe = Path(cmd[0])
+        install = {exe.parent, Path(os.path.realpath(exe)).parent}
+        return bwrap_prefix(Path(cwd), sorted(install)) + cmd
 
 
 # ---------------------------------------------------------------- endpoint
@@ -243,6 +260,13 @@ class Endpoint:
 class Harness:
     name = ""
     ready = ""
+    # Per task: the model's context window (task.toml `window` or --window),
+    # or None for the harness's own default.
+    window = None
+    # Per task: no web tools. An [external] task replays a public PR, and so
+    # does a rust-replay task (construct is public): a model that can search
+    # for the upstream fix is not being measured.
+    no_web = False
 
     def __init__(self, home: Path):
         self.home = home
@@ -297,17 +321,19 @@ class Construct(Harness):
     tools = ""
     # An arm's top-level config overlay (`cfg:` arms), TOML.
     overlay = ""
+    # A fragment written inside the generated [provider] table.
+    provider_extra = ""
     # The binary under test; an arm may name another (NAME@BIN), e.g. main's build.
     bin = CONSTRUCT
     # Per run: the task's vars, filled into the arm's overlay as {{name}}
     # (bench/menu.py points an arm's MCP servers at {{outside}}).
     vars = {}
-    # Per task: the model's context window (task.toml `window`), or None.
+    # Per task: the model's context window (task.toml `window`, or --window), or None.
     window = None
     # Per task: step cap written to config.toml unless overlay/task config sets one.
     max_steps = DEFAULT_MAX_STEPS
-    # Per task: no web tools. An [external] task replays a public PR, and a
-    # model that can search for the upstream fix is not being measured.
+    # Per task: no web tools. An [external] or replay task replays a public PR,
+    # and a model that can search for the upstream fix is not being measured.
     no_web = False
 
     def env(self):
@@ -325,6 +351,8 @@ class Construct(Harness):
             cfg += f"context_window = {self.window}\n"
         if self.max_steps and not _has_toml_key(self.overlay, "max_steps"):
             cfg += f"max_steps = {self.max_steps}\n"
+        if os.environ.get("BENCH_MAX_TOKENS"):
+            cfg += f"max_tokens = {COMPETITOR_MAX_TOKENS}\n"
         if self.overlay:
             cfg += tasklib.fill(self.overlay, self.vars) + "\n"
         tools = ", ".join(t for t in (self.tools, 'disabled = ["web_search", "web_fetch"]' if self.no_web else "") if t)
@@ -332,10 +360,15 @@ class Construct(Harness):
             cfg += f"tools = {{ {tools} }}\n"
         if not self.learn:
             cfg += "\n[learn]\nenabled = false\n"
+        provider_lines = []
         if upstream and "openrouter.ai" in upstream:
             # The proxy hides the host, so name the dialect: it decides the
             # cache breakpoints.
-            cfg += '\n[provider]\ndialect = "openrouter"\n'
+            provider_lines.append('dialect = "openrouter"')
+        if self.provider_extra:
+            provider_lines.append(self.provider_extra)
+        if provider_lines:
+            cfg += "\n[provider]\n" + "\n".join(provider_lines) + "\n"
         (self.home / "config.toml").write_text(cfg)
         skills = self.home / "skills"
         if self.seed_skills and not skills.exists():
@@ -384,19 +417,33 @@ class Hermes(Sandboxed, Harness):
         return self.wrap([str(HERMES)], cwd)
 
 
+# A competitor told nothing about the model guesses its limits (pi and Oh My
+# Pi: a 128k window and a 16k output cap, which a thinking model's turn can
+# pass). Each gets the task's window, or this one, and the same output cap.
+# BENCH_MAX_TOKENS overrides the cap, and then construct gets it too, so a
+# window sweep (bench/context_sweep.py) holds output constant for everyone.
+COMPETITOR_WINDOW = 131_072
+COMPETITOR_MAX_TOKENS = int(os.environ.get("BENCH_MAX_TOKENS") or 32_768)
+
+
+def home_env(h: Path) -> dict:
+    """HOME and the XDG dirs inside the bench home: a competitor reads none of
+    the user's own config, models, skills or sessions."""
+    return {
+        "HOME": str(h),
+        "XDG_CONFIG_HOME": str(h / "config"),
+        "XDG_DATA_HOME": str(h / "data"),
+        "XDG_CACHE_HOME": str(h / "cache"),
+        "XDG_STATE_HOME": str(h / "state"),
+    }
+
+
 class Opencode(Sandboxed, Harness):
     name = "opencode"
     ready = "Ask anything"
 
     def env(self):
-        h = self.home
-        return {
-            "HOME": str(h),
-            "XDG_CONFIG_HOME": str(h / "config"),
-            "XDG_DATA_HOME": str(h / "data"),
-            "XDG_CACHE_HOME": str(h / "cache"),
-            "XDG_STATE_HOME": str(h / "state"),
-        }
+        return home_env(self.home)
 
     def configure(self, url, model, upstream=None):
         d = self.home / "config" / "opencode"
@@ -408,7 +455,7 @@ class Opencode(Sandboxed, Harness):
                     "npm": "@ai-sdk/openai-compatible",
                     "name": "bench",
                     "options": {"baseURL": url, "apiKey": "via-proxy"},
-                    "models": {model: {"name": model, "tool_call": True}},
+                    "models": {model: {"name": model, "tool_call": True, "limit": {"context": self.window or COMPETITOR_WINDOW, "output": COMPETITOR_MAX_TOKENS}}},
                 }
             },
             "model": f"bench/{model}",
@@ -416,6 +463,8 @@ class Opencode(Sandboxed, Harness):
             "autoupdate": False,
             "share": "disabled",
         }
+        if self.no_web:
+            cfg["permission"] = {"webfetch": "deny", "websearch": "deny"}
         (d / "opencode.json").write_text(json.dumps(cfg, indent=1))
 
     def headless(self, prompt, cont=False, cwd=None):
@@ -425,9 +474,79 @@ class Opencode(Sandboxed, Harness):
         return self.wrap([str(OPENCODE)], cwd)
 
 
+class PiFamily(Sandboxed, Harness):
+    """pi and its fork Oh My Pi: a `bench` provider on the recording endpoint,
+    HOME inside the bench home so nothing from the user's own setup (models,
+    skills, extensions, sessions) is read."""
+
+    exe = None
+
+    def env(self):
+        return home_env(self.home)
+
+    def model_entry(self, model):
+        return {"id": model, "name": model, "contextWindow": self.window or COMPETITOR_WINDOW, "maxTokens": COMPETITOR_MAX_TOKENS}
+
+    def configure(self, url, model, upstream=None):
+        self.model = model
+        self.write_config(url, model)
+
+    def write_config(self, url, model):
+        raise NotImplementedError
+
+    def headless(self, prompt, cont=False, cwd=None):
+        return self.wrap([str(self.exe), *self.flags(), "--provider", "bench", "--model", self.model] + (["-c"] if cont else []) + [prompt], cwd)
+
+    def tui(self, cwd=None):
+        return self.wrap([str(self.exe)], cwd)
+
+
+class Pi(PiFamily):
+    name = "pi"
+    exe = PI
+
+    def env(self):
+        return {**super().env(), "PI_CODING_AGENT_DIR": str(self.home / "agent")}
+
+    def write_config(self, url, model):
+        d = self.home / "agent"
+        d.mkdir(parents=True, exist_ok=True)
+        cfg = {"providers": {"bench": {"baseUrl": url, "api": "openai-completions", "apiKey": "via-proxy", "models": [self.model_entry(model)]}}}
+        (d / "models.json").write_text(json.dumps(cfg, indent=1))
+
+    def flags(self):
+        # --offline: no catalog fetch from pi.dev at startup.
+        return ["-p", "--offline"]
+
+
+class Omp(PiFamily):
+    name = "omp"
+    exe = OMP
+
+    def write_config(self, url, model):
+        d = self.home / ".omp" / "agent"
+        d.mkdir(parents=True, exist_ok=True)
+        # JSON is YAML: both files are read as YAML. A local engine may not
+        # enforce a named tool_choice (tensorfold ends the stream with
+        # StructuresUnsupported), and omp forces one for its `respond` calls;
+        # with these off it sends "auto", as a local-endpoint omp setup does.
+        compat = {"supportsToolChoice": False, "supportsForcedToolChoice": False}
+        models = {"providers": {"bench": {"baseUrl": url, "api": "openai-completions", "auth": "none", "compat": compat, "models": [self.model_entry(model)]}}}
+        (d / "models.yml").write_text(json.dumps(models, indent=1))
+        cfg = {"modelRoles": {"default": f"bench/{model}"}, "update": {"auto": False}}
+        if self.no_web:
+            cfg |= {"web_search": {"enabled": False}, "fetch": {"enabled": False}, "browser": {"enabled": False}}
+        (d / "config.yml").write_text(json.dumps(cfg, indent=1))
+
+    def flags(self):
+        # --offline keeps its side calls (titles, judge, spotlight) on the
+        # bench endpoint; --no-title drops the title call altogether.
+        return ["-p", "--auto-approve", "--offline", "--no-title"]
+
+
 HARNESSES = {"construct": Construct, "hermes": Hermes, "opencode": Opencode}
 # Variants, only run when named with --harness.
-VARIANTS = {"construct-jev": ConstructJev}
+VARIANTS = {"construct-jev": ConstructJev, "pi": Pi, "omp": Omp}
 # Arms from --arm: construct with a config overlay (and maybe another binary), by arm name.
 ARMS = {}
 
@@ -624,7 +743,7 @@ def harness_manifest(h):
         if isinstance(h, Construct):
             r = subprocess.run([str(h.bin), "manifest"], env=h.full_env(), capture_output=True, text=True, timeout=60)
             return {**json.loads(r.stdout), "bin": str(h.bin)}
-        exe = {"hermes": HERMES, "opencode": OPENCODE}.get(h.name)
+        exe = COMPETITORS.get(h.name)
         r = subprocess.run([str(exe), "--version"], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
         return {"version": (r.stdout or r.stderr).strip()[:200], "path": str(exe)}
     except Exception as e:
@@ -1104,8 +1223,10 @@ def suite_task(args):
         ep = Endpoint(base / "ep", script=scripted_steps(args.script), upstream=upstream, window=window)
         task_max = task.budget.get("max_requests")
         step_cap = max(DEFAULT_MAX_STEPS, task_max) if task_max else DEFAULT_MAX_STEPS
+        h.window = window
+        h.no_web = bool(task.external) or "replay" in task.spec
         if isinstance(h, Construct):
-            h.window, h.no_web, h.vars = window, bool(task.external), vars
+            h.vars = vars
             h.max_steps = None if _has_toml_key(task.config, "max_steps") else step_cap
         elif isinstance(h, Hermes):
             h.max_steps = step_cap
@@ -1174,6 +1295,8 @@ def suite_task(args):
             proc["tool_calls"] = [[e.get("name"), bool(e.get("ok"))] for e in events]
         if isinstance(h, Construct):
             proc["prompt_cache"] = journal.cache_metrics(h.home, t0)
+        # Every harness, from the proxy's log alone (bench/wire_compaction.py).
+        proc["wire"] = wire_compaction.metrics(recs, window or task.window)
         if isinstance(h, Construct) and (window or task.window):
             proc["compaction"] = compaction.metrics(h.home, t0, recs, window or task.window)
         if isinstance(h, Construct) and context_strategy(h.home) == "optchat":
@@ -1225,6 +1348,7 @@ def suite_task(args):
             + (f" agent_cache={m['prompt_cache']['cache_hit_rate']:.0%} drops={m['prompt_cache']['drops']}"
                if m.get("prompt_cache", {}).get("cache_hit_rate") is not None else "")
             + (f" {compaction.line(m['compaction'])}" if "compaction" in m else "")
+            + (f" {wire_compaction.line(m['wire'])}" if "wire" in m else "")
             + (f" {optchat.line(m['optchat'])}" if "optchat" in m else "")
             + (f" unintended={m['unintended']}" if m["unintended"] else "")
             + (f" ended={m['ended']}" if m.get("ended", "finished") != "finished" else "")
@@ -1297,7 +1421,7 @@ def suite_task(args):
 
     summary = {n: summarize(v) for n, v in results.items()}
     by_task = {t.name: {n: summarize([x for x in v if x["task"] == t.name]) for n, v in results.items()} for t in tasks}
-    path = save("task", {"model": args.model, "rounds": args.rounds, "tasks": {t.name: t.turns for t in tasks}, "raw": results, "summary": summary, "by_task": by_task, "stalls": STALLS, "invalid_reruns": INVALID, "invalid_attempts": invalid_attempts, "jev": args.jev, "arms": ARMS, "learn": Construct.learn, "window": args.window})
+    path = save("task", {"model": args.model, "rounds": args.rounds, "tasks": {t.name: t.turns for t in tasks}, "raw": results, "summary": summary, "by_task": by_task, "stalls": STALLS, "invalid_reruns": INVALID, "invalid_attempts": invalid_attempts, "jev": args.jev, "arms": ARMS, "learn": Construct.learn, "window": args.window, "max_tokens": COMPETITOR_MAX_TOKENS})
     # The journals outlive the work dir, so a failed run can be read later:
     # `triage.py --home <that directory> show <a run's sessions[0]>@0`.
     kept = triage.keep({n: h.home for n, h in homes.items() if isinstance(h, Construct)}, RESULTS / "journals" / path.stem)
@@ -1676,7 +1800,7 @@ def suite_curriculum(args):
 def preflight(names):
     """Stop early, with an install hint, if a requested competitor harness or
     its sandbox isn't available — rather than failing deep inside a round."""
-    bins = {"hermes": HERMES, "opencode": OPENCODE}
+    bins = COMPETITORS
     missing = []
     for n in names:
         if n in bins and (bins[n] is None or not bins[n].exists()):
@@ -1776,6 +1900,8 @@ def main():
     ap.add_argument("--harness", nargs="+", default=None, help="default: all three, or none when --arm is given")
     ap.add_argument("--arm", action="append", default=[], metavar="NAME[@BIN]:OVERLAY",
                     help="a construct arm: a [tools] overlay, e.g. ddg:'web={search=\"ddg\"}', or cfg:TOML for top-level config; @BIN runs another build; repeat for each arm")
+    ap.add_argument("--provider-extra", default="", metavar="TOML",
+                    help="a fragment inside the generated [provider] table")
     ap.add_argument("--sessions", type=int, default=None, help="curriculum: run only the first N sessions")
     ap.add_argument("--no-learn", action="store_true", help="[learn] enabled = false in every construct home")
     ap.add_argument("--invalid-retries", type=int, default=2, help="re-run a task run the provider failed under (task suite) up to N times")
@@ -1786,6 +1912,14 @@ def main():
     args.tasks = [t for x in args.tasks for t in x.split(",") if t]
     ARMS.update(parse_arm(a) for a in args.arm)
     Construct.learn = not args.no_learn
+    if args.provider_extra:
+        import tomllib
+
+        try:
+            tomllib.loads("[provider]\n" + args.provider_extra)
+        except Exception as e:
+            sys.exit(f"--provider-extra is not valid TOML inside [provider]: {e}")
+    Construct.provider_extra = args.provider_extra
     competitors = args.harness if args.harness is not None else ([] if ARMS else list(HARNESSES))
     args.harness = list(ARMS) + competitors
     Construct.jev = Construct.jev or args.jev

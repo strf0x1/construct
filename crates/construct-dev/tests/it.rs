@@ -36,10 +36,14 @@ mod deck;
 mod deck_control;
 #[path = "deck_github.rs"]
 mod deck_github;
-#[path = "developer.rs"]
-mod developer;
 #[path = "e2e.rs"]
 mod e2e;
+#[path = "git_proxy.rs"]
+mod git_proxy;
+#[path = "git_state.rs"]
+mod git_state;
+#[path = "github_broker.rs"]
+mod github_broker;
 #[path = "hub.rs"]
 mod hub;
 #[path = "hub_scripts.rs"]
@@ -86,6 +90,8 @@ mod providers;
 mod proxy;
 #[path = "recovery.rs"]
 mod recovery;
+#[path = "sandbox_fallback.rs"]
+mod sandbox_fallback;
 #[path = "sandbox_memory.rs"]
 mod sandbox_memory;
 #[path = "script_tools.rs"]
@@ -110,6 +116,8 @@ mod stream;
 mod tls;
 #[path = "turn.rs"]
 mod turn;
+#[path = "upgrade.rs"]
+mod upgrade;
 #[path = "vision.rs"]
 mod vision;
 #[path = "wake_files.rs"]

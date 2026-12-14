@@ -11,6 +11,7 @@ mod baked;
 mod budget;
 pub mod context;
 pub mod deck;
+mod github;
 mod hub;
 mod jobs;
 pub mod learn;
@@ -22,14 +23,18 @@ pub mod stamp;
 mod tools;
 mod wake;
 pub use budget::Budget;
+pub use github::{GithubConfig, GithubMode, GithubToken, valid_repo};
 pub use hub::{HubConfig, WEBHOOK_BODY_MAX, Webhook};
 pub use jobs::{JobsConfig, ShellConfig};
 pub use llm::{Llm, LlmGateway};
 pub use permissions::{ClassifierMode, DEFAULT_CLASSIFIER_MAX_DENIALS, PermissionMode, PermissionsConfig};
-pub use sandbox::SandboxConfig;
-pub use tools::{CodeModeConfig, SEARCH_TOOL, ToolsConfig, WebConfig};
+pub use sandbox::{
+    Fallback as SandboxFallback, PROBE_ENV as SANDBOX_PROBE_ENV, SandboxConfig, missing as sandbox_missing,
+    warning as sandbox_warning,
+};
+pub use tools::{CodeModeConfig, DEFAULT_INITIAL, SEARCH_TOOL, ToolsConfig, WebConfig};
 pub use wake::{WakeRuntimeConfig, WakeTriggerConfig, parse_duration, validate as validate_wakes};
-pub use {context::ContextConfig, deck::DeckConfig, learn::LearnConfig, mcp::McpServer};
+pub use {context::CompactionConfig, context::ContextConfig, deck::DeckConfig, learn::LearnConfig, mcp::McpServer};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -72,6 +77,10 @@ pub struct Config {
     /// when default so an ordinary session's config hash stays unchanged.
     #[serde(default, skip_serializing_if = "PermissionsConfig::is_default")]
     pub permissions: PermissionsConfig,
+    /// Host-side GitHub CLI broker and token scoping (#496, ADR 0086). Skipped
+    /// when default so an ordinary session's config hash stays unchanged.
+    #[serde(default, skip_serializing_if = "GithubConfig::is_default")]
+    pub github: GithubConfig,
     pub tools: ToolsConfig,
     /// Deck's boundary status endpoint, set by the VM runtime (`DECK_BOUNDARY_URL`).
     /// Absent outside a Deck task, which keeps the boundary tools out of the
@@ -119,44 +128,6 @@ pub struct Config {
     pub provenance: baked::Sources,
 }
 
-/// When and how history is cut to fit the context window (see `compact`).
-/// Fractions are of the budget: the window less the output reserve.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(default)]
-pub struct CompactionConfig {
-    /// Estimated prompt size, as a fraction of the budget, that triggers a cut.
-    pub threshold: f32,
-    /// What a cut must bring the estimate under.
-    pub target: f32,
-    /// Most recent rounds (an assistant message and its tool results) whose
-    /// results are never elided.
-    pub keep_results: usize,
-    /// Most recent rounds kept verbatim when older history is summarized.
-    pub keep_rounds: usize,
-    /// Elide a result once it is this many rounds old, whatever the size.
-    /// 0 turns it off: every age cut changes the cached prefix.
-    pub age_rounds: usize,
-    /// Model that writes summaries; empty means the run's model.
-    pub model: String,
-    /// How hard the summarizer thinks: `"none"` by default, since a thinking
-    /// model can spend the whole summary limit reasoning (#452, ADR 0082).
-    pub reasoning_effort: Effort,
-}
-
-impl Default for CompactionConfig {
-    fn default() -> Self {
-        Self {
-            threshold: 0.7,
-            target: 0.5,
-            keep_results: 2,
-            keep_rounds: 4,
-            age_rounds: 0,
-            model: String::new(),
-            reasoning_effort: Effort::None,
-        }
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MemoryConfig {
@@ -198,6 +169,7 @@ impl Default for Config {
             jev: JevConfig::default(),
             sandbox: SandboxConfig::default(),
             permissions: PermissionsConfig::default(),
+            github: GithubConfig::default(),
             tools: ToolsConfig::default(),
             deck: None,
             github_gateway: None,
@@ -247,6 +219,7 @@ impl Config {
         cfg.window_pinned = merged.window_pinned;
         cfg.provenance = merged.provenance;
         cfg.context.apply_env();
+        cfg.github.apply_env().map_err(anyhow::Error::msg).with_context(|| format!("in {}", path.display()))?;
         cfg.apply_deck_env();
         cfg.base_url = cfg.base_url.trim_end_matches('/').to_string();
         cfg.load_catalog(&paths.models())?;
@@ -259,6 +232,7 @@ impl Config {
             .validate_deny_read()
             .and_then(|()| cfg.sandbox.validate_network())
             .and_then(|()| cfg.permissions.validate())
+            .and_then(|()| cfg.github.validate())
             .map_err(anyhow::Error::msg)
             .with_context(|| format!("in {}", path.display()))?;
         for name in cfg.mcp.keys() {

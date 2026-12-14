@@ -35,9 +35,15 @@ impl Agent {
         self.catalog.clone()
     }
 
-    /// Active non-core tool group labels, for status display.
+    /// Active extra tool group labels (beyond `core` and the default everyday
+    /// built-in set), for status display.
     pub fn active_group_labels(&self) -> Vec<String> {
-        self.groups.iter().filter(|g| **g != Group::Core).map(Group::label).collect()
+        self.groups
+            .iter()
+            .filter(|g| **g != Group::Core)
+            .map(Group::label)
+            .filter(|l| !crate::config::DEFAULT_INITIAL.contains(&l.as_str()))
+            .collect()
     }
 
     /// Deck's boundary host for this session, if running in a Deck task.

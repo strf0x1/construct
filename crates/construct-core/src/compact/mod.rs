@@ -17,8 +17,8 @@ pub use crate::event::payload::{Cut, Summary};
 pub use digest::{cut as digest_cut, render as digest};
 pub use overflow::{is_overflow, overflow_limit, overflow_tokens};
 pub use summary::{
-    SYSTEM as SUMMARY_SYSTEM, allowance as summary_allowance, max_tokens as summary_max_tokens,
-    request as summary_request,
+    SYSTEM as SUMMARY_SYSTEM, allowance as summary_allowance, fit_fork_cut, fork_instruction,
+    max_tokens as summary_max_tokens, request as summary_request,
 };
 
 use crate::config::CompactionConfig;
@@ -215,7 +215,7 @@ pub fn apply(msgs: Vec<Message>, cut: &Cut) -> Vec<Message> {
 }
 
 /// Index of each assistant message: where rounds start.
-fn rounds(msgs: &[Message]) -> Vec<usize> {
+pub(super) fn rounds(msgs: &[Message]) -> Vec<usize> {
     msgs.iter().enumerate().filter(|(_, m)| m.role == "assistant").map(|(i, _)| i).collect()
 }
 

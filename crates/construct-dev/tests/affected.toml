@@ -32,7 +32,7 @@ paths = [
   "crates/construct-dev/src/drive/",
   "crates/construct-dev/src/style.rs",
 ]
-tests = ["catalog", "developer", "e2e", "inspector", "jobs", "optchat", "peer_tui", "permission", "permissions_mode", "pictures", "providers", "recovery", "sessions", "slash", "snapshots", "turn"]
+tests = ["catalog", "e2e", "git_proxy", "github_broker", "inspector", "jobs", "optchat", "peer_tui", "permission", "permissions_mode", "pictures", "providers", "recovery", "sessions", "slash", "snapshots", "turn"]
 
 # The repo's own tooling: compiled into the test binary, run by none of it.
 [[area]]
@@ -64,7 +64,7 @@ tests = ["acp_payloads"]
 [[area]]
 name = "acp"
 paths = ["crates/construct-core/src/acp/", "crates/construct-dev/src/acp_fake.rs"]
-tests = ["acp", "acp_keys", "acp_live", "acp_payloads", "deck", "deck_control", "deck_github", "developer", "peer_acp", "peer_wakes", "permission", "wakes"]
+tests = ["acp", "acp_keys", "acp_live", "acp_payloads", "deck", "deck_control", "deck_github", "peer_acp", "peer_wakes", "permission", "wakes"]
 
 # Deck-only tools: the boundary trio, the coordinator's `deck` tool and the
 # `developer` tool. Snapshots pin every tool schema the model is sent.
@@ -75,7 +75,7 @@ paths = [
   "crates/construct-core/src/tools/boundary.rs",
   "crates/construct-core/src/tools/source.rs",
 ]
-tests = ["acp", "acp_live", "deck", "deck_control", "deck_github", "developer", "permission", "snapshots"]
+tests = ["acp", "acp_live", "deck", "deck_control", "deck_github", "permission", "snapshots"]
 
 # Background jobs. crash_sweep's recorded session runs one.
 [[area]]
@@ -85,7 +85,7 @@ paths = [
   "crates/construct-tools-jobs/",
   "crates/construct-core/src/tools/builtin/shell/job.rs",
 ]
-tests = ["crash_sweep", "e2e", "jobs", "peer_tool", "recovery", "secret_boundary", "sessions", "snapshots"]
+tests = ["crash_sweep", "e2e", "jobs", "peer_tool", "recovery", "secret_boundary", "sessions", "snapshots", "upgrade"]
 
 # MCP servers and their tools. ACP sessions name MCP servers too.
 [[area]]
@@ -127,6 +127,13 @@ tests = ["e2e", "hub_scripts", "peer_tool", "script_tools", "script_wakes", "sna
 
 # Stamped peer binaries (#363): the trailer and its config layer, and
 # `construct build`.
+# How construct finds itself to start the sandbox helper (#493). The rest of
+# sandbox/ stays unlisted: every shell call runs through it.
+[[area]]
+name = "sandbox helper"
+paths = ["crates/construct-core/src/sandbox/helper.rs"]
+tests = ["upgrade"]
+
 [[area]]
 name = "stamp"
 paths = ["crates/construct-core/src/config/stamp.rs", "crates/construct-core/src/config/baked.rs", "crates/construct/src/cli/build.rs", "crates/construct/src/cli/stamped.rs"]

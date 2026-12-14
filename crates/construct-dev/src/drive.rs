@@ -18,9 +18,12 @@
 //!   settle <quiet_ms> [timeout_ms]  wait until the screen is quiet for quiet_ms;
 //!                              records when it last changed ("settled")
 //!
+//! The `wait`, `gone` and `settle` timeouts, defaults included, double under
+//! `CONSTRUCT_E2E_SLOW=1` (`limits::slow`); `sleep` and settle's quiet are literal.
 //! Timings (first output, first non-blank frame, each wait) are reported so
 //! the same driver measures load latency in the bench.
 
+mod args;
 mod keys;
 mod timing;
 
@@ -31,7 +34,8 @@ use std::io::{Read, Write};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use crate::style;
+use crate::{limits::slow, style};
+use args::{text_and_rest, text_and_timeout, unquote};
 
 pub struct Driver {
     parser: vt100::Parser,
@@ -305,41 +309,6 @@ impl Drop for Driver {
     }
 }
 
-fn unquote(s: &str) -> String {
-    let s = s.trim();
-    match s.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
-        Some(inner) => inner.replace("\\\"", "\""),
-        None => s.to_string(),
-    }
-}
-
-/// Split `"text with spaces" 3000` into (text, Some(3000)).
-fn text_and_timeout(rest: &str) -> (String, Option<u64>) {
-    let rest = rest.trim();
-    if let Some(body) = rest.strip_prefix('"')
-        && let Some((text, after)) = body.split_once('"')
-    {
-        return (text.to_string(), after.trim().parse().ok());
-    }
-    match rest.rsplit_once(' ') {
-        Some((a, b)) if b.parse::<u64>().is_ok() => (unquote(a), b.parse().ok()),
-        _ => (unquote(rest), None),
-    }
-}
-
-/// Split `"two words" fg=#fff bold` (or `word fg=#fff bold`) into the
-/// quoted or first word and the rest.
-fn text_and_rest(rest: &str) -> (String, String) {
-    let rest = rest.trim();
-    if let Some(body) = rest.strip_prefix('"')
-        && let Some((text, after)) = body.split_once('"')
-    {
-        return (text.to_string(), after.trim().to_string());
-    }
-    let (a, b) = rest.split_once(' ').unwrap_or((rest, ""));
-    (a.to_string(), b.trim().to_string())
-}
-
 pub fn run_script(d: &mut Driver, script: &str, out: &mut dyn Write) -> Result<Value> {
     let mut waits = vec![];
     for (n, raw) in script.lines().enumerate() {
@@ -352,7 +321,7 @@ pub fn run_script(d: &mut Driver, script: &str, out: &mut dyn Write) -> Result<V
             match cmd {
                 "wait" | "gone" => {
                     let (text, t) = text_and_timeout(rest);
-                    let at = d.wait_for(&text, Duration::from_millis(t.unwrap_or(10_000)), cmd == "wait")?;
+                    let at = d.wait_for(&text, Duration::from_millis(slow(t.unwrap_or(10_000))), cmd == "wait")?;
                     waits.push(json!({ "line": n + 1, "text": text, "ms": at.as_secs_f64() * 1000.0, "kind": cmd }));
                 }
                 "type" => d.send(unquote(rest).as_bytes())?,
@@ -407,7 +376,7 @@ pub fn run_script(d: &mut Driver, script: &str, out: &mut dyn Write) -> Result<V
                 "settle" => {
                     let mut it = rest.split_whitespace();
                     let quiet: u64 = it.next().and_then(|x| x.parse().ok()).unwrap_or(500);
-                    let timeout: u64 = it.next().and_then(|x| x.parse().ok()).unwrap_or(30_000);
+                    let timeout: u64 = slow(it.next().and_then(|x| x.parse().ok()).unwrap_or(30_000));
                     let deadline = Instant::now() + Duration::from_millis(timeout);
                     loop {
                         d.pump(Duration::from_millis(10));

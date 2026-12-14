@@ -147,7 +147,8 @@ pub(super) async fn start(cfg: &McpServer, policy: &Policy) -> Result<Conn> {
             cmd.env(name, v);
         }
     }
-    let mut child = cmd.spawn()?;
+    let mut child =
+        cmd.spawn().map_err(|e| crate::sandbox::binary_gone(&e).map_or_else(|| anyhow!(e), |why| anyhow!(why)))?;
     let (Some(stdin), Some(stdout), Some(mut stderr)) = (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {
         bail!("no stdio pipes");

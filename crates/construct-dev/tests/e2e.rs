@@ -95,10 +95,11 @@ fn edit_preserves_a_utf8_bom() {
     assert_eq!(std::fs::read_to_string(env.work.join("notes.txt")).unwrap(), "\u{feff}first\nline two\n");
 }
 
-/// Nothing routes a turn (ADR 0081): the first request carries the core
-/// tools and `enable_tools`, a request that names the web gets no web tools
-/// until the model asks, and every skill is a line of the system prompt with
-/// the tool that loads it on from the first request.
+/// Nothing routes a turn (ADR 0081): the first request carries core plus the
+/// everyday built-in groups (`web`, `memory`, `history`, `jobs`) and
+/// `enable_tools`, rarer groups stay off until the model asks, `[tools]
+/// initial = []` yields a core-only first request, and every skill is a line
+/// of the system prompt with the tool that loads it on from the first request.
 #[test]
 fn first_request_is_lean_and_the_prompt_indexes_skills() {
     let env = Env::new("lean", json!({ "steps": [ { "text": "ok" }, { "text": "ok" } ] }));
@@ -108,16 +109,40 @@ fn first_request_is_lean_and_the_prompt_indexes_skills() {
     let first = &env.requests()[0];
     assert_eq!(
         tool_names(first),
-        ["bash", "read", "write", "edit", "grep", "glob", "enable_tools"],
-        "plain turn gets only core tools"
+        [
+            "bash",
+            "read",
+            "write",
+            "edit",
+            "grep",
+            "glob",
+            "web_search",
+            "web_fetch",
+            "memory",
+            "recall_result",
+            "journal_query",
+            "job",
+            "enable_tools",
+        ],
+        "plain turn gets core plus everyday built-in groups"
     );
     let bytes = serde_json::to_vec(first).unwrap().len();
-    assert!(bytes < 6000, "first request is {bytes} bytes");
-    let out = env.run(&["run", "--no-learn", "summarize https://example.com/changelog"]);
+    assert!(bytes < 10_000, "first request is {bytes} bytes");
+    let out = env.run(&["run", "--no-learn", "wake me up in 5 minutes"]);
     assert!(out.status.success());
     let names = tool_names(&env.requests()[1]);
-    assert!(!names.contains(&"web_fetch".to_string()), "no router switches the web on: {names:?}");
+    assert!(!names.contains(&"wake".to_string()), "no router switches rarer groups on: {names:?}");
     assert!(env.journal().iter().all(|r| r.ty != "route"), "no route rows");
+
+    let bare = Env::new("lean-empty-initial", json!({ "steps": [ { "text": "ok" } ] }));
+    bare.config("[tools]\ninitial = []\n");
+    let out = bare.run(&["run", "--no-learn", "explain what this function does"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(
+        tool_names(&bare.requests()[0]),
+        ["bash", "read", "write", "edit", "grep", "glob", "enable_tools"],
+        "initial = [] yields core-only first request"
+    );
 
     let env = Env::new("indexed", json!({ "steps": [ { "text": "ok" } ] }));
     env.config("");
@@ -144,24 +169,25 @@ fn the_model_switches_a_group_on_itself() {
     let env = Env::new(
         "enable",
         json!({ "steps": [
-            { "call": "enable_tools", "args": { "groups": ["memory"] } },
-            { "call": "memory", "args": { "target": "user", "operations": [ { "action": "add", "content": "Prefers terse answers" } ] } },
-            { "text": "noted" }
+            { "call": "enable_tools", "args": { "groups": ["skill-write"] } },
+            { "call": "skill_manage", "args": { "action": "list" } },
+            { "text": "checked" }
         ] }),
     );
     env.config("");
-    let out = env.run(&["run", "--no-learn", "keep it short from here"]);
+    let out = env.run(&["run", "--no-learn", "list my skills"]);
     assert!(out.status.success(), "{}", text(&out));
     let reqs = env.requests();
-    assert!(!tool_names(&reqs[0]).contains(&"memory".to_string()));
-    assert!(tool_names(&reqs[1]).contains(&"memory".to_string()), "group switched on for the next step");
-    assert!(std::fs::read_to_string(env.home.join("memory/USER.md")).unwrap().contains("Prefers terse answers"));
+    assert!(!tool_names(&reqs[0]).contains(&"skill_manage".to_string()));
+    assert!(tool_names(&reqs[1]).contains(&"skill_manage".to_string()), "group switched on for the next step");
+    assert!(last_tool_result(&reqs[2]).contains("empty"), "{}", last_tool_result(&reqs[2]));
 }
 
 /// A group switched on mid-session changes the `tools` array, which leads a
 /// provider's cached prefix, so the next request misses the cache entirely.
-/// `[tools] initial` sends the group from the first request: the array never
-/// changes and every later request hits (#187). A mistyped label fails.
+/// `[tools] initial` (defaulting to the everyday built-ins) sends the group
+/// from the first request: the array never changes and every later request
+/// hits (ADR 0063). A mistyped label fails.
 #[test]
 fn tools_initial_keeps_the_tool_list_and_the_prompt_cache_stable() {
     let steps = json!({ "steps": [
@@ -174,13 +200,13 @@ fn tools_initial_keeps_the_tool_list_and_the_prompt_cache_stable() {
     };
 
     let routed = Env::new("initial-off", steps.clone());
-    routed.config("");
+    routed.config("[tools]\ninitial = []\n");
     assert!(routed.run(&["run", "--no-learn", "go on"]).status.success());
     let c = cached(&routed);
     assert!(c[1] == 0 && c[2] > 0, "the request after the enable misses: {c:?}");
 
     let initial = Env::new("initial-on", steps);
-    initial.config("[tools]\ninitial = [\"memory\"]\n");
+    initial.config("");
     let out = initial.run(&["run", "--no-learn", "go on"]);
     assert!(out.status.success(), "{}", text(&out));
     let reqs = initial.requests();
@@ -218,7 +244,10 @@ fn disabled_tools_do_not_exist_for_the_session_or_the_learning_pass() {
     assert!(out.status.success(), "{}", text(&out));
     let reqs = env.requests();
     // Absent from definitions, and from what enable_tools offers.
-    assert_eq!(tool_names(&reqs[0]), ["bash", "read", "edit", "grep", "glob", "enable_tools"]);
+    assert_eq!(
+        tool_names(&reqs[0]),
+        ["bash", "read", "edit", "grep", "glob", "recall_result", "journal_query", "job", "enable_tools"]
+    );
     let enable = reqs[0]["tools"].as_array().unwrap().iter().find(|t| t["function"]["name"] == "enable_tools").unwrap();
     let offer = enable["function"]["parameters"]["properties"]["groups"]["items"]["enum"].to_string();
     assert!(!offer.contains("memory") && !offer.contains("web"), "{offer}");
@@ -606,6 +635,61 @@ fn hybrid_keeps_a_fact_as_a_bullet_and_a_procedure_as_a_skill_it_points_to() {
     let sys = env.requests().last().unwrap()["messages"][0]["content"].as_str().unwrap().to_string();
     assert!(sys.contains("Playbook for this project") && sys.contains("make test"), "{sys}");
     assert!(sys.contains("repo-release: Use when cutting a release"), "{sys}");
+}
+
+/// A tool that worked and then failed had a transient fault (ADR 0088): the
+/// reflection is shown the whole record, and a bullet that calls the tool
+/// broken anyway never reaches the playbook, while the session's real lesson
+/// does.
+#[test]
+fn a_tool_that_worked_is_never_recorded_as_broken() {
+    const SPAWN_FAILED: &str = "echo 'spawn failed: No such file or directory (os error 2)' >&2; exit 1";
+    let reflection = json!({ "add": [
+        { "text": "The `bash` tool never works in this workspace — every call returns `spawn failed`; use grep, glob and read instead.", "scope": "project" },
+        { "text": "Run the tests with make test", "scope": "project" }
+    ] });
+    let env = Env::new(
+        "transient",
+        json!({ "steps": [
+            { "call": "shell", "args": { "command": "echo one" } },
+            { "call": "shell", "args": { "command": "echo two" } },
+            { "call": "shell", "args": { "command": SPAWN_FAILED } },
+            { "call": "shell", "args": { "command": SPAWN_FAILED } },
+            { "text": "Looked around." }
+        ], "side": [reflection.to_string()] }),
+    );
+    env.config("");
+    let repo = env.work.join("r");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::write(repo.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    let in_repo = |args: &[&str]| {
+        let mut c = Command::new(construct());
+        c.args(args).current_dir(&repo).env_remove("TYPESAFE_API_KEY");
+        for (k, v) in env.env() {
+            if !v.is_empty() {
+                c.env(k, v);
+            }
+        }
+        c.output().unwrap()
+    };
+    assert!(in_repo(&["run", "--no-learn", "look around the repo"]).status.success());
+    let session = env.journal_in(&repo).into_iter().find(|r| r.ty == "head").unwrap().session;
+    let out = in_repo(&["learn", "--session", &session]);
+    assert!(out.status.success(), "{}", text(&out));
+    let reflection = env
+        .requests()
+        .into_iter()
+        .find(|r| r["messages"][0]["content"].as_str().unwrap_or("").contains("Each lesson has a shape"))
+        .expect("a failed call is evidence: the session gets a reflection");
+    let task = reflection["messages"][1]["content"].as_str().unwrap();
+    assert!(task.contains("- bash: 2 worked, 2 failed"), "{task}");
+    assert!(task.contains("no later call of that tool worked, but 2 earlier did"), "{task}");
+    let kit = std::fs::read_dir(env.home.join("projects")).unwrap().flatten().next().unwrap().path();
+    let playbook = std::fs::read_to_string(kit.join("PLAYBOOK.json")).unwrap();
+    assert!(!playbook.contains("never works"), "{playbook}");
+    assert!(playbook.contains("Run the tests with make test"), "{playbook}");
+    let log = std::fs::read_to_string(env.home.join("learn.log")).unwrap();
+    assert!(log.contains("refused: calls bash broken, but it worked this session"), "{log}");
 }
 
 #[test]

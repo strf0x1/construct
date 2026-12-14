@@ -7,6 +7,17 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+/// A tool-less request or a compaction fork (which carries the live tools and
+/// ends on the summarization instruction) is a side call, not an agent step.
+pub(super) fn is_side(req: &Value) -> bool {
+    let fork = req["messages"]
+        .as_array()
+        .and_then(|m| m.last())
+        .and_then(|m| m["content"].as_str())
+        .is_some_and(|c| c.starts_with("Summarize the conversation above"));
+    fork || req["tools"].as_array().is_none_or(|t| t.is_empty())
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum Step {

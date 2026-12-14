@@ -177,7 +177,7 @@ fn rounds_too_big_to_elide_are_summarized_with_the_request_pinned() {
     );
     // A catalog price, so the summaries are priced as the loop's requests are.
     env.config(
-        "context_window = 16384\nmodel = \"test/priced\"\n[models.\"test/priced\"]\npricing = { prompt = 1.0, completion = 2.0 }\n",
+        "context_window = 16384\nmodel = \"test/priced\"\n[compaction]\nfork = false\n[models.\"test/priced\"]\npricing = { prompt = 1.0, completion = 2.0 }\n",
     );
     let out = env.run(&["run", "--no-learn", "write ten files of w"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -223,6 +223,10 @@ fn summarized(name: &str, config: &str, side: Value) -> Env {
         .collect();
     steps.push(json!({ "text": "all written" }));
     let env = Env::with_window(name, json!({ "steps": steps, "side": side }), Some(16_384));
+    // Forking is on by default (ADR 0089); tests asserting on the plain
+    // summarizer opt out explicitly unless `config` sets `fork` itself.
+    let config =
+        if config.contains("fork") { config.to_string() } else { format!("[compaction]\nfork = false\n{config}") };
     env.config(&format!("context_window = 16384\n{config}"));
     let out = env.run(&["run", "--no-learn", "write ten files of w"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -231,6 +235,64 @@ fn summarized(name: &str, config: &str, side: Value) -> Env {
 
 fn side_requests(env: &Env) -> Vec<Value> {
     env.requests().into_iter().filter(|r| r["tools"].as_array().is_none_or(|t| t.is_empty())).collect()
+}
+
+/// A compaction fork carries the live tools and appends the summarize instruction.
+fn is_fork(req: &Value) -> bool {
+    req["messages"]
+        .as_array()
+        .and_then(|m| m.last())
+        .and_then(|m| m["content"].as_str())
+        .is_some_and(|c| c.starts_with("Summarize the conversation above"))
+}
+
+#[test]
+fn a_compaction_fork_reuses_the_full_live_prefix_and_plain_does_not() {
+    let plain = summarized("fork-off", "[compaction]\nfork = false\n", json!(vec!["## Goal\nSUMMARY-PLAIN"; 4]));
+    let plain_cuts = compactions(&plain);
+    let plain_summary = plain_cuts
+        .iter()
+        .find(|c| c["mode"] == "summarize")
+        .unwrap_or_else(|| panic!("a plain summary cut: {plain_cuts:?}"));
+    assert!(plain_summary["summary_prompt"].as_u64().unwrap() > 0);
+    assert_eq!(plain_summary["summary_cached"], 0, "{plain_summary:?}");
+    assert!(plain_summary["summary_fork"].as_bool().is_none_or(|b| !b), "{plain_summary:?}");
+
+    // Default config (`fork = true`) forks automatically.
+    let fork = summarized("fork-default", "[compaction]\nfork = true\n", json!(vec!["## Goal\nSUMMARY-FORK"; 4]));
+    let fork_default = {
+        let mut steps: Vec<Value> = (0..10)
+            .map(|i| json!({ "call": "write", "args": { "path": format!("out{i}.txt"), "content": "w".repeat(6000) } }))
+            .collect();
+        steps.push(json!({ "text": "all written" }));
+        let env = Env::with_window(
+            "fork-implicit-default",
+            json!({ "steps": steps, "side": vec!["## Goal\nSUMMARY-FORK"; 4] }),
+            Some(16_384),
+        );
+        env.config("context_window = 16384\n");
+        let out = env.run(&["run", "--no-learn", "write ten files of w"]);
+        assert!(out.status.success(), "{}", text(&out));
+        env
+    };
+    assert!(fork_default.requests().iter().any(is_fork), "fork is on by default");
+    let fork_cuts = compactions(&fork);
+    let fork_summary = fork_cuts
+        .iter()
+        .find(|c| c["mode"] == "summarize")
+        .unwrap_or_else(|| panic!("a forked summary cut: {fork_cuts:?}"));
+    assert!(fork_summary["summary_prompt"].as_u64().unwrap() > 0);
+    assert!(fork_summary["summary_cached"].as_u64().unwrap() > 0, "fork reused cached prefix: {fork_summary:?}");
+    assert_eq!(fork_summary["summary_fork"], true, "{fork_summary:?}");
+    assert_eq!(fork_summary["summary_hit"], true, "{fork_summary:?}");
+
+    let forked: Vec<Value> = fork.requests().into_iter().filter(is_fork).collect();
+    assert_eq!(forked.len(), fork_cuts.iter().filter(|c| c["mode"] == "summarize").count());
+    assert!(forked[0]["tools"].as_array().is_some_and(|t| !t.is_empty()));
+    assert!(!plain.requests().iter().any(is_fork));
+
+    let head = agent_requests(&fork).last().unwrap()["messages"][1]["content"].as_str().unwrap().to_string();
+    assert!(head.contains("SUMMARY-FORK"), "{head}");
 }
 
 #[test]
@@ -413,7 +475,7 @@ fn a_summary_reasoning_loop_aborts_early_and_falls_back_to_digest() {
     let looping = "Wait, check again. ".repeat(20);
     // `stall_ms: 60000` proves the detector aborts the summary stream immediately
     // on the cycle instead of waiting for the stream to end or time out.
-    let side: Vec<Value> = (0..5).map(|_| json!({ "text": "", "reasoning": looping, "stall_ms": 60_000 })).collect();
+    let side: Vec<Value> = (0..10).map(|_| json!({ "text": "", "reasoning": looping, "stall_ms": 60_000 })).collect();
     let env = Env::with_window("compact-summary-loop", json!({ "steps": steps, "side": side }), Some(16_384));
     env.config("context_window = 16384\n");
     let started = std::time::Instant::now();

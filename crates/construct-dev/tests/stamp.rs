@@ -40,8 +40,22 @@ fn stamped(env: &Env, bin: &Path, home: &str, args: &[&str]) -> Command {
     fresh
 }
 
+/// Runs the stamped binary, retrying a spawn that hits ETXTBSY. The tests
+/// write an executable in-process and exec it at once; another test thread
+/// forking during that write inherits the open write fd until its own exec
+/// closes it, so the kernel refuses to exec the file ("text file busy",
+/// rust-lang/rust#114554). The window is short, so wait and try again.
 fn run(env: &Env, bin: &Path, home: &str, args: &[&str]) -> Output {
-    stamped(env, bin, home, args).output().unwrap()
+    let mut cmd = stamped(env, bin, home, args);
+    for _ in 0..50 {
+        match cmd.output() {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            got => return got.unwrap(),
+        }
+    }
+    cmd.output().unwrap()
 }
 
 #[test]

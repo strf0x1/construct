@@ -1,10 +1,17 @@
 //! `[sandbox]`: the tool boundary's settings, and `memory_max` read as bytes.
 //!
+//! `fallback` says what happens on a machine with no sandbox to enforce
+//! `mode` (a kernel without Landlock): ask, run without one, or refuse
+//! (ADR 0087). Whether the machine has one is `probe.rs`'s to say.
+//!
 //! `memory_max` is a share of this machine's RAM by default, never a fixed
 //! number: one fixed size is wrong on either an 8 GB laptop or a 128 GB
 //! workstation (#230, ADR 0061). The sandbox helper enforces it.
 
 use serde::{Deserialize, Serialize};
+
+mod probe;
+pub use probe::{PROBE_ENV, missing, warning};
 
 /// What `memory_max` is when the config doesn't say.
 pub const MEMORY_MAX_DEFAULT: &str = "50%";
@@ -41,6 +48,33 @@ pub struct SandboxConfig {
     /// may hold before it is killed: a share of RAM (`"50%"`), a size
     /// (`"8G"`, `"512M"`, bytes), or `"off"`. Applies with any `mode`.
     pub memory_max: String,
+    /// What shell commands do when this machine can't sandbox them (ADR 0087).
+    pub fallback: Fallback,
+}
+
+/// `[sandbox] fallback`: what to do when `mode` asks for a boundary this
+/// machine can't enforce.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Fallback {
+    /// Ask the user before the first shell command; nobody to ask is a no.
+    #[default]
+    Ask,
+    /// Run everything without a sandbox, as `mode = "off"` does, and say so.
+    Off,
+    /// Never run a shell command; the file tools keep their path checks.
+    Refuse,
+}
+
+impl Fallback {
+    /// The value as `config.toml` spells it.
+    pub fn word(self) -> &'static str {
+        match self {
+            Fallback::Ask => "ask",
+            Fallback::Off => "off",
+            Fallback::Refuse => "refuse",
+        }
+    }
 }
 
 impl Default for SandboxConfig {
@@ -52,6 +86,7 @@ impl Default for SandboxConfig {
             deny_read: vec![],
             network: default_network(),
             memory_max: MEMORY_MAX_DEFAULT.into(),
+            fallback: Fallback::default(),
         }
     }
 }
@@ -85,6 +120,19 @@ impl SandboxConfig {
             "on" | "off" | "" => Ok(()),
             other => Err(format!("[sandbox] network = {other:?}: expected \"on\" or \"off\"")),
         }
+    }
+
+    /// The fallback in force on a machine that does (`has_sandbox`) or
+    /// doesn't have a sandbox: `None` when there is nothing to fall back
+    /// from, because the machine has one or `mode` is already `"off"`.
+    pub fn fallback_for(&self, has_sandbox: bool) -> Option<Fallback> {
+        (!has_sandbox && self.mode != "off").then_some(self.fallback)
+    }
+
+    /// The fallback this process runs under: `None` when this machine
+    /// enforces `mode`, or `mode` is `"off"` anyway.
+    pub fn fallback_in_force(&self) -> Option<Fallback> {
+        self.fallback_for(missing().is_none())
     }
 
     /// Whether shell commands run without network access (`[sandbox] network = "off"`).
@@ -151,6 +199,20 @@ mod tests {
         for bad in ["lots", "0%", "150%", "-1G", "0", "infG", "nan%"] {
             assert!(parse_memory(bad, ram).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn fallback_applies_only_without_a_sandbox_and_with_a_boundary_asked_for() {
+        let mut cfg = SandboxConfig::default();
+        assert_eq!(cfg.fallback_for(true), None);
+        assert_eq!(cfg.fallback_for(false), Some(Fallback::Ask));
+        cfg.fallback = Fallback::Off;
+        assert_eq!(cfg.fallback_for(false), Some(Fallback::Off));
+        cfg.mode = "off".into();
+        assert_eq!(cfg.fallback_for(false), None, "off by choice needs no fallback");
+        let parsed: SandboxConfig = toml::from_str("fallback = \"refuse\"").unwrap();
+        assert_eq!(parsed.fallback, Fallback::Refuse);
+        assert!(toml::from_str::<SandboxConfig>("fallback = \"maybe\"").is_err());
     }
 
     #[test]

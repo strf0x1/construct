@@ -47,8 +47,9 @@ pub trait ToolSource: Send + Sync {
     /// What to tell the model when a shell command failed because the
     /// sandbox can't reach the Git metadata `git_dir` of a linked worktree:
     /// the tools of this source that work there instead. `None` when it has
-    /// none, which is why core never names those tools itself.
-    fn worktree_note(&self, _git_dir: &Path) -> Option<String> {
+    /// none (or when those tools are not active for `deck`), which is why core
+    /// never names those tools itself.
+    fn worktree_note(&self, _git_dir: &Path, _deck: &Deck) -> Option<String> {
         None
     }
 
@@ -89,8 +90,8 @@ impl ToolSources {
     }
 
     /// The first source's note for a linked worktree out of reach.
-    pub fn worktree_note(&self, git_dir: &Path) -> Option<String> {
-        self.0.iter().find_map(|s| s.worktree_note(git_dir))
+    pub fn worktree_note(&self, git_dir: &Path, deck: &Deck) -> Option<String> {
+        self.0.iter().find_map(|s| s.worktree_note(git_dir, deck))
     }
 
     /// Every source's names for the sandbox's denials.

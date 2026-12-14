@@ -77,6 +77,11 @@ pub fn allow_path(paths: &Paths, write: bool, p: &Path) -> Result<()> {
     add(paths, &["sandbox"], key, &tilde(p))
 }
 
+/// Remember a scoped GitHub broker grant in `[github] allow` (#496).
+pub fn allow_github(paths: &Paths, grant: &str) -> Result<()> {
+    add(paths, &["github"], "allow", grant)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

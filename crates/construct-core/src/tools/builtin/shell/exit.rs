@@ -6,7 +6,7 @@
 //! Core only finds the worktree; it never names the tools that work there.
 
 use crate::sandbox::Policy;
-use crate::tools::ToolSources;
+use crate::tools::{Deck, ToolSources};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
@@ -15,14 +15,14 @@ const DENIED: &str = "\n[sandbox: commands can only reach the workspace, system 
 
 /// The note for a command run in `cwd` that exited non-zero with `out`, or
 /// an empty string when the sandbox has nothing to do with it.
-pub(super) fn hint(policy: &Policy, cwd: &Path, sources: &ToolSources, out: &str) -> String {
+pub(super) fn hint(policy: &Policy, cwd: &Path, sources: &ToolSources, deck: &Deck, out: &str) -> String {
     if policy.off {
         return String::new();
     }
     if git_failed(out)
         && let Some(git_dir) = linked_git_dir(cwd)
         && policy.check_read(&git_dir).is_err()
-        && let Some(note) = sources.worktree_note(&git_dir)
+        && let Some(note) = sources.worktree_note(&git_dir, deck)
     {
         return note;
     }
@@ -79,7 +79,7 @@ mod tests {
         ) -> anyhow::Result<Vec<std::sync::Arc<dyn crate::tools::Tool>>> {
             Ok(vec![])
         }
-        fn worktree_note(&self, git_dir: &Path) -> Option<String> {
+        fn worktree_note(&self, git_dir: &Path, _deck: &Deck) -> Option<String> {
             Some(format!("\n[a source's note for {}]", git_dir.display()))
         }
     }
@@ -94,14 +94,15 @@ mod tests {
         let linked = base.join("worker");
         let out = "fatal: gitfile does not point to a valid repository: worker/.git\n[exit 128]";
         let sources = ToolSources::default().with(Names);
-        let note = hint(&sandboxed(&linked), &linked.join("src"), &sources, out);
+        let deck = Deck::default();
+        let note = hint(&sandboxed(&linked), &linked.join("src"), &sources, &deck, out);
         assert!(note.contains("a source's note"), "{note}");
         // With no source to name tools that work there, the failure is as any other.
-        assert_eq!(hint(&sandboxed(&linked), &linked.join("src"), &ToolSources::default(), out), "");
+        assert_eq!(hint(&sandboxed(&linked), &linked.join("src"), &ToolSources::default(), &deck, out), "");
         // Once the repository is readable git works, so there is nothing to say.
         let mut wide = sandboxed(&linked);
         wide.read.push(Policy::real(&base));
-        assert_eq!(hint(&wide, &linked, &sources, out), "");
+        assert_eq!(hint(&wide, &linked, &sources, &deck, out), "");
         std::fs::remove_dir_all(base).unwrap();
     }
 
@@ -111,10 +112,14 @@ mod tests {
         let base = layout("other", "../source/.git/modules/worker");
         let linked = base.join("worker");
         let policy = sandboxed(&linked);
-        assert_eq!(hint(&policy, &linked, &ToolSources::default(), "fatal: not a git repository"), "");
-        assert_eq!(hint(&policy, &linked, &ToolSources::default(), "cat: /etc/shadow: Permission denied"), DENIED);
+        let deck = Deck::default();
+        assert_eq!(hint(&policy, &linked, &ToolSources::default(), &deck, "fatal: not a git repository"), "");
+        assert_eq!(
+            hint(&policy, &linked, &ToolSources::default(), &deck, "cat: /etc/shadow: Permission denied"),
+            DENIED
+        );
         let off = Policy { off: true, ..Policy::default() };
-        assert_eq!(hint(&off, &linked, &ToolSources::default(), "Permission denied"), "");
+        assert_eq!(hint(&off, &linked, &ToolSources::default(), &deck, "Permission denied"), "");
         std::fs::remove_dir_all(base).unwrap();
     }
 }

@@ -1,0 +1,35 @@
+# Replay of PR #393 (peer/hub links): redo a merged change from its
+# intent; the PR's own tests score it (bench/replay.py, docs/rust-eval.md).
+# Found through ChatStrata (benchmark-candidacy good_eval_candidate 2.05).
+git = "61797bbcc1a38dd17a71ad448cdd0cd2cb2d8866"
+timeout_s = 3600
+check_timeout_s = 3600
+# Code, tests, docs; a stray file anywhere else is unintended.
+changes = ["crates/*", "docs/*", "AGENTS.md", "README.md", "Cargo.toml", "Cargo.lock", ".agents/*"]
+turns = [
+"""A peer waiting for approval should redial with a new code when the hub restarts.
+
+Problem: a peer on the walk-up approval path (no token, held as pending until someone runs `construct hub approve`) exits when the hub restarts. ADR 0070 expected it to redial and print a fresh `XXX-XXX` code, because pending only lives in memory while the link is open and the code comes from that link's Noise handshake hash. ADR 0076 lists this under "Not done". In practice: you start a peer, find you have to restart the hub (upgrade, crash, reboot), and the peer you were about to approve is gone.
+
+Wanted:
+- When a peer is pending and the link drops, whether the hub shuts down cleanly (it closes the held link) or the transport just drops (a crash), the peer redials with backoff the same way a joined peer does, and does not exit. When it does this it prints a line to stderr containing `redialing for a new approval code`.
+- The redial is a new handshake, so it gets a new code: the peer prints its usual `waiting for approval` line with the new code, and `hub pending` shows only the new code. An old code must never approve the new link. Approving the redialed link pins the key the peer holds.
+- Expected-slot and pairing-window rules still apply on the redial. If the peer was admitted through a pairing window (`hub pair`) that lived only in the old hub, the redial is refused and the peer exits the way any refused peer does (it is not expected), rather than being held.
+- Strike and pending-cap rules (ADR 0070) stay as they are.
+- Update ADR 0076.
+
+Work the way AGENTS.md says: follow its conventions, add tests for what you change (prefer an e2e scenario that runs a real hub and peer and restarts the hub), and run `cargo xtask check` until it prints `ok`. Don't edit golden snapshots by hand. When you are done, end with a short summary: what you changed, where, and how you verified it.""",
+]
+
+[budget]
+max_requests = 400
+
+[replay]
+pr = 393
+merge = "f034359bfdf33b3fd4f5d82b9e1a7212a9094a3b"
+hidden = ["crates/construct-dev/tests/peer_restart.rs"]
+
+[[replay.tests]]
+package = "construct-dev"
+test = "it"
+names = ["peer_restart::a_peer_waiting_for_approval_redials_for_a_new_code_when_the_hub_restarts", "peer_restart::a_peer_waiting_in_a_pairing_window_is_refused_after_a_restart_closes_it"]

@@ -17,6 +17,7 @@ mod overlap;
 pub mod playbook;
 mod prompts;
 mod review;
+mod transient;
 pub mod workflow;
 
 pub use curator::curate;
@@ -244,8 +245,7 @@ pub fn log_line(paths: &Paths, line: &str) {
 /// Start `construct learn --session <id>` detached, so it outlives us.
 pub fn spawn_detached(session_id: &str) {
     use std::os::unix::process::CommandExt;
-    let Ok(exe) = std::env::current_exe() else { return };
-    let _ = std::process::Command::new(exe)
+    let _ = std::process::Command::new(crate::sandbox::self_exe())
         .args(["learn", "--session", session_id])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())

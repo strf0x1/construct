@@ -1,6 +1,52 @@
-//! The `[context]` table: which strategy owns the message list (ADR 0042).
+//! The `[context]` and `[compaction]` tables: which strategy owns the message
+//! list (ADR 0042) and when `compact` cuts history (ADR 0013).
 
+use crate::endpoint::Effort;
 use serde::{Deserialize, Serialize};
+
+/// When and how history is cut to fit the context window (see `compact`).
+/// Fractions are of the budget: the window less the output reserve.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct CompactionConfig {
+    /// Estimated prompt size, as a fraction of the budget, that triggers a cut.
+    pub threshold: f32,
+    /// What a cut must bring the estimate under.
+    pub target: f32,
+    /// Most recent rounds (an assistant message and its tool results) whose
+    /// results are never elided.
+    pub keep_results: usize,
+    /// Most recent rounds kept verbatim when older history is summarized.
+    pub keep_rounds: usize,
+    /// Elide a result once it is this many rounds old, whatever the size.
+    /// 0 turns it off: every age cut changes the cached prefix.
+    pub age_rounds: usize,
+    /// Model that writes summaries; empty means the run's model.
+    pub model: String,
+    /// How hard the summarizer thinks: `"none"` by default, since a thinking
+    /// model can spend the whole summary limit reasoning (#452, ADR 0082).
+    pub reasoning_effort: Effort,
+    /// Fork same-model warm summaries onto the live conversation's full prefix
+    /// (tools + system + messages) so prefix-caching providers serve the
+    /// history from cache (ADR 0089). Default `true`; set `false` to opt out
+    /// and always use the cold plain summarizer.
+    pub fork: bool,
+}
+
+impl Default for CompactionConfig {
+    fn default() -> Self {
+        Self {
+            threshold: 0.7,
+            target: 0.5,
+            keep_results: 2,
+            keep_rounds: 4,
+            age_rounds: 0,
+            model: String::new(),
+            reasoning_effort: Effort::None,
+            fork: true,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]

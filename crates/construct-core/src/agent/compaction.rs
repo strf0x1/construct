@@ -26,6 +26,7 @@ impl Agent {
     /// Let the strategy cut history if it says so. Returns whether anything
     /// was cut.
     pub(super) async fn compact(&mut self, defs: &[Value], reason: Reason, tx: &Events) -> bool {
+        let window = self.cfg_context_window();
         let budget = self.budget();
         let ratio = self.bytes_per_token;
         let (client, model, max_tokens, temperature) =
@@ -35,9 +36,26 @@ impl Agent {
             let req = llm::Request::turn(&model, messages, defs, max_tokens, temperature);
             (client.body(&req).len() as f64 / ratio) as u64 + llm::image::tokens(messages, images)
         };
-        let llm = Llm { client: &self.client, cfg: &self.cfg, rejected: Mutex::new(None) };
+        let llm = Llm {
+            client: &self.client,
+            cfg: &self.cfg,
+            blobs: &self.blobs,
+            rejected: Mutex::new(None),
+            effort: self.effort,
+        };
+        let warm = reason != Reason::Overflow
+            && self.last_request_at.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(240));
         let fit = {
-            let env = Env { size: &size, budget, bytes_per_token: ratio, cfg: &self.cfg, llm: &llm };
+            let env = Env {
+                size: &size,
+                budget,
+                window,
+                bytes_per_token: ratio,
+                cfg: &self.cfg,
+                llm: &llm,
+                tools: defs,
+                warm,
+            };
             self.context.fit(&env, reason).await
         };
         if let Some(detail) = llm.rejected.into_inner().ok().flatten() {
@@ -78,7 +96,12 @@ impl Agent {
 struct Llm<'a> {
     client: &'a llm::Client,
     cfg: &'a Config,
+    blobs: &'a crate::blobs::Blobs,
     rejected: Mutex<Option<String>>,
+    /// The run's own effort: on explicit-cache APIs a fork sends it so the
+    /// cache key matches; on `template_thinking` servers it uses compaction's
+    /// effort (thinking off appends after the cached prefix).
+    effort: Effort,
 }
 
 #[async_trait::async_trait]
@@ -89,23 +112,58 @@ impl Complete for Llm<'_> {
         messages: Vec<Message>,
         max_tokens: Option<u32>,
     ) -> (Result<llm::Completion, String>, Usage) {
+        self.send(model, messages, &[], max_tokens, false).await
+    }
+
+    async fn complete_fork(
+        &self,
+        model: &str,
+        messages: Vec<Message>,
+        tools: &[Value],
+        max_tokens: Option<u32>,
+    ) -> (Result<llm::Completion, String>, Usage) {
+        self.send(model, messages, tools, max_tokens, true).await
+    }
+}
+
+impl Llm<'_> {
+    async fn send(
+        &self,
+        model: &str,
+        messages: Vec<Message>,
+        tools: &[Value],
+        max_tokens: Option<u32>,
+        fork: bool,
+    ) -> (Result<llm::Completion, String>, Usage) {
         let selector = if model.is_empty() { &self.cfg.model } else { model };
         let (client, wire) = match self.client.for_model(self.cfg, selector) {
             Ok(v) => v,
             Err(e) => return (Err(format!("{e:#}")), Usage::default()),
         };
-        let mut effort = self.cfg.compaction.reasoning_effort;
+        // A fork must send the live turn's own effort: toggling thinking or
+        // chat_template_kwargs changes the provider's cache key (measured 0%
+        // hit on both Anthropic/OpenRouter and local oMLX Qwen4).
+        let mut effort = if fork { self.effort } else { self.cfg.compaction.reasoning_effort };
+        let images = fork && self.cfg.sees_images();
+        let presented =
+            if images { self.blobs.present(&messages) } else { std::borrow::Cow::Borrowed(messages.as_slice()) };
         loop {
             let req = llm::Request {
                 model: &wire,
-                messages: &messages,
-                tools: &[],
+                messages: &presented,
+                tools,
                 max_tokens,
                 temperature: None,
                 effort,
-                images: false,
+                images,
             };
-            match client.complete(req).await {
+            let result = if fork {
+                let body = self.blobs.inline(client.body_fork(&req));
+                client.stream_body(body, None, &mut llm::notes::Discard).await
+            } else {
+                client.complete(req).await
+            };
+            match result {
                 Ok(mut c) => {
                     super::limits::price(self.cfg, selector, &mut c.usage);
                     let usage = c.usage.clone();

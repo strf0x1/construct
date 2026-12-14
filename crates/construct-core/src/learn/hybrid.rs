@@ -104,7 +104,7 @@ pub async fn reflect(cfg: &Config, paths: &Paths, messages: &[Message]) -> Resul
     let v = ask_json(&client, &cfg.wire_id(cfg.learn_model()), &system(), &task, 3000).await?;
     let mut d: Delta = serde_json::from_value(v.clone()).unwrap_or_default();
     let skills: Vec<NewSkill> = serde_json::from_value(v["skills"].clone()).unwrap_or_default();
-    let mut actions = Vec::new();
+    let mut actions = super::transient::refuse(&mut d, messages);
     if let (Some(kit), false) = (&kit, skills.is_empty()) {
         actions.extend(write_skills(kit, &skills, &books, &mut d));
     }

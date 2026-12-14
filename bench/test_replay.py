@@ -25,9 +25,9 @@ def show(rev, path):
 
 
 class Tasks(unittest.TestCase):
-    def test_there_are_six(self):
-        # five PRs; child-key also runs from its issue as written and with a plan
-        self.assertEqual(len(TASKS), 6, TASKS)
+    def test_there_are_nine(self):
+        # eight PRs; child-key also runs from its issue as written and with a plan
+        self.assertEqual(len(TASKS), 9, TASKS)
 
     def test_fixture_is_the_merges_parent_and_its_hidden_tests_are_new(self):
         for name in TASKS:
@@ -41,14 +41,18 @@ class Tasks(unittest.TestCase):
                 for path in r["hidden"]:
                     self.assertIsNotNone(show(r["merge"], path), path)
                 for g in r["tests"]:
-                    files = [p for p in r["hidden"] if p.endswith(f"tests/{g['test']}.rs")]
-                    self.assertEqual(len(files), 1, f"{g['test']} is one of the hidden files")
-                    after, before = show(r["merge"], files[0]), show(task.git, files[0]) or ""
-                    for n in g.get("names") or []:
-                        self.assertIn(f"fn {n}(", after)
-                        self.assertNotIn(f"fn {n}(", before, "the model must not find the test in its fixture")
-                    if not g.get("names"):
-                        self.assertNotEqual(after, before, "a whole-target group is one the PR changed")
+                    # A name `module::test` lives in tests/<module>.rs (one target,
+                    # `it`, gathers the modules); a bare name in tests/<target>.rs.
+                    for n in g.get("names") or [None]:
+                        module, _, fn = (n or "").rpartition("::")
+                        files = [p for p in r["hidden"] if p.endswith(f"tests/{module or g['test']}.rs")]
+                        self.assertEqual(len(files), 1, f"{module or g['test']} is one of the hidden files")
+                        after, before = show(r["merge"], files[0]), show(task.git, files[0]) or ""
+                        if n is None:
+                            self.assertNotEqual(after, before, "a whole-target group is one the PR changed")
+                            continue
+                        self.assertIn(f"fn {fn}(", after)
+                        self.assertNotIn(f"fn {fn}(", before, "the model must not find the test in its fixture")
 
     def test_prompt_asks_for_a_summary_and_the_check(self):
         for name in TASKS:

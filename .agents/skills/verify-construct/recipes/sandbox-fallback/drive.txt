@@ -1,0 +1,23 @@
+# A machine with no sandbox (CONSTRUCT_SANDBOX_PROBE=missing), default
+# fallback "ask": the splash and status line say so before anything runs,
+# the first bash call asks once, and "this session" covers the second.
+wait "ask construct" 5000
+expect "none here: asks before the first command"
+expect-style "none here: asks before the first command" fg=#e0af68
+expect-style "[no sandbox]" fg=#e0af68
+snap --style splash
+image {evidence}/splash.png
+type make two files
+key enter
+wait "PERMISSION" 8000
+sleep 600
+snap --style ask
+expect "This computer can't sandbox shell commands. Run them without one?"
+expect "sandbox.off (shell commands)"
+image {evidence}/ask.png
+type s
+wait "both commands ran" 8000
+gone "PERMISSION" 500
+expect-style "[no sandbox]" fg=#e0af68
+snap after
+image {evidence}/after.png
