@@ -387,8 +387,11 @@ may_use = []
 [crates.construct-script.modules.state]
 may_use = []
 
+# The `script` tool dry-runs a proposed wake filter with the wake role's
+# loader (#436); the wake role's read-only ctx.tools is the tool role's
+# bridge (#435), the pair both edges make is recorded in ratchets.
 [crates.construct-script.modules.tool]
-may_use = ["bridge", "reload", "sandbox", "state"]
+may_use = ["bridge", "reload", "sandbox", "state", "wake"]
 
 # A wake script's read-only `ctx.tools` is the tool role's bridge (#435).
 [crates.construct-script.modules.wake]

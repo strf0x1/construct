@@ -18,11 +18,14 @@
 //! journaled as a `child_tool` row under the event in the session it wakes. The design choices: a
 //! script that throws or runs out of time drops the event (it was put there
 //! to keep noise out), and a wake can make an event untrusted but never
-//! trusted. Only the operator's home directory is read: a project's
-//! `.construct/scripts/` is writable by the agent, and agent-proposed scripts
-//! wait for the approval flow (#421).
+//! trusted. Only the operator's home directory and a project's approved kit
+//! are read: a project's `.construct/scripts/` is writable by the agent, so
+//! its scripts load only from the kit a proposal installs them in (#436).
 
 mod event;
+mod project;
+
+pub(crate) use project::{Origin, approved_dir, check, operator_dir, operator_has};
 
 use crate::bridge::{self, Call};
 use crate::reload::{Change, Library};
@@ -30,7 +33,7 @@ use crate::sandbox::{self, Compiled, Limits};
 use crate::state::{Store, Txn};
 use crate::tool::{self, Host, Inflight, WakeTools};
 use async_trait::async_trait;
-use construct_core::config::Paths;
+use construct_core::config::{Paths, ScriptConfig};
 use construct_core::wake::{FilterDecision, WakeEvent, WakeFilter, WakeNote};
 use event::{event_json, woken};
 use rquickjs::{Function, Object};
@@ -57,18 +60,22 @@ pub struct WakeScripts {
 
 pub(crate) struct Inner {
     pub(crate) library: Library<WakeScript>,
+    /// Each project's approved copies, by kit (#436).
+    pub(crate) projects: BTreeMap<PathBuf, Library<WakeScript>>,
     state_file: PathBuf,
     store: Option<Arc<Store>>,
     pub(crate) limits: Limits,
     /// What `ctx.tools` reaches; none until the host attaches them.
     tools: Option<WakeTools>,
-    /// Notes per script, waiting for the next event that script passes.
+    /// Notes per script, keyed by origin, waiting for the next event that
+    /// script passes.
     notes: BTreeMap<String, Vec<WakeNote>>,
 }
 
 pub(crate) struct WakeScript {
     compiled: Compiled,
     on: Vec<String>,
+    pub(crate) origin: Origin,
 }
 
 impl WakeScript {
@@ -78,15 +85,28 @@ impl WakeScript {
 }
 
 impl WakeScripts {
-    /// Scripts under this home's `scripts/wakes/`, state in `scripts/state.sqlite`.
-    pub fn for_home(paths: &Paths) -> Self {
+    /// Scripts under this home's `scripts/wakes/`, state in
+    /// `scripts/state.sqlite`, under the `[script.wakes]` ceilings (#436).
+    pub fn for_home(paths: &Paths, script: &ScriptConfig) -> Self {
         let root = paths.home.join("scripts");
-        Self::new(root.join("wakes"), root.join("state.sqlite"), Limits::default())
+        let limits = Limits::from_cfg(script.wakes.memory_mb, &script.wakes.timeout, script.wakes.output_kb)
+            .unwrap_or_else(|e| {
+                status(&format!("script.wakes: {e}; using the defaults"));
+                Limits::default()
+            });
+        Self::new(root.join("wakes"), root.join("state.sqlite"), limits)
     }
 
     pub fn new(dir: PathBuf, state_file: PathBuf, limits: Limits) -> Self {
-        let inner =
-            Inner { library: Library::new(dir), state_file, store: None, limits, tools: None, notes: BTreeMap::new() };
+        let inner = Inner {
+            library: Library::new(dir),
+            projects: BTreeMap::new(),
+            state_file,
+            store: None,
+            limits,
+            tools: None,
+            notes: BTreeMap::new(),
+        };
         Self { inner: Arc::new(Mutex::new(inner)) }
     }
 
@@ -106,42 +126,57 @@ impl WakeScripts {
         let scripts = tokio::task::spawn_blocking(move || {
             let mut g = inner.lock().unwrap_or_else(|e| e.into_inner());
             g.reload();
-            g.library.iter().filter(|(_, s)| s.handles(&trigger)).map(|(n, s)| (n.to_string(), s.clone())).collect()
+            let mut picked: Vec<Arc<WakeScript>> = Vec::new();
+            for (_, s) in g.library.iter() {
+                if s.handles(&trigger) {
+                    picked.push(s.clone());
+                }
+            }
+            // A project's script never shadows the operator's name (#436).
+            for lib in g.projects.values() {
+                for (_, s) in lib.iter() {
+                    if !g.library.is_live(&s.origin.name) && s.handles(&trigger) {
+                        picked.push(s.clone());
+                    }
+                }
+            }
+            picked
         });
         // A panic in the filter is a bug here, not a reason to lose the event.
-        let Ok(scripts): Result<Vec<(String, Arc<WakeScript>)>, _> = scripts.await else {
+        let Ok(scripts): Result<Vec<Arc<WakeScript>>, _> = scripts.await else {
             return FilterDecision::pass(event);
         };
         let mut current = event;
         let mut handled = Vec::new();
-        for (name, script) in scripts {
-            match self.call(&name, script, &current).await {
+        for script in scripts {
+            match self.call(&script, &current).await {
                 Ok(Some(next)) => current = next,
                 Ok(None) => return FilterDecision::Drop,
                 Err(e) => {
-                    let detail = format!("wakes/{name}.js dropped {:?}: {e}", current.trigger);
-                    self.locked().note(&name, EVENT_FAILED, detail);
+                    let detail = format!("{} dropped {:?}: {e}", script.origin.label, current.trigger);
+                    self.locked().note(&script.origin.key, EVENT_FAILED, detail);
                     return FilterDecision::Drop;
                 }
             }
-            handled.push(name);
+            handled.push(script.origin.key.clone());
         }
         let mut g = self.locked();
-        for name in handled {
-            current.notes.extend(g.notes.remove(&name).unwrap_or_default());
+        for key in handled {
+            current.notes.extend(g.notes.remove(&key).unwrap_or_default());
         }
         FilterDecision::pass(current)
     }
 
     /// Run one script on one event, serving its tool calls: `Some` is the
     /// event to pass on, carrying the calls it made.
-    async fn call(&self, name: &str, script: Arc<WakeScript>, event: &WakeEvent) -> Result<Option<WakeEvent>, String> {
+    async fn call(&self, script: &Arc<WakeScript>, event: &WakeEvent) -> Result<Option<WakeEvent>, String> {
         let (store, limits, tools) = {
             let mut g = self.locked();
             (g.store(), g.limits, g.tools.clone())
         };
-        let (label, arg) = (name.to_string(), event_json(event).to_string());
-        let job = move |host: Host| run(&label, &script, store, &limits, arg, host);
+        let script = script.clone();
+        let (label, key, arg) = (script.origin.label.clone(), script.origin.key.clone(), event_json(event).to_string());
+        let job = move |host: Host| run(&label, &key, &script, store, &limits, arg, host);
         let (wake, looked) = match tools {
             Some(t) => t.serve(&event.id, job).await,
             None => {
@@ -173,18 +208,30 @@ impl Inner {
     /// already running on an event keeps the version it started with.
     pub(crate) fn reload(&mut self) {
         let limits = self.limits;
-        for change in self.library.refresh(|name, src| load(name, src, &limits)) {
-            self.report(change);
+        let operator: Vec<Change> = self.library.refresh(|name, src| load(&Origin::operator(name), src, &limits));
+        let projects: Vec<(PathBuf, Vec<Change>)> = self
+            .projects
+            .iter_mut()
+            .map(|(kit, lib)| (kit.clone(), lib.refresh(|name, src| load(&Origin::project(name, kit), src, &limits))))
+            .collect();
+        for change in operator {
+            self.report(change, Origin::operator);
+        }
+        for (kit, changes) in projects {
+            for change in changes {
+                self.report(change, |name| Origin::project(name, &kit));
+            }
         }
     }
 
-    fn report(&mut self, change: Change) {
+    fn report(&mut self, change: Change, origin: impl Fn(&str) -> Origin) {
         match change {
-            Change::Loaded { name } => status(&format!("loaded wakes/{name}.js")),
-            Change::Removed { name } => status(&format!("removed wakes/{name}.js")),
+            Change::Loaded { name } => status(&format!("loaded {}", origin(&name).label)),
+            Change::Removed { name } => status(&format!("removed {}", origin(&name).label)),
             Change::Failed { name, error, kept } => {
+                let o = origin(&name);
                 let tail = if kept { "keeping the previous version" } else { "not loaded" };
-                self.note(&name, RELOAD_FAILED, format!("wakes/{name}.js: {error}; {tail}"));
+                self.note(&o.key, RELOAD_FAILED, format!("{}: {error}; {tail}", o.label));
             }
         }
     }
@@ -212,14 +259,15 @@ impl Inner {
 /// One script on one event, on a blocking thread: the argument of its
 /// `ctx.wake`, if it called it. State is committed only on a clean return.
 fn run(
-    name: &str,
+    label: &str,
+    key: &str,
     script: &WakeScript,
     store: Result<Arc<Store>, String>,
     limits: &Limits,
     arg: String,
     host: Host,
 ) -> Result<Option<Value>, String> {
-    let call = Call::new(store.map(|s| Txn::new(s, name)), limits.output);
+    let call = Call::new(store.map(|s| Txn::new(s, key)), limits.output);
     let clock = host.clock.clone();
     let host = Rc::new(host);
     sandbox::run_clocked(&script.compiled, limits, &clock, |ctx, ns| {
@@ -235,7 +283,7 @@ fn run(
     drop(host);
     let call = Rc::try_unwrap(call).map_err(|_| "the script kept its ctx".to_string())?.into_inner();
     for line in &call.logs {
-        status(&format!("wakes/{name}.js: {line}"));
+        status(&format!("{label}: {line}"));
     }
     // An unopenable store only matters to a script that used it, and that one threw.
     if let Ok(txn) = call.state {
@@ -246,8 +294,8 @@ fn run(
 
 /// Compile and dry-run a script: it must parse, export `onEvent`, and name
 /// the triggers it handles in `wake.on`.
-pub(crate) fn load(name: &str, source: &str, limits: &Limits) -> Result<WakeScript, String> {
-    let compiled = sandbox::compile(&format!("wakes/{name}.js"), source)?;
+pub(crate) fn load(origin: &Origin, source: &str, limits: &Limits) -> Result<WakeScript, String> {
+    let compiled = sandbox::compile(&origin.label, source)?;
     let on = sandbox::run(&compiled, limits, |ctx, ns| {
         let f: rquickjs::Value = ns.get("onEvent")?;
         if !f.is_function() {
@@ -269,7 +317,7 @@ pub(crate) fn load(name: &str, source: &str, limits: &Limits) -> Result<WakeScri
     if on.is_empty() {
         return Err("must export const wake = { on: [\"<trigger>\", ...] }".into());
     }
-    Ok(WakeScript { compiled, on })
+    Ok(WakeScript { compiled, on, origin: origin.clone() })
 }
 
 fn status(line: &str) {

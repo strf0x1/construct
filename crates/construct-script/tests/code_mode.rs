@@ -8,17 +8,22 @@
 //! its value, `read` its text; `console.log` lines follow the answer; and
 //! a broken or runaway program fails in prose that says what it printed.
 
-use construct_core::config::ToolsConfig;
+use construct_core::config::{ScriptConfig, ToolsConfig};
 use construct_core::tools::{Catalog, Deck, Group, ToolSources, contract::Scratch};
-use construct_script::{CODE_CALLS_MAX, Limits, ToolScripts};
+use construct_script::{Limits, ToolScripts};
 use serde_json::json;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// The call ceiling a code mode program runs under (`[script.codemode]`).
+fn code_calls() -> usize {
+    ScriptConfig::default().codemode.calls
+}
+
 fn scripts(tag: &str) -> ToolScripts {
     let root: PathBuf = std::env::temp_dir().join(format!("cs-code-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    ToolScripts::new(root.join("tools"), root.join("state.sqlite"), Limits::default())
+    ToolScripts::new(root.join("tools"), root.join("state.sqlite"), Limits::default(), &ScriptConfig::default())
 }
 
 fn config(mode: &str) -> ToolsConfig {
@@ -174,12 +179,10 @@ async fn a_broken_or_runaway_program_fails_and_says_what_it_printed() {
     assert!(msg.contains("boom") && msg.contains("console:\nbefore"), "{msg}");
     assert!(msg.contains("tool calls the program made before failing did run"), "{msg}");
 
-    let many = format!(
-        "for (let i = 0; i < {}; i++) await tools.glob({{ pattern: \"*.txt\" }}); return 1;",
-        CODE_CALLS_MAX + 1
-    );
+    let many =
+        format!("for (let i = 0; i < {}; i++) await tools.glob({{ pattern: \"*.txt\" }}); return 1;", code_calls() + 1);
     let (_, msg) = program(&s, &c, &many).await.err().unwrap_or_default();
-    assert!(msg.contains(&format!("at most {CODE_CALLS_MAX} calls")), "{msg}");
+    assert!(msg.contains(&format!("at most {} calls", code_calls())), "{msg}");
 
     let ambient = program(&s, &c, "return typeof require + typeof fetch + typeof setTimeout;").await;
     assert_eq!(ambient, Ok("undefinedundefinedundefined".to_string()));

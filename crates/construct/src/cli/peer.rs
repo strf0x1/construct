@@ -131,6 +131,7 @@ pub(super) async fn run(
         return install(&cfg, &paths, &target, &args);
     }
     scripts.attach_tools(&cfg, &cwd);
+    scripts.attach_project(&paths, &cwd);
     let key = if args.require_key {
         match keyfile::load(&path).context("peer key")? {
             Some(k) => k,

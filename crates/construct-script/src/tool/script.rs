@@ -5,9 +5,9 @@
 //! The design choice: state commits only on a clean return; tool calls act
 //! at once (`tool/bridge.rs`).
 
-use super::bridge::{self, CALLS_MAX, Host};
+use super::bridge::{self, Host};
 use super::inflight::{self, Inflight};
-use super::{Origin, StoreCell, host};
+use super::{Origin, PARALLEL_MAX, StoreCell, host};
 use crate::bridge::Call as Bridged;
 use crate::sandbox::{self, Compiled, Limits};
 use crate::state::Txn;
@@ -27,11 +27,20 @@ pub(crate) struct ScriptTool {
     schema: Value,
     compiled: Compiled,
     limits: Limits,
+    /// The most tool calls this script may make on one run (`[script.tools]`).
+    calls: usize,
     store: Arc<StoreCell>,
 }
 
 impl ScriptTool {
-    pub(crate) fn new(origin: &Origin, description: &str, schema: Value, compiled: Compiled, limits: Limits) -> Self {
+    pub(crate) fn new(
+        origin: &Origin,
+        description: &str,
+        schema: Value,
+        compiled: Compiled,
+        limits: Limits,
+        calls: usize,
+    ) -> Self {
         Self {
             name: origin.name.clone(),
             label: origin.label.clone(),
@@ -40,6 +49,7 @@ impl ScriptTool {
             schema,
             compiled,
             limits,
+            calls,
             store: origin.store.clone(),
         }
     }
@@ -93,7 +103,8 @@ impl Tool for ScriptTool {
     }
     async fn call_with(&self, ctx: &Ctx, call: &Call, args: Value) -> Result<Output, ToolError> {
         let me = self.clone();
-        let result = host::serve(ctx, call, &self.name, CALLS_MAX, move |h| me.run(args.to_string(), h)).await;
+        let result =
+            host::serve(ctx, call, &self.name, me.calls, PARALLEL_MAX, move |h| me.run(args.to_string(), h)).await;
         let text = result.map_err(|e| ToolError::new("script_failed", format!("{}: {e}", self.label)))?;
         Ok(Output::plain(ctx.cap_output(&self.name, &text)))
     }

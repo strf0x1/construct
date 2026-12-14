@@ -11,7 +11,7 @@
 //! and acts on the next event.
 
 use crate::reload::{FILE_MAX, Status};
-use crate::wake::{Inner, WakeScripts, load};
+use crate::wake::{Inner, Origin, WakeScripts, load};
 use std::io::Write;
 use std::sync::MutexGuard;
 
@@ -26,7 +26,7 @@ impl WakeScripts {
         }
         let mut g = self.lock();
         let limits = g.limits;
-        if let Err(e) = load(name, source, &limits) {
+        if let Err(e) = load(&Origin::operator(name), source, &limits) {
             let tail = if g.library.is_live(name) { "the previous version stays live" } else { "nothing was written" };
             return Err(format!("wakes/{name}.js: {e}; {tail}"));
         }

@@ -19,6 +19,7 @@ mod llm;
 mod mcp;
 mod permissions;
 mod sandbox;
+mod script;
 pub mod stamp;
 mod tools;
 mod wake;
@@ -32,6 +33,7 @@ pub use sandbox::{
     Fallback as SandboxFallback, PROBE_ENV as SANDBOX_PROBE_ENV, SandboxConfig, missing as sandbox_missing,
     warning as sandbox_warning,
 };
+pub use script::{ScriptCodeConfig, ScriptConfig, ScriptToolsConfig, ScriptWakesConfig};
 pub use tools::{CodeModeConfig, DEFAULT_INITIAL, SEARCH_TOOL, ToolsConfig, WebConfig};
 pub use wake::{WakeRuntimeConfig, WakeTriggerConfig, parse_duration, validate as validate_wakes};
 pub use {context::CompactionConfig, context::ContextConfig, deck::DeckConfig, learn::LearnConfig, mcp::McpServer};
@@ -99,6 +101,10 @@ pub struct Config {
     /// default so an ordinary session's config hash stays unchanged.
     #[serde(default, skip_serializing_if = "WakeRuntimeConfig::is_default")]
     pub wake: WakeRuntimeConfig,
+    /// The ceilings the JS scripts run under (`[script]`, #436). Skipped
+    /// when default so an ordinary session's config hash stays unchanged.
+    #[serde(default, skip_serializing_if = "ScriptConfig::is_default")]
+    pub script: ScriptConfig,
     /// A ceiling on this process's own model calls (`[budget]`, #418).
     /// Skipped when unset so an ordinary session's config hash stays unchanged.
     #[serde(default, skip_serializing_if = "Budget::is_unset")]
@@ -178,6 +184,7 @@ impl Default for Config {
             jobs: Default::default(),
             wakes: Vec::new(),
             wake: WakeRuntimeConfig::default(),
+            script: ScriptConfig::default(),
             budget: Budget::default(),
             hub: HubConfig::default(),
             mcp: BTreeMap::new(),
@@ -239,6 +246,7 @@ impl Config {
             mcp::check_server_name(name).with_context(|| format!("in {}", path.display()))?;
         }
         wake::validate(&cfg.wake, &cfg.wakes)
+            .and_then(|()| cfg.script.validate())
             .and_then(|()| cfg.budget.check("budget"))
             .and_then(|()| cfg.hub.check())
             .map_err(anyhow::Error::msg)

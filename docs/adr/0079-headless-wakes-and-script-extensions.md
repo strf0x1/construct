@@ -672,3 +672,45 @@ filter can take one look at the world before it wakes a session.
   (`WAKE_TOOL_TIME`), after which its calls are cancelled and the script is
   stopped (the event drops with an `event_failed` note). Tool time is held
   off the script's own 500 ms clock, as for tool scripts.
+
+## Amendment: project wake scripts and the `[script]` table (#436)
+
+What §4 left "not built", now built on the trust model project tool scripts
+(#433) already set, plus the ceilings the script roles held as constants
+until now.
+
+- **The agent proposes a wake filter the same way.** The agent writes
+  `.construct/scripts/wakes/<name>.js` with its usual tools, then calls the
+  `script` tool (`propose` with `kind: "wake"`). It reads the file through
+  the session's sandbox, refuses a name the operator already has, and
+  dry-runs it with the wake role's loader: a script that does not load is
+  refused and nobody is asked. One that loads is the same operation question
+  (`script.approve`, scope `wake:<name>`) showing the path and the whole
+  source; a headless run has nobody to ask and is refused. A yes writes the
+  exact source to the project's kit,
+  `$CONSTRUCT_HOME/projects/<id>/scripts/wakes/<name>.js`, which the agent
+  cannot write: approval is a copy, not a mark, so a later edit to the
+  project file changes nothing until proposed and approved again. `remove`
+  and `list` cover both kinds; the list names a project filter `wake <name>`.
+- **What runs it: the project's watch and peer processes.** `construct watch`
+  and `construct peer` resolve their working directory to a project and add
+  its kit to `WakeScripts` beside the operator's library, refreshed between
+  firings like any edit. A project filter runs per event exactly like an
+  operator one: same ceilings, same read-only `ctx.tools` (#435), same
+  `child_tool` rows. A project script never shadows the operator's name;
+  where both handle a trigger, the operator's runs and the project's is
+  skipped.
+- **State is keyed by origin.** `ctx.state` keeps the bare name for an
+  operator filter, so state kept before project scripts existed stays the
+  operator's, and `project/<kit>/wakes/<name>` for a project's, so two
+  projects never share a count. Notes and `event_failed` / `reload_failed`
+  rows are keyed the same way; a project filter's status lines and note
+  details name `.construct/scripts/wakes/<name>.js`, the file the agent
+  wrote.
+- **The ceilings become config; the defaults are the constants, so an unset
+  `[script]` changes nothing.** One table per role, because what a filter may
+  spend between the bus's firings is not what a program inside a turn may
+  spend: `[script.wakes]` (16 MB heap, 500 ms, 16 KB back, 4 calls, 5 s of
+  tool time), `[script.tools]` (32 MB, 5 s, 64 KB, 32 calls),
+  `[script.codemode]` (64 MB, 10 s, 256 KB, 64 calls, 8 at once). Every field
+  validates at config load: ceilings at least 1, durations positive.

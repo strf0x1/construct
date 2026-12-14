@@ -19,13 +19,18 @@ pub(super) struct Scripts {
 }
 
 impl Scripts {
-    pub(super) fn for_home() -> Self {
+    pub(super) fn for_home(cfg: &construct_core::config::Config) -> Self {
         #[cfg(feature = "script")]
         return Self {
-            wake: construct_core::config::Paths::resolve().ok().map(|p| construct_script::WakeScripts::for_home(&p)),
+            wake: construct_core::config::Paths::resolve()
+                .ok()
+                .map(|p| construct_script::WakeScripts::for_home(&p, &cfg.script)),
         };
         #[cfg(not(feature = "script"))]
-        Self::default()
+        {
+            let _ = cfg;
+            Self::default()
+        }
     }
 
     /// Give the wake scripts read-only `ctx.tools` (#435), run in `cwd` (the
@@ -41,6 +46,18 @@ impl Scripts {
         }
         #[cfg(not(feature = "script"))]
         let _ = (cfg, cwd);
+    }
+
+    /// Load the kit's approved wake scripts for this process's project
+    /// (#436): `watch` and `peer` run with `cwd` as the project, so the
+    /// filters a session in it proposed run unattended on its events.
+    pub(super) fn attach_project(&self, paths: &construct_core::config::Paths, cwd: &std::path::Path) {
+        #[cfg(feature = "script")]
+        if let Some(w) = &self.wake {
+            w.add_project(construct_core::project::dir_for(paths, cwd));
+        }
+        #[cfg(not(feature = "script"))]
+        let _ = (paths, cwd);
     }
 }
 
@@ -66,7 +83,9 @@ pub(super) fn wake_sources(scripts: &Scripts) -> WakeSources {
 
 /// In the order the tools were pushed when they lived in core, so the
 /// manifest's list reads as it did.
-pub(super) fn tool_sources() -> ToolSources {
+pub(super) fn tool_sources(cfg: &construct_core::config::Config) -> ToolSources {
+    #[cfg(not(feature = "script"))]
+    let _ = cfg;
     let sources = ToolSources::default();
     #[cfg(feature = "web")]
     let sources = sources.with(construct_tools_web::Web);
@@ -88,7 +107,7 @@ pub(super) fn tool_sources() -> ToolSources {
     // reloaded at each turn's start (#417).
     #[cfg(feature = "script")]
     let sources = match construct_core::config::Paths::resolve() {
-        Ok(paths) => sources.with(construct_script::ToolScripts::for_home(&paths)),
+        Ok(paths) => sources.with(construct_script::ToolScripts::for_home(&paths, &cfg.script)),
         Err(_) => sources,
     };
     // The `peer` tool talks to this home's hub; it exists only once there is one.

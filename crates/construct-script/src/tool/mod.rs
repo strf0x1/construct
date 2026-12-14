@@ -29,18 +29,16 @@ mod readonly;
 mod script;
 mod signature;
 
-pub use bridge::CALLS_MAX;
 pub(crate) use bridge::{Host, tools_obj};
-pub use code::CALLS_MAX as CODE_CALLS_MAX;
 pub use host::PARALLEL_MAX;
 use host::serve_on;
 pub(crate) use inflight::{Inflight, drive};
-pub use readonly::{CALLS_MAX as WAKE_CALLS_MAX, TIME as WAKE_TOOL_TIME, WakeTools};
+pub use readonly::WakeTools;
 
 use crate::reload::{Change, Library};
 use crate::sandbox::{self, Limits};
 use crate::state::Store;
-use construct_core::config::{Paths, ToolsConfig};
+use construct_core::config::{Paths, ScriptConfig, ToolsConfig};
 use construct_core::jobs::Jobs;
 use construct_core::tools::live::{LiveTools, Note, Refreshed};
 use construct_core::tools::{Deck, Tool, ToolSource};
@@ -58,7 +56,9 @@ pub const RELOAD_FAILED: &str = "reload_failed";
 const NAME_MAX: usize = 64;
 
 /// What one run of a tool script may use: more time and output than a wake
-/// filter, since a tool's answer goes to the model.
+/// filter, since a tool's answer goes to the model. The fallback when a
+/// `[script.tools]` value cannot be read; `Config::load` rejects those
+/// (#436), so this only serves a hand-built config.
 pub fn limits() -> Limits {
     Limits { memory: 32 << 20, timeout: Duration::from_secs(5), output: 64 << 10 }
 }
@@ -78,6 +78,11 @@ struct Inner {
     /// Bumped whenever the live set changes, so each view knows it is behind.
     generation: u64,
     limits: Limits,
+    /// The most tool calls one script may make on one run (`[script.tools]`).
+    calls: usize,
+    /// The `[script]` table: the code mode program's ceilings and the wake
+    /// role's, for a proposal's wake dry-run (#436).
+    script: ScriptConfig,
     store: Arc<StoreCell>,
 }
 
@@ -100,15 +105,29 @@ impl StoreCell {
 }
 
 impl ToolScripts {
-    /// Scripts under this home's `scripts/tools/`, state in `scripts/state.sqlite`.
-    pub fn for_home(paths: &Paths) -> Self {
+    /// Scripts under this home's `scripts/tools/`, state in
+    /// `scripts/state.sqlite`, under the `[script]` ceilings (#436).
+    pub fn for_home(paths: &Paths, script: &ScriptConfig) -> Self {
         let root = paths.home.join("scripts");
-        Self::new(root.join("tools"), root.join("state.sqlite"), limits())
+        let limits = Limits::from_cfg(script.tools.memory_mb, &script.tools.timeout, script.tools.output_kb)
+            .unwrap_or_else(|e| {
+                status(&format!("script.tools: {e}; using the defaults"));
+                limits()
+            });
+        Self::new(root.join("tools"), root.join("state.sqlite"), limits, script)
     }
 
-    pub fn new(dir: PathBuf, state_file: PathBuf, limits: Limits) -> Self {
+    pub fn new(dir: PathBuf, state_file: PathBuf, limits: Limits, script: &ScriptConfig) -> Self {
         let store = Arc::new(StoreCell { file: state_file, open: Mutex::new(None) });
-        let inner = Inner { library: Library::new(dir), projects: BTreeMap::new(), generation: 0, limits, store };
+        let inner = Inner {
+            library: Library::new(dir),
+            projects: BTreeMap::new(),
+            generation: 0,
+            limits,
+            calls: script.tools.calls,
+            script: script.clone(),
+            store,
+        };
         Self { inner: Arc::new(Mutex::new(inner)) }
     }
 }
@@ -151,7 +170,7 @@ impl ToolScripts {
     /// proposal passes before anyone is asked.
     pub(crate) fn check_project(&self, name: &str, source: &str, kit: &Path) -> Result<(), String> {
         let g = self.lock();
-        load(&Origin::project(name, kit, &g.store), source, &g.limits).map(|_| ())
+        load(&Origin::project(name, kit, &g.store), source, &g.limits, g.calls).map(|_| ())
     }
 
     /// Whether the operator has a tool script called `name`, live or not.
@@ -168,10 +187,24 @@ impl ToolScripts {
 
 impl ToolSource for ToolScripts {
     fn tools(&self, cfg: &ToolsConfig, _deck: &Deck, _jobs: &Jobs) -> anyhow::Result<Vec<Arc<dyn Tool>>> {
-        let mut tools: Vec<Arc<dyn Tool>> = vec![Arc::new(propose::Propose::new(self.clone()))];
+        let script = self.lock().script.clone();
+        let wake_limits = Limits::from_cfg(script.wakes.memory_mb, &script.wakes.timeout, script.wakes.output_kb)
+            .map_err(anyhow::Error::msg)?;
+        let mut tools: Vec<Arc<dyn Tool>> = vec![Arc::new(propose::Propose::new(self.clone(), wake_limits))];
         match code::Mode::parse(&cfg.codemode.mode) {
             None => {}
-            Some(Ok(mode)) => tools.push(Arc::new(code::CodeMode::new(code::limits(), mode, cfg))),
+            Some(Ok(mode)) => {
+                let limits =
+                    Limits::from_cfg(script.codemode.memory_mb, &script.codemode.timeout, script.codemode.output_kb)
+                        .map_err(anyhow::Error::msg)?;
+                tools.push(Arc::new(code::CodeMode::new(
+                    limits,
+                    script.codemode.calls,
+                    script.codemode.parallel,
+                    mode,
+                    cfg,
+                )));
+            }
             Some(Err(e)) => anyhow::bail!("[tools.codemode] mode: {e}"),
         }
         Ok(tools)
@@ -193,13 +226,13 @@ struct View {
 impl LiveTools for View {
     fn refresh(&self) -> Refreshed {
         let mut g = self.scripts.lock();
-        let (limits, store) = (g.limits, g.store.clone());
-        let mut changes = g.library.refresh(|name, src| load(&Origin::operator(name, &store), src, &limits));
+        let (limits, store, calls) = (g.limits, g.store.clone(), g.calls);
+        let mut changes = g.library.refresh(|name, src| load(&Origin::operator(name, &store), src, &limits, calls));
         let label = |name: &str| format!("tools/{name}.js");
         let mut notes = report(&mut g.generation, changes.drain(..), label);
         if let Some(kit) = &self.kit {
             let lib = g.projects.entry(kit.clone()).or_insert_with(|| Library::new(approved_dir(kit)));
-            let changes = lib.refresh(|name, src| load(&Origin::project(name, kit, &store), src, &limits));
+            let changes = lib.refresh(|name, src| load(&Origin::project(name, kit, &store), src, &limits, calls));
             let label = |name: &str| format!("approved .construct/scripts/tools/{name}.js");
             notes.extend(report(&mut g.generation, changes.into_iter(), label));
         }
@@ -254,7 +287,7 @@ pub(crate) fn plain(name: &str) -> bool {
 
 /// Compile and dry-run a tool script: a plain name, an exported `run`, and
 /// `meta.description`; `meta.schema` defaults to an object with no fields.
-fn load(origin: &Origin, source: &str, limits: &Limits) -> Result<ScriptTool, String> {
+fn load(origin: &Origin, source: &str, limits: &Limits, calls: usize) -> Result<ScriptTool, String> {
     let name = origin.name.as_str();
     if !plain(name) {
         return Err(format!("the file name must be a tool name: letters, digits, _ or -, at most {NAME_MAX}"));
@@ -283,7 +316,7 @@ fn load(origin: &Origin, source: &str, limits: &Limits) -> Result<ScriptTool, St
         Some(s) if s.get("type").and_then(Value::as_str) == Some("object") => s.clone(),
         Some(_) => return Err("meta.schema must be a JSON schema with type \"object\"".into()),
     };
-    Ok(ScriptTool::new(origin, description, schema, compiled, *limits))
+    Ok(ScriptTool::new(origin, description, schema, compiled, *limits, calls))
 }
 
 fn status(line: &str) {

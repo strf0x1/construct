@@ -5,7 +5,7 @@
 //! A project's approved copies in its kit join a session in that project, and
 //! the operator's script of the same name wins.
 
-use construct_core::config::ToolsConfig;
+use construct_core::config::{ScriptConfig, ToolsConfig};
 use construct_core::jobs::Jobs;
 use construct_core::tools::{Catalog, Deck, Group, ToolSources, contract::Scratch};
 use construct_script::{Limits, ToolScripts};
@@ -28,7 +28,12 @@ impl Home {
     }
 
     fn scripts(&self) -> ToolScripts {
-        ToolScripts::new(self.root.join("tools"), self.root.join("state.sqlite"), Limits::default())
+        ToolScripts::new(
+            self.root.join("tools"),
+            self.root.join("state.sqlite"),
+            Limits::default(),
+            &ScriptConfig::default(),
+        )
     }
 }
 
