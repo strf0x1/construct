@@ -15,6 +15,7 @@ use crate::proxy::{LlmUsage, Upstream};
 use crate::registry::{Peer, Registry, State};
 use crate::remote::Remote;
 use crate::status::{PeerStatus, Status};
+use construct_core::config::Llm;
 use construct_peer::PublicKey;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -39,6 +40,8 @@ pub(crate) struct Shared {
     pub(crate) usage: HashMap<String, LlmUsage>,
     /// The model selector each peer last sent, override or not (#390).
     pub(crate) asked: HashMap<String, String>,
+    /// Where each peer's model calls go (`local` or `hub`), from `Hello` (#514).
+    pub(crate) llm_mode: HashMap<String, Llm>,
     /// Each peer's calls against its `[hub.budget]` (#418).
     pub(crate) meters: Meters,
     /// Webhooks held for offline peers (#420).
@@ -119,32 +122,36 @@ fn first_id() -> u64 {
 
 impl Shared {
     pub(crate) fn status(&self) -> Status {
-        let row = |p: &Peer| {
-            let conn = self.online.get(&p.id);
-            let waiting = conn.and_then(|c| c.waiting.as_ref());
-            let mut peer = p.clone();
-            if let Some(w) = waiting {
-                peer.state = State::Pending;
-                peer.key = Some(w.key.to_hex());
-            }
-            let remote = self.remotes.get(&p.id);
-            PeerStatus {
-                peer,
-                online: conn.is_some(),
-                remote: conn.map(|c| c.remote.clone()),
-                code: waiting.map(|w| w.code.clone()),
-                llm: self.usage.get(&p.id).cloned(),
-                asked_model: self.asked.get(&p.id).cloned(),
-                expires: waiting.map(|w| w.until),
-                working: remote.is_some_and(Remote::working),
-                questions: remote.map(Remote::questions).unwrap_or_default(),
-                lanes: remote.map(Remote::lanes).unwrap_or_default(),
-                budget: self.meters.view(&p.id, self.upstream.cfg().hub.budget_for(&p.id), now()),
-                held: self.held.len(&p.id, now()),
-                version: remote.and_then(Remote::version).map(str::to_string),
-                activity: remote.filter(|r| r.working()).and_then(Remote::activity),
-            }
-        };
+        let row =
+            |p: &Peer| {
+                let conn = self.online.get(&p.id);
+                let waiting = conn.and_then(|c| c.waiting.as_ref());
+                let mut peer = p.clone();
+                if let Some(w) = waiting {
+                    peer.state = State::Pending;
+                    peer.key = Some(w.key.to_hex());
+                }
+                let remote = self.remotes.get(&p.id);
+                PeerStatus {
+                    peer,
+                    online: conn.is_some(),
+                    remote: conn.map(|c| c.remote.clone()),
+                    code: waiting.map(|w| w.code.clone()),
+                    llm: self.usage.get(&p.id).cloned(),
+                    llm_mode: self.llm_mode.get(&p.id).copied().or_else(|| {
+                        (self.asked.contains_key(&p.id) || self.usage.contains_key(&p.id)).then_some(Llm::Hub)
+                    }),
+                    asked_model: self.asked.get(&p.id).cloned(),
+                    expires: waiting.map(|w| w.until),
+                    working: remote.is_some_and(Remote::working),
+                    questions: remote.map(Remote::questions).unwrap_or_default(),
+                    lanes: remote.map(Remote::lanes).unwrap_or_default(),
+                    budget: self.meters.view(&p.id, self.upstream.cfg().hub.budget_for(&p.id), now()),
+                    held: self.held.len(&p.id, now()),
+                    version: remote.and_then(Remote::version).map(str::to_string),
+                    activity: remote.filter(|r| r.working()).and_then(Remote::activity),
+                }
+            };
         let mut peers: Vec<PeerStatus> = self.registry.peers().iter().map(row).collect();
         // Joins inside a pairing window have no row until approved.
         let mut strays: Vec<PeerStatus> = self

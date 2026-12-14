@@ -3,8 +3,9 @@
 //! The design choice: keeping command dispatch separate from `Peers`'s
 //! rendering and key routing keeps both files focused on a single concern.
 
-use super::{Act, Peers, Standing, Tile, lanes, tile, types::now};
+use super::{Act, ModelTarget, Peers, Standing, Tile, lanes, tile, types::now};
 use crate::theme;
+use construct_core::config::Llm;
 use ratatui::style::Color;
 
 impl Peers {
@@ -84,6 +85,46 @@ impl Peers {
         }
     }
 
+    /// Validate and describe the focused peer as a model-override target (#514).
+    /// Returns `None` when not focused on any peer; `Some(Err(..))` with a
+    /// warning when the peer cannot take a hub override (e.g. `llm = "local"`).
+    pub(crate) fn focused_model_target(&self) -> Option<Result<ModelTarget, (Color, String)>> {
+        let id = self.focused_id()?;
+        if self.acts.is_none() {
+            return Some(Err((theme::DIM, "no peers: this build has no hub".into())));
+        }
+        let Some(row) = self.row(id) else {
+            return Some(Err((theme::YELLOW, format!("{id} is no longer listed by the hub"))));
+        };
+        if row.standing == Standing::Revoked {
+            return Some(Err((theme::YELLOW, format!("{id} is revoked"))));
+        }
+        if row.llm_mode == Some(Llm::Local) {
+            return Some(Err((theme::YELLOW, local_llm_warning(id, false))));
+        }
+        let (current, override_set) = row.model.as_ref().map_or((None, false), |(m, s)| (Some(m.clone()), *s));
+        Some(Ok(ModelTarget { id: id.to_string(), current, override_set }))
+    }
+
+    /// Set or clear a peer's hub model override (for focused `/model` and picker).
+    pub(crate) fn set_model(&self, id: &str, model: Option<String>) -> Option<(Color, String)> {
+        if self.acts.is_none() {
+            return Some((theme::DIM, "no peers: this build has no hub".into()));
+        }
+        let Some(row) = self.row(id) else {
+            return Some((theme::YELLOW, format!("{id} is no longer listed by the hub")));
+        };
+        if row.standing == Standing::Revoked {
+            return Some((theme::YELLOW, format!("{id} is revoked")));
+        }
+        let has_override = row.model.as_ref().is_some_and(|(_, set)| *set);
+        if row.llm_mode == Some(Llm::Local) && !(model.is_none() && has_override) {
+            return Some((theme::YELLOW, local_llm_warning(id, model.is_none())));
+        }
+        self.send(Act::Model { id: id.to_string(), model });
+        None
+    }
+
     fn model_command(&self, id: &str, arg: &str) -> Option<(Color, String)> {
         let row = self.row(id)?;
         match arg {
@@ -105,5 +146,15 @@ impl Peers {
                 None
             }
         }
+    }
+}
+
+fn local_llm_warning(id: &str, clearing: bool) -> String {
+    if clearing {
+        format!("{id} runs llm = \"local\" and has no hub model override to clear")
+    } else {
+        format!(
+            "{id} runs llm = \"local\" (its own endpoint/key); hub model overrides only apply to llm = \"hub\" peers — use /local or esc to change the hub's model"
+        )
     }
 }

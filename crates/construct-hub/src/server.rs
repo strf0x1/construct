@@ -88,6 +88,7 @@ pub async fn serve(opts: Options, ready: impl FnOnce(&Status)) -> Result<()> {
         held: Default::default(),
         webhooks,
         asked: HashMap::new(),
+        llm_mode: HashMap::new(),
     }));
     let (stop_tx, stop_rx) = watch::channel(false);
 

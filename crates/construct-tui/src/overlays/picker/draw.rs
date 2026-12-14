@@ -3,7 +3,7 @@
 //! details beside it. Real ratatui widgets (`Table`, `Paragraph`, `Block`)
 //! rather than hand-padded lines: the table scrolls itself to the selection.
 
-use super::{Group, Picker, Row};
+use super::{Group, Picker, Row, Target};
 use crate::text::fit;
 use crate::theme;
 use construct_core::models::{Pricing, short_tokens};
@@ -36,7 +36,25 @@ impl Picker {
             .intersection(area);
         // A modal: the transcript behind it is wiped, not left peeking out at the edges.
         f.render_widget(Clear, area);
-        let edge = Style::new().fg(theme::ACCENT);
+        let (edge, title, hint) = match &self.target {
+            Target::Local => (
+                Style::new().fg(theme::ACCENT),
+                Line::from(vec![
+                    Span::styled(" ◆ ", Style::new().fg(theme::ACCENT2)),
+                    Span::styled("models ", Style::new().fg(theme::ACCENT).add_modifier(Modifier::BOLD)),
+                ]),
+                " ↑↓ select · enter switch · esc close ",
+            ),
+            Target::Peer { id, .. } => (
+                Style::new().fg(theme::CYAN),
+                Line::from(vec![
+                    Span::styled(" ⇄ ", Style::new().fg(theme::CYAN).add_modifier(Modifier::BOLD)),
+                    Span::styled(format!("Model for {id} "), Style::new().fg(theme::CYAN).add_modifier(Modifier::BOLD)),
+                    Span::styled("(hub override) ", Style::new().fg(theme::ACCENT2)),
+                ]),
+                " ↑↓ select · enter set override · esc close ",
+            ),
+        };
         let count = if self.shown.len() == self.rows.len() {
             format!(" {} ", self.rows.len())
         } else {
@@ -47,12 +65,9 @@ impl Picker {
             .border_type(BorderType::Rounded)
             .border_style(edge)
             .padding(Padding::horizontal(1))
-            .title(Line::from(vec![
-                Span::styled(" ◆ ", Style::new().fg(theme::ACCENT2)),
-                Span::styled("models ", edge.add_modifier(Modifier::BOLD)),
-            ]))
+            .title(title)
             .title_top(Line::from(Span::styled(count, theme::faint())).right_aligned())
-            .title_bottom(Line::from(Span::styled(" ↑↓ select · enter switch · esc close ", theme::faint())));
+            .title_bottom(Line::from(Span::styled(hint, theme::faint())));
         let inner = block.inner(r);
         f.render_widget(block, r);
         let [search, rule, body] =
@@ -84,7 +99,7 @@ impl Picker {
         self.list_table(f, list);
         if split && let Some(row) = self.current() {
             f.render_widget(
-                Paragraph::new(details(row, self.groups.get(&row.provider)))
+                Paragraph::new(details(row, self.groups.get(&row.provider), &self.target))
                     .wrap(Wrap { trim: false })
                     .block(side_block()),
                 side,
@@ -186,7 +201,7 @@ fn money(x: f64) -> String {
 
 /// The pane beside the list: name, chips, description, then the numbers
 /// that decide whether to switch.
-fn details(r: &Row, group: Option<&Group>) -> Vec<Line<'static>> {
+fn details(r: &Row, group: Option<&Group>, target: &Target) -> Vec<Line<'static>> {
     let title = if r.label.is_empty() { r.id.clone() } else { r.label.clone() };
     let mut out = vec![Line::from(Span::styled(title, Style::new().fg(theme::ACCENT).add_modifier(Modifier::BOLD)))];
     if !r.label.is_empty() {
@@ -246,7 +261,12 @@ fn details(r: &Row, group: Option<&Group>) -> Vec<Line<'static>> {
     out.push(kv("Key", r.key.clone()));
     out.push(Line::default());
     out.push(if r.current {
-        Line::from(Span::styled("✓ running now", Style::new().fg(theme::GREEN)))
+        let note = match target {
+            Target::Local => "✓ running now",
+            Target::Peer { override_set: true, .. } => "✓ active hub override",
+            Target::Peer { override_set: false, .. } => "✓ peer's current model",
+        };
+        Line::from(Span::styled(note, Style::new().fg(theme::GREEN)))
     } else if !r.catalogued {
         Line::from(Span::styled("not in the catalog: runs on the defaults", Style::new().fg(theme::YELLOW)))
     } else {
@@ -350,5 +370,19 @@ mod tests {
         assert_eq!((money(5.0), money(0.15), money(2.5)), ("5".into(), "0.15".into(), "2.5".into()));
         assert_eq!(host("https://openrouter.ai/api/v1"), "openrouter.ai");
         assert_eq!(host("http://127.0.0.1:8080/v1"), "127.0.0.1:8080");
+    }
+
+    #[test]
+    fn peer_picker_labels_target_and_override_state() {
+        let mut p =
+            Picker::open_for_peer(&cfg(), "old-pc".into(), Some("anthropic/claude-opus-5.5".into()), true, "").unwrap();
+        let s = screen(120, 30, &mut p);
+        for want in ["Model for old-pc (hub override)", "enter set override", "✓ active hub override"] {
+            assert!(s.contains(want), "missing {want:?}\n{s}");
+        }
+        let mut p = Picker::open_for_peer(&cfg(), "old-pc".into(), Some("anthropic/claude-opus-5.5".into()), false, "")
+            .unwrap();
+        let s = screen(120, 30, &mut p);
+        assert!(s.contains("✓ peer's current model"), "{s}");
     }
 }

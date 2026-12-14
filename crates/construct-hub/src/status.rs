@@ -10,6 +10,7 @@ use crate::proxy::LlmUsage;
 use crate::registry::{Peer, Registry};
 use crate::view::{self, Activity, Lane, Question};
 use anyhow::Result;
+use construct_core::config::Llm;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 
@@ -50,6 +51,9 @@ pub struct PeerStatus {
     /// What the peer's hub-proxied model calls used since the hub started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub llm: Option<LlmUsage>,
+    /// Where this peer's model calls go (`local` or `hub`), reported on connect (#514).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub llm_mode: Option<Llm>,
     /// The model selector the peer last sent through the hub (#390). The
     /// row's own `model` is the hub's override, which wins over it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -95,6 +99,7 @@ impl PeerStatus {
             remote: None,
             code: None,
             llm: None,
+            llm_mode: None,
             asked_model: None,
             expires: None,
             working: false,

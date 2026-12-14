@@ -152,3 +152,180 @@ fn ctrl_g_switches_to_focused_peer_mode_with_direct_prompt_and_tool_expand() {
     let _ = command(&env, &["hub", "stop"]).output();
     let _ = hub.wait();
 }
+
+/// Join a peer in its own isolated `peer-home` with `peer_config`. When
+/// `use_hub_llm` is true, its own endpoint is dead and it holds no API key.
+fn join_isolated_peer(env: &Env, peer_config: &str, use_hub_llm: bool) -> std::process::Child {
+    let home = env.dir.join("peer-home");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(home.join("config.toml"), peer_config).unwrap();
+    let inv: Value = serde_json::from_str(&ok(env, &["hub", "invite", "old-pc", "--json"])).unwrap();
+    let mut c = std::process::Command::new(construct());
+    c.args([
+        "peer",
+        "--url",
+        inv["url"].as_str().unwrap(),
+        "--hub-key",
+        inv["key"].as_str().unwrap(),
+        "--id",
+        "old-pc",
+    ])
+    .current_dir(&env.work);
+    for (k, v) in env.env() {
+        if v.is_empty() {
+            c.env_remove(k);
+        } else {
+            c.env(k, v);
+        }
+    }
+    c.env("CONSTRUCT_HOME", &home).env("CONSTRUCT_JOIN", inv["token"].as_str().unwrap());
+    if use_hub_llm {
+        c.env("CONSTRUCT_BASE_URL", "http://127.0.0.1:9/v1").env_remove("OPENAI_API_KEY");
+    } else {
+        c.env("CONSTRUCT_BASE_URL", format!("http://127.0.0.1:{}/v1", env.port)).env("OPENAI_API_KEY", "peer-own-key");
+    }
+    let log = std::fs::File::create(peer_log(env)).unwrap();
+    let child = c.stdout(Stdio::null()).stderr(log).spawn().unwrap();
+    wait_log(env, "joined the hub as old-pc", 1);
+    child
+}
+
+#[test]
+fn focused_model_and_models_change_hub_peer_override_without_touching_hub() {
+    let env = Env::new(
+        "pt-model",
+        json!({ "steps": [
+            { "text": "first peer reply" },
+            { "text": "second peer reply" },
+            { "text": "hub reply" }
+        ] }),
+    );
+    env.config(
+        "model = \"hub-model\"\n\
+         [learn]\nenabled = false\n\
+         [models.small]\nlabel = \"Small\"\ncontext_window = 200000\n\
+         [models.fast]\nlabel = \"Fast\"\ncontext_window = 128000\n",
+    );
+    let mut hub = hub_on(&env, free_port());
+    let mut peer = join_isolated_peer(&env, "llm = \"hub\"\nmodel = \"big\"\n[learn]\nenabled = false\n", true);
+
+    let mut d = drive::Driver::spawn(
+        &[construct().display().to_string()],
+        &env.env(),
+        Some(env.work.to_str().unwrap()),
+        110,
+        34,
+    )
+    .unwrap();
+    play(
+        &mut d,
+        "wait \"ask construct\" 5000\n\
+         wait \"old-pc online\" 8000\n\
+         key ctrl-g\n\
+         wait \"search peers or lanes\" 3000\n\
+         key down\n\
+         key enter\n\
+         wait \"message old-pc\" 3000\n\
+         type /model\n\
+         key enter\n\
+         wait \"Model for old-pc (hub override)\" 3000\n\
+         type small\n\
+         key enter\n\
+         wait \"old-pc's model calls now go to small (hub override)\" 5000\n\
+         wait \"small (hub)\" 5000\n\
+         type hi one\n\
+         key enter\n\
+         wait \"first peer reply\" 12000\n\
+         type /models fast\n\
+         key enter\n\
+         wait \"Model for old-pc (hub override)\" 3000\n\
+         expect \"fast\"\n\
+         key enter\n\
+         wait \"old-pc's model calls now go to fast (hub override)\" 5000\n\
+         wait \"fast (hub)\" 5000\n\
+         type /model --clear\n\
+         key enter\n\
+         wait \"old-pc uses the model it asks for\" 5000\n\
+         type hi two\n\
+         key enter\n\
+         wait \"second peer reply\" 12000\n\
+         key esc\n\
+         wait \"ask construct\" 3000\n\
+         type hi hub\n\
+         key enter\n\
+         wait \"hub reply\" 12000\n",
+    );
+
+    let reqs = env.requests();
+    assert_eq!(reqs.len(), 3, "{reqs:#?}");
+    assert_eq!(reqs[0]["model"], "small", "first peer call used hub override");
+    assert_eq!(reqs[1]["model"], "big", "second peer call reverted after --clear");
+    assert_eq!(reqs[2]["model"], "hub-model", "hub's own model was untouched");
+
+    let reg: Value = serde_json::from_slice(&std::fs::read(env.home.join("hub/peers.json")).unwrap()).unwrap();
+    assert!(reg["peers"][0].get("model").is_none(), "override cleared in registry: {reg}");
+
+    d.send(b"/quit\r").unwrap();
+    let _ = peer.kill();
+    let _ = peer.wait();
+    let _ = command(&env, &["hub", "stop"]).output();
+    let _ = hub.wait();
+}
+
+#[test]
+fn focused_local_llm_peer_warns_on_model_and_models_without_mutating_hub() {
+    let env = Env::new("pt-local", json!({ "steps": [{ "text": "hub reply" }] }));
+    env.config(
+        "model = \"hub-model\"\n\
+         [learn]\nenabled = false\n\
+         [models.small]\nlabel = \"Small\"\ncontext_window = 200000\n",
+    );
+    let mut hub = hub_on(&env, free_port());
+    let mut peer = join_isolated_peer(&env, "llm = \"local\"\nmodel = \"big\"\n[learn]\nenabled = false\n", false);
+
+    let mut d = drive::Driver::spawn(
+        &[construct().display().to_string()],
+        &env.env(),
+        Some(env.work.to_str().unwrap()),
+        110,
+        34,
+    )
+    .unwrap();
+    play(
+        &mut d,
+        "wait \"ask construct\" 5000\n\
+         wait \"old-pc online\" 8000\n\
+         type /peer old-pc\n\
+         key enter\n\
+         wait \"message old-pc\" 3000\n\
+         type /model small\n\
+         key enter\n\
+         wait \"hub model overrides only apply\" 4000\n\
+         type /model\n\
+         key enter\n\
+         sleep 200\n\
+         gone \"search models\" 2000\n\
+         type /models\n\
+         key enter\n\
+         sleep 200\n\
+         gone \"search models\" 2000\n\
+         key esc\n\
+         wait \"ask construct\" 3000\n\
+         type hi hub\n\
+         key enter\n\
+         wait \"hub reply\" 12000\n",
+    );
+
+    let reqs = env.requests();
+    assert_eq!(reqs.len(), 1, "{reqs:#?}");
+    assert_eq!(reqs[0]["model"], "hub-model", "hub's own model was untouched");
+
+    let reg: Value = serde_json::from_slice(&std::fs::read(env.home.join("hub/peers.json")).unwrap()).unwrap();
+    assert!(reg["peers"][0].get("model").is_none(), "no override written for local peer: {reg}");
+
+    d.send(b"/quit\r").unwrap();
+    let _ = peer.kill();
+    let _ = peer.wait();
+    let _ = command(&env, &["hub", "stop"]).output();
+    let _ = hub.wait();
+}

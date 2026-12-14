@@ -30,8 +30,10 @@ pub(super) async fn run(
             Ok(()) = attached.changed() => {}
             act = acts.recv() => {
                 let Some(act) = act else { return };
+                let is_model = matches!(act, Act::Model { .. });
                 let said = said(&act);
-                if tx.send(Msg::Done(hub.act(act).await.map(|()| said))).is_err() {
+                let res = hub.act(act).await.map(|()| said);
+                if tx.send(Msg::Done { show_focused: is_model || res.is_err(), res }).is_err() {
                     return;
                 }
             }
@@ -79,7 +81,7 @@ fn said(act: &Act) -> String {
         Act::Prompt { id, session: None, text } => format!("sent to {id}: {text}"),
         Act::Cancel { id, session: Some(s) } => format!("cancelled {id} ({s})"),
         Act::Cancel { id, session: None } => format!("cancelled {id}"),
-        Act::Model { id, model: Some(m) } => format!("{id}'s model calls now go to {m}"),
+        Act::Model { id, model: Some(m) } => format!("{id}'s model calls now go to {m} (hub override)"),
         Act::Model { id, model: None } => format!("{id} uses the model it asks for"),
         Act::Answer { id, title, option, .. } => format!("{id}: answered {option:?} to {title}"),
     }

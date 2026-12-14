@@ -23,6 +23,7 @@ mod tile;
 mod types;
 
 use crate::theme;
+use crate::transcript::Item;
 use attach::{Attach, AttachDrawn, AttachKey};
 use construct_core::tools::Catalog;
 use crossterm::event::KeyEvent;
@@ -39,7 +40,7 @@ use types::{Watched, now};
 
 pub(crate) use tile::Tile;
 pub use types::{Act, Lane, PeerHub, PeerRow, PeerSession, Question, Standing};
-pub(crate) use types::{AttachAction, Decision, Focused, Msg};
+pub(crate) use types::{AttachAction, Decision, Focused, ModelTarget, Msg};
 
 /// Where everything peer-related landed this frame, for `motion`.
 pub(crate) struct Drawn {
@@ -144,6 +145,13 @@ impl Peers {
         Some((theme::YELLOW, format!("cancelling {} · press esc again to return to local", a.id())))
     }
 
+    /// Append a local UI item (notice or listing) to the focused peer view.
+    pub(crate) fn push_focused(&mut self, item: Item) {
+        if let Some(a) = self.attach.as_mut() {
+            a.push(item);
+        }
+    }
+
     /// Fold in one message from the poller; what to say about it, if anything.
     pub(crate) fn on(&mut self, msg: Msg, catalog: Option<&Catalog>) -> Option<(Color, String)> {
         match msg {
@@ -152,10 +160,18 @@ impl Peers {
                 self.popup.sync(&self.rows);
                 lanes::failed(&self.rows, &mut self.told).map(|said| (theme::RED, said))
             }
-            Msg::Done(Ok(said)) => Some((theme::CYAN, format!("⇄ {said}"))),
-            Msg::Done(Err(why)) => {
-                self.popup.clear_set_aside();
-                Some((theme::RED, format!("⇄ {why}")))
+            Msg::Done { show_focused, res } => {
+                let (color, text) = match res {
+                    Ok(said) => (theme::CYAN, format!("⇄ {said}")),
+                    Err(why) => {
+                        self.popup.clear_set_aside();
+                        (theme::RED, format!("⇄ {why}"))
+                    }
+                };
+                if show_focused && let Some(a) = self.attach.as_mut() {
+                    a.push(Item::Notice(color, text.clone()));
+                }
+                Some((color, text))
             }
             Msg::Session(id, lane, res) => {
                 if let Some(a) = self.attach.as_mut().filter(|a| a.id() == id && a.lane() == lane.as_deref()) {
@@ -350,5 +366,35 @@ mod tests {
         assert_eq!(p.on(Msg::Peers(Some(rows(Some("error")))), None), None, "said once");
         assert_eq!(p.on(Msg::Peers(Some(rows(Some("permission")))), None), None, "a question goes to the popup");
         assert!(p.on(Msg::Peers(Some(rows(Some("error")))), None).is_some(), "a new failure is said again");
+    }
+
+    #[test]
+    fn focused_model_respects_llm_mode_and_dispatches_act() {
+        use construct_core::config::Llm;
+
+        let (tx, _rx) = watch::channel(None);
+        let (acts, mut got) = mpsc::unbounded_channel();
+        let mut p = Peers { watching: Some(tx), acts: Some(acts), ..Peers::default() };
+        p.rows = vec![
+            PeerRow { llm_mode: Some(Llm::Hub), ..test_row("hub-pi", Standing::Pinned) },
+            PeerRow { llm_mode: Some(Llm::Local), ..test_row("local-pi", Standing::Pinned) },
+        ];
+
+        // Hub peer: allowed and dispatches Act::Model.
+        p.unhide_and_attach("hub-pi", None);
+        assert!(p.focused_model_target().unwrap().is_ok());
+        assert_eq!(p.set_model("hub-pi", Some("small".into())), None);
+        assert_eq!(got.try_recv().unwrap(), Act::Model { id: "hub-pi".into(), model: Some("small".into()) });
+        assert_eq!(p.set_model("hub-pi", None), None);
+        assert_eq!(got.try_recv().unwrap(), Act::Model { id: "hub-pi".into(), model: None });
+
+        // Local peer: warns and dispatches nothing.
+        p.unhide_and_attach("local-pi", None);
+        let (color, warn) = p.focused_model_target().unwrap().err().unwrap();
+        assert_eq!(color, theme::YELLOW);
+        assert!(warn.contains("llm = \"local\""), "{warn}");
+        assert!(p.set_model("local-pi", Some("small".into())).is_some());
+        assert!(p.set_model("local-pi", None).is_some());
+        assert!(got.try_recv().is_err(), "no Act::Model for local peer");
     }
 }

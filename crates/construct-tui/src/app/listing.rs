@@ -5,9 +5,26 @@
 use crate::boxed::{self, Row, Section};
 use crate::theme;
 use crate::transcript::Item;
-use construct_core::llm::catalog::{self, ModelInfo};
+use construct_core::config::{Config, Paths};
+use construct_core::llm::catalog::{self, ModelInfo, cached};
 use construct_core::memory::{self, Target};
 use construct_core::skills::Skill;
+
+/// Build the `/models` transcript item from the cached endpoint list.
+pub(super) fn models_for(cfg: &Config, arg: &str) -> Item {
+    if let Err(e) = construct_core::llm::overlay::check_default_list(cfg, &cfg.endpoint().name) {
+        return Item::Notice(theme::DIM, e.to_string());
+    }
+    let list = Paths::resolve().map(|p| cached(&p, &cfg.endpoint().base_url)).unwrap_or_default();
+    if list.is_empty() {
+        let none = "no model list cached yet: construct fetches OpenRouter's at startup, or run `construct models`";
+        return Item::Notice(theme::DIM, none.into());
+    }
+    match models(&list, arg) {
+        Ok(item) => item,
+        Err(none) => Item::Notice(theme::DIM, none),
+    }
+}
 
 /// Models matching `query`, 20 at most; `Err` is the sentence for no match.
 pub(super) fn models(all: &[ModelInfo], query: &str) -> Result<Item, String> {
