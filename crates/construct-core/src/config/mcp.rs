@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 /// An MCP server runs inside the sandbox like a shell command: the workspace
 /// policy plus what its entry adds, a credential-free environment plus the
 /// secrets it names.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct McpServer {
     pub command: String,

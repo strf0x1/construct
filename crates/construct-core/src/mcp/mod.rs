@@ -14,19 +14,20 @@
 //! `notifications/tools/list_changed` (tools are listed once per start, and
 //! groups only grow, ADR 0005).
 
-use crate::config::{McpServer, Paths, SandboxConfig};
-use crate::sandbox::Policy;
-use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
-use std::collections::BTreeMap;
-use std::path::Path;
-use std::sync::{Arc, Mutex as StdMutex};
-use std::time::Duration;
-use tokio::sync::{Mutex, watch};
+use serde_json::Value;
 
 mod conn;
 mod content;
+mod manager;
+pub use manager::Manager;
+
+/// The note class a failed hot reload journals under.
+pub const NOTE_CLASS: &str = "mcp";
+pub const RELOAD_FAILED: &str = "reload_failed";
+/// The `Perms::operation` names that gate an added or edited server.
+pub const ADD_OPERATION: &str = "mcp.add";
+pub const RELOAD_OPERATION: &str = "mcp.reload";
 
 /// What OpenAI-compatible APIs accept as a function name: `[A-Za-z0-9_-]`,
 /// at most 64 characters.
@@ -92,116 +93,6 @@ pub enum McpStatus {
 pub struct McpSnapshot {
     pub name: String,
     pub status: McpStatus,
-}
-
-pub struct Manager {
-    servers: BTreeMap<String, McpServer>,
-    policies: BTreeMap<String, Policy>,
-    slots: BTreeMap<String, Mutex<Option<Arc<conn::Conn>>>>,
-    /// Non-blocking status for the UI; never waits on a server slot.
-    status: StdMutex<BTreeMap<String, McpStatus>>,
-    changed: watch::Sender<u64>,
-}
-
-impl Manager {
-    pub fn new(servers: BTreeMap<String, McpServer>, sandbox: &SandboxConfig, cwd: &Path, paths: &Paths) -> Self {
-        let policies = servers.iter().map(|(n, s)| (n.clone(), Policy::for_mcp(sandbox, s, cwd, paths))).collect();
-        let slots = servers.keys().map(|n| (n.clone(), Mutex::new(None))).collect();
-        let status = servers.keys().map(|n| (n.clone(), McpStatus::Idle)).collect();
-        let (changed, _) = watch::channel(0);
-        Self { servers, policies, slots, status: StdMutex::new(status), changed }
-    }
-
-    pub fn servers(&self) -> &BTreeMap<String, McpServer> {
-        &self.servers
-    }
-
-    fn set_status(&self, name: &str, state: McpStatus) {
-        {
-            let mut status = self.status.lock().unwrap_or_else(|e| e.into_inner());
-            status.insert(name.to_string(), state);
-        }
-        self.changed.send_modify(|v| *v = v.wrapping_add(1));
-    }
-
-    /// Every configured server and its state, in name order. Never blocks.
-    pub fn statuses(&self) -> Vec<McpSnapshot> {
-        let status = self.status.lock().unwrap_or_else(|e| e.into_inner());
-        status.iter().map(|(name, status)| McpSnapshot { name: name.clone(), status: status.clone() }).collect()
-    }
-
-    /// A signal that bumps whenever any server's status changes.
-    pub fn changed(&self) -> watch::Receiver<u64> {
-        self.changed.subscribe()
-    }
-
-    /// Start a server if needed; the tools it listed.
-    pub async fn ensure(&self, name: &str) -> Result<Vec<RemoteTool>> {
-        let conn = self.conn(name).await?;
-        Ok(conn
-            .tools
-            .iter()
-            .map(|t| {
-                let mut schema = t.get("inputSchema").cloned().unwrap_or(json!({ "type": "object" }));
-                // Some providers reject a request whose schema names a dialect.
-                if let Some(o) = schema.as_object_mut() {
-                    o.remove("$schema");
-                }
-                let mut output = t.get("outputSchema").filter(|o| o.is_object()).cloned();
-                if let Some(o) = output.as_mut().and_then(Value::as_object_mut) {
-                    o.remove("$schema");
-                }
-                RemoteTool {
-                    name: t["name"].as_str().unwrap_or("").to_string(),
-                    description: t["description"].as_str().unwrap_or("").to_string(),
-                    schema,
-                    readonly: t["annotations"]["readOnlyHint"].as_bool().unwrap_or(false),
-                    output,
-                }
-            })
-            .collect())
-    }
-
-    /// The server's live connection, starting it (again, if it died) under
-    /// its own lock only.
-    async fn conn(&self, name: &str) -> Result<Arc<conn::Conn>> {
-        let slot = self.slots.get(name).ok_or_else(|| anyhow!("no MCP server {name}"))?;
-        let mut slot = slot.lock().await;
-        if let Some(c) = slot.as_ref().filter(|c| c.alive()) {
-            return Ok(c.clone());
-        }
-        *slot = None;
-        self.set_status(name, McpStatus::Starting);
-        match conn::start(&self.servers[name], &self.policies[name])
-            .await
-            .with_context(|| format!("starting MCP server {name}"))
-        {
-            Ok(c) => {
-                let c = Arc::new(c);
-                *slot = Some(c.clone());
-                self.set_status(name, McpStatus::Connected { tools: c.tools.len() });
-                Ok(c)
-            }
-            Err(e) => {
-                self.set_status(name, McpStatus::Failed { error: format!("{e:#}") });
-                Err(e)
-            }
-        }
-    }
-
-    pub async fn call(&self, server: &str, tool: &str, args: Value) -> Result<Called, String> {
-        let conn = self.conn(server).await.map_err(|e| format!("{e:#}"))?;
-        let idle = Duration::from_secs(self.servers[server].timeout.max(1));
-        let res = conn
-            .request("tools/call", json!({ "name": tool, "arguments": args }), idle)
-            .await
-            .map_err(|e| format!("{e:#}"))?;
-        let text = content::render(&res);
-        if res["isError"].as_bool().unwrap_or(false) {
-            return Err(text);
-        }
-        Ok(Called { text, structured: res.get("structuredContent").filter(|s| !s.is_null()).cloned() })
-    }
 }
 
 #[cfg(test)]
