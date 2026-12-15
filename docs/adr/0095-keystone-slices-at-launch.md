@@ -41,8 +41,9 @@ awake.
 
 - Every launch that picks keystone shows the whole move, sent message or not.
 - Keystone's splash rests with blank rows where the logo was; the tagline,
-  rule, rows and hints keep their places. Revisit if that reads as empty:
-  the logo could come back (rebuild, reveal) instead.
+  rule, rows and hints keep their places. That is intended: the empty
+  space is what sets keystone apart from the other logos, so don't bring
+  the logo back after the cut.
 - A future exit would need the keep-and-replay machinery back; it is in
   history at 5251e63.
 - Another logo can leave the same way by taking `stage.cut` in its intro.
