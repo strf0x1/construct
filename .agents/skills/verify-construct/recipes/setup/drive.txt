@@ -1,0 +1,17 @@
+# /setup opens the box: it probes the local servers in the background (the
+# "looking for" line up until the first result lands) and always offers
+# "type a url". Typing the local server's address adds it as a provider: a
+# green toast names it and the model count, and config.toml gains
+# [providers.local] (check.sh reads it back).
+wait "ask construct" 5000
+type /setup
+key enter
+wait "type a url" 3000
+expect "add a provider"
+image {evidence}/setup-box.png
+type http://127.0.0.1:18471/v1
+wait "127.0.0.1:18471" 2000
+image {evidence}/setup-typing.png
+key enter
+wait "added local" 8000
+image {evidence}/setup-added.png

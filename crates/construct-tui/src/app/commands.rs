@@ -172,6 +172,9 @@ impl App {
                     self.toast = Some((text, color, std::time::Instant::now()));
                 }
             }
+            "setup" => {
+                self.open_setup();
+            }
             "help" | "?" => {
                 let skills = self.skills();
                 self.transcript.push(Item::Help(help::skill_rows(&skills)));

@@ -139,6 +139,10 @@ may_use = []
 [crates.construct-core.modules.sessions]
 may_use = ["agent", "config", "event", "jobs", "journal", "tools", "wake"]
 
+# First-run setup (#516): probing local servers and adding providers to config.toml.
+[crates.construct-core.modules.setup]
+may_use = ["config", "endpoint", "llm", "providers"]
+
 [crates.construct-core.modules.skills]
 may_use = ["clock", "guard", "home", "project"]
 

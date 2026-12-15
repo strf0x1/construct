@@ -36,6 +36,7 @@ pub mod providers;
 pub mod sandbox;
 pub mod secrets;
 pub mod sessions;
+pub mod setup;
 pub mod skills;
 pub mod sudo;
 pub mod text;

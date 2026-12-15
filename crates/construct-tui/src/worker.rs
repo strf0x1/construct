@@ -9,6 +9,15 @@ use construct_core::tools::ToolSources;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
+/// What the setup flow tells the UI: background probing landed, or a provider
+/// add finished (#516). One channel, so the UI has a single select arm.
+pub(crate) enum SetupMsg {
+    /// `(name, url, model_count)` for each local server probing found.
+    Probed(Vec<(String, String, usize)>),
+    /// A provider add finished: `Ok(name, model_count)` or `Err(message)`.
+    Added(Result<(String, usize), String>),
+}
+
 pub(crate) enum Cmd {
     Prompt(String),
     /// `/<skill> text`: run a turn with the skill loaded.
@@ -24,6 +33,12 @@ pub(crate) enum Cmd {
     Effort(construct_core::config::Effort),
     Mode(construct_core::config::PermissionMode),
     LearnNow,
+    /// Add `[providers.<name>]` for `url` (#516). `name` is the probed
+    /// server's own name when known, `None` for a typed url.
+    AddProvider {
+        url: String,
+        name: Option<String>,
+    },
 }
 
 pub(crate) struct Ready {
@@ -71,6 +86,8 @@ pub(crate) struct Out {
     pub(crate) landed: mpsc::UnboundedSender<()>,
     /// A prompt or `/skill` command answered without a turn.
     pub(crate) refused: mpsc::UnboundedSender<()>,
+    /// Setup probing and provider adds report back over this (#516).
+    pub(crate) setup: mpsc::UnboundedSender<SetupMsg>,
 }
 
 fn session_events(id: String, out: mpsc::UnboundedSender<(String, Event)>) -> Events {
@@ -215,6 +232,30 @@ pub(crate) async fn agent_task(
             Cmd::Mode(m) => {
                 if let Some((a, tx)) = &mut active {
                     a.set_permission_mode(m, tx);
+                }
+            }
+            Cmd::AddProvider { url, name } => {
+                // A typed url gets a derived name; a probed server keeps its own
+                // unless that name is taken (#516).
+                let taken: Vec<String> = cfg.provider_names().to_vec();
+                let mut name = name.unwrap_or_default();
+                if name.is_empty() || taken.iter().any(|n| n == &name) {
+                    name = construct_core::setup::name_for(&url, &taken);
+                }
+                match construct_core::setup::add_provider(&cfg, &paths, &name, &url, None, None).await {
+                    Ok(added) => {
+                        // Reload so the new provider is in this run's config, and
+                        // lay its cached list under the catalog so a model switch
+                        // can resolve it without another round trip.
+                        if let Ok(fresh) = Config::load(&paths) {
+                            cfg = fresh;
+                        }
+                        construct_core::llm::overlay::lay_lists(&mut cfg, &paths);
+                        let _ = out.setup.send(SetupMsg::Added(Ok((added.name, added.models.len()))));
+                    }
+                    Err(e) => {
+                        let _ = out.setup.send(SetupMsg::Added(Err(format!("{e:#}"))));
+                    }
                 }
             }
             Cmd::Rename(title) => {
