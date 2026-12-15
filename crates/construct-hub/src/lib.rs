@@ -36,6 +36,7 @@ mod questions;
 pub mod registry;
 mod remote;
 pub mod server;
+pub mod service;
 mod state;
 pub mod status;
 pub mod tailnet;

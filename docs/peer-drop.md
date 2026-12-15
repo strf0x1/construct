@@ -26,6 +26,10 @@ construct hub --listen tailscale          # this machine's tailnet IP, port 9443
 `--listen 192.168.1.20:9443`. `--listen 0.0.0.0:9443` listens everywhere,
 which is rarely what you want on a laptop.
 
+For an unattended hub, replace the foreground command with
+`construct hub --install --listen tailscale`. See [managed startup](#managed-startup)
+below. Check `construct hub status` for the bound address before stamping.
+
 **2. Stamp a binary for the peer and invite it.**
 
 ```sh
@@ -125,6 +129,50 @@ construct hub answer nas once             # answer a permission question
 construct hub model nas openrouter/vendor/small   # its next model call uses this; --clear goes back
 construct hub revoke nas                  # the peer deletes its key and stops
 ```
+
+## Managed startup
+
+Stop an existing foreground hub before installing. Use the executable you
+plan to keep and the same `CONSTRUCT_HOME` the peers joined.
+
+```sh
+construct hub --install --listen tailscale
+construct hub status
+```
+
+Use `construct hub stop` to disable automatic startup and stop the service.
+`construct hub start` re-enables it. `construct hub --uninstall` removes
+the job and keeps the key and registry.
+
+macOS runs the service at login via a LaunchAgent. Linux
+uses a systemd user unit. For boot before login on Linux, enable lingering
+for the user with `loginctl enable-linger`. Installation leaves this choice
+to you. Provide model and webhook secrets through the user service's
+environment or configured secret store. The installer copies no shell
+credentials. The macOS job writes stderr to `$CONSTRUCT_HOME/hub.log`.
+On Linux, use `journalctl --user -u 'construct-hub-*'`.
+
+The managed hub retains the selector and port, even when the service
+manager's environment differs from your shell. To change them or move the
+executable, stop the service and reinstall. Choose a fixed port. The first
+install defaults to loopback unless `--listen` or `CONSTRUCT_HUB_LISTEN`
+selects another address. A missing controller key needs the original backup.
+
+### Reboot check
+
+1. Use an isolated test home with an installed hub and a pinned peer on
+   another machine. Confirm a prompt finished. Record the peer session ID,
+   controller public key, peer key and expected address from `hub status --json`.
+2. Reboot the test host while the peer stays up. For a login service, sign
+   in. Leave the provider offline initially. Before opening a TUI, check
+   `construct hub status`. Expect a running process, a waiting listener,
+   a reason and a scheduled retry. Check the peer still has its key.
+3. Bring the provider online. Record service start, listener readiness and
+   peer reattachment times. Confirm the same keys, session and a new
+   successful prompt without an invitation. Check the previous action ran
+   once. Confirm a revoked test peer remains revoked.
+4. Stop the hub deliberately. Check it stays stopped across login, then
+   run `construct hub start` and confirm the peer returns.
 
 ## Outside your network: a Cloudflare Tunnel
 

@@ -26,7 +26,8 @@ use tokio::sync::{mpsc, watch};
 pub(crate) struct Shared {
     pub(crate) files: Files,
     pub(crate) key: String,
-    pub(crate) listen: String,
+    pub(crate) listen: Option<String>,
+    pub(crate) readiness: crate::status::Readiness,
     pub(crate) registry: Registry,
     /// Live links by peer id (pinned, or waiting for a human).
     pub(crate) online: HashMap<String, Conn>,
@@ -165,7 +166,8 @@ impl Shared {
         Status {
             running: true,
             pid: Some(std::process::id()),
-            listen: Some(self.listen.clone()),
+            listen: self.listen.clone(),
+            readiness: Some(self.readiness.clone()),
             key: Some(self.key.clone()),
             socket: self.files.socket().display().to_string(),
             pairing_until: self.pairing_until.filter(|&u| u > now()),

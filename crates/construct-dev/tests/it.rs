@@ -48,6 +48,7 @@ mod github_broker;
 mod hub;
 #[path = "hub_scripts.rs"]
 mod hub_scripts;
+mod hub_service;
 #[path = "inspector.rs"]
 mod inspector;
 #[path = "jobs.rs"]

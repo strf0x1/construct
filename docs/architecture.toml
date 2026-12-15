@@ -243,7 +243,10 @@ may_use = []
 may_use = ["questions", "registry", "view"]
 
 [crates.construct-hub.modules.server]
-may_use = ["conn", "control", "files", "lock", "proxy", "registry", "state", "status", "webhook"]
+may_use = ["conn", "control", "files", "lock", "proxy", "registry", "service", "state", "status", "tailnet", "webhook"]
+
+[crates.construct-hub.modules.service]
+may_use = ["files", "lock", "registry", "tailnet"]
 
 [crates.construct-hub.modules.state]
 may_use = ["budget", "files", "held", "proxy", "registry", "remote", "status"]

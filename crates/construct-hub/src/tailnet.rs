@@ -13,6 +13,9 @@ use serde::Deserialize;
 use std::net::Ipv4Addr;
 use std::process::Command;
 
+/// Default peer listener port for both foreground and managed hubs.
+pub const DEFAULT_PORT: u16 = 9443;
+
 /// Where the CLI lives when it is not on `PATH` (the macOS app bundles it).
 const CANDIDATES: &[&str] = &["tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale"];
 
@@ -67,7 +70,8 @@ pub fn parse(json: &str) -> Result<Node> {
     let ip = me
         .tailscale_ips
         .iter()
-        .find_map(|a| a.parse::<Ipv4Addr>().ok())
+        .filter_map(|a| a.parse::<Ipv4Addr>().ok())
+        .find(|ip| !ip.is_unspecified())
         .context("this node has no tailnet IPv4 address")?;
     let magic = s.current_tailnet.is_some_and(|t| t.magic_dns);
     let name = Some(me.dns_name.trim_end_matches('.').to_string()).filter(|n| magic && !n.is_empty());
@@ -84,6 +88,26 @@ pub fn detect() -> Result<Node> {
         return parse(&String::from_utf8_lossy(&out.stdout));
     }
     bail!("no `tailscale` CLI found; install Tailscale, or give the address yourself")
+}
+
+/// A service can outlive the local daemon. Bound every probe and reap a
+/// stuck CLI when the timeout fires or the hub shuts down.
+pub(crate) async fn probe() -> Result<Node> {
+    for cli in CANDIDATES {
+        let mut cmd = tokio::process::Command::new(cli);
+        cmd.args(["status", "--json"]).kill_on_drop(true);
+        let Ok(out) = tokio::time::timeout(std::time::Duration::from_secs(5), cmd.output())
+            .await
+            .context("timed out checking Tailscale; check the local daemon")?
+        else {
+            continue;
+        };
+        if !out.status.success() && out.stdout.is_empty() {
+            bail!("Tailscale status unavailable; check the local daemon");
+        }
+        return parse(&String::from_utf8_lossy(&out.stdout));
+    }
+    bail!("Tailscale CLI unavailable; install it for the service account")
 }
 
 /// `tailscale` or `tailscale:<port>` as a listen address: the tailnet IPv4
@@ -131,6 +155,7 @@ mod tests {
     fn a_stopped_or_logged_out_node_says_so() {
         let e = parse(r#"{"BackendState":"NeedsLogin","Self":null}"#).unwrap_err().to_string();
         assert!(e.contains("NeedsLogin") && e.contains("tailscale up"), "{e}");
+        assert!(parse(&RUNNING.replace("100.84.1.2", "0.0.0.0")).is_err());
         let e = parse(&RUNNING.replace(",\"100.84.1.2\"", "")).unwrap_err().to_string();
         assert!(e.contains("IPv4"), "{e}");
     }

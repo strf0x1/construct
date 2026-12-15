@@ -134,13 +134,16 @@ impl Shared {
     }
 
     fn invite(&mut self, id: &str, ttl_secs: u64, url: Option<String>) -> Result<InviteReply> {
+        let url = url
+            .or_else(|| self.listen.clone())
+            .context("hub listener unavailable; wait for it to bind or give --url")?;
         let now = now();
         let (token, inv) = invite::mint(ttl_secs, now)?;
         let expires = inv.expires;
         self.registry.invite(id, inv)?;
         self.save();
         eprintln!("construct hub: invited {id}");
-        Ok(invite::reply(id, token, expires, url.unwrap_or_else(|| self.listen.clone()), self.key.clone()))
+        Ok(invite::reply(id, token, expires, url, self.key.clone()))
     }
 
     fn approve(&mut self, id: &str) -> Result<()> {

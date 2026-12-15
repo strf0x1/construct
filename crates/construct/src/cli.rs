@@ -15,13 +15,14 @@ mod peer;
 mod providers;
 mod resume;
 mod secrets_cmd;
+mod settings;
 mod sources;
 mod stamped;
 mod watch;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
-use construct_core::config::{Config, Paths};
+use construct_core::config::Paths;
 use construct_core::{acp, home, journal, llm, manifest, memory, skills, tools};
 use resume::resolve_resume;
 use sources::{Scripts, peer_hub, tool_sources, wake_sources};
@@ -159,13 +160,7 @@ pub fn run() -> Result<()> {
     if let Ok(home::Outcome::Tightened { from, to }) = home::make_private(&paths.home) {
         eprintln!("construct: made {} private ({from:o} -> {to:o}); see docs/adr/0021", paths.home.display());
     }
-    let mut cfg = Config::load(&paths)?;
-    if let Some(m) = &cli.model {
-        cfg.select_model(m).context("--model")?;
-    }
-    if let Some(m) = &cli.mode {
-        cfg.permissions.mode = construct_core::config::PermissionMode::parse(m).map_err(anyhow::Error::msg)?;
-    }
+    let cfg = settings::load(&cli, &paths)?;
     // Every model call this process makes counts against `[budget]` (#418).
     construct_core::budget::limit_this_process(&cfg.budget);
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().worker_threads(4).build()?;
