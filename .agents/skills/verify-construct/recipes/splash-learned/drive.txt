@@ -1,0 +1,23 @@
+# Motion on, classic pinned (drive.env), in a home a session already taught
+# (setup.sh). The tagline comes in as the claim, holds, then decodes column
+# by column into what was learned; the new ◆ glints as it lands.
+wait "ask construct" 3000
+sleep 1100
+snap --style claim
+image {evidence}/claim.png
+sleep 300
+snap --style t-1
+sleep 120
+snap --style t-2
+sleep 120
+snap --style t-3
+image {evidence}/turning.png
+sleep 120
+snap --style t-4
+sleep 120
+snap --style t-5
+sleep 120
+snap --style t-6
+sleep 1500
+snap --style turned
+image {evidence}/turned.png

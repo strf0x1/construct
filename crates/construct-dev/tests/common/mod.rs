@@ -122,6 +122,8 @@ impl Env {
             ("CONSTRUCT_LEARN_DEBOUNCE_MS".into(), "0".into()),
             // Motion makes a frame depend on when it was taken; snapshots need it still.
             ("CONSTRUCT_MOTION".into(), "off".into()),
+            // The splash rotates its logo per launch; snapshots need one.
+            ("CONSTRUCT_SPLASH".into(), "classic".into()),
             // Empty means unset: the developer's shell must not change what the tests see.
             ("OPENROUTER_API_KEY".into(), String::new()),
             ("TYPESAFE_API_KEY".into(), String::new()),
