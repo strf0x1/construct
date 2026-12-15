@@ -22,14 +22,16 @@ use panel::{Popup, PopupDrawn, PopupKey};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
+use ratatui::text::Line;
 use std::collections::HashSet;
 use std::sync::Arc;
 use switcher::{SwitchPick, Switcher};
-use tile::TileRow;
+pub(crate) use tile::TileRow;
 use tokio::sync::{mpsc, watch};
-use types::{Watched, now};
+use types::Watched;
 
 pub(crate) use tile::Tile;
+pub(crate) use types::now;
 pub use types::{Act, Lane, PeerHub, PeerRow, PeerSession, Question, Standing};
 pub(crate) use types::{AttachAction, Decision, Focused, ModelTarget, Msg};
 
@@ -232,20 +234,23 @@ impl Peers {
         }
     }
 
-    /// Draw everything peer-related over `area` (the transcript's rows): the
-    /// focused view, the tile, then the popup when `popup` (no local question is
-    /// on screen, which takes the keys first).
+    /// The compact peer rows for the ambient rail, and their motion snapshots.
+    pub(crate) fn rail_lines(&self, now: u64, focused: Option<&str>) -> (Vec<Line<'static>>, Vec<TileRow>) {
+        let lines = tile::lines(&self.rows, now, focused);
+        let rows = tile::visible_rows(&self.rows, now, lines.len());
+        (lines, rows)
+    }
+
+    /// Draw the focused view and popup over `area`; the peer list is in the rail.
     pub(crate) fn draw(&mut self, f: &mut Frame, area: Rect, popup: bool, phase: f32) -> Drawn {
         let at = now();
-        let focused_id = self.attach.as_ref().map(|a| a.id().to_string());
         let attach = self.attach.as_mut().map(|a| {
             let row = self.rows.iter().find(|r| r.id == a.id());
             let lanes = row.map_or(&[][..], |r| &r.lanes[..]);
             a.render(f, area, row.map(|r| Tile::of(r, at)), lanes, phase)
         });
-        let tile = tile::render(f, area, &self.rows, at, focused_id.as_deref());
         let (popup_drawn, decision) = self.popup.draw(f, area, &self.rows, popup, phase, at);
-        Drawn { tile, popup: popup_drawn, decision, attach }
+        Drawn { tile: None, popup: popup_drawn, decision, attach }
     }
 
     /// Draw the `ctrl+g` switcher modal over `modal_area`, if open.

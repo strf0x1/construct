@@ -6,6 +6,7 @@ pub(crate) mod ask;
 pub(crate) mod inspector;
 pub(crate) mod peers;
 pub(crate) mod picker;
+pub(crate) mod rail;
 pub(crate) mod sessions;
 
 /// What a key did to a list-picking modal (the model picker or session browser).

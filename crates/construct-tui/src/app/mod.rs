@@ -10,6 +10,7 @@ mod input;
 mod listing;
 mod mouse;
 pub(crate) use mouse::OFF as MOUSE_OFF;
+mod rail_cmd;
 mod restore;
 mod splash;
 mod status;
@@ -23,6 +24,7 @@ use crate::overlays::inspector::{
 };
 use crate::overlays::peers::{Msg as PeerMsg, PeerHub, Peers};
 use crate::overlays::picker::Picker;
+use crate::overlays::rail::{self, Rail};
 use crate::overlays::sessions::Browser;
 use crate::theme;
 use crate::transcript::{InspectKind, InspectStatus, Item, Transcript};
@@ -80,6 +82,7 @@ pub(crate) struct App {
     /// startup, so the first frame never waits on it.
     skills: Option<Stack>,
     peers: Peers,
+    rail: Rail,
 }
 
 impl App {
@@ -116,6 +119,7 @@ impl App {
             inspector: None,
             skills: None,
             peers: Peers::default(),
+            rail: Rail::default(),
         }
     }
 
@@ -147,6 +151,17 @@ impl App {
             }
             self.transcript.push(Item::Notice(color, text));
         }
+    }
+
+    pub(crate) fn on_rail_msg(&mut self, msg: rail::Msg) {
+        match msg {
+            rail::Msg::Watched(w) => self.rail.set_watched(w),
+        }
+    }
+
+    pub(crate) fn rail_ticking(&self) -> bool {
+        let ephemeral = self.catalog.as_deref().map(Catalog::wake_snapshots).unwrap_or_default();
+        self.rail.ticking(&ephemeral)
     }
 
     pub(crate) fn push_prompt(&mut self, prompt: Prompt) {

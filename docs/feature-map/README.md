@@ -59,4 +59,5 @@ This directory is the maintained source for the user-facing behavior of construc
 - [Scroll and copy](./scroll-copy.md) — wheel and keys scroll the transcript; `/copy` puts the last reply on the clipboard
 - [Status line](./status-line.md) — the bottom row: model, cumulative in/out/cache, cost, context use, session id
 - [Peers in the TUI](./peers.md) — the peer tile, approving a join by its code, answering a peer's permission question, `/peer`
+- [Ambient right-side rail](./ambient-rail.md) — wide-terminal peers, MCP servers and active wakes/scripts with no background fill, `/rail` toggle
 - [Long text wraps](./long-text.md) — long table cells and the permission panel's path, command and tool call wrap instead of ending in `…`

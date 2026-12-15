@@ -1,7 +1,7 @@
-//! The peer tile: one row per peer in the upper right, with the state a
-//! human needs at a glance (`pending`, `online`, `working`, `away`, `stale`,
-//! `revoked`), open questions (`?2`), wake lanes waiting for a human (`!1`,
-//! #418), and the model its calls use, marked `(hub)` when the hub set it.
+//! One compact peer row for the ambient rail: its state (`pending`, `online`,
+//! `working`, `away`, `stale`, `revoked`), open questions (`?2`), wake lanes
+//! waiting for a human (`!1`, #418), and the model its calls use, marked
+//! `(hub)` when the hub set it.
 //!
 //! The design choice: the state is derived here from the hub's plain facts
 //! (registry standing, live link, turn, last seen), so the hub reports what
@@ -9,11 +9,8 @@
 
 use super::types::{PeerRow, Standing};
 use crate::theme;
-use ratatui::Frame;
-use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Clear, Paragraph};
 
 /// A pinned peer offline for longer than this is `stale`, not `away`.
 const AWAY_SECS: u64 = 15 * 60;
@@ -70,6 +67,19 @@ impl Tile {
     }
 }
 
+/// The motion snapshots for the first `visible` peer rows.
+pub(super) fn visible_rows(rows: &[PeerRow], now: u64, visible: usize) -> Vec<TileRow> {
+    rows.iter()
+        .take(visible)
+        .map(|r| TileRow {
+            id: r.id.clone(),
+            state: Tile::of(r, now),
+            questions: r.questions.len(),
+            model: r.model.clone(),
+        })
+        .collect()
+}
+
 /// The tile's rows; empty when there are no peers (or no hub).
 pub(super) fn lines(rows: &[PeerRow], now: u64, focused: Option<&str>) -> Vec<Line<'static>> {
     rows.iter()
@@ -115,41 +125,12 @@ pub(super) fn lines(rows: &[PeerRow], now: u64, focused: Option<&str>) -> Vec<Li
 }
 
 /// One visible row of the peer tile, reported for `motion`.
+#[derive(Clone)]
 pub(crate) struct TileRow {
     pub(crate) id: String,
     pub(crate) state: Tile,
     pub(crate) questions: usize,
     pub(crate) model: Option<(String, bool)>,
-}
-
-/// Draw the peer tile in the upper right of `area`, returning its rect and rows.
-pub(super) fn render(
-    f: &mut Frame,
-    area: Rect,
-    rows: &[PeerRow],
-    now: u64,
-    focused: Option<&str>,
-) -> Option<(Rect, Vec<TileRow>)> {
-    let tile_lines = lines(rows, now, focused);
-    if tile_lines.is_empty() {
-        return None;
-    }
-    let w = tile_lines.iter().map(Line::width).max().unwrap_or(0).min(area.width as usize) as u16;
-    let h = (tile_lines.len() as u16).min(area.height / 2);
-    let at = Rect::new(area.x + area.width - w, area.y, w, h);
-    f.render_widget(Clear, at);
-    f.render_widget(Paragraph::new(tile_lines).style(Style::new().bg(theme::SELECTED_BG)), at);
-    let visible = rows
-        .iter()
-        .take(h as usize)
-        .map(|r| TileRow {
-            id: r.id.clone(),
-            state: Tile::of(r, now),
-            questions: r.questions.len(),
-            model: r.model.clone(),
-        })
-        .collect();
-    Some((at, visible))
 }
 
 #[cfg(test)]

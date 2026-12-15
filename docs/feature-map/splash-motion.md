@@ -3,8 +3,8 @@ id: splash-motion
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/motion/mod.rs, crates/construct-tui/src/motion/shaders.rs, crates/construct-tui/src/motion/splash.rs, crates/construct-tui/src/app/splash.rs, crates/construct-tui/src/app/view.rs]
-verified_at: 576da82
-verified_deps: 1296112cb6a436be
+verified_at: 1f06ee04b7a87d05e614ae7087fd614439a1e4de
+verified_deps: c83c123ae3b40bb3
 ---
 # Motion: splash intro
 

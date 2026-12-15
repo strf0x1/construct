@@ -1,4 +1,5 @@
 # A peer waits for approval: the tile shows it, the popup shows its code.
+resize 140 36
 wait "ask construct" 5000
 wait "old-pc pending" 8000
 wait "wants to join this hub" 3000

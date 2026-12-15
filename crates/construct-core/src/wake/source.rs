@@ -3,7 +3,7 @@
 //! transforms them before any LLM turn (where `construct-script` plugs in),
 //! and `WakeSources` is the composition root's registry.
 
-use super::WakeEvent;
+use super::{WakeEvent, WakeSnapshot};
 use crate::config::{Paths, SandboxConfig, WakeTriggerConfig};
 use anyhow::Result;
 use async_trait::async_trait;
@@ -32,6 +32,12 @@ impl FilterDecision {
 #[async_trait]
 pub trait WakeFilter: Send + Sync {
     async fn filter(&self, event: WakeEvent) -> FilterDecision;
+
+    /// Read-only status this filter exposes to the ambient rail (wake
+    /// scripts report their run counts here).
+    fn snapshots(&self) -> Vec<WakeSnapshot> {
+        Vec::new()
+    }
 }
 
 /// Default declarative substring matcher over `WakeEvent.summary`. Passes
@@ -73,6 +79,8 @@ pub struct SourceCtx {
     pub cwd: PathBuf,
     pub paths: Paths,
     pub sandbox: SandboxConfig,
+    /// Persistent-wake counters, shared with the watcher's socket status.
+    pub status: super::WakeBoard,
 }
 
 /// A wake event producer factory registered at the composition root.

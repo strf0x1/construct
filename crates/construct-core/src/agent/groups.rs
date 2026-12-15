@@ -37,7 +37,8 @@ impl Agent {
         defs
     }
 
-    pub(super) async fn enable(&mut self, groups: impl IntoIterator<Item = Group>, tx: &Events) {
+    pub(super) async fn enable(&mut self, groups: impl IntoIterator<Item = Group>, tx: &Events) -> Vec<String> {
+        let mut enabled = Vec::new();
         for g in groups {
             if let Group::Mcp(name) = &g
                 && let Err(e) = self.catalog.start_mcp(name).await
@@ -45,7 +46,9 @@ impl Agent {
                 self.journal.emit(Event::Error { message: format!("MCP {name}: {e:#}") }, tx);
                 continue;
             }
+            enabled.push(g.label());
             self.groups.insert(g);
         }
+        enabled
     }
 }

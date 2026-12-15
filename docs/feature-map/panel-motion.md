@@ -3,8 +3,8 @@ id: panel-motion
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/motion/mod.rs, crates/construct-tui/src/motion/grow.rs, crates/construct-tui/src/motion/rule.rs, crates/construct-tui/src/motion/panel.rs, crates/construct-tui/src/motion/shaders.rs, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/app/mod.rs, crates/construct-tui/src/overlays/ask, crates/construct-tui/src/theme.rs]
-verified_at: fe2387d
-verified_deps: 68a5b5f54ec2c308
+verified_at: 1f06ee04b7a87d05e614ae7087fd614439a1e4de
+verified_deps: b9e6791f53c8f985
 ---
 # Motion: permission panel and outcomes
 

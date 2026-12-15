@@ -87,8 +87,7 @@ impl Agent {
                     .as_array()
                     .map(|a| a.iter().filter_map(Value::as_str).filter_map(Group::parse).collect())
                     .unwrap_or_default();
-                let labels: Vec<String> = want.iter().map(Group::label).collect();
-                self.enable(want, tx).await;
+                let labels = self.enable(want, tx).await;
                 let out = format!("enabled: {}. The new tools are available from your next step.", labels.join(", "));
                 self.journal.emit(
                     Event::ToolStart {
@@ -106,7 +105,7 @@ impl Agent {
                         output: out.clone(),
                         ms: 0,
                         kind: OutputKind::Plain,
-                        data: None,
+                        data: Some(serde_json::json!({ "groups": labels })),
                         code: None,
                     },
                     tx,
