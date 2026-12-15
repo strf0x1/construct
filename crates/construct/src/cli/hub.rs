@@ -21,7 +21,7 @@ use construct_hub::invite::parse_span;
 use construct_hub::registry::State;
 use construct_hub::server::{DEFAULT_LISTEN, DEFAULT_PORT};
 use construct_hub::tailnet;
-use construct_hub::{Files, Options, Status, offline};
+use construct_hub::{Files, Options, Status, offline, service};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(clap::Args)]
@@ -31,12 +31,23 @@ pub(super) struct HubArgs {
     /// Address peers dial (`host:port`; default loopback, or
     /// `CONSTRUCT_HUB_LISTEN`). Give the tailnet or LAN address for a real
     /// drop; `tailscale` (or `tailscale:<port>`) is this machine's tailnet IP.
-    #[arg(long)]
+    #[arg(long, global = true)]
     listen: Option<String>,
 }
 
 #[derive(clap::Subcommand)]
 enum HubCmd {
+    /// Install and start a per-user hub service using this home and --listen.
+    #[command(long_flag = "install")]
+    Install,
+    /// Stop and remove the service, keeping the key and peer registry.
+    #[command(long_flag = "uninstall")]
+    Uninstall,
+    /// Enable and start the installed hub service.
+    Start,
+    /// Entry point for the service manager.
+    #[command(hide = true, long_flag = "managed")]
+    Managed,
     /// Print the controller's public key (created on first use). Back up
     /// `$CONSTRUCT_HOME/hub.key`: losing it orphans every peer.
     Key,
@@ -46,7 +57,7 @@ enum HubCmd {
         #[arg(long)]
         json: bool,
     },
-    /// Stop the running hub.
+    /// Stop the hub. A managed hub stays disabled until `hub start`.
     Stop,
     /// Expect a peer and print the one-line command that joins it: a
     /// single-use token that pins the peer's key on first connect.
@@ -148,16 +159,21 @@ enum HubCmd {
     },
 }
 
+impl HubArgs {
+    /// A broken model or webhook config must not prevent shutting down or
+    /// inspecting the service.
+    pub(super) fn local_control(&self) -> bool {
+        matches!(self.cmd, Some(HubCmd::Stop | HubCmd::Status { .. } | HubCmd::Uninstall))
+    }
+}
+
 const NO_HUB: &str = "no hub is running for this home; start it with `construct hub`";
 
 pub(super) async fn run(cfg: Config, paths: &Paths, args: HubArgs) -> Result<()> {
     let files = Files::new(&paths.home);
-    let listen = args
-        .listen
-        .or_else(|| std::env::var("CONSTRUCT_HUB_LISTEN").ok().filter(|s| !s.is_empty()))
-        .unwrap_or_else(|| DEFAULT_LISTEN.into());
+    let listen = args.listen.or_else(|| std::env::var("CONSTRUCT_HUB_LISTEN").ok().filter(|s| !s.is_empty()));
     let Some(cmd) = args.cmd else {
-        let listen = tailnet::resolve_listen(&listen, DEFAULT_PORT)?;
+        let listen = tailnet::resolve_listen(listen.as_deref().unwrap_or(DEFAULT_LISTEN), DEFAULT_PORT)?;
         return construct_hub::serve(Options { home: paths.home.clone(), listen, cfg }, |s| {
             eprintln!("construct hub: peers dial {}", s.listen.as_deref().unwrap_or("?"));
             eprintln!("construct hub: key {}", s.key.as_deref().unwrap_or("?"));
@@ -166,6 +182,19 @@ pub(super) async fn run(cfg: Config, paths: &Paths, args: HubArgs) -> Result<()>
         .await;
     };
     match cmd {
+        HubCmd::Install => {
+            let previous = service::Installation::load(&files)?.map(|job| job.listen);
+            service::install(&files, listen.or(previous).unwrap_or_else(|| DEFAULT_LISTEN.into()))?;
+        }
+        HubCmd::Uninstall => service::uninstall(&files)?,
+        HubCmd::Start => {
+            let current = status(&files).await?;
+            if current.running && !current.readiness.is_some_and(|r| r.managed) {
+                bail!("stop the foreground hub before starting the service");
+            }
+            service::start(&files)?;
+        }
+        HubCmd::Managed => construct_hub::server::serve_managed(files, cfg).await?,
         HubCmd::Key => println!("{}", files.keypair()?.public().to_hex()),
         HubCmd::Status { json } => {
             let status = status(&files).await?;
@@ -176,16 +205,15 @@ pub(super) async fn run(cfg: Config, paths: &Paths, args: HubArgs) -> Result<()>
             }
         }
         HubCmd::Stop => {
-            expect_ok(ask(&files, &Request::Stop).await?)?;
+            if status(&files).await?.readiness.is_some_and(|r| r.managed) {
+                service::stop(&files)?;
+            } else {
+                expect_ok(ask(&files, &Request::Stop).await?)?;
+            }
             println!("hub: stopping");
         }
         HubCmd::Invite { id, expires, url, json } => {
-            // Only an offline invite needs the address worked out here.
-            let offline = match &url {
-                Some(u) => u.clone(),
-                None => format!("ws://{}", tailnet::resolve_listen(&listen, DEFAULT_PORT)?),
-            };
-            let reply = invite(&files, &id, expires, url, offline).await?;
+            let reply = invite(&files, &id, expires, url, listen).await?;
             invite::print_invite(&reply, expires, json)?;
         }
         HubCmd::Pending => {

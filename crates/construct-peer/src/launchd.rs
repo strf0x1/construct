@@ -159,7 +159,7 @@ pub fn env_file(vars: &[(String, String)]) -> Result<String> {
 }
 
 /// Text inside a plist element.
-fn xml(text: &str) -> String {
+pub fn xml(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 

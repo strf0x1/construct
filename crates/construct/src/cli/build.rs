@@ -115,7 +115,7 @@ pub(super) async fn run(paths: &Paths, args: BuildArgs) -> Result<()> {
         );
     }
     if args.invite {
-        let reply = super::hub::invite(&files, &args.name, args.expires, Some(url.clone()), url.clone()).await?;
+        let reply = super::hub::invite(&files, &args.name, args.expires, Some(url.clone()), None).await?;
         let file = out.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
         println!("\ninvite for {}: single use. Copy the binary over, then on the target run:\n", reply.id);
         println!("  CONSTRUCT_JOIN={} ./{file}\n", reply.token);
@@ -123,15 +123,16 @@ pub(super) async fn run(paths: &Paths, args: BuildArgs) -> Result<()> {
     Ok(())
 }
 
-/// `--tailscale`: this node's tailnet IP on the running hub's port (else the
+/// `--tailscale`: this node's tailnet IP on the running or installed port (else the
 /// default), with a warning when that hub only listens on loopback.
 async fn tailnet_url(files: &Files) -> Result<String> {
     let node = tailnet::detect()?;
-    let listen = super::hub::status(files).await?.listen;
+    let status = super::hub::status(files).await?;
+    let listen = status.listen.or_else(|| status.readiness.map(|r| r.requested));
     let port =
         listen.as_deref().and_then(|l| l.rsplit(':').next()).and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_PORT);
     if listen.as_deref().is_some_and(|l| l.contains("127.0.0.1") || l.contains("localhost")) {
-        eprintln!("warning: the running hub listens on loopback; restart it with `construct hub --listen tailscale`");
+        eprintln!("warning: the configured hub listens on loopback; use `--listen tailscale` for remote peers");
     }
     if let Some(name) = &node.name {
         eprintln!("tailnet: this machine is {name} ({})", node.ip);

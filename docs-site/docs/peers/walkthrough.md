@@ -80,7 +80,9 @@ construct hub: key 3f1c...
 construct hub: control socket /Users/you/.construct/hub.sock
 ```
 
-It runs in the foreground. The private key is `~/.construct/hub.key`, mode `0600`, created on first use. Back this file up: if you lose it, every peer that pinned the old key must be stamped and joined again.
+This command runs in the foreground. For [automatic startup](index.md#keep-the-hub-running-after-login), stop it and run `construct hub --install --listen tailscale`. Check `construct hub status` for a listening address before stamping the Pi.
+
+The private key is `~/.construct/hub.key`, mode `0600`, created on first use. Back this file up: if you lose it, every peer that pinned the old key must be stamped and joined again.
 
 ```sh
 construct hub key      # the public half, for a --hub-key override
@@ -103,7 +105,7 @@ construct build --name pi --tailscale --cwd /home/pi/work \
 `--tailscale` fills the URL with this machine's tailnet IPv4 and the running hub's port, 9443 unless the hub was started with another one. If the hub is listening only on loopback, `build` warns and the stamped peer cannot connect:
 
 ```text
-warning: the running hub listens on loopback; restart it with `construct hub --listen tailscale`
+warning: the configured hub listens on loopback; use `--listen tailscale` for remote peers
 ```
 
 `--target` matters when the build machine's architecture or OS differs from the Pi's. For a Pi 4 from an Apple silicon or x86 laptop, the target differs, so `build` fetches the published arm64 bare binary and checks its published SHA-256 when downloading and again on every use:

@@ -53,6 +53,27 @@ construct hub status   # listener, key, socket and one row per peer; works witho
 
 `--listen tailscale` binds the tailnet IPv4 on 9443, `--listen tailscale:<port>` picks another port, and `--listen 192.168.1.20:9443` gives a LAN address. Plain `ws://` is normal; `wss://` is for a tunnel that wants TLS. One hub per home is enforced by a lock the kernel drops on process death.
 
+## Keep the hub running after login
+
+Stop any foreground hub first. Use the same Construct home and a binary you intend to keep at its current path.
+
+```sh
+construct hub --install --listen tailscale
+construct hub status
+```
+
+On macOS the LaunchAgent starts when you log in. On Linux the systemd user service starts at login or at boot if you enable lingering with `loginctl enable-linger`. The service uses its own environment. Make sure it can access the configured model and webhook secrets. Installation copies no credentials from your shell.
+
+If the network starts late, status shows the reason and the next retry. The service waits for the requested address and keeps checking Tailscale while listening. When the address changes, update any peers that still dial the old address. A loopback listener can serve a tunnel whose reachability Construct cannot verify. In that case status reports the route as unknown.
+
+| Command | Effect |
+|---|---|
+| `construct hub stop` | Stops the service and disables automatic startup. |
+| `construct hub start` | Enables and starts the installed service. |
+| `construct hub --uninstall` | Removes the service and keeps the keys, registry and binary. |
+
+To change the listener or executable, stop the service and reinstall. The service remembers its listener in `$CONSTRUCT_HOME/hub/service.json` and checks that the controller key still matches.
+
 ## The peer
 
 A peer is the same binary with the `peer` feature, on the other machine. On first run it creates `$CONSTRUCT_HOME/peer.key`, a static X25519 key, mode `0600`. It dials the hub, runs a Noise IK handshake, then runs a full agent loop locally. The hub sends prompts and receives ACP updates. A lost link is a detach, not a shutdown: the peer keeps its session and running turn and redials with backoff.
