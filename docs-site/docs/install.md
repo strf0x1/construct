@@ -48,7 +48,7 @@ On macOS, a shell running under Rosetta reports `x86_64` on Apple silicon. The i
 Pin a version, for example to roll back:
 
 ```sh
-curl -fsSL https://construct.sprawlcommons.com/install.sh | sh -s -- --version v0.9.1
+curl -fsSL https://construct.sprawlcommons.com/install.sh | sh -s -- --version v0.9.2
 ```
 
 Choose another directory:
