@@ -7,24 +7,37 @@
 //! the private stdin pipe, close stdin immediately, zeroize the buffer, strip
 //! `<internal-sentinel>` from stderr, and distinguish wrong-password auth
 //! failure from an ordinary non-zero command exit code.
+//!
+//! Two bounds keep the host process safe: the child's environment is scrubbed
+//! of credentials (the broker runs outside the sandbox, where that scrub
+//! normally happens), and each output pipe is read to a cap, so a chatty
+//! command cannot grow the broker without limit.
 
 use super::parse::Parsed;
 use super::protocol::Response;
 use std::path::Path;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::sync::watch;
 use zeroize::Zeroizing;
 
 static NEXT_SENTINEL: AtomicU64 = AtomicU64::new(1);
 
+/// Bytes kept from one output pipe before the rest is drained and dropped.
+/// The reply frame is JSON capped at `protocol::MAX_FRAME`, so anything past
+/// this could not reach the model whole; buffering it would only risk the
+/// host process, which runs the broker outside the sandbox's memory cap.
+const STREAM_CAP: usize = 4 * 1024 * 1024;
+
 /// Result of one host `/usr/bin/sudo` attempt.
 pub(super) enum Attempt {
     /// Sudo rejected the password and wants another try.
     AuthFailed,
+    /// The turn was cancelled while the attempt was in flight.
+    Cancelled,
     /// The command ran (or sudo failed for a non-password reason such as not
-    /// in sudoers, spawn error, or cancellation).
+    /// in sudoers or a spawn error).
     Finished(Response),
 }
 
@@ -49,6 +62,11 @@ pub(super) async fn run_attempt(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    // The broker runs on the host, where the sandbox's env scrub does not
+    // reach: strip credential-shaped variables so a SETENV sudoers rule
+    // (`sudo -E env`) or a command that dumps its environment cannot expose
+    // the harness's keys to the model.
+    crate::sandbox::scrub_env(&mut cmd);
 
     let mut child = match cmd.spawn() {
         Ok(c) => c,
@@ -62,6 +80,10 @@ pub(super) async fn run_attempt(
 
     // Write password + newline (+ optional piped stdin) directly to the private
     // pipe FD, close immediately, and zeroize the in-memory payload buffer.
+    // Known limit: when this password is wrong, sudo's own `-S` retry loop
+    // reads the following piped-stdin lines as further guesses, so a piped
+    // payload can burn a few extra attempts (bounded by sudo's `passwd_tries`)
+    // without the user typing them.
     let mut payload = Zeroizing::new(Vec::with_capacity(password.len() + 1 + extra_stdin.len()));
     payload.extend_from_slice(password.as_bytes());
     payload.push(b'\n');
@@ -73,15 +95,16 @@ pub(super) async fn run_attempt(
     }
     drop(payload);
 
-    let out = tokio::select! {
-        res = child.wait_with_output() => res,
-        Ok(_) = cancel.wait_for(|c| *c) => {
-            return Attempt::Finished(Response::error("construct sudo broker: cancelled"));
-        }
+    // Drain both pipes concurrently — each capped — and reap the child.
+    // Cancellation drops the child (`kill_on_drop`), which closes the pipes
+    // and unblocks the reads.
+    let drained = tokio::select! {
+        res = drain(&mut child) => res,
+        Ok(_) = cancel.wait_for(|c| *c) => return Attempt::Cancelled,
     };
 
-    let output = match out {
-        Ok(o) => o,
+    let (stdout, stderr, status) = match drained {
+        Ok(t) => t,
         Err(e) => {
             return Attempt::Finished(Response::error(format!(
                 "construct sudo broker: wait {}: {e}",
@@ -90,13 +113,55 @@ pub(super) async fn run_attempt(
         }
     };
 
-    let exit = output.status.code().unwrap_or(1);
-    let (stderr, sentinel_count) = strip_sentinel(&output.stderr, &sentinel);
+    let exit = status.code().unwrap_or(1);
+    let (stderr, sentinel_count) = strip_sentinel(&stderr, &sentinel);
     if is_auth_failure(exit, sentinel_count, &stderr) {
         return Attempt::AuthFailed;
     }
 
-    Attempt::Finished(Response { stdout: output.stdout, stderr, exit })
+    Attempt::Finished(Response { stdout, stderr, exit })
+}
+
+/// Read both pipes to EOF (concurrently, each capped) and reap the child.
+async fn drain(child: &mut tokio::process::Child) -> std::io::Result<(Vec<u8>, Vec<u8>, std::process::ExitStatus)> {
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let (out_res, err_res) = tokio::join!(read_capped(stdout), read_capped(stderr));
+    let (mut out, out_over) = out_res?;
+    let (mut err, err_over) = err_res?;
+    if out_over {
+        out.extend_from_slice(truncation_note("stdout").as_bytes());
+    }
+    if err_over {
+        err.extend_from_slice(truncation_note("stderr").as_bytes());
+    }
+    let status = child.wait().await?;
+    Ok((out, err, status))
+}
+
+/// Read one pipe to EOF, keeping at most `STREAM_CAP` bytes; the rest is
+/// drained and dropped so the command never blocks on a full pipe.
+async fn read_capped(mut pipe: Option<impl AsyncRead + Unpin>) -> std::io::Result<(Vec<u8>, bool)> {
+    let mut buf = Vec::new();
+    let mut over = false;
+    let mut chunk = [0u8; 8192];
+    while let Some(p) = pipe.as_mut() {
+        match p.read(&mut chunk).await {
+            Ok(0) => break,
+            Ok(n) => {
+                let room = STREAM_CAP.saturating_sub(buf.len());
+                let take = n.min(room);
+                buf.extend_from_slice(&chunk[..take]);
+                over |= take < n;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok((buf, over))
+}
+
+fn truncation_note(stream: &str) -> String {
+    format!("\n[construct sudo broker: {stream} truncated at {STREAM_CAP} bytes]\n")
 }
 
 /// Remove every exact occurrence of `sentinel` from `stderr` and return
@@ -125,6 +190,13 @@ pub(super) fn strip_sentinel(stderr: &[u8], sentinel: &str) -> (Vec<u8>, usize) 
 ///
 /// A command that authenticated and then exited non-zero (e.g. `sudo false`)
 /// emits the prompt sentinel at most once and prints no sudo retry diagnostic.
+///
+/// Known limit: sudo's prompt and the command share one stderr, so a command
+/// that echoes sudo's retry wording ("Sorry, try again") and exits non-zero
+/// after a *correct* password is classified as an auth failure and re-run (up
+/// to `MAX_ATTEMPTS` times, duplicating side effects). The retry is bounded
+/// and the password never leaks; separating sudo's diagnostics from the
+/// command's would need two pipes, which a single `-- command` cannot give.
 pub(super) fn is_auth_failure(exit: i32, sentinel_count: usize, stripped_stderr: &[u8]) -> bool {
     if exit == 0 || sentinel_count == 0 {
         return false;
@@ -141,6 +213,20 @@ pub(super) fn is_auth_failure(exit: i32, sentinel_count: usize, stripped_stderr:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::io::AsyncWriteExt;
+
+    #[tokio::test]
+    async fn read_capped_stops_at_the_cap_and_flags_overflow() {
+        let (mut writer, reader) = tokio::io::duplex(64 * 1024);
+        let filler = tokio::spawn(async move {
+            let _ = writer.write_all(&vec![b'x'; STREAM_CAP + 1024]).await;
+            let _ = writer.shutdown().await;
+        });
+        let (buf, over) = read_capped(Some(reader)).await.unwrap();
+        assert_eq!(buf.len(), STREAM_CAP);
+        assert!(over);
+        filler.await.unwrap();
+    }
 
     #[test]
     fn strip_sentinel_removes_all_prompts_and_counts_them() {

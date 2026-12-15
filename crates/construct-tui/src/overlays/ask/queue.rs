@@ -60,6 +60,25 @@ impl PromptQueue {
         }
     }
 
+    /// A paste while a prompt is up. Only the sudo dialog takes text — the
+    /// password — and a password is one line, so control characters (newlines,
+    /// tabs, escapes) are stripped; every other prompt ignores the paste
+    /// entirely. A paste must never reach the composer: a pasted sudo
+    /// password would otherwise sit in plain text in the input line, sendable
+    /// to the model (#519).
+    pub(crate) fn paste(&mut self, s: &str) {
+        self.prune();
+        let Some(p) = self.prompts.front_mut() else { return };
+        if !p.ready() || !p.is_sudo() {
+            return;
+        }
+        for c in s.chars() {
+            if !c.is_control() {
+                p.secret_input.push(c);
+            }
+        }
+    }
+
     /// Handle a key while a permission or sudo prompt may be on screen.
     pub(crate) fn key(&mut self, k: KeyEvent) -> AskOutcome {
         self.prune();

@@ -336,3 +336,59 @@ fn headless_runs_and_rejected_flags_fail_cleanly_without_hanging() {
 
     assert!(!log.exists(), "host sudo must never be spawned for headless runs or rejected flags");
 }
+
+#[test]
+fn tui_sudo_paste_lands_in_the_masked_dialog_not_the_composer() {
+    let pw = "pw42";
+    let env = Env::new(
+        "sudo-tui-paste",
+        json!({ "steps": [
+            { "call": "bash", "args": { "command": "sudo echo-args", "timeout": 5 } },
+            { "text": "paste done" }
+        ]}),
+    );
+    env.config("[learn]\nenabled = false\n[github]\nmode = \"off\"\n");
+    let (sudo_bin, log) = install_fake_sudo(&env, pw);
+
+    let mut d = tui(&env, &[("CONSTRUCT_SUDO_BIN", sudo_bin.to_str().unwrap())]);
+    // The bracketed-paste sequence a real terminal sends: crossterm decodes it
+    // into a paste event routed through App::paste, which must hand it to the
+    // prompt queue — or the password sits in plain text in the composer,
+    // sendable to the model (#519 review F1).
+    let paste = "\u{1b}[200~pw42\u{1b}[201~";
+    play(
+        &mut d,
+        &format!(
+            r#"
+wait "ask construct" {w3}
+type run privileged task
+key enter
+wait "SUDO" {w6}
+sleep 600
+type {paste}
+sleep 150
+expect "Password: ••••"
+key enter
+wait "paste done" {w6}
+"#,
+            paste = paste,
+            w3 = budget(3000),
+            w6 = budget(6000),
+        ),
+    );
+    quit(&mut d);
+
+    // The pasted password authenticated the call (the fake sudo accepts only
+    // the exact password) and never reached the model or the journal.
+    let reqs = env.requests();
+    let r1 = last_tool_result(&reqs[1]);
+    assert!(r1.contains("ARGS_OK"), "pasted password should authenticate: {r1}");
+    let all_reqs = serde_json::to_string(&reqs).unwrap();
+    assert!(!all_reqs.contains(pw), "pasted password leaked into model requests");
+    let logged = std::fs::read_to_string(&log).unwrap();
+    assert!(logged.contains("AUTH=ok"), "{logged}");
+    for row in env.journal() {
+        let s = row.payload.to_string();
+        assert!(!s.contains(pw), "pasted password leaked into journal.sqlite: {s}");
+    }
+}

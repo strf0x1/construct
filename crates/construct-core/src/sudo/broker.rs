@@ -213,6 +213,12 @@ async fn handle_request(ctx: &BrokerCtx, req: Request) -> Response {
                 }
                 notice = Some(RETRY_NOTICE.to_string());
             }
+            Attempt::Cancelled => {
+                // The turn was cancelled mid-command: the audit row must say
+                // "cancelled", not "once", so the record matches what ran.
+                ctx.perms.record_sudo(scope, &audit_detail, "cancelled", None);
+                return Response::error("construct sudo broker: cancelled");
+            }
             Attempt::Finished(resp) => {
                 ctx.perms.record_sudo(scope, &audit_detail, "once", None);
                 return Response {
