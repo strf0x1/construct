@@ -40,7 +40,10 @@ esac
 EOF
 cat >"$BIN/systemctl" <<EOF
 #!/bin/sh
-case "\$1" in
+# The hub invokes systemctl --user <action> ...; the action is the first non-flag word.
+action=""
+for a in "\$@"; do case "\$a" in -*) ;; *) action="\$a"; break ;; esac; done
+case "\$action" in
   daemon-reload) exit 0;;
   enable)
     touch "$scratch/loaded"
@@ -58,7 +61,7 @@ EOF
 chmod +x "$BIN/tailscale" "$BIN/launchctl" "$BIN/systemctl"
 
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-HOME="$USERHOME" PATH="$BIN:/usr/bin:/bin" CONSTRUCT_HOME="$CHOME" \
+HOME="$USERHOME" XDG_CONFIG_HOME="$USERHOME/.config" PATH="$BIN:/usr/bin:/bin" CONSTRUCT_HOME="$CHOME" \
   "$bin" hub --install --listen "tailscale:$port" >"$scratch/install.log" 2>&1
 for _ in $(seq 200); do
   HOME="$USERHOME" PATH="$BIN:/usr/bin:/bin" CONSTRUCT_HOME="$CHOME" \
