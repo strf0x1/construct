@@ -1,184 +1,477 @@
 <!doctype html>
 <html lang="en">
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width,initial-scale=1" />
-        <title>construct — One terminal. Every machine.</title>
-        <meta
-            name="description"
-            content="A single-binary agent harness for your laptop, home server and everything in between. Coordinate sandboxed agents from one terminal."
-        />
-        <link rel="icon" href="mark.svg" />
-        <link
-            rel="preload"
-            href="mono.ttf"
-            as="font"
-            type="font/ttf"
-            crossorigin
-        />
-        <script>
-            const palette = new URLSearchParams(location.search).get("theme");
-            document.documentElement.dataset.theme = [
-                "paper",
-                "amethyst",
-            ].includes(palette)
-                ? palette
-                : "night";
-        </script>
-        <link rel="stylesheet" href="style.css" />
-        <script defer src="network.js"></script>
-        <script defer src="demo.js"></script>
-    </head>
-    <body>
-        <header>
-            <nav>
-                <a class="brand" href="#"
-                    ><span aria-hidden="true"></span>construct</a
-                >
-                <a href="#peers">Peers</a><a href="/docs/">Docs</a
-                ><a href="https://github.com/strf0x1/construct">GitHub ↗</a>
-                <select id="theme" aria-label="Color theme">
-                    <option value="night">Tokyo Night</option>
-                    <option value="amethyst">Amethyst</option>
-                    <option value="paper">Paper</option>
-                </select>
-                <a class="dark" href="#install">Install ↓</a>
-            </nav>
-        </header>
-        <main>
-            <section class="hero">
-                <div class="copy">
-                    <small><i></i> Open source agent harness</small>
-                    <h1>One terminal.<br /><em>Every machine.</em></h1>
-                    <p>
-                        Turn the hardware you already own into a network of
-                        agents. Run construct on your laptop, send work to your
-                        home server or Pi, and follow every session from one
-                        terminal.
-                    </p>
-                    <div class="actions">
-                        <a class="primary" href="#install">Get construct ↓</a
-                        ><a href="#peers">Try the demo →</a>
-                    </div>
-                </div>
-                <figure>
-                    <svg
-                        id="network"
-                        viewBox="0 0 640 550"
-                        role="img"
-                        aria-label="A laptop hub exchanging messages with three agents on a Mac mini, a NAS and a Raspberry Pi"
-                    ></svg>
-                    <figcaption>
-                        FIG. 01 &nbsp; / &nbsp; PEER NETWORK
-                        <button id="motion">Ⅱ Pause</button>
-                    </figcaption>
-                </figure>
-            </section>
-            <div class="band" id="peers">
-                <section class="demo">
-                    <div>
-                        <small>01 &nbsp; / &nbsp; Peer sessions</small>
-                        <h2>Pull up a chair<br />at any machine.</h2>
-                        <p>
-                            Ask your coordinator to split a job across peers. It
-                            wakes up when they report back. Want a closer look?
-                            Press <kbd>Ctrl G</kbd> in construct to switch
-                            machines, inspect tool calls or answer a permission
-                            request.
-                        </p>
-                        <a href="/docs/peers/walkthrough/"
-                            >Connect your first peer ↗</a
-                        >
-                    </div>
-                    <div
-                        class="terminal"
-                        aria-label="Interactive example"
-                        role="group"
-                    >
-                        <div class="bar">
-                            ◆ Demo
-                            <button id="switcher">Switch peer · Ctrl G</button>
-                        </div>
-                        <dialog aria-label="Switch peer">
-                            <form method="dialog">
-                                <button>Close ×</button>
-                            </form>
-                            <strong>Switch peer</strong>
-                        </dialog>
-                        <div
-                            id="choices"
-                            role="group"
-                            aria-label="Example sessions"
-                        ></div>
-                        <div aria-live="polite" id="log"></div>
-                    </div>
-                </section>
-            </div>
-            <section class="features">
-                <small>02 &nbsp; / &nbsp; Inside the binary</small>
-                <h2>Start with one machine.</h2>
-                <article>
-                    <b>01</b>
-                    <h3>Give it a workspace.</h3>
-                    <p>
-                        Run a local model or connect an OpenAI-compatible
-                        provider. File tools and shell commands stay inside a
-                        sandbox. Set permission rules for work that needs your
-                        approval.
-                    </p>
-                </article>
-                <article>
-                    <b>02</b>
-                    <h3>Teach it your workflow.</h3>
-                    <p>
-                        Construct keeps project conventions in memory and writes
-                        reusable skills from recurring work. A journal records
-                        each session so you can pick up where you left off.
-                    </p>
-                </article>
-                <article>
-                    <b>03</b>
-                    <h3>Let events start the work.</h3>
-                    <p>
-                        Wake an agent when a build log changes, a timer fires or
-                        a webhook arrives. A small JavaScript filter can check
-                        the evidence before spending a model call.
-                    </p>
-                </article>
-                <article>
-                    <b>04</b>
-                    <h3>Bring another box online.</h3>
-                    <p>
-                        Stamp a peer binary with your hub’s address and public
-                        key. The peer dials home and can route model calls
-                        through the hub, keeping provider keys on your machine.
-                    </p>
-                </article>
-            </section>
-            <div id="install">
-                <section>
-                    <small>03 &nbsp; / &nbsp; Install</small>
-                    <h2>Open a terminal.</h2>
-                    <div class="command">
-                        <code
-                            >curl -fsSL
-                            https://construct.sprawlcommons.com/install.sh |
-                            sh</code
-                        ><button id="copy">Copy</button>
-                    </div>
-                    <p>Linux x86-64 and ARM64 · macOS · No sudo required</p>
-                    <a href="/install.sh">Read installer ↗</a> &nbsp;
-                    <a
-                        href="https://github.com/strf0x1/construct/releases/latest"
-                        >Manual download ↗</a
-                    >
-                </section>
-            </div>
-        </main>
-        <footer>
-            <a href="https://sprawlcommons.com">Sprawl Commons ↗</a
-            ><a href="https://github.com/strf0x1/construct">GitHub ↗</a
-            ><span>MIT · No telemetry</span>
-        </footer>
-    </body>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>construct · a small thing with gravity</title>
+<meta name="description" content="An open-source agent harness in one ten-megabyte binary. It sandboxes its tools, keeps your keys out of the prompt, and learns as it goes." />
+<meta name="theme-color" content="#06070b" />
+<link rel="icon" href="mark.svg" />
+<link rel="preload" href="mono.ttf" as="font" type="font/ttf" crossorigin />
+<style>
+@font-face { font-family: Mono; src: url(mono.ttf); font-weight: 100 800; font-display: swap; }
+:root {
+  --void: #06070b;
+  --fg: #c0caf5;
+  --bright: #e1e7ff;
+  --soft: #969ec0;
+  --dim: #6e7696;
+  --faint: #464c66;
+  --accent: #7aa2f7;
+  --cyan: #7dcfff;
+  --lav: #bb9af7;
+  --green: #9ece6a;
+}
+* { box-sizing: border-box; }
+html { background: var(--void); color: var(--fg); font: 15px/1.75 Mono, ui-monospace, monospace; }
+body { margin: 0; }
+a, button { color: inherit; text-decoration: none; font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a:hover, button:hover { color: var(--cyan); }
+
+#void { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 3;
+  display: flex; gap: 30px; padding: 22px 6vw;
+  font-size: 13px; color: var(--dim);
+  background: linear-gradient(var(--void) 35%, #06070bcc 60%, transparent);
+  padding-bottom: 40px;
+}
+nav .brand { margin-right: auto; color: var(--fg); letter-spacing: .02em; }
+nav .brand i { font-style: normal; color: var(--lav); margin-right: 8px; }
+
+.hud {
+  position: fixed; right: 6vw; bottom: 22px; z-index: 3;
+  font-size: 11px; color: var(--faint); text-align: right;
+  font-variant-numeric: tabular-nums; letter-spacing: .04em;
+  pointer-events: none;
+}
+.hud b { color: var(--dim); font-weight: 400; }
+
+main { position: relative; z-index: 1; }
+section {
+  min-height: 115vh; padding: 14vh 6vw;
+  display: flex; flex-direction: column; justify-content: center;
+}
+section > * { max-width: 560px; text-shadow: 0 0 18px var(--void), 0 0 4px var(--void); }
+.hero { min-height: 100vh; justify-content: flex-end; padding-bottom: 13vh; }
+.install { min-height: 100vh; justify-content: flex-end; padding-bottom: 18vh; }
+
+.label { font-size: 12px; color: var(--faint); letter-spacing: .16em; }
+.label i { font-style: normal; color: var(--lav); margin-right: 10px; letter-spacing: 0; }
+
+h1, h2 { font-weight: 250; letter-spacing: -.045em; line-height: 1.04; color: var(--bright); margin: .35em 0 .55em; }
+h1 { font-size: clamp(42px, 6.4vw, 96px); max-width: 900px; }
+h2 { font-size: clamp(32px, 4vw, 60px); }
+p { color: var(--soft); margin: 0 0 1.4em; max-width: 46ch; }
+p em { font-style: normal; color: var(--fg); }
+
+.lines { font-size: 13.5px; color: var(--dim); margin-top: .6em; }
+.lines div { white-space: pre; }
+.lines .k { color: var(--fg); }
+.lines .ok { color: var(--green); }
+.lines .acc { color: var(--accent); }
+.lines .lav { color: var(--lav); }
+.lines .cy { color: var(--cyan); }
+
+.prompt { font-size: 14px; color: var(--fg); margin-top: .4em; }
+.prompt .ps { color: var(--lav); margin-right: 12px; }
+.prompt button { margin-left: 14px; }
+.prompt code { font: inherit; overflow-wrap: anywhere; }
+.prompt .cur { display: inline-block; width: .6em; height: 1.05em; background: var(--accent); vertical-align: -.18em; margin-left: 2px; }
+.prompt button { color: var(--faint); font-size: 12px; }
+.prompt button:hover { color: var(--cyan); }
+.meta { font-size: 12px; color: var(--faint); margin-top: 1.2em; }
+
+footer {
+  position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px 28px;
+  padding: 0 6vw 60px; font-size: 12px; color: var(--faint);
+}
+
+.r { opacity: 0; transform: translateY(10px); transition: opacity 1.4s ease, transform 1.4s cubic-bezier(.2,.7,.2,1); transition-delay: calc(var(--d, 0) * 130ms + 150ms); }
+.in .r { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .prompt .cur { animation: blink 1.1s steps(2) infinite; }
+}
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .r { opacity: 1; transform: none; transition: none; }
+}
+@media (max-width: 760px) {
+  nav { gap: 18px; padding: 18px 6vw; }
+  nav a:not(.brand):not(:last-child) { display: none; }
+  section { min-height: 105vh; justify-content: flex-end; padding-bottom: 12vh; }
+  .lines { font-size: 12px; }
+  .lines div { white-space: pre-wrap; padding-left: 2ch; text-indent: -2ch; margin-bottom: .3em; }
+  .hud { left: 6vw; right: auto; text-align: left; }
+}
+</style>
+</head>
+<body>
+<canvas id="void" aria-hidden="true"></canvas>
+
+<nav>
+  <a class="brand" href="#"><i>◆</i>construct</a>
+  <a href="/docs/">docs</a>
+  <a href="https://github.com/strf0x1/construct">github</a>
+  <a href="#install">install</a>
+</nav>
+
+<div class="hud" aria-hidden="true"><b id="hud-scale">10<sup>21</sup> m</b><br /><span id="hud-name">spiral galaxy</span></div>
+
+<main>
+  <section class="hero" data-form="0">
+    <div class="label r"><i>◆</i>construct · v0.9.1</div>
+    <h1 class="r" style="--d:1">A small thing<br />with gravity.</h1>
+    <p class="r" style="--d:2">An open-source agent harness in one ten-megabyte binary. It sandboxes its tools, keeps your keys out of the prompt, and learns as it goes.</p>
+    <div class="prompt r" style="--d:3"><span class="ps">$</span><code>curl -fsSL https://construct.sprawlcommons.com/install.sh | sh<span class="cur"></span></code><button data-copy>copy</button></div>
+  </section>
+
+  <section data-form="1">
+    <div class="label r"><i>◆</i>137.508°</div>
+    <h2 class="r" style="--d:1">Growth from<br />one rule.</h2>
+    <p class="r" style="--d:2">A sunflower places each seed 137.5° from the last. Nothing plans the spiral. construct grows the same way: correct the test command once and it remembers. Walk it through a release a few times and it writes the skill itself.</p>
+    <div class="lines">
+      <div class="r" style="--d:3"><span class="lav">◆</span> <span class="k">memory  </span> capped, per project, written by the agent</div>
+      <div class="r" style="--d:4"><span class="lav">◆</span> <span class="k">skills  </span> one line each; the model opens what it needs</div>
+      <div class="r" style="--d:5"><span class="lav">◆</span> <span class="k">learning</span> a gate runs before a review spends a token</div>
+    </div>
+  </section>
+
+  <section data-form="2">
+    <div class="label r"><i>◆</i>one binary</div>
+    <h2 class="r" style="--d:1">Everything it is<br />fits in its code.</h2>
+    <p class="r" style="--d:2">No runtime, no daemon, no telemetry. The tools it runs live inside it, and so does the cage they run in.</p>
+    <div class="lines">
+      <div class="r" style="--d:3"><span class="ok">✓</span> <span class="k">sandbox</span>  Landlock on Linux, Seatbelt on macOS</div>
+      <div class="r" style="--d:4"><span class="ok">✓</span> <span class="k">secrets</span>  read from your keyring per request, never in context</div>
+      <div class="r" style="--d:5"><span class="ok">✓</span> <span class="k">wakes  </span>  watch a log for free; call a model when it matters</div>
+      <div class="r" style="--d:6"><span class="ok">✓</span> <span class="k">size   </span>  9.98 MiB on macOS arm64</div>
+    </div>
+  </section>
+
+  <section data-form="3">
+    <div class="label r"><i>◆</i>peers</div>
+    <h2 class="r" style="--d:1">One terminal.<br />Every machine.</h2>
+    <p class="r" style="--d:2">Give your Pi and home server agents of their own. Each peer opens an encrypted tunnel back to your hub: no inbound ports, and the model keys stay on your laptop.</p>
+    <div class="lines">
+      <div class="r" style="--d:3"><span class="acc">›</span> <span class="k">check last night’s backup on every machine</span></div>
+      <div class="r" style="--d:4"><span class="lav">↳</span> peer.send  mini, nas, pi</div>
+      <div class="r" style="--d:5">  <span class="cy">mini</span> <span class="ok">✓</span> archive verified</div>
+      <div class="r" style="--d:6">  <span class="cy">nas </span> <span class="ok">✓</span> 412 GB free</div>
+      <div class="r" style="--d:7">  <span class="cy">pi  </span> <span class="ok">✓</span> timer ran at 02:00</div>
+    </div>
+  </section>
+
+  <section class="install" id="install" data-form="4">
+    <div class="label r"><i>◆</i>install</div>
+    <h2 class="r" style="--d:1">Start small.</h2>
+    <div class="prompt r" style="--d:2"><span class="ps">$</span><code>curl -fsSL https://construct.sprawlcommons.com/install.sh | sh<span class="cur"></span></code><button data-copy>copy</button></div>
+    <div class="meta r" style="--d:3">linux x86-64 · arm64 · macOS · no sudo · <a href="/install.sh">read the installer ↗</a> · <a href="https://github.com/strf0x1/construct/releases/latest">manual download ↗</a></div>
+  </section>
+</main>
+
+<footer>
+  <a href="/docs/">docs</a>
+  <a href="https://github.com/strf0x1/construct">github</a>
+  <a href="https://github.com/strf0x1/construct/releases/tag/v0.9.1">v0.9.1 release ↗</a>
+  <a href="https://sprawlcommons.com">sprawl commons</a>
+  <span>MIT · no telemetry</span>
+</footer>
+
+<script>
+(() => {
+  const TAU = Math.PI * 2, GOLD = Math.PI * (3 - Math.sqrt(5));
+  const cv = document.getElementById("void");
+  const ctx = cv.getContext("2d", { alpha: false });
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // ---- particles: fixed random traits; every form reads the same traits ----
+  const N = Math.round(Math.min(7200, Math.max(2600, (innerWidth * innerHeight) / 150)));
+  const S0 = Math.round(N * 0.07); // background stars, never morph
+  const M = N - S0;
+  let seed = 1337;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const U1 = new Float32Array(N), U2 = new Float32Array(N), U3 = new Float32Array(N),
+        U4 = new Float32Array(N), U5 = new Float32Array(N), D = new Float32Array(N), B = new Float32Array(N);
+  const C = new Uint8Array(N);
+  // the TUI palette: dim, soft, accent, cyan, lavender, near-white
+  const RGB = ["110,118,150", "150,158,192", "122,162,247", "125,207,255", "187,154,247", "225,232,255"];
+  const COL = RGB.map((c) => `rgb(${c})`);
+  const WEIGHT = [0.44, 0.25, 0.14, 0.07, 0.07, 0.03];
+  for (let i = 0; i < N; i++) {
+    U1[i] = rnd(); U2[i] = rnd(); U3[i] = rnd(); U4[i] = rnd(); U5[i] = rnd();
+    D[i] = rnd();
+    B[i] = 0.18 + 0.82 * Math.pow(rnd(), 2.6);
+    let x = rnd(), c = 0;
+    while (c < WEIGHT.length - 1 && x > WEIGHT[c]) x -= WEIGHT[c++];
+    C[i] = c;
+  }
+  // draw order grouped by colour so fillStyle changes six times a frame, not seven thousand
+  const ORDER = Array.from({ length: M }, (_, k) => k + S0).sort((a, b) => C[a] - C[b]);
+
+  // ---- forms: each writes a point in its own unit space to ox, oy, oz ----
+  let ox = 0, oy = 0, oz = 0, og = 1; // og: a form's brightness for this particle
+  const rotX = (a) => { const c = Math.cos(a), s = Math.sin(a), y = oy * c - oz * s; oz = oy * s + oz * c; oy = y; };
+  const rotY = (a) => { const c = Math.cos(a), s = Math.sin(a), x = ox * c + oz * s; oz = -ox * s + oz * c; ox = x; };
+  const rotZ = (a) => { const c = Math.cos(a), s = Math.sin(a), x = ox * c - oy * s; oy = ox * s + oy * c; ox = x; };
+
+  // 0 · a spiral galaxy: two logarithmic arms (the same curve as a nautilus shell), a bulge, a haze
+  function galaxy(i, t) {
+    const kind = U4[i], tri = U3[i] + U5[i] - 1; // −1..1, peaked at 0
+    let r, th, y;
+    if (kind < 0.14) {
+      r = 0.008 + U1[i] * U1[i] * 0.17;
+      th = U2[i] * TAU + t * 0.2;
+      y = tri * 0.55 * (0.19 - r);
+    } else if (kind < 0.7) {
+      r = 0.07 + Math.pow(U1[i], 1.15) * 0.93;
+      const arm = U2[i] < 0.38 ? 0 : U2[i] < 0.76 ? Math.PI : U2[i] < 0.88 ? Math.PI * 0.5 : Math.PI * 1.5;
+      const wide = U2[i] < 0.76 ? 1 : 1.8; // two strong arms, two faint spurs
+      th = arm + Math.log(r / 0.07) * 3.1 + (tri * wide * (0.05 + 0.11 * r)) / r;
+      th += 0.012 * Math.sin(t * 0.6 + U5[i] * TAU); // stars breathe in place; the arms never wind up
+      y = tri * 0.025 * (1.1 - r);
+    } else {
+      r = 0.04 - 0.3 * Math.log(1 - U1[i] * 0.95);
+      th = U2[i] * TAU;
+      y = tri * 0.04 * (1.2 - r);
+    }
+    th -= t * 0.028; // the pattern turns, trailing arms
+    ox = r * Math.cos(th); oz = r * Math.sin(th); oy = y;
+    rotX(-0.62); rotZ(0.32);
+  }
+  // 1 · a sunflower head: seed n at radius √n, turned the golden angle from the last
+  function phyllo(i, t) {
+    const j = i - S0;
+    const r = 0.95 * Math.sqrt((j + 0.5) / M), th = j * GOLD + t * 0.02;
+    ox = r * Math.cos(th); oy = r * Math.sin(th); oz = -0.32 * r * r;
+    og = 0.45 + 1.25 * r * r; // seeds swell toward the rim, so the spirals read
+    rotX(0.5); rotY(-0.4 + Math.sin(t * 0.05) * 0.08);
+  }
+  // 2 · a double helix: two strands a major groove apart, base pairs between
+  const HL = 2.7, PITCH = 0.78, R0 = 0.26, GROOVE = Math.PI * 0.78;
+  function helix(i, t) {
+    let x, a;
+    if (U4[i] < 0.7) {
+      x = (U1[i] - 0.5) * HL;
+      a = (x * TAU) / PITCH + t * 0.3 + (U2[i] < 0.5 ? 0 : GROOVE);
+      const r = R0 + (U3[i] - 0.5) * 0.035;
+      oy = r * Math.cos(a); oz = r * Math.sin(a);
+    } else {
+      const rungs = 36, k = Math.floor(U1[i] * rungs);
+      x = ((k + 0.5) / rungs - 0.5) * HL;
+      a = (x * TAU) / PITCH + t * 0.3;
+      const f = U2[i];
+      oy = R0 * ((1 - f) * Math.cos(a) + f * Math.cos(a + GROOVE));
+      oz = R0 * ((1 - f) * Math.sin(a) + f * Math.sin(a + GROOVE));
+      x += (U3[i] - 0.5) * 0.008;
+    }
+    ox = x;
+    rotZ(-0.5); rotY(0.35);
+  }
+  // 3 · peers: a hub and four machines, work streaming between them
+  const NODES = [[0, 0, 0, 0.16], [0.8, 0.16, 0.1, 0.085], [-0.66, 0.3, -0.3, 0.08], [-0.28, -0.6, 0.35, 0.075], [0.46, -0.52, -0.28, 0.07]];
+  function peers(i, t) {
+    if (U4[i] < 0.15) {
+      const n = NODES[1 + Math.floor(U1[i] * 4)], h = NODES[0];
+      const dir = U3[i] < 0.5 ? 1 : -1;
+      let f = (U2[i] + t * 0.06 * dir) % 1; if (f < 0) f += 1;
+      const w = Math.sin(f * Math.PI) * (U5[i] - 0.5) * 0.05;
+      ox = h[0] + (n[0] - h[0]) * f + w; oy = h[1] + (n[1] - h[1]) * f + w; oz = h[2] + (n[2] - h[2]) * f;
+    } else {
+      const n = NODES[U5[i] < 0.38 ? 0 : 1 + Math.floor(((U5[i] - 0.38) / 0.62) * 4)];
+      const rad = n[3] * Math.pow(U1[i], 1.7);
+      const th = U2[i] * TAU + (t * 0.25) / (rad * 8 + 0.3), cz = U3[i] * 2 - 1, sz = Math.sqrt(1 - cz * cz);
+      ox = n[0] + rad * sz * Math.cos(th); oy = n[1] + rad * cz; oz = n[2] + rad * sz * Math.sin(th);
+    }
+    rotY(t * 0.04); rotX(0.25);
+  }
+  // 4 · the binary: everything falls into one small, bright point
+  function point(i, t) {
+    if (U4[i] < 0.9) {
+      const r = 0.05 + U1[i] * U1[i] * 0.13;
+      const a = U2[i] * TAU + (t * 0.018) / Math.pow(r, 1.5);
+      ox = r * Math.cos(a); oz = r * Math.sin(a); oy = (U3[i] - 0.5) * 0.004;
+      rotX(-0.2); rotZ(0.12);
+    } else {
+      const r = 0.035 * Math.pow(U1[i], 2), th = U2[i] * TAU, cz = U3[i] * 2 - 1, sz = Math.sqrt(1 - cz * cz);
+      ox = r * sz * Math.cos(th); oy = r * cz; oz = r * sz * Math.sin(th);
+    }
+  }
+  const FORMS = [galaxy, phyllo, helix, peers, point];
+  const SCALE = [[21, "spiral galaxy"], [-2, "sunflower head · 137.508°"], [-9, "double helix"], [1, "one hub · four peers"], [null, "one binary · 9.98 MiB"]];
+
+  // ---- layout ----
+  let W = 0, H = 0, DPR = 1, LAY = [], anchors = [];
+  const sections = [...document.querySelectorAll("[data-form]")];
+  function measure() {
+    DPR = Math.min(devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const m = Math.min(W, H), wide = W >= 900;
+    const at = (x, y, s, mx = 0.5, my = 0.36, ms = s) =>
+      wide ? { cx: W * x, cy: H * y, s: m * s } : { cx: W * mx, cy: H * my, s: Math.min(W, H * 0.6) * ms };
+    LAY = [
+      at(0.64, 0.42, 0.56, 0.5, 0.34, 0.9),
+      at(0.69, 0.5, 0.42, 0.5, 0.32, 0.72),
+      at(0.66, 0.5, 0.4, 0.5, 0.32, 0.58),
+      at(0.67, 0.5, 0.46, 0.5, 0.32, 0.7),
+      at(0.5, 0.36, 0.95, 0.5, 0.36, 1.3),
+    ];
+    anchors = sections.map((s) => s.offsetTop + s.offsetHeight / 2 - H / 2);
+    anchors[0] = 0;
+    anchors[anchors.length - 1] = Math.min(anchors[anchors.length - 1], document.documentElement.scrollHeight - H);
+    ctx.fillStyle = "#06070b"; ctx.fillRect(0, 0, W, H);
+  }
+  function formAt(y) {
+    if (y <= anchors[0]) return 0;
+    for (let k = 0; k < anchors.length - 1; k++) {
+      if (y < anchors[k + 1]) {
+        const f = (y - anchors[k]) / (anchors[k + 1] - anchors[k]);
+        return k + Math.min(1, Math.max(0, (f - 0.15) / 0.7)); // hold each form while its text is read
+      }
+    }
+    return anchors.length - 1;
+  }
+
+  // ---- input: the cursor is a small mass that bends the light around it ----
+  let mx = -1e4, my = -1e4, lmx = -1e4, lmy = -1e4, lens = 0, lensTarget = 0;
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    mx = e.clientX; my = e.clientY; lensTarget = 1;
+    if (lmx < -1e3) { lmx = mx; lmy = my; }
+    if (reduce) kick();
+  });
+  document.documentElement.addEventListener("pointerleave", () => (lensTarget = 0));
+
+  // ---- render ----
+  const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+  let sx = 0, sy = 0, sd = 0;
+  function place(k, i, t) {
+    og = 1;
+    FORMS[k](i, t);
+    const L = LAY[k], p = 1 / (1 + oz * 0.32);
+    sx = L.cx + ox * L.s * p; sy = L.cy + oy * L.s * p; sd = oz;
+  }
+  function glow(x, y, r, rgb, a) {
+    if (a < 0.002) return;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const hudScale = document.getElementById("hud-scale"), hudName = document.getElementById("hud-name");
+  let hudLast = "";
+  function hud(f) {
+    const k0 = Math.floor(f), k1 = Math.min(SCALE.length - 1, k0 + 1), fr = f - k0;
+    const near = SCALE[fr < 0.5 ? k0 : k1];
+    let scale;
+    if (near[0] === null) scale = "10<sup>7</sup> B";
+    else {
+      const a = SCALE[k0][0], b = SCALE[k1][0] ?? a;
+      const e = a + (b - a) * sm(fr);
+      scale = `10<sup>${e.toFixed(Math.abs(e - Math.round(e)) < 0.05 ? 0 : 1).replace("-", "−")}</sup> m`;
+    }
+    const key = scale + near[1];
+    if (key !== hudLast) { hudLast = key; hudScale.innerHTML = scale; hudName.textContent = near[1]; }
+  }
+
+  const T0 = performance.now();
+  function frame(now) {
+    const t = reduce ? 40 : (now - T0) / 1000 + 6;
+    const intro = reduce ? 1 : Math.min(1, (now - T0) / 4600);
+    const f = formAt(scrollY);
+    const k0 = Math.floor(f), k1 = Math.min(FORMS.length - 1, k0 + 1), fr = f - k0;
+    lens += (lensTarget - lens) * 0.04;
+    lmx += (mx - lmx) * 0.08; lmy += (my - lmy) * 0.08;
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = reduce ? "#06070b" : "rgba(6,7,11,0.42)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = "lighter";
+
+    // faint cores: the galaxy's bulge, the binary's point
+    const w = (k) => (k === k0 ? 1 - fr : k === k1 ? fr : 0) * intro;
+    glow(LAY[0].cx, LAY[0].cy, LAY[0].s * 0.42, "187,154,247", 0.07 * w(0));
+    glow(LAY[0].cx, LAY[0].cy, LAY[0].s * 0.12, "225,232,255", 0.1 * w(0));
+    glow(LAY[4].cx, LAY[4].cy, LAY[4].s * 0.22, "122,162,247", 0.08 * w(4) + 0.12 * (1 - intro));
+    glow(LAY[4].cx, LAY[4].cy, LAY[4].s * 0.04, "225,232,255", 0.35 * w(4) + 0.4 * (1 - intro));
+
+    // background stars, a little parallax on scroll
+    for (let i = 0; i < S0; i++) {
+      const y = (((U2[i] * H * 1.2 - scrollY * 0.03 * (0.3 + U3[i])) % (H * 1.2)) + H * 1.2) % (H * 1.2) - H * 0.1;
+      ctx.globalAlpha = (0.12 + 0.5 * B[i]) * (0.65 + 0.35 * Math.sin(t * (0.4 + U4[i] * 1.6) + U5[i] * TAU));
+      ctx.fillStyle = COL[C[i]];
+      ctx.fillRect(U1[i] * W, y, 1, 1);
+    }
+
+    const R = 150, lensOn = lens > 0.01;
+    const c0 = LAY[k0], c1 = LAY[k1];
+    let lastC = -1;
+    for (let n = 0; n < ORDER.length; n++) {
+      const i = ORDER[n];
+      place(k0, i, t);
+      let x = sx, y = sy, d = sd, g = og;
+      if (fr > 0) {
+        const e = sm(fr * 1.5 - D[i] * 0.5);
+        if (e > 0) {
+          const ax = x, ay = y;
+          place(k1, i, t);
+          x = ax + (sx - ax) * e; y = ay + (sy - ay) * e; d = d + (sd - d) * e; g = g + (og - g) * e;
+          // flow along a curve, not a line: swirl around the travelling centre
+          const cx = c0.cx + (c1.cx - c0.cx) * e, cy = c0.cy + (c1.cy - c0.cy) * e;
+          const sw = Math.sin(Math.PI * e) * 0.55, cs = Math.cos(sw), sn = Math.sin(sw);
+          const dx = x - cx, dy = y - cy;
+          x = cx + dx * cs - dy * sn; y = cy + dx * sn + dy * cs;
+        }
+      }
+      if (intro < 1 && k0 !== 4) {
+        const e = sm(intro * 1.7 - D[i] * 0.7);
+        if (e < 1) {
+          const bx = x, by = y;
+          place(4, i, t);
+          x = sx + (bx - sx) * e; y = sy + (by - sy) * e;
+        }
+      }
+      if (lensOn) {
+        const dx = x - lmx, dy = y - lmy, d2 = dx * dx + dy * dy;
+        if (d2 < R * R) {
+          const dd = Math.sqrt(d2) + 0.001, p = (R - dd) / R, amt = p * p * 44 * lens;
+          x += (dx / dd) * amt; y += (dy / dd) * amt;
+        }
+      }
+      const depth = Math.min(1, Math.max(0, 0.55 - d * 0.9));
+      ctx.globalAlpha = Math.min(1, B[i] * g * (0.35 + 0.65 * depth));
+      if (C[i] !== lastC) { lastC = C[i]; ctx.fillStyle = COL[lastC]; }
+      const z = B[i] * g > 0.82 ? 1.6 : 1;
+      ctx.fillRect(x, y, z, z);
+    }
+    ctx.globalAlpha = 1;
+    hud(f);
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  let queued = false;
+  function kick() { if (!queued) { queued = true; requestAnimationFrame((n) => { queued = false; frame(n); }); } }
+
+  measure();
+  addEventListener("resize", () => { measure(); if (reduce) kick(); });
+  if (reduce) { addEventListener("scroll", kick, { passive: true }); kick(); }
+  else requestAnimationFrame(frame);
+
+  // ---- text arrives as its section does ----
+  const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add("in")), { threshold: 0.25 });
+  sections.forEach((s) => io.observe(s));
+
+  document.querySelectorAll("[data-copy]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText("curl -fsSL https://construct.sprawlcommons.com/install.sh | sh"); b.textContent = "copied"; }
+      catch { b.textContent = "select it"; }
+      setTimeout(() => (b.textContent = "copy"), 1600);
+    })
+  );
+})();
+</script>
+</body>
 </html>
