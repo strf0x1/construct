@@ -3,8 +3,8 @@ id: tool-motion
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/motion/mod.rs, crates/construct-tui/src/motion/grow.rs, crates/construct-tui/src/motion/ink.rs, crates/construct-tui/src/motion/rule.rs, crates/construct-tui/src/motion/shaders.rs, crates/construct-tui/src/transcript, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/app/events.rs, crates/construct-tui/src/app/input.rs, crates/construct-tui/src/lib.rs, crates/construct-core/src/tools/builtin/shell/mod.rs, crates/construct-core/src/tools/call.rs]
-verified_at: 7c689776
-verified_deps: 6aeae623f10c42f1
+verified_at: 0fe32160
+verified_deps: 32014194ad8c1634
 ---
 # Motion: comet, live tail, unfurl, scroll fade and drying text
 
@@ -38,7 +38,7 @@ Preconditions:
 
 - Baseline state, motion on. Recipe: `.agents/skills/verify-construct/recipes/tool-motion`; its `drive.env` sets `CONSTRUCT_MOTION=on`, its `setup.sh` writes a config, and the scripted model runs one shell command that prints eight words spaced 140 ms apart, then replies slowly (`serve.args`: `--chunk-ms 90`).
 
-- **Comet & live tail.** Drive: `type list eight words`, `key enter`, `wait "zeta-out"`, `snap --style busy`. Expect: the rule row holds `⟦fg=#ebeeff⟧━`, 4+ live rows show under `bash`, and the newest line is brighter than `FAINT`.
+- **Comet & live tail.** Drive: `type list eight words`, `key enter`, `wait "zeta-out"`, `snap --style busy`, then `busy-2` and `busy-3` 120 ms apart. Expect: one of those snaps, taken before `✓ bash`, has `⟦fg=#ebeeff⟧━` on the rule row (the head spends part of each lap past the right end, and the scripted tool always reaches `zeta-out` at the same point in the lap); in `busy`, 4+ live rows show under `bash`, and the newest line is brighter than `FAINT`.
 - **Collapse.** Drive: `wait "✓ bash"`, then `snap --style settle-1` … `settle-3`, `sleep 500`, `snap --style settled`. Expect: `settled` has 3 rows (`eta-out`, `theta-out`, `… 6 more lines (ctrl+o)`), and an earlier `settle-*` snap has more rows mid-collapse.
 - **Ink.** Drive: `wait "listed eight"`, `snap --style stream-1` … `stream-4` 120 ms apart. Expect: one snap's `▍` line has a bright `fg` on the characters before it.
 - **Idle.** Drive: `wait "ask construct anything… (/help)"`, `sleep 1500`, `snap --style idle`. Expect: no `━`, no `╽`/`┃`, no `▍`, and `theta-out` under a plain `│`.

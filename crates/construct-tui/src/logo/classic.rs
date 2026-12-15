@@ -9,7 +9,7 @@ use crate::motion::{beam_reveal, rule_draw, sheen};
 use crate::theme::{ACCENT, ACCENT2, CYAN};
 use tachyonfx::{Effect, fx};
 
-pub(super) const LOGO: Logo = Logo { name: "classic", art, intro, exit: None };
+pub(super) const LOGO: Logo = Logo { name: "classic", art, intro };
 
 const ROWS_ART: [&str; 3] = [
     "┏━━ ┏━┓ ┏┓┃ ┏━━ ━┳━ ┏━┓ ┃ ┃ ┏━━ ━┳━",

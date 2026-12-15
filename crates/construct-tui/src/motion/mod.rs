@@ -79,8 +79,6 @@ enum Target {
     Above(usize),
     /// A part of the splash (`splash::TITLE` …), drawn only while it shows.
     Splash(usize),
-    /// A fixed screen rect (a splash's exit, over what replaced it).
-    Fixed(Rect),
 }
 
 pub(super) struct Motion {
@@ -123,8 +121,6 @@ pub(super) struct Motion {
     peers: peers::PeerMotion,
     /// Animations for the Tool Inspector overlay (border draw, selection sweep, close ghost).
     inspector: inspector::InspectorMotion,
-    /// The splash logo's exit, armed by its intro.
-    leaving: Option<splash::Leaving>,
 }
 
 /// Off: what `std::mem::take` leaves behind while a frame draws.
@@ -159,7 +155,6 @@ impl Motion {
             started: Instant::now(),
             peers: peers::PeerMotion::default(),
             inspector: inspector::InspectorMotion::default(),
-            leaving: None,
         }
     }
 
@@ -236,7 +231,6 @@ impl Motion {
     /// transcript row on screen, drawn at screen row `y0`, `h` rows tall.
     /// `splash`: the splash is on screen and `rows` are its parts.
     pub(super) fn transcript(&mut self, buf: &mut Buffer, rows: &[Place], top: usize, y0: u16, h: u16, splash: bool) {
-        self.splash_leave(splash);
         let dt = self.tick();
         let area = buf.area;
         // two columns of slack: a shake's shift, the caret after the text
@@ -249,7 +243,6 @@ impl Motion {
         let full = area.width;
         for (target, e) in &mut self.fx {
             let rect = match *target {
-                Target::Fixed(r) => Some(r),
                 Target::Splash(k) => {
                     rows.get(k).and_then(|r| place(r.left, r.start, r.len, r.width)).filter(|_| splash)
                 }
@@ -269,7 +262,6 @@ impl Motion {
             }
         }
         self.fx.retain(|(t, e)| e.running() && (splash || !matches!(t, Target::Splash(_))));
-        self.splash_keep(buf, splash, |k| rows.get(k).and_then(|r| place(r.left, r.start, r.len, r.width)));
         if let Some(i) = self.ink.as_ref().map(|ink| ink.block).filter(|_| !splash) {
             let rect = rows.get(i).and_then(|r| place(r.left, r.start, r.len, r.width)).map(|r| r.intersection(area));
             self.dry(buf, i, rect);
