@@ -2,6 +2,7 @@
 //! A disabled tool is absent from every lookup, including lazy MCP discovery.
 
 mod front;
+mod mcp;
 
 use super::live::{LiveTools, Note};
 use super::{Call, Ctx, Deck, Display, ENABLE_TOOLS, Group, Output, Tool, ToolError, ToolKind, ToolSources, builtin};
@@ -129,22 +130,6 @@ impl Catalog {
         notes
     }
 
-    /// Retry starting an MCP server if needed and add the tools it lists, minus
-    /// `[tools] disabled`. Calling it again for a started server adds nothing.
-    pub async fn start_mcp(&self, server: &str) -> Result<()> {
-        let Some(m) = &self.mcp else { bail!("no MCP server {server}") };
-        let listed = m.ensure(server).await?;
-        #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
-        let mut tools = self.tools.write().unwrap();
-        for t in listed {
-            let t = builtin::mcp::McpTool::new(m, server, t);
-            if !self.disabled.iter().any(|d| d == t.name()) && !tools.iter().any(|x| x.name() == t.name()) {
-                tools.push(Arc::new(t));
-            }
-        }
-        Ok(())
-    }
-
     #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
     fn tools(&self) -> std::sync::RwLockReadGuard<'_, Vec<Arc<dyn Tool>>> {
         self.tools.read().unwrap()
@@ -215,8 +200,11 @@ impl Catalog {
             return None;
         }
         // A server's tools join the catalog when it starts; naming one of
-        // them is how the model asks for that.
-        Some(Group::Mcp(crate::mcp::server_of(name)?.to_string()))
+        // them is how the model asks for that. A name whose server is not
+        // configured (or was removed) is just an unknown tool.
+        let server = crate::mcp::server_of(name)?;
+        self.mcp.as_ref().filter(|m| m.server(server).is_some())?;
+        Some(Group::Mcp(server.to_string()))
     }
 
     pub fn readonly(&self, name: &str) -> bool {

@@ -261,6 +261,12 @@ impl Config {
         Ok(cfg)
     }
 
+    /// The `[mcp]` table as it is on disk now, through the same layers as
+    /// [`Config::load`] (#143).
+    pub fn load_mcp(paths: &Paths) -> Result<BTreeMap<String, McpServer>> {
+        mcp::load(paths)
+    }
+
     /// The top-level endpoint, as `config.toml` declares it.
     pub fn declared_endpoint(&self) -> crate::endpoint::Endpoint {
         crate::endpoint::Endpoint::declared(
