@@ -151,7 +151,7 @@ fn manage(ctx: &Ctx, a: &Value) -> Result<String, String> {
     // An existing skill is edited where it lives; a new one goes where `scope` says.
     let lib = ctx.skills().writable(s("name"), s("scope"))?;
     match s("action").unwrap_or("") {
-        "create" => lib.create(name()?, s("content").ok_or("content is required")?, "agent"),
+        "create" => lib.create(name()?, s("content").ok_or("content is required")?, construct_core::skills::AGENT),
         "edit" => lib.edit(name()?, s("content").ok_or("content is required")?),
         "patch" => {
             let old = s("old_string").ok_or("old_string is required")?;

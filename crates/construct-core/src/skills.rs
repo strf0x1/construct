@@ -25,6 +25,10 @@ pub use write::Writer;
 pub const VIEW_TOOL: &str = "skill";
 pub const MANAGE_TOOL: &str = "skill_manage";
 
+/// `Usage::author` for a skill the agent wrote: the curator tends only
+/// those, and the splash counts only those as learned.
+pub const AGENT: &str = "agent";
+
 #[derive(Debug, Clone)]
 pub struct Skill {
     pub name: String,
@@ -42,7 +46,7 @@ pub struct Usage {
     pub created_at: u64,
     #[serde(default)]
     pub last_used: u64,
-    /// "agent" for skills the agent wrote; the curator only touches those.
+    /// `AGENT` for skills the agent wrote; the curator only touches those.
     #[serde(default)]
     pub author: String,
     #[serde(default)]
