@@ -1,4 +1,4 @@
-# 0093 — One explicit hub and peer state machine for CLI and TUI
+# 0094 — One explicit hub and peer state machine for CLI and TUI
 
 Status: accepted. 2026-12-14. #529. Builds on ADRs 0069, 0074, 0092.
 
