@@ -91,6 +91,8 @@ mod providers;
 mod proxy;
 #[path = "rail.rs"]
 mod rail;
+#[path = "reasoning.rs"]
+mod reasoning;
 #[path = "recovery.rs"]
 mod recovery;
 #[path = "sandbox_fallback.rs"]
@@ -111,6 +113,8 @@ mod slash;
 mod snapshots;
 #[path = "special_files.rs"]
 mod special_files;
+#[path = "splash.rs"]
+mod splash;
 #[path = "stamp.rs"]
 mod stamp;
 #[path = "stream.rs"]

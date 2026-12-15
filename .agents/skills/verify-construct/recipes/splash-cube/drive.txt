@@ -1,0 +1,18 @@
+# Motion on, cube pinned (drive.env). The braille cube turns in as a
+# wireframe, sets down isometric and fills solid; the keystone wordmark beams
+# in beside it and the tagline types out behind a caret.
+wait "ask construct" 3000
+snap --style s-1
+sleep 200
+snap --style s-2
+image {evidence}/wireframe.png
+sleep 400
+snap --style s-3
+sleep 600
+snap --style s-4
+sleep 400
+snap --style s-5
+image {evidence}/typing.png
+sleep 2500
+snap --style settled
+image {evidence}/settled.png

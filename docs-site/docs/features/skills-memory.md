@@ -4,7 +4,15 @@ title: Skills and memory
 
 # Skills and memory
 
-construct keeps two kinds of knowledge between sessions. Memory is a small, capped set of facts about the user and the machine. Skills are procedures the agent writes down and loads when a task needs them. Both live under `$CONSTRUCT_HOME` and reach the model through the system prompt or a tool, never through a repository file.
+A fact belongs in memory. A repeatable procedure belongs in a skill. Try these as separate requests, using the actual conventions in your project.
+
+> Remember that this project uses make check for the full test suite.
+
+> Write a project skill called release-check. Read the changelog, compare its version with the package manifest, then report any mismatch. Don’t publish anything.
+
+Once the skill is saved, open a new session in the same project. Find it in `/help` and run `/release-check`. Check that the report names both files and their versions.
+
+Construct stores memory and skills under `$CONSTRUCT_HOME`. Keep credentials in the [keyring](../secrets.md).
 
 ## Capped memory
 

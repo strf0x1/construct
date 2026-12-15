@@ -25,7 +25,7 @@ impl<'a> Writer<'a> {
         self.lib.locate(name)
     }
 
-    /// A new skill, `author` recorded for the curator ("agent" for skills the
+    /// A new skill, `author` recorded for the curator (`AGENT` for skills the
     /// agent wrote).
     pub fn create(&self, name: &str, content: &str, author: &str) -> Result<String, String> {
         if !valid_name(name) {

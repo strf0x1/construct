@@ -2,36 +2,42 @@
 title: Hub and peers overview
 ---
 
-# Hub and peers overview
+# One terminal, two machines
 
-A hub lets one machine hold the model keys and drive agents on other machines. A peer is a construct binary on another box that dials the hub, runs an agent there, and takes its prompts from you. The link is end-to-end encrypted, the peer opens no inbound port, and a peer can be revoked without touching the remote machine.
+Your laptop runs the **hub**. A **peer** runs construct on another machine and connects back to the hub. When you ask the Pi about a backup, its agent reads files on the Pi. You follow the work from your laptop.
 
-!!! note "CLI today"
-    The hub and peer workflow is driven from the CLI. The TUI shows a peers tile with state and open questions, and `/peer <name>` opens a peer's session; the rest of the flow on these pages is commands. More of it is moving into the TUI.
+[Connect a Raspberry Pi →](walkthrough.md){ .md-button }
 
-## The loop in one block
+## Work from the terminal UI
 
-This is the whole shape of it. [A real deployment](walkthrough.md) walks through the same steps with a Pi and a NAS.
+With the hub running, open a second terminal on your laptop and run `construct` using the same construct home.
+
+1. Press **Ctrl+G** and select the Pi, or type `/peer pi` if you named it `pi`.
+2. Check the cyan input area for the target name. Your next message goes there.
+3. Ask a question that the Pi can answer locally.
+
+> Check free space on the filesystem containing this directory. Report the mount point and available space. Don’t delete anything.
+
+Watch for the command and its result in the peer transcript. Use **Ctrl+O** to expand tool details. A permission question means the peer needs a decision before it can continue.
+
+**Esc cancels work on a busy peer.** When the peer is idle, Esc returns you to the local session. To look elsewhere while work continues, use **Ctrl+G**.
+
+## Let the local agent coordinate
+
+Once you have two peers, return to the local session. Try this with peers called `pi` and `nas`.
+
+> Ask pi and nas to check free space in their work directories. Wait for both replies and show me a table with machine, mount point and space available.
+
+The local agent can send prompts, check progress and cancel work with the `peer` tool. It wakes when a reply arrives. If a peer needs permission, you make that decision.
+
+## Check from a shell
 
 ```sh
-# laptop: hold the provider keys and listen on the tailnet
-construct hub --listen tailscale
-
-# laptop: stamp a binary for the Pi, mint a single-use invite
-construct build --name pi --tailscale \
-  --target aarch64-unknown-linux-musl --invite
-
-# pi: copy it over, join once, install the service
-scp construct-pi pi:/home/pi/construct-pi
-ssh pi 'chmod +x ~/construct-pi && CONSTRUCT_JOIN=<token> ~/construct-pi'
-ssh pi '~/construct-pi --install'
-
-# laptop: send work, read it, answer, then revoke
-construct hub prompt pi --wait "what is using the most disk here"
+construct hub status
 construct hub session pi
-construct hub answer pi once
-construct hub revoke pi
 ```
+
+Look for `pi` online in the first command and its transcript in the second. If it’s away, check the peer process before sending more work.
 
 ## What the hub owns
 

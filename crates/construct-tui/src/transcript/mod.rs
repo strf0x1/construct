@@ -17,6 +17,7 @@ pub(crate) use inspect::{InspectKind, InspectStatus};
 
 use crate::boxed;
 use crate::motion::Place;
+use construct_core::config::ReasoningMode;
 use construct_core::tools::{OutputKind, ToolKind};
 use ratatui::style::Color;
 use ratatui::text::Line;
@@ -200,6 +201,8 @@ pub(crate) struct Transcript {
     /// Block indices pinned expanded individually via the Tool Inspector.
     pinned: HashSet<usize>,
     pictures: crate::picture::Pictures,
+    /// How reasoning blocks present themselves (#522), from `[tui] reasoning`.
+    reasoning: ReasoningMode,
 }
 
 impl Transcript {
@@ -212,6 +215,18 @@ impl Transcript {
     }
 
     pub(crate) fn clear_cache(&mut self) {
+        self.cache.clear();
+    }
+
+    /// The reasoning presentation mode (#522), set at startup from `[tui]`.
+    pub(crate) fn reasoning(&self) -> ReasoningMode {
+        self.reasoning
+    }
+
+    /// Change how reasoning blocks render (#522) and drop the line cache,
+    /// so the next frame redraws with the new mode.
+    pub(crate) fn set_reasoning(&mut self, mode: ReasoningMode) {
+        self.reasoning = mode;
         self.cache.clear();
     }
 

@@ -1,0 +1,32 @@
+# Reasoning visibility (#522): the default `summary` keeps the model's thought
+# text out of the transcript but still settles to a faint "thought for" line.
+# alt-t hides and restores that line; /thinking <mode> sets a level. The thought
+# is kept in the journal whatever the screen shows (asserted in check.sh).
+wait "ask construct" 5000
+type what is the answer
+key enter
+wait "the answer is 42" 8000
+settle 300 4000
+# summary: the settled line, and no thought text anywhere on screen
+expect "thought for"
+snap --style summary
+image {evidence}/summary.png
+# alt-t hides the line; alt-t again brings it back
+key alt-t
+gone "thought for" 3000
+snap --style hidden
+image {evidence}/hidden.png
+key alt-t
+wait "thought for" 3000
+# /thinking expanded shows the whole thought inline
+type /thinking expanded
+gone "▸" 3000
+key enter
+wait "pondering the answer quietly" 3000
+snap --style expanded
+image {evidence}/expanded.png
+# /thinking hidden takes it away again: the command path, not the key binding
+type /thinking hidden
+gone "▸" 3000
+key enter
+gone "pondering" 3000

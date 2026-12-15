@@ -46,6 +46,7 @@ pub(crate) struct App {
     transcript: Transcript,
     composer: Composer,
     motion: Motion,
+    splash: splash::Splash,
     mouse: mouse::Mouse,
     turn: Turn,
     last_activity: Instant,
@@ -97,10 +98,11 @@ impl App {
     pub(crate) fn new(cfg: Config) -> Self {
         let permission_mode = cfg.permissions.mode;
         Self {
+            transcript: Transcript::with_pictures(cfg.tui.reasoning),
             cfg,
-            transcript: Transcript::with_pictures(),
             composer: Composer::default(),
             motion: Motion::from_env(),
+            splash: splash::Splash::pick(),
             mouse: mouse::Mouse::default(),
             turn: Turn::Idle,
             last_activity: Instant::now(),

@@ -50,13 +50,15 @@ This directory is the maintained source for the user-facing behavior of construc
 - [Motion: permission panel and outcomes](./panel-motion.md) — the panel draws its border as it arrives and dissolves once answered; a failed tool shakes
 - [Reviewing edits](./edit-view.md) — click an edit or the totals to see numbered hunks with syntax colors and context
 - [Motion: diff highlighter and compaction](./diff-compact-motion.md) — a finished edit's diff gets a highlighter pass; a compaction folds the transcript into its notice and drains the gauge
-- [Motion: splash intro](./splash-motion.md) — the title resolves out of shaded blocks and the rest of the splash fades in after it
+- [Motion: splash intro](./splash-motion.md) — the classic logo: a luminous beam traces it in, a sheen follows, and the rest of the splash cascades in after it
+- [Splash logos](./splash-logos.md) — the splash rotates its logo per launch (`CONSTRUCT_SPLASH` pins one): keystone drops in and is sliced away by the first message, assembly's dots converge, the cube turns in as a wireframe; under each, the tagline turns from its claim into what this home has learned
 - [Motion: peers tile, popup and attach view](./peer-motion.md) — peer tile beam-ins, reactions and orbital working beacon; JOIN/PEER popup border draw and confirm-pop dissolve; attach tune-in, scroll fade and tune-out ghost
 - [Slash commands](./slash-commands.md) — `/help`, `/skills`, `/model`, `/memory`, `/learn`, `/new`, `/quit`, `/<skill>`, and the `/` palette
 - [Providers](./providers.md) — named endpoints with their own url, key and models; `provider/model` selection; `construct providers [test <name>]`
 - [First-run setup](./setup.md) — `/setup` probes local servers and adds a provider in place, usable without a restart
 - [Model picker](./model-picker.md) — `/model` opens the catalog: search, limits beside the list, switch
 - [Reasoning effort](./reasoning-effort.md) — `/effort` sets this session's reasoning level; the journal keeps it across resume
+- [Reasoning visibility](./reasoning-visibility.md) — `[tui] reasoning`, `alt-t` and `/thinking` hide or show the model's thought; the journal keeps it either way
 - [Scroll and copy](./scroll-copy.md) — wheel and keys scroll the transcript; `/copy` puts the last reply on the clipboard
 - [Status line](./status-line.md) — the bottom row: model, cumulative in/out/cache, cost, context use, session id
 - [Peers in the TUI](./peers.md) — the peer tile, approving a join by its code, answering a peer's permission question, `/peer`

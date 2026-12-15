@@ -4,7 +4,21 @@ title: Permissions
 
 # Permissions
 
-Every tool call passes a sandbox boundary, a permission mode, and a set of deterministic rules. An optional classifier can review the gray-zone cases in between. All settings live in `$CONSTRUCT_HOME/config.toml`, never in a repository file; the mode is also settable per session with `/mode` in the TUI and per run with `--mode` (alias `--permissions`) on the CLI.
+Reviewing an unfamiliar repository? Start in strict mode.
+
+```sh
+construct --mode strict
+```
+
+Ask the agent to explain how the test suite runs before executing it. Check for the yellow `[strict]` badge. Routine file reads and a small set of safe commands can still run. When a question appears, review the command and working directory before approving it.
+
+Type `/mode` to check the current mode or `/mode default` to switch back. A mode controls when construct asks. All three modes use the sandbox where available.
+
+## When shell isolation is unavailable
+
+Some Linux kernels, including some Raspberry Pi builds, lack Landlock. Look for the yellow `[no sandbox]` badge. By default, Construct asks before the first unsandboxed shell command in the terminal UI. An approval for the session applies to later commands too.
+
+To keep shell commands from running on a machine without isolation, set `fallback = "refuse"` under `[sandbox]` in your config. Headless runs cannot ask for approval. Check the startup warning before relying on shell isolation.
 
 ## The three modes
 

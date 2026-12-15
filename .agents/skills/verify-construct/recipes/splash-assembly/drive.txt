@@ -1,0 +1,16 @@
+# Motion on, assembly pinned (drive.env). The braille dot-matrix wordmark
+# assembles: its dots start loose around the logo and converge on the word,
+# left to right; the tagline decodes in after.
+wait "ask construct" 3000
+snap --style s-1
+sleep 150
+snap --style s-2
+image {evidence}/loose.png
+sleep 300
+snap --style s-3
+image {evidence}/converging.png
+sleep 500
+snap --style s-4
+sleep 2500
+snap --style settled
+image {evidence}/settled.png

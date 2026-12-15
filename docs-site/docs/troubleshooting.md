@@ -4,6 +4,15 @@ title: Troubleshooting
 
 # Troubleshooting
 
+Start in the directory where the problem happened. Run `construct --version` and `construct config` to check which binary and settings you’re using.
+
+| Symptom | First check |
+| --- | --- |
+| Shell can’t find construct | [Check your install directory](install.md#check-the-installation). |
+| Chat works but tools fail | Run `construct providers test NAME` with your [provider name](providers.md). |
+| A command works interactively but fails in a script | Check for [headless permission denials](#headless-permission-denials). |
+| A remote task stops making progress | Run `construct hub status` and look for an offline peer or an open [permission question](peers/index.md). |
+
 ## Where state lives
 
 | Path | Contents |

@@ -1,0 +1,44 @@
+# Motion on, keystone pinned (drive.env). The half-block wordmark drops in
+# from above, lands with a bounce and a puff of braille dust, and the rest of
+# the splash follows. When the first message replaces the splash, a blade
+# cuts the logo on a ╱ and its halves part and flicker out over the turn.
+wait "ask construct" 3000
+snap --style s-1
+sleep 90
+snap --style s-2
+image {evidence}/drop.png
+sleep 50
+snap --style s-3
+sleep 50
+snap --style s-4
+sleep 50
+snap --style s-5
+sleep 50
+snap --style s-6
+sleep 50
+snap --style s-7
+sleep 50
+snap --style s-8
+sleep 50
+snap --style s-9
+sleep 50
+snap --style s-10
+sleep 50
+snap --style s-11
+sleep 50
+snap --style s-12
+image {evidence}/landed.png
+sleep 2200
+snap --style settled
+image {evidence}/settled.png
+type hello
+key enter
+sleep 90
+snap --style x-1
+image {evidence}/slice.png
+sleep 200
+snap --style x-2
+image {evidence}/apart.png
+wait "the splash made way" 5000
+sleep 1200
+snap --style after
