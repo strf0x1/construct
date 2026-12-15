@@ -42,7 +42,7 @@ Start in the directory you want the agent to work in. Use [permissions](permissi
 
 1. Construct reads your settings, selects a model and opens the project journal. Run `construct config` to see which settings took effect.
 2. The model starts with core tools and an index of available skills. It can enable more tools as the task changes.
-3. Shell commands and MCP servers run in the sandbox. The journal records tool calls and permission decisions as you work.
+3. Construct uses an OS sandbox for shell commands and MCP servers. [Check what happens if shell isolation is unavailable](permissions.md#when-shell-isolation-is-unavailable). The journal records tool calls and permission decisions as you work.
 4. When the session ends, construct checks whether there’s enough evidence to [save a lesson](features/skills-memory.md).
 
 ## Requirements

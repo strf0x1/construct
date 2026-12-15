@@ -10,7 +10,7 @@ Ask for an answer you can check. In a project with a README, try this in the ter
 
 Look for a search followed by a file read. If the two sources disagree, ask the agent which command CI actually runs. You can inspect the tool results before deciding whether to run anything.
 
-Construct builds a list of available tools from `[tools]` in your config. The model starts with the core tools and can enable additional groups as it works.
+Construct builds a list of available tools from `[tools]` in your config. The model starts with core tools and common groups. It can enable more as it works.
 
 ## The core tools
 
@@ -29,13 +29,13 @@ An old journal or a person may still name the shell `shell`; the model only sees
 
 ## How the model sees them and switches them
 
-The model receives OpenAI function definitions in catalog order. Nothing routes a turn (ADR 0081), and the core group is always in the request. Every other group is off until the model calls `enable_tools` with a `groups` array, or `[tools] initial` names it, or a person runs `/<skill>`, or a session rule applies, such as a project that has skills.
+The model receives OpenAI function definitions in catalog order. Nothing routes a turn (ADR 0081), and the core group is always in the request. Other groups become available when the model calls `enable_tools` with a `groups` array, or `[tools] initial` names it, or a person runs `/<skill>`, or a session rule applies, such as a project that has skills.
 
 `enable_tools` is not a catalog tool; the agent answers it itself. Its description lists every group the model can switch on, one line each, built from the groups that currently have tools and are not yet enabled. A group only ever grows into the tool list and never leaves it, which keeps a provider's cached prefix warm.
 
-The groups are `web`, `memory`, `skills`, `skill-write`, `history`, `jobs`, `developer`, `peers`, `wakes` and `scripts`, plus `mcp:<server>`. `jobs` turns on when a job finishes, or by `[tools] initial`. `boundary` and `coordinator` exist only when Deck's runtime supplies them and are never offered here.
+The groups are `web`, `memory`, `skills`, `skill-write`, `history`, `jobs`, `developer`, `peers`, `wakes` and `scripts`, plus `mcp:<server>`. The jobs group also activates when a job finishes. `boundary` and `coordinator` exist only when Deck's runtime supplies them and are never offered here.
 
-`[tools] initial` is empty by default, so the first request carries only the core tools. Each entry must be a real group or a configured `mcp:<server>`; a typo fails the catalog build.
+`[tools] initial` defaults to `["web", "memory", "history", "jobs"]`. Set `initial = []` to start with fewer tools on small local models. Each entry must be a real group or a configured `mcp:<server>`; a typo fails the catalog build.
 
 ## Lean and full
 
@@ -70,7 +70,7 @@ A project's own scripts at `.construct/scripts/tools/` are writable by the agent
 
 ```toml
 [tools]
-initial = ["web", "memory"]   # groups on from the first request; default []
+initial = ["web", "memory"]   # override the starting groups
 disabled = ["web_fetch"]      # a tool that must not exist, even if asked for
 search_name = "grep"          # renames the content-search tool only
 

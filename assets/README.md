@@ -15,7 +15,7 @@ They were recolored from the same amber diamond reference.
 
 ## Landing page
 
-[The landing page](../site/index.html) uses a separate stacked mark and an
+[The landing page](../site/index.html) adapts the TUI splash wordmark and diamond alongside an
 isometric network drawn in SVG by `site/network.js`. The diagram respects
 reduced motion and has a pause button. The peer sessions in `site/demo.js`
 are illustrative and run entirely in the browser.

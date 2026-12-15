@@ -12,7 +12,13 @@ construct --mode strict
 
 Ask the agent to explain how the test suite runs before executing it. Check for the yellow `[strict]` badge. Routine file reads and a small set of safe commands can still run. When a question appears, review the command and working directory before approving it.
 
-Type `/mode` to check the current mode or `/mode default` to switch back. A mode controls when construct asks. The sandbox stays on in all three modes.
+Type `/mode` to check the current mode or `/mode default` to switch back. A mode controls when construct asks. All three modes use the sandbox where available.
+
+## When shell isolation is unavailable
+
+Some Linux kernels, including some Raspberry Pi builds, lack Landlock. Look for the yellow `[no sandbox]` badge. By default, Construct asks before the first unsandboxed shell command in the terminal UI. An approval for the session applies to later commands too.
+
+To keep shell commands from running on a machine without isolation, set `fallback = "refuse"` under `[sandbox]` in your config. Headless runs cannot ask for approval. Check the startup warning before relying on shell isolation.
 
 ## The three modes
 
