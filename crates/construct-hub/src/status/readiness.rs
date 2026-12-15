@@ -1,11 +1,9 @@
 //! Listener readiness (#528). A running service may lack a listener, and
 //! a bound local socket says nothing about a tunnel's external reachability.
 
-use super::left;
 use crate::files::{Files, Installation};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use std::fmt::Write as _;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -76,34 +74,5 @@ impl Readiness {
         self.since = Some(now);
         self.reason = None;
         self.retry_at = None;
-    }
-
-    pub(super) fn render(&self, out: &mut String, now: u64) {
-        if !self.managed {
-            return;
-        }
-        let phase = match self.phase {
-            Phase::Stopped => "stopped (construct hub start)",
-            Phase::Starting => "starting",
-            Phase::Waiting => "waiting",
-            Phase::Listening => "listening",
-        };
-        let route = match self.route {
-            Route::Unknown => "route unknown",
-            Route::ProviderReady => "provider ready",
-            Route::ProviderUnavailable => "provider unavailable",
-        };
-        let _ = writeln!(out, "service: {phase} · {} · {route}", self.requested);
-        if let Some(reason) = &self.reason {
-            let _ = writeln!(out, "reason: {reason}");
-        } else if let Some(last) = &self.last_failure {
-            let _ = writeln!(out, "last failure: {last}");
-        }
-        if let Some(at) = self.retry_at {
-            let _ = writeln!(out, "retry in {}", left(at.saturating_sub(now)));
-        }
-        if let Some(previous) = &self.previous_listen {
-            let _ = writeln!(out, "address changed from {previous}; update peers that still dial it");
-        }
     }
 }

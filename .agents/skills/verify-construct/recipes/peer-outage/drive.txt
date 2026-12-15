@@ -1,0 +1,39 @@
+# A pinned peer on a managed hub: watch its session, lose the hub, start it
+# explicitly, wait through provider readiness, and reconnect without reopening.
+resize 140 36
+wait "ask construct" 5000
+wait "old-pc online" 12000
+wait "hub listening" 5000
+type /peer old-pc
+key enter
+wait "message old-pc" 4000
+type first prompt
+key enter
+wait "peer reply one" 15000
+snap online
+# The watcher stops the hub once the first turn ends; known peers stay cached.
+wait "old-pc cached" 12000
+wait "hub stopped" 12000
+expect "cached"
+expect "peer reply one"
+snap --style cached
+image {evidence}/cached.png
+# Explicit start brings back the managed service, before its provider is ready.
+type /peer start
+key enter
+wait "hub waiting for provider" 12000
+type /peer
+key enter
+wait "retry in" 4000
+snap --style waiting
+image {evidence}/waiting.png
+# The watcher makes the provider ready; the listener binds and the session resumes.
+wait "hub listening" 20000
+wait "live view restored" 4000
+wait "old-pc online" 15000
+expect "peer reply one"
+type second prompt
+key enter
+wait "peer reply two" 15000
+snap --style recovered
+image {evidence}/recovered.png

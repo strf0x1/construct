@@ -104,6 +104,8 @@ pub(super) async fn run(
                     state.listen = None;
                     state.readiness.phase = crate::status::Phase::Starting;
                     state.readiness.since = Some(now());
+                    let at = now();
+                    state.refresh_view(at);
                 }
                 match bind(&addr).await {
                     Ok((listener, url)) => {
@@ -121,7 +123,9 @@ pub(super) async fn run(
                             state.readiness.previous_listen = last.replace(url.clone());
                         }
                         state.listen = Some(url);
-                        state.readiness.listening(route, now());
+                        let at = now();
+                        state.readiness.listening(route, at);
+                        state.refresh_view(at);
                         continue;
                     }
                     Err(e) => (route, e),
@@ -136,5 +140,6 @@ pub(super) async fn run(
         state.listen = None;
         let at = now();
         state.readiness.waiting(route, format!("{failure:#}"), at, at + delay.as_secs().max(1));
+        state.refresh_view(at);
     }
 }

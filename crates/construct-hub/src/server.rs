@@ -116,7 +116,14 @@ async fn run(opts: Options, job: Option<Installation>, ready: impl FnOnce(&Statu
         webhooks,
         asked: HashMap::new(),
         llm_mode: HashMap::new(),
+        activity_saved: HashMap::new(),
+        view: crate::status::HubView::default(),
     }));
+    {
+        let mut state = hub_lock(&hub);
+        let now = crate::state::now();
+        state.refresh_view(now);
+    }
     let (stop_tx, stop_rx) = watch::channel(false);
 
     let ctl_hub = hub.clone();
@@ -146,5 +153,16 @@ async fn run(opts: Options, job: Option<Installation>, ready: impl FnOnce(&Statu
     let shared = hub_lock(&hub);
     shared.save();
     let _ = std::fs::remove_file(&socket);
+    if let Ok(offline) = Status::offline(&shared.files) {
+        let mut view = offline.view();
+        if view.last_transition.as_ref().map(|t| t.state) != Some(view.state) {
+            view.last_transition = Some(construct_core::hub_state::Transition {
+                state: view.state,
+                at: crate::state::now(),
+                reason: view.reason.clone(),
+            });
+        }
+        crate::status::save_record(&shared.files, &view);
+    }
     Ok(())
 }

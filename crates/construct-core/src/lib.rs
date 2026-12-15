@@ -20,6 +20,7 @@ pub mod gitstate;
 pub mod guard;
 pub mod home;
 pub mod http;
+pub mod hub_state;
 pub mod jev;
 pub mod jobs;
 pub mod journal;

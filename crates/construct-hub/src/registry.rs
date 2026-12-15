@@ -16,6 +16,8 @@ use construct_peer::{KeyDecision, PublicKey};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+mod activity;
+
 /// Version of the file format.
 pub const VERSION: u32 = 1;
 
@@ -66,9 +68,17 @@ pub struct Peer {
     /// Hex X25519 public key: pinned or revoked (or offered, while pending).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
-    /// Unix seconds of the last authenticated message or disconnect.
+    /// Unix seconds of the last confirmed authenticated activity (kept for
+    /// older readers; [`Peer::last_activity`] is the explicit field).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_seen: Option<u64>,
+    /// Unix seconds of the last confirmed authenticated activity (#529).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_activity: Option<u64>,
+    /// Unix seconds when the hub observed the link end; absent after an
+    /// abrupt hub exit (#529).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disconnected_at: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub invite: Option<Invite>,
     /// Wrong join tokens offered for this slot since its last invite.
@@ -110,6 +120,8 @@ impl Peer {
             state,
             key: None,
             last_seen: None,
+            last_activity: None,
+            disconnected_at: None,
             invite: None,
             strikes: 0,
             session: None,
@@ -221,6 +233,8 @@ impl Registry {
             row.invite = None;
             row.strikes = 0;
             row.last_seen = Some(now);
+            row.last_activity = Some(now);
+            row.disconnected_at = None;
         }
     }
 
@@ -253,13 +267,6 @@ impl Registry {
         }
         row.model = model;
         Ok(())
-    }
-
-    /// Record that `id` was seen at `now` (on disconnect).
-    pub fn seen(&mut self, id: &str, now: u64) {
-        if let Some(p) = self.get_mut(id) {
-            p.last_seen = Some(now);
-        }
     }
 }
 

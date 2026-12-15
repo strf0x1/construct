@@ -329,3 +329,88 @@ fn focused_local_llm_peer_warns_on_model_and_models_without_mutating_hub() {
     let _ = command(&env, &["hub", "stop"]).output();
     let _ = hub.wait();
 }
+
+#[test]
+fn hub_loss_keeps_cached_peers_visible_and_recovers_the_focused_session_automatically() {
+    let env = Env::new("peer-outage", json!({ "steps": [{ "text": "peer reply one" }, { "text": "peer reply two" }] }));
+    env.config("[router]\nmode = \"local\"\n[learn]\nenabled = false\n");
+    let port = free_port();
+    let mut hub = hub_on(&env, port);
+    let mut peer = crate::peer_acp::join(&env);
+    let mut d = drive::Driver::spawn(
+        &[construct().display().to_string()],
+        &env.env(),
+        Some(env.work.to_str().unwrap()),
+        120,
+        34,
+    )
+    .unwrap();
+    let screen = play(
+        &mut d,
+        "wait \"ask construct\" 5000\n\
+         wait \"old-pc online\" 8000\n\
+         wait \"hub listening\" 4000\n\
+         type /peer old-pc\n\
+         key enter\n\
+         wait \"message old-pc\" 4000\n\
+         type hi one\n\
+         key enter\n\
+         wait \"peer reply one\" 12000\n\
+         snap online\n",
+    );
+    assert!(screen.contains("hub listening") && screen.contains("old-pc online"), "{screen}");
+
+    // Hub loss: known peers stay in the list and focused view, marked cached;
+    // actions are refused with a reason instead of silently disappearing.
+    ok(&env, &["hub", "stop"]);
+    let _ = hub.wait();
+    let stopped = crate::hub::wait_status(&env, "stopped hub", |s| s["running"] == false && s["state"] == "stopped");
+    assert_eq!(crate::hub::peer(&stopped, "old-pc").unwrap()["connectivity"], "unknown");
+    let screen = play(
+        &mut d,
+        "wait \"old-pc cached\" 8000\n\
+         wait \"hub stopped\" 8000\n\
+         expect \"peer reply one\"\n\
+         sleep 200\n\
+         snap cached\n\
+         type offline prompt\n\
+         key enter\n\
+         wait \"hub unavailable\" 5000\n\
+         type /peer start\n\
+         key enter\n\
+         wait \"no hub service\" 5000\n\
+         snap refused\n",
+    );
+    assert!(screen.contains("cached"), "{screen}");
+    assert!(screen.contains("peer reply one"), "focused view kept the cached transcript:\n{screen}");
+
+    // Hub returns on the same address: the view recovers without reopening,
+    // the focused session reattaches, and a second prompt still runs once.
+    hub = hub_on(&env, port);
+    crate::peer_acp::wait_log(&env, "joined the hub as old-pc", 2);
+    let screen = play(
+        &mut d,
+        "wait \"hub listening\" 12000\n\
+         wait \"old-pc online\" 12000\n\
+         wait \"live view restored\" 8000\n\
+         expect \"peer reply one\"\n\
+         type hi two\n\
+         key enter\n\
+         wait \"peer reply two\" 15000\n\
+         snap recovered\n",
+    );
+    assert!(screen.contains("peer reply one") && screen.contains("peer reply two"), "{screen}");
+    let reqs = env.requests();
+    assert_eq!(reqs.len(), 2, "one model call per prompt, even across the outage: {reqs:#?}");
+    let attached = crate::peer_acp::wait_session(&env, "session reattached", |v| {
+        v["attached"] == true
+            && v["transcript"].as_str().is_some_and(|t| t.contains("peer reply one") && t.contains("peer reply two"))
+    });
+    assert_eq!(attached["turn"]["turn"], 2, "{attached:#}");
+
+    d.send(b"/quit\r").unwrap();
+    let _ = peer.kill();
+    let _ = peer.wait();
+    let _ = command(&env, &["hub", "stop"]).output();
+    let _ = hub.wait();
+}

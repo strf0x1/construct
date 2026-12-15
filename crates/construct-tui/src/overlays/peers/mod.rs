@@ -5,6 +5,8 @@
 
 mod attach;
 mod command;
+mod draw;
+mod hub;
 mod lanes;
 mod panel;
 mod poll;
@@ -15,7 +17,8 @@ mod types;
 
 use crate::theme;
 use crate::transcript::Item;
-use attach::{Attach, AttachDrawn, AttachKey};
+use attach::{Attach, AttachDrawn, AttachKey, View as AttachView};
+use construct_core::hub_state::{HubState, HubView, hub_reason};
 use construct_core::tools::Catalog;
 use crossterm::event::KeyEvent;
 use panel::{Popup, PopupDrawn, PopupKey};
@@ -48,6 +51,9 @@ pub(crate) struct Drawn {
 #[derive(Default)]
 pub(crate) struct Peers {
     rows: Vec<PeerRow>,
+    hub: HubView,
+    hub_seen: bool,
+    hub_key: Option<(HubState, Option<String>)>,
     acts: Option<mpsc::UnboundedSender<Act>>,
     /// The peer, and the lane (`None`: interactive), the focused view shows.
     watching: Option<watch::Sender<Watched>>,
@@ -88,7 +94,7 @@ impl Peers {
         Some(Focused {
             id: a.id(),
             lane: a.lane(),
-            working: a.is_working(state, lanes),
+            working: a.is_working(state, lanes, self.hub.state.is_cached()),
             started_at,
             last_at,
             activity,
@@ -128,8 +134,11 @@ impl Peers {
             return Some((theme::YELLOW, format!("{} is no longer listed by the hub", a.id())));
         };
         if row.standing != Standing::Pinned {
-            let state = Tile::of(row, now()).word();
+            let state = tile::display(row, now()).word();
             return Some((theme::YELLOW, format!("{} is {state}: only a joined peer takes prompts", a.id())));
+        }
+        if let Some(warn) = self.unavailable() {
+            return Some(warn);
         }
         self.send(Act::Prompt { id: a.id().to_string(), session: a.lane().map(str::to_string), text });
         None
@@ -138,6 +147,9 @@ impl Peers {
     /// Cancel the turn running on the currently focused peer/lane.
     pub(crate) fn cancel_focused(&self) -> Option<(Color, String)> {
         let a = self.attach.as_ref()?;
+        if let Some(warn) = self.unavailable() {
+            return Some(warn);
+        }
         self.send(Act::Cancel { id: a.id().to_string(), session: a.lane().map(str::to_string) });
         Some((theme::YELLOW, format!("cancelling {} · press esc again to return to local", a.id())))
     }
@@ -152,11 +164,7 @@ impl Peers {
     /// Fold in one message from the poller; what to say about it, if anything.
     pub(crate) fn on(&mut self, msg: Msg, catalog: Option<&Catalog>) -> Option<(Color, String)> {
         match msg {
-            Msg::Peers(rows) => {
-                self.rows = rows.unwrap_or_default();
-                self.popup.sync(&self.rows);
-                lanes::failed(&self.rows, &mut self.told).map(|said| (theme::RED, said))
-            }
+            Msg::Hub(view, rows) => self.on_hub(view, rows),
             Msg::Done { show_focused, res } => {
                 let (color, text) = match res {
                     Ok(said) => (theme::CYAN, format!("⇄ {said}")),
@@ -214,7 +222,8 @@ impl Peers {
         let Some(a) = self.attach.as_ref() else { return AttachAction::Ignored };
         let row = self.row(a.id());
         let has_lanes = row.is_some_and(|r| !r.lanes.is_empty());
-        let working = a.is_working(row.map(|r| Tile::of(r, now())), row.map_or(&[][..], |r| &r.lanes[..]));
+        let cached = self.hub.state.is_cached();
+        let working = a.is_working(row.map(|r| Tile::of(r, now())), row.map_or(&[][..], |r| &r.lanes[..]), cached);
         let Some(a) = self.attach.as_mut() else { return AttachAction::Ignored };
         match a.key(k, has_lanes, working, composer_empty) {
             AttachKey::Close => {
@@ -231,34 +240,6 @@ impl Peers {
             }
             AttachKey::Consumed => AttachAction::Consumed,
             AttachKey::Ignored => AttachAction::Ignored,
-        }
-    }
-
-    /// The compact peer rows for the ambient rail, and their motion snapshots.
-    pub(crate) fn rail_lines(&self, now: u64, focused: Option<&str>) -> (Vec<Line<'static>>, Vec<TileRow>) {
-        let lines = tile::lines(&self.rows, now, focused);
-        let rows = tile::visible_rows(&self.rows, now, lines.len());
-        (lines, rows)
-    }
-
-    /// Draw the focused view and popup over `area`; the peer list is in the rail.
-    pub(crate) fn draw(&mut self, f: &mut Frame, area: Rect, popup: bool, phase: f32) -> Drawn {
-        let at = now();
-        let attach = self.attach.as_mut().map(|a| {
-            let row = self.rows.iter().find(|r| r.id == a.id());
-            let lanes = row.map_or(&[][..], |r| &r.lanes[..]);
-            a.render(f, area, row.map(|r| Tile::of(r, at)), lanes, phase)
-        });
-        let (popup_drawn, decision) = self.popup.draw(f, area, &self.rows, popup, phase, at);
-        Drawn { tile: None, popup: popup_drawn, decision, attach }
-    }
-
-    /// Draw the `ctrl+g` switcher modal over `modal_area`, if open.
-    pub(crate) fn draw_switcher(&mut self, f: &mut Frame, modal_area: Rect, local_session: &str, local_busy: bool) {
-        let cur = self.attach.as_ref().map(|a| (a.id().to_string(), a.lane().map(str::to_string)));
-        if let Some(sw) = self.switcher.as_mut() {
-            let focused = cur.as_ref().map(|(id, l)| (id.as_str(), l.as_deref()));
-            sw.render(f, modal_area, &self.rows, local_session, local_busy, focused);
         }
     }
 
@@ -358,14 +339,65 @@ mod tests {
 
     #[test]
     fn a_failed_lane_is_told_once_and_again_only_after_it_clears() {
+        use construct_core::hub_state::HubView;
+
         let (mut p, _rx) = peers(vec![]);
+        let live = |rows: Vec<PeerRow>| Msg::Hub(HubView { state: HubState::Listening, ..HubView::default() }, rows);
         let rows = |a| vec![PeerRow { lanes: vec![lane("w1", a)], ..test_row("pi", Standing::Pinned) }];
-        let (color, said) = p.on(Msg::Peers(Some(rows(Some("error")))), None).unwrap();
+        let (color, said) = p.on(live(rows(Some("error"))), None).unwrap();
         assert_eq!(color, theme::RED);
         assert_eq!(said, "⇄ pi: wake lane w1 ended in error · /peer pi --lane w1 opens it");
-        assert_eq!(p.on(Msg::Peers(Some(rows(Some("error")))), None), None, "said once");
-        assert_eq!(p.on(Msg::Peers(Some(rows(Some("permission")))), None), None, "a question goes to the popup");
-        assert!(p.on(Msg::Peers(Some(rows(Some("error")))), None).is_some(), "a new failure is said again");
+        assert_eq!(p.on(live(rows(Some("error"))), None), None, "said once");
+        assert_eq!(p.on(live(rows(Some("permission"))), None), None, "a question goes to the popup");
+        assert!(p.on(live(rows(Some("error"))), None).is_some(), "a new failure is said again");
+    }
+
+    #[test]
+    fn a_cached_snapshot_keeps_rows_discards_stale_prompts_and_notices_once() {
+        use construct_core::hub_state::{Connectivity, HubAction, HubView};
+
+        let (tx, _rx) = watch::channel(None);
+        let (acts, _got) = mpsc::unbounded_channel();
+        let mut p = Peers { watching: Some(tx), acts: Some(acts), ..Peers::default() };
+        let live = HubView { state: HubState::Listening, ..HubView::default() };
+        let mut join = PeerRow {
+            standing: Standing::Pending,
+            code: Some("K7M-4QP".into()),
+            ..test_row("old-pc", Standing::Pending)
+        };
+        join.questions.push(Question { title: "read".into(), options: vec![("once".into(), "Allow once".into())] });
+        p.on(Msg::Hub(live.clone(), vec![join.clone()]), None);
+        assert!(p.popup.asking(), "a live join opens the popup");
+        let stopped = HubView {
+            state: HubState::Stopped,
+            action: Some(HubAction::StartService),
+            reason: None,
+            ..HubView::default()
+        };
+        let cached_row = PeerRow { cached: true, connectivity: Connectivity::Unknown, ..join };
+        let first = p.on(Msg::Hub(stopped.clone(), vec![cached_row.clone()]), None);
+        let (_, said) = first.expect("stopping the hub is explained");
+        assert!(
+            said.contains("hub stopped") && said.contains("known peers cached") && said.contains("/peer start"),
+            "{said}"
+        );
+        assert!(!p.popup.asking(), "stale approval prompts are discarded");
+        assert_eq!(p.rows.len(), 1, "known peers stay visible while cached");
+        assert!(p.rows[0].cached && p.rows[0].questions.is_empty() && p.rows[0].code.is_none());
+        assert_eq!(
+            p.on(Msg::Hub(stopped, vec![cached_row]), None),
+            None,
+            "the same state is not announced on every poll"
+        );
+        let unavailable = p.unavailable().unwrap();
+        assert!(
+            unavailable.1.contains("hub unavailable") && unavailable.1.contains("/peer start"),
+            "{}",
+            unavailable.1
+        );
+        let recovered =
+            p.on(Msg::Hub(live, vec![test_row("old-pc", Standing::Pinned)]), None).expect("recovery is announced once");
+        assert!(recovered.1.contains("live view restored"), "{}", recovered.1);
     }
 
     #[test]
@@ -374,7 +406,12 @@ mod tests {
 
         let (tx, _rx) = watch::channel(None);
         let (acts, mut got) = mpsc::unbounded_channel();
-        let mut p = Peers { watching: Some(tx), acts: Some(acts), ..Peers::default() };
+        let mut p = Peers {
+            watching: Some(tx),
+            acts: Some(acts),
+            hub: HubView { state: HubState::Listening, ..HubView::default() },
+            ..Peers::default()
+        };
         p.rows = vec![
             PeerRow { llm_mode: Some(Llm::Hub), ..test_row("hub-pi", Standing::Pinned) },
             PeerRow { llm_mode: Some(Llm::Local), ..test_row("local-pi", Standing::Pinned) },

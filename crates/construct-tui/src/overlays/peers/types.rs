@@ -3,6 +3,7 @@
 
 use construct_core::config::Llm;
 use construct_core::event::Event;
+use construct_core::hub_state::{Connectivity, HubView};
 use construct_core::journal::Totals;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -87,6 +88,15 @@ pub struct PeerRow {
     pub working: bool,
     /// Unix seconds of the last message or disconnect.
     pub last_seen: Option<u64>,
+    /// Live link state, separate from the registry's trust standing.
+    pub connectivity: Connectivity,
+    /// Unix seconds of the last confirmed authenticated activity.
+    pub last_confirmed: Option<u64>,
+    /// Unix seconds when the hub observed the link end; absent after an
+    /// abrupt hub exit.
+    pub disconnected_at: Option<u64>,
+    /// These rows came from disk while no control socket answered.
+    pub cached: bool,
     /// The address the live link came from.
     pub remote: Option<String>,
     /// The SAS code of a waiting join; the peer prints the same.
@@ -111,9 +121,11 @@ impl PeerRow {
     }
 }
 
-/// What a human did about a peer.
+/// What a human did about a peer (or the hub itself).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Act {
+    /// Explicitly start the installed hub service (#529).
+    StartHub,
     Approve(String),
     Deny(String),
     Prompt {
@@ -167,8 +179,9 @@ pub struct PeerSession {
 /// control socket when it is built with the `hub` feature.
 #[async_trait::async_trait]
 pub trait PeerHub: Send + Sync {
-    /// Every peer; `Ok(None)` when no hub runs for this home.
-    async fn peers(&self) -> Result<Option<Vec<PeerRow>>, String>;
+    /// The classified hub state and every known peer; offline rows are
+    /// cached, never dropped when the hub goes away.
+    async fn snapshot(&self) -> (HubView, Vec<PeerRow>);
     async fn act(&self, act: Act) -> Result<(), String>;
     /// One peer's session (interactive or wake lane `lane`) with structured
     /// events after `cursor` (`Some((epoch, seq))`), or full snapshot when `None`.
@@ -180,7 +193,7 @@ pub(crate) type Watched = Option<(String, Option<String>)>;
 
 /// What the poller tells the UI.
 pub(crate) enum Msg {
-    Peers(Option<Vec<PeerRow>>),
+    Hub(HubView, Vec<PeerRow>),
     /// An act finished: what to say about it, or why it failed.
     /// `show_focused` mirrors the notice into the focused peer view.
     Done {
@@ -211,6 +224,10 @@ pub(super) fn test_row(id: &str, standing: Standing) -> PeerRow {
         online: true,
         working: false,
         last_seen: None,
+        connectivity: Connectivity::Connected,
+        last_confirmed: None,
+        disconnected_at: None,
+        cached: false,
         remote: Some("10.0.0.5:5000".into()),
         code: None,
         expires: None,

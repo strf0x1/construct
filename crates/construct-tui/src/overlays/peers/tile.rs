@@ -9,11 +9,9 @@
 
 use super::types::{PeerRow, Standing};
 use crate::theme;
+use construct_core::hub_state::{PeerDisplay, Trust, peer_display};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-
-/// A pinned peer offline for longer than this is `stale`, not `away`.
-const AWAY_SECS: u64 = 15 * 60;
 
 /// What the tile says about a peer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,16 +27,14 @@ pub(crate) enum Tile {
 
 impl Tile {
     pub(super) fn of(row: &PeerRow, now: u64) -> Self {
-        match row.standing {
-            Standing::Revoked => Self::Revoked,
-            Standing::Pending => Self::Pending,
-            Standing::Expected => Self::Expected,
-            Standing::Pinned if row.online && row.working => Self::Working,
-            Standing::Pinned if row.online => Self::Online,
-            Standing::Pinned => match row.last_seen {
-                Some(t) if now.saturating_sub(t) < AWAY_SECS => Self::Away,
-                _ => Self::Stale,
-            },
+        match display(row, now) {
+            PeerDisplay::Expected => Self::Expected,
+            PeerDisplay::Pending => Self::Pending,
+            PeerDisplay::Connected => Self::Online,
+            PeerDisplay::Working => Self::Working,
+            PeerDisplay::Away => Self::Away,
+            PeerDisplay::Stale | PeerDisplay::Cached | PeerDisplay::Unknown => Self::Stale,
+            PeerDisplay::Revoked => Self::Revoked,
         }
     }
 
@@ -53,17 +49,31 @@ impl Tile {
             Self::Revoked => "revoked",
         }
     }
+}
 
-    pub(super) fn look(self) -> (&'static str, Color) {
-        match self {
-            Self::Expected => ("○", theme::DIM),
-            Self::Pending => ("◆", theme::YELLOW),
-            Self::Online => ("●", theme::GREEN),
-            Self::Working => ("◉", theme::CYAN),
-            Self::Away => ("◌", theme::ORANGE),
-            Self::Stale => ("◌", theme::FAINT),
-            Self::Revoked => ("✕", theme::RED),
-        }
+/// The one classified peer display state from trust and connectivity.
+pub(super) fn display(row: &PeerRow, now: u64) -> PeerDisplay {
+    let trust = match row.standing {
+        Standing::Expected => Trust::Expected,
+        Standing::Pending => Trust::Pending,
+        Standing::Pinned => Trust::Pinned,
+        Standing::Revoked => Trust::Revoked,
+    };
+    peer_display(trust, row.connectivity, row.working, row.cached, row.last_confirmed, row.disconnected_at, now)
+}
+
+/// Glyph and colour for a classified peer display state.
+pub(super) fn look(display: PeerDisplay) -> (&'static str, Color) {
+    match display {
+        PeerDisplay::Expected => ("○", theme::DIM),
+        PeerDisplay::Pending => ("◆", theme::YELLOW),
+        PeerDisplay::Connected => ("●", theme::GREEN),
+        PeerDisplay::Working => ("◉", theme::CYAN),
+        PeerDisplay::Away => ("◌", theme::ORANGE),
+        PeerDisplay::Stale => ("◌", theme::FAINT),
+        PeerDisplay::Cached => ("◇", theme::DIM),
+        PeerDisplay::Unknown => ("○", theme::FAINT),
+        PeerDisplay::Revoked => ("✕", theme::RED),
     }
 }
 
@@ -84,8 +94,8 @@ pub(super) fn visible_rows(rows: &[PeerRow], now: u64, visible: usize) -> Vec<Ti
 pub(super) fn lines(rows: &[PeerRow], now: u64, focused: Option<&str>) -> Vec<Line<'static>> {
     rows.iter()
         .map(|r| {
-            let t = Tile::of(r, now);
-            let (mark, color) = t.look();
+            let d = display(r, now);
+            let (mark, color) = look(d);
             let id_style = if focused == Some(r.id.as_str()) {
                 Style::new().fg(theme::CYAN).add_modifier(Modifier::BOLD)
             } else {
@@ -94,9 +104,9 @@ pub(super) fn lines(rows: &[PeerRow], now: u64, focused: Option<&str>) -> Vec<Li
             let mut spans = vec![
                 Span::styled(format!(" {mark} "), Style::new().fg(color)),
                 Span::styled(r.id.clone(), id_style),
-                Span::styled(format!(" {}", t.word()), Style::new().fg(color)),
+                Span::styled(format!(" {}", d.word()), Style::new().fg(color)),
             ];
-            if let Some(code) = r.code.as_deref().filter(|_| t == Tile::Pending) {
+            if let Some(code) = r.code.as_deref().filter(|_| d == PeerDisplay::Pending) {
                 spans.push(Span::styled(
                     format!(" {code}"),
                     Style::new().fg(theme::YELLOW).add_modifier(Modifier::BOLD),
@@ -145,16 +155,27 @@ mod tests {
 
     #[test]
     fn states_follow_the_registry_the_link_and_the_clock() {
-        let pinned =
-            |online, working, seen| PeerRow { online, working, last_seen: seen, ..row("pi", Standing::Pinned) };
+        use construct_core::hub_state::{AWAY_SECS, Connectivity};
+
+        let pinned = |online, working, seen| PeerRow {
+            online,
+            working,
+            connectivity: if online { Connectivity::Connected } else { Connectivity::Disconnected },
+            last_confirmed: seen,
+            disconnected_at: seen,
+            ..row("pi", Standing::Pinned)
+        };
         let at = 10_000;
         assert_eq!(Tile::of(&pinned(true, true, None), at), Tile::Working);
         assert_eq!(Tile::of(&pinned(true, false, None), at), Tile::Online);
         assert_eq!(Tile::of(&pinned(false, false, Some(at - 60)), at), Tile::Away);
         assert_eq!(Tile::of(&pinned(false, false, Some(at - AWAY_SECS)), at), Tile::Stale);
-        assert_eq!(Tile::of(&pinned(false, false, None), at), Tile::Stale);
+        assert_eq!(display(&pinned(false, false, None), at).word(), "unknown");
         assert_eq!(Tile::of(&row("x", Standing::Revoked), at), Tile::Revoked);
         assert_eq!(Tile::of(&row("x", Standing::Pending), at), Tile::Pending);
+        let cached = PeerRow { connectivity: Connectivity::Unknown, cached: true, ..row("pi", Standing::Pinned) };
+        assert_eq!(display(&cached, at).word(), "cached");
+        assert_eq!(text(&lines(&[cached], at, None)[0]), "◇ pi cached");
     }
 
     #[test]

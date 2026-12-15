@@ -8,6 +8,7 @@
 //! top-edge scroll fade and tune-out ghost while the composer beneath shifts
 //! its target directly to the focused peer.
 
+mod header;
 use super::sanitize;
 use super::tile::Tile;
 use super::types::{Lane, PeerSession, clean};
@@ -17,6 +18,7 @@ use crate::transcript::{Item, Scroll, Transcript};
 use construct_core::journal::Totals;
 use construct_core::tools::Catalog;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use header::meta_line;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -35,6 +37,16 @@ pub(crate) struct AttachDrawn {
     pub(crate) top: usize,
     pub(crate) text_len: usize,
     pub(crate) working: bool,
+}
+
+/// What the focused view draws around its cached transcript.
+pub(super) struct View<'a> {
+    pub(super) state: Option<Tile>,
+    pub(super) state_word: Option<&'static str>,
+    pub(super) lanes: &'a [Lane],
+    pub(super) phase: f32,
+    pub(super) cached: bool,
+    pub(super) reason: Option<&'a str>,
 }
 
 /// What a key did to the focused peer view.
@@ -131,7 +143,10 @@ impl Attach {
     }
 
     /// Whether the session currently focused on screen is running a turn.
-    pub(super) fn is_working(&self, state: Option<Tile>, lanes: &[Lane]) -> bool {
+    pub(super) fn is_working(&self, state: Option<Tile>, lanes: &[Lane], cached: bool) -> bool {
+        if cached {
+            return false;
+        }
         if self.meta.as_ref().is_some_and(|m| m.prompt.is_some() || m.state.as_deref() == Some("working")) {
             return true;
         }
@@ -182,22 +197,16 @@ impl Attach {
     }
 
     /// Draw the focused peer view over `area` (the transcript's rows).
-    pub(super) fn render(
-        &mut self,
-        f: &mut Frame,
-        area: Rect,
-        state: Option<Tile>,
-        lanes: &[Lane],
-        phase: f32,
-    ) -> AttachDrawn {
-        let (title, mut working) = self.title(state, lanes);
-        working |= self.is_working(state, lanes);
+    pub(super) fn render(&mut self, f: &mut Frame, area: Rect, view: View<'_>) -> AttachDrawn {
+        let View { state, state_word, lanes, phase, cached, reason } = view;
+        let (title, mut working) = self.title(state, state_word, lanes, cached);
+        working |= self.is_working(state, lanes, cached);
         let esc = if working { "esc cancel" } else { "esc close" };
         let tab = if lanes.is_empty() { "" } else { " · tab next session" };
         let hint = format!(" {esc}{tab} · ctrl+o expand · ctrl+g switch ");
         let block = Block::bordered()
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().fg(theme::CYAN))
+            .border_style(Style::new().fg(if cached { theme::DIM } else { theme::CYAN }))
             .padding(Padding::horizontal(1))
             .title_top(Line::from(title))
             .title_bottom(Line::from(Span::styled(hint, theme::dim())));
@@ -208,18 +217,33 @@ impl Attach {
         if inner.width == 0 || inner.height == 0 {
             return self.drawn(area, inner, 0, working);
         }
-        if let Some(e) = &self.err {
+        if self.err.is_some() && self.meta.is_none() {
+            let why = self.err.as_deref().unwrap_or_default();
             let msg =
-                Line::from(Span::styled(format!("session unavailable: {}", clean(e)), Style::new().fg(theme::RED)));
+                Line::from(Span::styled(format!("session unavailable: {}", clean(why)), Style::new().fg(theme::RED)));
             f.render_widget(Paragraph::new(msg), inner);
             return self.drawn(area, inner, 0, working);
         }
         let Some(meta) = &self.meta else {
-            f.render_widget(Paragraph::new(Line::from(Span::styled("loading…", theme::dim()))), inner);
+            let msg = if cached {
+                let why = reason.unwrap_or("no hub is running for this home");
+                format!("cached view · {why} · live view resumes when the hub returns")
+            } else {
+                "loading…".to_string()
+            };
+            let style = if cached { Style::new().fg(theme::YELLOW) } else { theme::dim() };
+            f.render_widget(Paragraph::new(Line::from(Span::styled(msg, style))), inner);
             return self.drawn(area, inner, 0, working);
         };
 
-        let header_line = meta_line(&self.id, meta);
+        let header_line = if let Some(e) = &self.err {
+            Line::from(Span::styled(
+                format!("{}: cached view · session unavailable: {}", self.id, clean(e)),
+                Style::new().fg(theme::YELLOW),
+            ))
+        } else {
+            meta_line(&self.id, meta, cached)
+        };
         let header_rect = Rect::new(inner.x, inner.y, inner.width, 1);
         f.render_widget(Paragraph::new(header_line), header_rect);
 
@@ -247,51 +271,6 @@ impl Attach {
     fn drawn(&self, area: Rect, inner: Rect, top: usize, working: bool) -> AttachDrawn {
         AttachDrawn { area, inner, id: self.id.clone(), top, text_len: self.seen_events, working }
     }
-
-    /// The title's spans and whether the session on screen is working: the
-    /// peer's state on its interactive session, the lane's own on a lane,
-    /// with `n/m` among its sessions once it has lanes.
-    fn title(&self, state: Option<Tile>, lanes: &[Lane]) -> (Vec<Span<'static>>, bool) {
-        let head = Style::new().fg(theme::CYAN).add_modifier(Modifier::BOLD);
-        let at = self.lane.as_ref().map_or(Some(0), |sid| lanes.iter().position(|l| &l.session == sid).map(|i| i + 1));
-        let of = at.map(|i| format!(" ({}/{})", i + 1, lanes.len() + 1)).filter(|_| !lanes.is_empty());
-        let (what, word, working, loud) = match (&self.lane, at) {
-            (None, _) => {
-                let what = if lanes.is_empty() { String::new() } else { " · interactive".into() };
-                (what, state.map_or("gone", Tile::word).to_string(), state == Some(Tile::Working), false)
-            }
-            (Some(sid), Some(i)) => {
-                let l = &lanes[i - 1];
-                (format!(" · wake lane {}", clean(sid)), clean(&l.state), l.state == "working", l.attention.is_some())
-            }
-            (Some(sid), None) => (format!(" · wake lane {}", clean(sid)), "gone".into(), false, false),
-        };
-        let mut spans = vec![Span::styled(format!(" ⇄ {}{what} · {word}", self.id), head)];
-        if loud {
-            spans.push(Span::styled(" !", Style::new().fg(theme::RED).add_modifier(Modifier::BOLD)));
-        }
-        spans.push(Span::styled(format!("{} ", of.unwrap_or_default()), head));
-        (spans, working)
-    }
-}
-
-fn meta_line(peer: &str, m: &PeerSession) -> Line<'static> {
-    let link = if m.attached { "attached" } else { "not attached" };
-    let kind = if m.wake { "wake lane" } else { "session" };
-    let sid = m.session.as_deref().map(clean).unwrap_or_else(|| "none yet".into());
-    let mut text = format!("{peer}: {link}, {kind} {sid}");
-    if let Some(t) = m.turn {
-        let st = m.state.as_deref().map(clean).unwrap_or_else(|| "idle".into());
-        let stop = m.stop.as_deref().map(|s| format!(" ({})", clean(s))).unwrap_or_default();
-        text.push_str(&format!(" · turn {t} {st}{stop}"));
-    }
-    if let Some(ver) = &m.version {
-        text.push_str(&format!(" · v{}", clean(ver)));
-    }
-    if let Some(cwd) = &m.cwd {
-        text.push_str(&format!(" · {}", clean(cwd)));
-    }
-    Line::from(Span::styled(text, theme::faint()))
 }
 
 #[cfg(test)]
@@ -303,7 +282,7 @@ mod tests {
     }
 
     fn title(a: &Attach, state: Option<Tile>, lanes: &[Lane]) -> (String, bool) {
-        let (spans, working) = a.title(state, lanes);
+        let (spans, working) = a.title(state, None, lanes, false);
         (spans.iter().map(|s| s.content.as_ref()).collect(), working)
     }
 
@@ -316,9 +295,15 @@ mod tests {
         let w1 = Attach::new("pi".into(), Some("w1".into()));
         assert_eq!(title(&w1, Some(Tile::Online), &lanes), (" ⇄ pi · wake lane w1 · waiting ! (2/3) ".into(), false));
         let w2 = Attach::new("pi".into(), Some("w2".into()));
-        assert_eq!(title(&w2, Some(Tile::Online), &lanes), (" ⇄ pi · wake lane w2 · working (3/3) ".into(), true));
+        assert_eq!(title(&w2, Some(Tile::Online), &lanes).0, " ⇄ pi · wake lane w2 · working (3/3) ");
+        assert!(title(&w2, Some(Tile::Online), &lanes).1);
         let pruned = Attach::new("pi".into(), Some("w9".into()));
         assert_eq!(title(&pruned, Some(Tile::Online), &lanes).0, " ⇄ pi · wake lane w9 · gone ");
+        let cached = Attach::new("pi".into(), Some("w9".into()));
+        assert_eq!(
+            cached.title(Some(Tile::Stale), None, &[], true).0.iter().map(|s| s.content.as_ref()).collect::<String>(),
+            " ⇄ pi · wake lane w9 · cached "
+        );
     }
 
     #[test]

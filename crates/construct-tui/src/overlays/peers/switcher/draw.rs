@@ -4,7 +4,7 @@
 //! The design choice: matches the model picker's layout (`Table` with
 //! `SELECTED_BG` highlight and parked search cursor), tinted cyan for peers.
 
-use super::super::tile::Tile;
+use super::super::tile;
 use super::super::types::{PeerRow, clean, now};
 use super::{Entry, Switcher, entries};
 use crate::text::fit;
@@ -118,8 +118,8 @@ fn row(e: &Entry, sel: bool, name_w: usize, at: u64, no_peers: bool) -> TRow<'st
             ])
         }
         Entry::Peer { row, current } => {
-            let t = Tile::of(row, at);
-            let (glyph, color) = t.look();
+            let d = tile::display(row, at);
+            let (glyph, color) = tile::look(d);
             let mut label = vec![
                 Span::styled(format!("{glyph} "), Style::new().fg(color)),
                 Span::styled(fit(&row.id, name_w), Style::new().add_modifier(Modifier::BOLD)),
@@ -144,7 +144,7 @@ fn row(e: &Entry, sel: bool, name_w: usize, at: u64, no_peers: bool) -> TRow<'st
             TRow::new([
                 Cell::from(mark),
                 Cell::from(Line::from(label)),
-                Cell::from(Line::from(Span::styled(t.word(), Style::new().fg(color))).right_aligned()),
+                Cell::from(Line::from(Span::styled(d.word(), Style::new().fg(color))).right_aligned()),
                 Cell::from(Span::styled(if *current { "✓" } else { " " }, Style::new().fg(theme::CYAN))),
             ])
         }
