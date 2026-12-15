@@ -7,6 +7,7 @@ use super::{Block, Status};
 use crate::motion::INK;
 use crate::text::fit;
 use crate::theme;
+use construct_core::config::ReasoningMode;
 use construct_core::tools::OutputKind;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -41,6 +42,8 @@ pub(super) struct RenderCtx {
     pub(super) diff_k: f32,
     pub(super) collapse: Option<usize>,
     pub(super) cell: Option<crate::picture::Cell>,
+    /// How reasoning blocks present themselves (#522).
+    pub(super) reasoning: ReasoningMode,
 }
 
 impl Block {
@@ -295,6 +298,7 @@ mod tests {
             diff_k: 1.0,
             collapse: None,
             cell: None,
+            reasoning: ReasoningMode::Summary,
         });
         assert_eq!(rendered.len(), 4, "header + 3 live lines");
         let top_fg = rendered[1].spans[1].style.fg;
@@ -318,6 +322,7 @@ mod tests {
             diff_k: 1.0,
             collapse: None,
             cell: None,
+            reasoning: ReasoningMode::Summary,
         });
         let head: String = rendered[0].spans.iter().map(|s| s.content.as_ref()).collect();
         assert!(head.contains("+2") && head.contains("−1"), "header has diff counts: {head:?}");

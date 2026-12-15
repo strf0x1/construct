@@ -57,6 +57,7 @@ This directory is the maintained source for the user-facing behavior of construc
 - [First-run setup](./setup.md) — `/setup` probes local servers and adds a provider in place, usable without a restart
 - [Model picker](./model-picker.md) — `/model` opens the catalog: search, limits beside the list, switch
 - [Reasoning effort](./reasoning-effort.md) — `/effort` sets this session's reasoning level; the journal keeps it across resume
+- [Reasoning visibility](./reasoning-visibility.md) — `[tui] reasoning`, `alt-t` and `/thinking` hide or show the model's thought; the journal keeps it either way
 - [Scroll and copy](./scroll-copy.md) — wheel and keys scroll the transcript; `/copy` puts the last reply on the clipboard
 - [Status line](./status-line.md) — the bottom row: model, cumulative in/out/cache, cost, context use, session id
 - [Peers in the TUI](./peers.md) — the peer tile, approving a join by its code, answering a peer's permission question, `/peer`

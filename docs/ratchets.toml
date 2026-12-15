@@ -10,8 +10,10 @@
 "crates/construct-dev/src/drive.rs" = 409
 "crates/construct-dev/src/serve/mod.rs" = 386
 "crates/construct-dev/src/style.rs" = 375
+"crates/construct-tui/src/app/commands.rs" = 336
 "crates/construct-tui/src/app/mod.rs" = 352
 "crates/construct-tui/src/markdown.rs" = 336
+"crates/construct-tui/src/transcript/mod.rs" = 306
 "crates/construct-tui/src/worker.rs" = 330
 
 # Module pairs that use each other both ways, per crate (`a <-> b`),
