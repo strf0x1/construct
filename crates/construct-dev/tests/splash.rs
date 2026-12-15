@@ -1,5 +1,5 @@
 //! The splash, as a user starting construct sees it: the launch's logo,
-//! pinned by `CONSTRUCT_SPLASH` (ADR 0092), and a tagline that claims
+//! pinned by `CONSTRUCT_SPLASH` (ADR 0093), and a tagline that claims
 //! "learns as it goes" until the home has learned something, then shows
 //! what. The harness pins `classic` for every other test; these name
 //! another, or a name that is no logo.

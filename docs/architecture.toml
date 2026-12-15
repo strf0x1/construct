@@ -514,7 +514,7 @@ may_use = ["boxed", "theme"]
 [crates.construct-tui.modules.lib]
 may_use = []
 
-# The splash's logos: art, intros and exits, one file each (ADR 0092). Motion never names a logo; it plays what it is handed.
+# The splash's logos: art, intros and exits, one file each (ADR 0093). Motion never names a logo; it plays what it is handed.
 [crates.construct-tui.modules.logo]
 may_use = ["motion", "theme"]
 

@@ -1,4 +1,4 @@
-# 0092 — The splash rotates its logo, a logo may have an exit, and the tagline shows what was learned
+# 0093 — The splash rotates its logo, a logo may have an exit, and the tagline shows what was learned
 
 Status: accepted. 2026-12-14. Amends 0065.
 

@@ -8,7 +8,7 @@ verified_deps: d227ef226cbf1c90
 ---
 # Splash logos
 
-The splash rotates its logo: each launch picks one of `classic`, `keystone`, `assembly` and `cube` at random, and `CONSTRUCT_SPLASH=<name>` pins one (ADR 0092). Each logo has its own intro with motion on; with `CONSTRUCT_MOTION=off` its art shows at once. A logo too wide for the terminal falls back to `classic`, then to `◆ construct`. The classic logo and its beam intro are [splash-motion](./splash-motion.md).
+The splash rotates its logo: each launch picks one of `classic`, `keystone`, `assembly` and `cube` at random, and `CONSTRUCT_SPLASH=<name>` pins one (ADR 0093). Each logo has its own intro with motion on; with `CONSTRUCT_MOTION=off` its art shows at once. A logo too wide for the terminal falls back to `classic`, then to `◆ construct`. The classic logo and its beam intro are [splash-motion](./splash-motion.md).
 
 Under every logo, the tagline shows what this home has learned once there is something: `◆ 1 skill learned · 2 things remembered · new: release-notes`. It counts the skills the agent wrote and the entries memory keeps, and names a skill written in the last week, in the fullest form that fits the terminal. With motion on it first comes in as the claim, `◆ lean · fast · learns as it goes`, holds, then decodes column by column into the counts, and the new ◆ glints. A fresh home keeps the claim. Only counts and a skill name reach the screen; a memory's text never does.
 

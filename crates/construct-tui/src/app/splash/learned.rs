@@ -1,7 +1,7 @@
 //! What this home has learned, for the splash's tagline: the skills the
 //! agent wrote and the entries memory keeps, counted on a thread once the
 //! first frame is up. The splash says "learns as it goes" until there is
-//! something learned to show, then shows it (ADR 0092). Counts and a skill's
+//! something learned to show, then shows it (ADR 0093). Counts and a skill's
 //! name only: a memory entry's text never reaches the splash, which a
 //! shared screen would show.
 
