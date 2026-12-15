@@ -1,8 +1,10 @@
 ---
 id: splash-logos
-status: built
+status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/logo, crates/construct-tui/src/motion/splash.rs, crates/construct-tui/src/motion/mod.rs, crates/construct-tui/src/app/splash]
+verified_at: 5251e63
+verified_deps: d227ef226cbf1c90
 ---
 # Splash logos
 
