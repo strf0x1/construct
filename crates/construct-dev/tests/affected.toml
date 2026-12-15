@@ -32,7 +32,7 @@ paths = [
   "crates/construct-dev/src/drive/",
   "crates/construct-dev/src/style.rs",
 ]
-tests = ["catalog", "e2e", "git_proxy", "github_broker", "inspector", "jobs", "optchat", "peer_tui", "permission", "permissions_mode", "pictures", "providers", "rail", "reasoning", "recovery", "sessions", "slash", "snapshots", "sudo_broker", "turn"]
+tests = ["catalog", "e2e", "git_proxy", "github_broker", "inspector", "jobs", "optchat", "peer_tui", "permission", "permissions_mode", "pictures", "providers", "rail", "reasoning", "recovery", "sessions", "slash", "snapshots", "splash", "sudo_broker", "turn"]
 
 # The repo's own tooling: compiled into the test binary, run by none of it.
 [[area]]

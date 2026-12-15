@@ -9,7 +9,8 @@
 # optionally teardown.sh (runs at exit, pass or fail, with the same variables;
 # stops what setup.sh started), serve.args (extra `serve` flags), drive.env (KEY=VALUE lines for
 # construct's environment; CONSTRUCT_MOTION=on turns motion back on, which
-# recipes run without so a frame never depends on its timing) and check.sh (runs after a passing
+# recipes run without so a frame never depends on its timing; CONSTRUCT_SPLASH
+# pins the splash logo, classic unless a recipe names another) and check.sh (runs after a passing
 # drive with the same variables and
 # the evidence collected; asserts what the system did, and exits non-zero to
 # fail the run). The screen can look right while the tool call failed:
@@ -76,7 +77,7 @@ mkdir -p "$scratch/requests"
 # serve.args (optional): extra `construct-dev serve` flags, e.g. --chunk-ms to slow a stream down.
 extra=(); [ -f "$recipe/serve.args" ] && read -r -a extra <"$recipe/serve.args"
 port=$("$root/scripts/mock.sh" "$scratch/mock" "$scratch/model.json" --dump "$scratch/requests" ${extra[@]+"${extra[@]}"})
-envs=(--env CONSTRUCT_MOTION=off)
+envs=(--env CONSTRUCT_MOTION=off --env CONSTRUCT_SPLASH=classic)
 if [ -f "$recipe/drive.env" ]; then
   fill "$recipe/drive.env" >"$scratch/drive.env"
   while IFS= read -r kv; do [ -n "$kv" ] && envs+=(--env "$kv"); done <"$scratch/drive.env"

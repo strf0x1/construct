@@ -28,7 +28,7 @@ pub async fn curate(cfg: &Config, paths: &Paths, sources: &ToolSources) -> Resul
     let mut n = 0;
     for s in skills.list() {
         let u = usage.get(&s.name).cloned().unwrap_or_default();
-        if u.author != "agent" || u.pinned {
+        if u.author != crate::skills::AGENT || u.pinned {
             continue;
         }
         n += 1;

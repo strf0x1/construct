@@ -7,6 +7,7 @@ mod app;
 mod boxed;
 mod composer;
 mod help;
+mod logo;
 mod markdown;
 mod motion;
 mod overlays;
@@ -163,6 +164,8 @@ async fn run_inner(
     }
     app.draw(&mut term)?;
     construct_core::trace::mark("first frame");
+    // What was learned, for the splash's tagline, counted only now.
+    app.count_learned(paths.clone());
 
     // Build the agent off the UI path; the first frame is already up.
     let (ev_tx, mut ev_rx) = mpsc::unbounded_channel::<(String, Event)>();

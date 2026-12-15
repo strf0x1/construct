@@ -500,7 +500,7 @@ must_not_use_crates = [
 used_only_by = { crates = ["construct"], reason = "the TUI is a front end: the agent and everything under it must run without a terminal (`construct run --json`, `construct acp`, the learner); construct's cli is the one place that chooses to start it" }
 
 [crates.construct-tui.modules.app]
-may_use = ["boxed", "composer", "help", "motion", "overlays", "picture", "theme", "transcript", "turn", "worker"]
+may_use = ["boxed", "composer", "help", "logo", "motion", "overlays", "picture", "theme", "transcript", "turn", "worker"]
 
 [crates.construct-tui.modules.boxed]
 may_use = ["text", "theme"]
@@ -513,6 +513,10 @@ may_use = ["boxed", "theme"]
 
 [crates.construct-tui.modules.lib]
 may_use = []
+
+# The splash's logos: art, intros and exits, one file each (ADR 0093). Motion never names a logo; it plays what it is handed.
+[crates.construct-tui.modules.logo]
+may_use = ["motion", "theme"]
 
 [crates.construct-tui.modules.markdown]
 may_use = ["table", "text", "theme"]

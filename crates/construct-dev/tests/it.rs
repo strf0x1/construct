@@ -113,6 +113,8 @@ mod slash;
 mod snapshots;
 #[path = "special_files.rs"]
 mod special_files;
+#[path = "splash.rs"]
+mod splash;
 #[path = "stamp.rs"]
 mod stamp;
 #[path = "stream.rs"]

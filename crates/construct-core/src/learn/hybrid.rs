@@ -64,7 +64,7 @@ pub fn write_skills(kit: &Kit, skills: &[NewSkill], books: &Books, d: &mut Delta
             format!("---\nname: {}\ndescription: {}\n---\n\n{}\n", s.name, s.description.trim(), s.body.trim());
         let r = match kit.get(&s.name) {
             Some(_) => lib.edit(&s.name, &content),
-            None => lib.create(&s.name, &content, "agent"),
+            None => lib.create(&s.name, &content, crate::skills::AGENT),
         };
         match r {
             Ok(m) => {

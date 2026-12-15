@@ -18,6 +18,11 @@ const SCROLL_DEPTH: Color = Color::Rgb(38, 42, 60);
 /// Confirm pop highlight for a denied choice.
 const FLASH_DENY: Color = Color::Rgb(255, 232, 175);
 
+/// A cell's own color, or `INK` for one drawn in the terminal's default.
+pub(crate) fn own(c: Color) -> Color {
+    if matches!(c, Color::Rgb(..)) { c } else { INK }
+}
+
 /// A bright head with a fading tail, lapping the rule left to right.
 pub(super) fn comet(color: Color, period_ms: u32) -> Effect {
     fx::repeating(fx::effect_fn_buf((), (period_ms, Interpolation::Linear), move |_, ctx, buf| {
@@ -44,7 +49,7 @@ pub(super) fn comet(color: Color, period_ms: u32) -> Effect {
 /// Luminous left-to-right beam reveal: strokes ahead of the beam stay blank,
 /// the leading edge lights bright white and cools through `edge` into each
 /// cell's own color. No shaded block noise.
-pub(super) fn beam_reveal(ms: u32, edge: Color) -> Effect {
+pub(crate) fn beam_reveal(ms: u32, edge: Color) -> Effect {
     fx::effect_fn_buf((), (ms, Interpolation::CubicOut), move |_, ctx, buf| {
         let a = ctx.area;
         let alpha = ctx.timer.alpha();
@@ -72,7 +77,7 @@ pub(super) fn beam_reveal(ms: u32, edge: Color) -> Effect {
 }
 
 /// A soft diagonal specular sheen gliding across non-empty glyphs once.
-pub(super) fn sheen(ms: u32) -> Effect {
+pub(crate) fn sheen(ms: u32) -> Effect {
     fx::effect_fn_buf((), (ms, Interpolation::SineInOut), |_, ctx, buf| {
         let a = ctx.area;
         let band = 7.0f32;
@@ -96,7 +101,7 @@ pub(super) fn sheen(ms: u32) -> Effect {
 }
 
 /// Draws a thin horizontal rule left-to-right with a bright `━` tip.
-pub(super) fn rule_draw(ms: u32) -> Effect {
+pub(crate) fn rule_draw(ms: u32) -> Effect {
     fx::effect_fn_buf((), (ms, Interpolation::CubicOut), |_, ctx, buf| {
         let a = ctx.area;
         let alpha = ctx.timer.alpha();

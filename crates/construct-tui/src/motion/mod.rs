@@ -33,10 +33,11 @@ pub(crate) use grow::rise;
 use ink::Ink;
 use panel::{Panel, Part};
 pub(crate) use rule::hue;
+pub(crate) use shaders::{beam_reveal, own, rule_draw, sheen};
 use shaders::{gutter_fill, scroll_fade, shake};
 
 pub(crate) const INK: Color = Color::Rgb(192, 202, 245);
-const WHITE: Color = Color::Rgb(235, 238, 255);
+pub(crate) const WHITE: Color = Color::Rgb(235, 238, 255);
 const FLASH_OK: Color = Color::Rgb(230, 255, 210);
 const FLASH_ERR: Color = Color::Rgb(255, 200, 210);
 /// The `│` of a tool's output gutter (`    │ `), counted from the left edge.
@@ -78,6 +79,8 @@ enum Target {
     Above(usize),
     /// A part of the splash (`splash::TITLE` …), drawn only while it shows.
     Splash(usize),
+    /// A fixed screen rect (a splash's exit, over what replaced it).
+    Fixed(Rect),
 }
 
 pub(super) struct Motion {
@@ -120,6 +123,8 @@ pub(super) struct Motion {
     peers: peers::PeerMotion,
     /// Animations for the Tool Inspector overlay (border draw, selection sweep, close ghost).
     inspector: inspector::InspectorMotion,
+    /// The splash logo's exit, armed by its intro.
+    leaving: Option<splash::Leaving>,
 }
 
 /// Off: what `std::mem::take` leaves behind while a frame draws.
@@ -154,17 +159,15 @@ impl Motion {
             started: Instant::now(),
             peers: peers::PeerMotion::default(),
             inspector: inspector::InspectorMotion::default(),
+            leaving: None,
         }
     }
 
-    /// On unless `CONSTRUCT_MOTION` is `off`, `0` or `false`.
+    /// On unless `CONSTRUCT_MOTION` is `off`, `0` or `false`. The splash's
+    /// intro is the app's to queue, once it knows which logo it drew.
     pub(super) fn from_env() -> Self {
         let off = std::env::var("CONSTRUCT_MOTION").is_ok_and(|v| matches!(v.trim(), "off" | "0" | "false"));
-        let mut m = Self::new(!off);
-        if m.on {
-            m.splash_intro();
-        }
-        m
+        Self::new(!off)
     }
 
     pub(super) fn on(&self) -> bool {
@@ -233,6 +236,7 @@ impl Motion {
     /// transcript row on screen, drawn at screen row `y0`, `h` rows tall.
     /// `splash`: the splash is on screen and `rows` are its parts.
     pub(super) fn transcript(&mut self, buf: &mut Buffer, rows: &[Place], top: usize, y0: u16, h: u16, splash: bool) {
+        self.splash_leave(splash);
         let dt = self.tick();
         let area = buf.area;
         // two columns of slack: a shake's shift, the caret after the text
@@ -245,6 +249,7 @@ impl Motion {
         let full = area.width;
         for (target, e) in &mut self.fx {
             let rect = match *target {
+                Target::Fixed(r) => Some(r),
                 Target::Splash(k) => {
                     rows.get(k).and_then(|r| place(r.left, r.start, r.len, r.width)).filter(|_| splash)
                 }
@@ -264,6 +269,7 @@ impl Motion {
             }
         }
         self.fx.retain(|(t, e)| e.running() && (splash || !matches!(t, Target::Splash(_))));
+        self.splash_keep(buf, splash, |k| rows.get(k).and_then(|r| place(r.left, r.start, r.len, r.width)));
         if let Some(i) = self.ink.as_ref().map(|ink| ink.block).filter(|_| !splash) {
             let rect = rows.get(i).and_then(|r| place(r.left, r.start, r.len, r.width)).map(|r| r.intersection(area));
             self.dry(buf, i, rect);
