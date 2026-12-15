@@ -8,7 +8,7 @@ sleep 600
 snap --style join
 expect-style "JOIN · old-pc" fg=#1a1b26 bold
 expect-style "Approve · pins its key" fg=#9ece6a bg=#2c3048 bold
-expect-style "Deny" fg=#f7768e
+expect-style "deny" fg=#f7768e
 image {evidence}/join.png
 type a
 wait "approved: its key is pinned" 4000
@@ -21,7 +21,7 @@ sleep 600
 snap --style ask
 expect-style "PEER · old-pc" fg=#1a1b26 bold
 expect-style "Allow once on old-pc" fg=#9ece6a bg=#2c3048 bold
-expect-style "Always allow · saved to old-pc's config" fg=#e0af68
+expect-style "always" fg=#e0af68
 image {evidence}/ask.png
 type y
 wait "answered" 4000

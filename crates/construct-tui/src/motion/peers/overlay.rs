@@ -10,6 +10,7 @@
 
 use super::{FIRST_DT, PeerAttach, PeerDecision, PeerPopup, snapshot};
 use crate::motion::WHITE;
+use crate::motion::rows_differ;
 use crate::motion::shaders::{beam_reveal, border_draw, ghost, scroll_fade, sheen};
 use crate::theme;
 use ratatui::buffer::{Buffer, Cell};
@@ -66,7 +67,12 @@ impl PopupFx {
             let mut spawned = false;
             match self.saved.as_ref() {
                 Some(prev) if prev.key == p.key => {
-                    if prev.sel != sel && sel.is_some() {
+                    let moved = match (prev.sel.as_ref(), sel.as_ref()) {
+                        (Some(a), Some(b)) => a != b || rows_differ(&prev.cells, prev.area, buf, inner, b.clone()),
+                        (None, Some(_)) => true,
+                        _ => false,
+                    };
+                    if moved {
                         let sweep = fx::fade_from_fg(WHITE, (300, Interpolation::QuadOut))
                             .with_pattern(SweepPattern::left_to_right(6));
                         self.fx.retain(|(part, _)| *part != PopupPart::Selected);

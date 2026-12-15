@@ -8,13 +8,13 @@ sleep 600
 snap --style prompt
 expect-style "PERMISSION" fg=#1a1b26 bold
 expect-style "Allow once" fg=#9ece6a bg=#2c3048 bold
-expect-style "Always allow" fg=#e0af68
-expect-style "Deny" fg=#f7768e
+expect-style "session" fg=#9ece6a bg=default !bold
+expect-style "always" fg=#e0af68 bg=default
+expect-style "deny" fg=#f7768e bg=default
 image {evidence}/prompt.png
-key down
+key right
 sleep 100
-expect-style "Allow for this session" bg=#2c3048 bold
-expect-style "Allow once" bg=default !bold
+expect-style "Allow for this session" fg=#9ece6a bg=#2c3048 bold
 image {evidence}/prompt-session-selected.png
 key enter
 wait "allowed for this session" 3000

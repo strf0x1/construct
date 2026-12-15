@@ -20,7 +20,7 @@ expect "A shell command was flagged for review:"
 expect "catastrophic: git reset --hard"
 expect "git reset --hard HEAD~1"
 expect-style "Allow and run once" fg=#9ece6a bg=#2c3048 bold
-expect-style "Deny" fg=#f7768e
+expect-style "deny" fg=#f7768e
 image {evidence}/command-prompt.png
 type n
 wait "denied: command (catastrophic)" 3000

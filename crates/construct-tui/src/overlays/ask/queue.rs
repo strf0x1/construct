@@ -105,13 +105,39 @@ impl PromptQueue {
             return AskOutcome::Consumed;
         }
         let choices = p.choices();
+        // The choices are a pinned footer moved with left/right (#515); the
+        // scroll keys are free for the content, however long it is.
         let pick = match k.code {
-            KeyCode::Up | KeyCode::Char('k') => {
+            KeyCode::Left | KeyCode::Char('h') => {
                 p.selected = (p.selected + choices.len() - 1) % choices.len();
                 None
             }
-            KeyCode::Down | KeyCode::Left | KeyCode::Right | KeyCode::Char('j') => {
+            KeyCode::Right | KeyCode::Char('l') => {
                 p.selected = (p.selected + 1) % choices.len();
+                None
+            }
+            KeyCode::Tab => {
+                if p.folder_offered().is_some() {
+                    p.toggle_folder();
+                } else {
+                    p.selected = (p.selected + 1) % choices.len();
+                }
+                None
+            }
+            KeyCode::BackTab => {
+                if p.folder_offered().is_some() {
+                    p.toggle_folder();
+                } else {
+                    p.selected = (p.selected + choices.len() - 1) % choices.len();
+                }
+                None
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                p.scroll = p.scroll.min(p.scroll_limit.get()).saturating_sub(1);
+                None
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                p.scroll = p.scroll.min(p.scroll_limit.get()).saturating_add(1).min(p.scroll_limit.get());
                 None
             }
             KeyCode::PageUp => {
@@ -128,10 +154,6 @@ impl PromptQueue {
             }
             KeyCode::End => {
                 p.scroll = p.scroll_limit.get();
-                None
-            }
-            KeyCode::Tab | KeyCode::BackTab => {
-                p.toggle_folder();
                 None
             }
             KeyCode::Enter => choices.get(p.selected).copied(),

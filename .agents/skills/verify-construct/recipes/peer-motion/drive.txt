@@ -14,10 +14,10 @@ wait "wants to join this hub" 3000
 sleep 650
 snap --style join-settled
 image {evidence}/join-settled.png
-key down
+key right
 snap --style sel-1
 snap --style sel-2
-key up
+key left
 sleep 250
 key enter
 snap --style ghost-1

@@ -3,19 +3,19 @@ id: long-text
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/table.rs, crates/construct-tui/src/overlays/ask/draw.rs, crates/construct-tui/src/markdown.rs]
-verified_at: fe2387d
-verified_deps: f17cf7dd2723024b
+verified_at: 99437ad
+verified_deps: fa49541c076d1331
 ---
 # Long text wraps
 
-Text the user has to read is wrapped to the screen, never cut with `…`. A markdown table cell too long for its column wraps onto more lines (a row is as tall as its tallest cell, and a faint rule separates the rows once any cell wraps); only column widths shrink, widest first. In the permission panel, a long path, shell command or tool call wraps too, because the user is deciding on exactly the part a cut would hide. Those panel rows share a budget sized to the screen so the four choices always stay visible; past it a row says `… N more rows`.
+Text the user has to read is wrapped to the screen, never cut with `…`. A markdown table cell too long for its column wraps onto more lines (a row is as tall as its tallest cell, and a faint rule separates the rows once any cell wraps); only column widths shrink, widest first. In the permission panel, a long path, shell command or tool call wraps too, because the user is deciding on exactly the part a cut would hide. Those panel rows share a viewport sized to the screen so the choices stay pinned beneath it; past it the content scrolls under a `rows A-B/N` indicator (#515).
 
 Cut on purpose, and not covered here: one-row widgets (tool header detail, the model picker, the slash palette, the status line) and tool output previews, whose lines are still cut to the width (`… N more lines` is their line cap).
 
 ## Sub-features
 
 - `long-text-table` a long table cell wraps, keeping every word, with a rule between rows.
-- `long-text-prompt` the permission panel shows a path, command or tool call whole, within a row budget that leaves the choices on screen.
+- `long-text-prompt` the permission panel shows a path, command or tool call whole; when it is taller than the panel it scrolls with the choices pinned.
 
 ## How to get to it (user POV)
 

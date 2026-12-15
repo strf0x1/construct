@@ -65,7 +65,7 @@ fn a_join_is_approved_by_its_code_and_a_peer_question_is_answered_from_its_own_p
             "wait \"ask construct\" 5000\nwait \"old-pc pending {code}\" 8000\nwait \"wants to join this hub\" 3000\n\
              expect \"code  {code}\"\ntype a\nsleep 100\nexpect \"wants to join this hub\"\nsleep 600\ntype a\nwait \"approved: its key is pinned\" 5000\n\
              wait \"old-pc online\" 5000\ntype /peer old-pc read the secret\nkey enter\n\
-             wait \"about its own machine\" 15000\nexpect \"Always allow · saved to old-pc's config\"\n\
+             wait \"about its own machine\" 15000\nwait \"Allow once on old-pc\" 5000\nwait \"deny\" 3000\n\
              sleep 600\ntype n\nwait \"answered\" 5000\ngone \"about its own machine\" 3000\nsnap done\n"
         ),
     );

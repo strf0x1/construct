@@ -6,7 +6,7 @@
 //! motion.
 
 use super::shaders::border_draw;
-use super::{Motion, WHITE};
+use super::{Motion, WHITE, rows_differ};
 use crate::theme;
 use ratatui::buffer::{Buffer, Cell};
 use ratatui::layout::Rect;
@@ -64,8 +64,13 @@ impl Motion {
         let sel = (inner.y..inner.y + inner.height)
             .find(|y| buf.cell((inner.x, *y)).is_some_and(|c| c.bg == theme::SELECTED_BG));
         match self.panel.as_ref() {
-            Some(_) if !self.rearm => {
-                if self.panel.as_ref().and_then(|p| p.sel) != sel && sel.is_some() {
+            Some(kept) if !self.rearm => {
+                let moved = match (kept.sel, sel) {
+                    (Some(p), Some(s)) => p != s || rows_differ(&kept.cells, area, buf, inner, s..s + 1),
+                    (None, Some(_)) => true,
+                    _ => false,
+                };
+                if moved {
                     let sweep = fx::fade_from_fg(WHITE, (320, Interpolation::QuadOut))
                         .with_pattern(SweepPattern::left_to_right(6));
                     self.panel_fx.retain(|(p, _)| *p != Part::Selected);

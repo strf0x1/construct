@@ -216,7 +216,7 @@ type run gh writes
 key enter
 wait "PERMISSION" {}
 expect "gh:issue_create"
-expect "Always allow"
+expect "always"
 sleep 2500
 type a
 wait "always allowed" {}

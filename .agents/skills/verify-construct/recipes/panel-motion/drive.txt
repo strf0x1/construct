@@ -15,10 +15,10 @@ snap --style arrive-3
 # keys are ignored for 450 ms after the prompt appears
 sleep 600
 snap --style settled
-key down
+key right
 snap --style sel-1
 snap --style sel-2
-key up
+key left
 sleep 400
 key enter
 snap --style ghost-1

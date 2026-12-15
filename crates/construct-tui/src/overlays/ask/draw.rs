@@ -5,16 +5,18 @@
 //! for output. The border breathes between orange and amber, the title is a
 //! filled badge, the thing being asked about is the brightest text in the panel,
 //! and the choices are colored by consequence: green to let it through once or
-//! for a while, amber for what is written to config, red for no. The selected
-//! row is a filled bar, so the default is visible before any key is pressed.
+//! for a while, amber for what is written to config, red for no.
 //!
 //! What is being approved (paths, the command, the operation) is wrapped, never
-//! cut with `…`: a user can't approve what they can't read. Those rows share
-//! a budget sized so the choices always stay on screen; only past that does a
-//! row say how many it left out.
+//! cut with `…`: a user can't approve what they can't read. The content is one
+//! scrollable block; when it is taller than the panel it scrolls (↑↓, pgup/pgdn,
+//! home/end) with a position indicator, while the choices stay pinned at the
+//! bottom — the selected choice's full label in a filled bar, its keys in a
+//! compact legend — however long the command is (#515).
 
 use super::{Choice, Prompt};
 use crate::markdown::wrap;
+use crate::overlays::choice_bar;
 use crate::theme;
 use construct_core::permission::{Access, Request};
 use ratatui::Frame;
@@ -25,7 +27,6 @@ use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph};
 use unicode_width::UnicodeWidthStr;
 
 const BADGE_FG: Color = Color::Rgb(26, 27, 38);
-const PATHS_SHOWN: usize = 4;
 
 /// Review text cannot emit terminal commands or hide content with carriage returns.
 fn review_text(text: &str) -> String {
@@ -38,18 +39,6 @@ fn review_text(text: &str) -> String {
 fn wrapped(text: &str, style: Style, w: usize, mark: Span<'static>) -> Vec<Line<'static>> {
     let hang = Span::raw(" ".repeat(mark.content.width()));
     wrap(vec![Span::styled(text.to_string(), style)], w, vec![mark], vec![hang])
-}
-
-/// `lines` in at most `budget` rows; when they don't fit, the last row says how many were left out.
-fn clip(mut lines: Vec<Line<'static>>, budget: usize) -> Vec<Line<'static>> {
-    if lines.len() > budget && budget > 0 {
-        let left = lines.len() - (budget - 1);
-        lines.truncate(budget - 1);
-        lines.push(Line::from(Span::styled(format!("    … {left} more rows"), theme::dim())));
-    } else if budget == 0 {
-        lines.clear();
-    }
-    lines
 }
 
 impl Prompt {
@@ -83,17 +72,11 @@ impl Prompt {
         (text, color)
     }
 
-    /// What the panel says for a panel `w` columns wide and `rows` tall inside:
-    /// whatever is fixed, then as much of what is being asked about as the rest allows.
-    fn lay_out(&self, w: usize, rows: usize) -> Vec<Line<'static>> {
-        let fixed = self.body(w, 0).len();
-        self.body(w, rows.saturating_sub(fixed).max(2))
-    }
-
-    /// The panel's rows with `budget` rows for the free text (paths, command, tool call).
-    fn body(&self, w: usize, mut budget: usize) -> Vec<Line<'static>> {
+    /// Every line about what is being asked, in the order it is read: the
+    /// panel shows these as one scrollable block, and nothing here is cut.
+    fn content(&self, w: usize) -> Vec<Line<'static>> {
         let strong = Style::new().fg(Color::Rgb(235, 238, 255)).add_modifier(Modifier::BOLD);
-        let mut out = vec![Line::default()];
+        let mut out = vec![];
         match &self.request {
             Request::Path(r) => {
                 let wants = match r.access {
@@ -109,47 +92,18 @@ impl Prompt {
                 };
                 out.push(Line::from(Span::styled(intro, Style::new().fg(theme::DIM))));
                 out.push(Line::default());
-                let shown = if self.folder {
-                    vec![self.folder_offered().unwrap_or_default().to_string()]
-                } else {
-                    r.paths.clone()
+                let shown: Vec<String> = match (self.folder, self.folder_offered()) {
+                    (true, Some(f)) => vec![f.to_string()],
+                    _ => r.paths.clone(),
                 };
-                let share = if r.detail.is_empty() { budget } else { budget.div_ceil(2) };
-                let mut paths = Vec::new();
-                for path in shown.iter().take(PATHS_SHOWN) {
-                    let mark = Span::styled("  ▸ ", Style::new().fg(theme::ORANGE));
-                    paths.extend(wrapped(path, strong.fg(theme::CYAN), w, mark));
-                }
-                let paths = clip(paths, share);
-                budget -= paths.len().min(budget);
-                out.extend(paths);
-                if shown.len() > PATHS_SHOWN {
-                    out.push(Line::from(Span::styled(
-                        format!("    … and {} more", shown.len() - PATHS_SHOWN),
-                        theme::dim(),
-                    )));
-                }
-                if self.folder_offered().is_some() {
-                    let (on, off) = (Style::new().fg(theme::CYAN).add_modifier(Modifier::BOLD), theme::faint());
-                    out.push(Line::default());
-                    out.push(Line::from(vec![
-                        Span::styled("  scope  ", theme::dim()),
-                        Span::styled(
-                            if self.folder { "○ this path" } else { "● this path" },
-                            if self.folder { off } else { on },
-                        ),
-                        Span::raw("   "),
-                        Span::styled(
-                            if self.folder { "● its whole folder" } else { "○ its whole folder" },
-                            if self.folder { on } else { off },
-                        ),
-                        Span::styled("   tab to switch", theme::faint()),
-                    ]));
+                let mark = Span::styled("  ▸ ", Style::new().fg(theme::ORANGE));
+                for path in &shown {
+                    out.extend(wrapped(path, strong.fg(theme::CYAN), w, mark.clone()));
                 }
                 if !r.detail.is_empty() {
                     out.push(Line::default());
                     let mark = Span::styled("  $ ", Style::new().fg(theme::DIM));
-                    out.extend(clip(wrapped(&r.detail.replace('\n', " ⏎ "), theme::dim(), w, mark), budget));
+                    out.extend(wrapped(&r.detail.replace('\n', " ⏎ "), theme::dim(), w, mark));
                 }
                 if r.rerun {
                     out.push(Line::from(Span::styled(
@@ -163,22 +117,9 @@ impl Prompt {
                 out.extend(wrapped(headline, theme::dim(), w, Span::raw("")));
                 let title = format!("{} ({})", o.operation, o.scope);
                 let detail = review_text(&format!("{title}\n{}", o.detail));
-                let mut lines = Vec::new();
                 for line in detail.lines() {
-                    lines.extend(wrapped(line, strong, w, Span::raw("  ")));
+                    out.extend(wrapped(line, strong, w, Span::raw("  ")));
                 }
-                let limit = lines.len().saturating_sub(budget.max(1));
-                if budget > 0 {
-                    self.scroll_limit.set(limit);
-                }
-                let start = self.scroll.min(limit);
-                let end = (start + budget).min(lines.len());
-                let count = lines.len();
-                out.extend(lines.into_iter().skip(start).take(budget));
-                out.push(Line::from(Span::styled(
-                    format!("  rows {}-{end}/{count} · pgup/pgdn · home/end", start + 1),
-                    theme::dim(),
-                )));
             }
             Request::Command(c) => {
                 out.push(Line::from(Span::styled(
@@ -188,42 +129,94 @@ impl Prompt {
                 out.push(Line::default());
                 let badge = format!("{}: {}", c.bucket, c.reason);
                 let mark = Span::styled("  ▸ ", Style::new().fg(theme::ORANGE));
-                let reason_lines =
-                    wrapped(&badge, Style::new().fg(theme::YELLOW).add_modifier(Modifier::BOLD), w, mark);
-                let share = budget.div_ceil(3).max(1);
-                let reason_lines = clip(reason_lines, share);
-                budget = budget.saturating_sub(reason_lines.len());
-                out.extend(reason_lines);
+                out.extend(wrapped(&badge, Style::new().fg(theme::YELLOW).add_modifier(Modifier::BOLD), w, mark));
                 out.push(Line::default());
                 let cmd_mark = Span::styled("  $ ", Style::new().fg(theme::CYAN).add_modifier(Modifier::BOLD));
-                out.extend(clip(
-                    wrapped(&review_text(&c.command).replace('\n', " ⏎ "), strong.fg(theme::CYAN), w, cmd_mark),
-                    budget.max(1),
-                ));
+                out.extend(wrapped(&review_text(&c.command).replace('\n', " ⏎ "), strong.fg(theme::CYAN), w, cmd_mark));
             }
             Request::Sudo(_) => {}
         }
-        out.push(Line::default());
-        for (i, c) in self.choices().into_iter().enumerate() {
-            let (text, color) = self.label(c);
-            let selected = i == self.selected;
-            let bg = if selected { theme::SELECTED_BG } else { Color::Reset };
-            let mark = if selected { "❯ " } else { "  " };
-            let key = format!("{} ", c.key());
-            let used = 2 + 2 + text.width() + key.width();
-            let mut text_style = Style::new().fg(color).bg(bg);
-            if selected {
-                text_style = text_style.add_modifier(Modifier::BOLD);
-            }
-            out.push(Line::from(vec![
-                Span::styled(" ", Style::new().bg(bg)),
-                Span::styled(mark, Style::new().fg(color).bg(bg).add_modifier(Modifier::BOLD)),
-                Span::styled(text, text_style),
-                Span::styled(" ".repeat(w.saturating_sub(used)), Style::new().bg(bg)),
-                Span::styled(key, Style::new().fg(theme::DIM).bg(bg)),
-            ]));
-        }
         out
+    }
+
+    /// What the panel says for a panel `w` columns wide and `rows` tall inside:
+    /// the request's content in a scrollable window, then the chrome that pins
+    /// the choices on screen. The chrome is measured first — spacer, indicator
+    /// (reserved even when not needed), scope row, detail bar, legend — so the
+    /// choices fit whatever the content is (#515).
+    fn lay_out(&self, w: usize, rows: usize) -> Vec<Line<'static>> {
+        let content = self.content(w);
+        let detail = self.detail_bar(w);
+        let legend = self.legend(w);
+        let scope = self.scope_row();
+        // The rows that are always there: spacer, scope, detail bar, legend.
+        // The indicator joins them only once the content does not fit, so the
+        // window it leaves is exact: reserving it up front would push the last
+        // content row out of the very panel sized around it (#515).
+        let chrome = 1 + scope.len() + detail.len() + legend.len();
+        let budget = rows.saturating_sub(chrome);
+        let count = content.len();
+        let (window, indicator) = if count <= budget { (count, 0) } else { (budget.saturating_sub(1), 1) };
+        let limit = count.saturating_sub(window);
+        self.scroll_limit.set(limit);
+        let start = self.scroll.min(limit);
+        let end = (start + window).min(count);
+        let mut out = vec![Line::default()];
+        out.extend(content.iter().skip(start).take(end.saturating_sub(start)).cloned());
+        if indicator > 0 {
+            out.push(Line::from(Span::styled(
+                format!("  rows {}-{end}/{count} · ↑↓ scroll · pgup/pgdn · home/end", start + 1),
+                theme::dim(),
+            )));
+        }
+        out.extend(scope);
+        out.extend(detail);
+        out.extend(legend);
+        out
+    }
+
+    /// The selected choice's full label as a filled bar: the row that says
+    /// what `enter` will answer.
+    fn detail_bar(&self, w: usize) -> Vec<Line<'static>> {
+        let choices = self.choices();
+        let Some(c) = choices.get(self.selected.min(choices.len().saturating_sub(1))) else {
+            return Vec::new();
+        };
+        let (text, color) = self.label(*c);
+        choice_bar(&text, color, w)
+    }
+
+    /// The choice keys as a compact legend: `[y] once  [s] session  …`.
+    fn legend(&self, w: usize) -> Vec<Line<'static>> {
+        let mut spans: Vec<Span<'static>> = vec![];
+        for (i, c) in self.choices().into_iter().enumerate() {
+            if i > 0 {
+                spans.push(Span::raw("   "));
+            }
+            let (_, color) = self.label(c);
+            spans.push(Span::styled(format!("[{}] ", c.key()), theme::dim()));
+            spans.push(Span::styled(c.word().to_string(), Style::new().fg(color)));
+        }
+        wrap(spans, w, vec![], vec![])
+    }
+
+    /// The scope switch for a path request with a folder on offer, pinned with
+    /// the choices so it never scrolls away.
+    fn scope_row(&self) -> Vec<Line<'static>> {
+        if self.folder_offered().is_none() {
+            return Vec::new();
+        }
+        let (on, off) = (Style::new().fg(theme::CYAN).add_modifier(Modifier::BOLD), theme::faint());
+        vec![Line::from(vec![
+            Span::styled("  scope  ", theme::dim()),
+            Span::styled(if self.folder { "○ this path" } else { "● this path" }, if self.folder { off } else { on }),
+            Span::raw("   "),
+            Span::styled(
+                if self.folder { "● its whole folder" } else { "○ its whole folder" },
+                if self.folder { on } else { off },
+            ),
+            Span::styled("   tab to switch", theme::faint()),
+        ])]
     }
 
     /// Rows the panel needs at `width`, borders included.
@@ -260,7 +253,7 @@ impl Prompt {
         let edge = theme::pulse(phase, theme::ORANGE, theme::YELLOW);
         let badge = Span::styled(" ⚠ PERMISSION ", Style::new().fg(BADGE_FG).bg(edge).add_modifier(Modifier::BOLD));
         let title = Line::from(vec![badge, Span::raw(" ")]);
-        let mut hint = String::from(" ↑↓ select · enter confirm");
+        let mut hint = String::from(" ←→ select · enter confirm");
         if self.folder_offered().is_some() {
             hint.push_str(" · tab scope");
         }
@@ -328,12 +321,70 @@ mod tests {
         assert!(rows.iter().all(|r| r.width() <= 60 && !r.contains('…')), "{rows:#?}");
     }
 
+    /// The panel is sized around its content: when the content fits, every
+    /// row of it is on screen and no scroll indicator appears — the last row
+    /// must not be the one pushed out (#515).
+    #[test]
+    fn content_that_fits_is_whole_without_an_indicator() {
+        let mut p = shell("cat /home/me/.ssh/id_ed25519");
+        if let Request::Path(r) = &mut p.request {
+            r.ahead = false;
+            r.rerun = true;
+        }
+        let rows = text(&p.lay_out(76, 14));
+        assert!(rows.len() <= 14, "{rows:#?}");
+        assert!(!rows.iter().any(|r| r.contains("rows 1-")), "no indicator when it fits: {rows:#?}");
+        assert!(rows.iter().any(|r| r.contains("runs the command again")), "{rows:#?}");
+        // The same layout at the panel's own height is a fixed point: it
+        // still fits, so rendering it cannot scroll the last row away.
+        let rows = text(&p.lay_out(76, rows.len()));
+        assert!(rows.iter().any(|r| r.contains("runs the command again")), "{rows:#?}");
+    }
+
     #[test]
     fn a_huge_command_leaves_the_choices_on_screen() {
         let rows = text(&shell(&"word ".repeat(2000)).lay_out(60, 18));
         assert!(rows.len() <= 18, "{} rows", rows.len());
-        assert!(rows.iter().any(|r| r.contains("more rows")), "{rows:#?}");
-        assert!(rows.last().is_some_and(|r| r.contains("Deny")), "{rows:#?}");
+        assert!(rows.iter().any(|r| r.contains("rows 1-")), "{rows:#?}");
+        assert!(!rows.iter().any(|r| r.contains("more rows")), "{rows:#?}");
+        assert!(rows.last().is_some_and(|r| r.contains("deny")), "{rows:#?}");
+    }
+
+    #[test]
+    fn a_flagged_command_scrolls_to_its_end_with_the_choices_pinned() {
+        let mut p = ask(Request::Command(construct_core::permission::CommandAsk {
+            command: format!("git reset --hard {}", "tail ".repeat(300)),
+            reason: "git reset --hard".into(),
+            bucket: "catastrophic".into(),
+            cwd: "/tmp".into(),
+        }));
+        let first = text(&p.lay_out(80, 18));
+        assert!(first.len() <= 18, "{first:#?}");
+        assert!(first.iter().any(|r| r.contains("git reset --hard tail tail")), "{first:#?}");
+        assert!(first.iter().any(|r| r.contains("rows 1-")), "{first:#?}");
+        assert!(first.iter().any(|r| r.contains("Allow and run once")), "{first:#?}");
+        assert!(first.last().is_some_and(|r| r.contains("[n] deny")), "{first:#?}");
+        p.scroll = p.scroll_limit.get();
+        let last = text(&p.lay_out(80, 18));
+        assert!(last.iter().any(|r| r.contains("tail tail tail")), "{last:#?}");
+        assert!(last.iter().any(|r| r.contains("Allow and run once")), "{last:#?}");
+        assert!(last.last().is_some_and(|r| r.contains("[n] deny")), "{last:#?}");
+        assert!(last.len() <= 18, "{last:#?}");
+    }
+
+    #[test]
+    fn the_scope_row_is_pinned_while_a_long_detail_scrolls() {
+        let mut p = shell(&"word ".repeat(2000));
+        if let Request::Path(r) = &mut p.request {
+            r.folder = Some("/home/me/.ssh".into());
+        }
+        let first = text(&p.lay_out(60, 16));
+        assert!(first.iter().any(|r| r.contains("scope")), "{first:#?}");
+        assert!(first.len() <= 16, "{first:#?}");
+        p.scroll = p.scroll_limit.get();
+        let last = text(&p.lay_out(60, 16));
+        assert!(last.iter().any(|r| r.contains("its whole folder")), "{last:#?}");
+        assert!(last.len() <= 16, "{last:#?}");
     }
 
     #[test]
@@ -360,8 +411,8 @@ mod tests {
         p.scroll = p.scroll_limit.get();
         let last = text(&p.lay_out(80, 18));
         assert!(last.iter().any(|r| r.contains("FINAL CONTENT")), "{last:#?}");
-        assert!(last.iter().any(|r| r.contains("Allow this exact operation this session")), "{last:#?}");
-        assert!(last.last().is_some_and(|r| r.contains("Deny")), "{last:#?}");
+        assert!(last.iter().any(|r| r.contains("Allow this operation")), "{last:#?}");
+        assert!(last.last().is_some_and(|r| r.contains("deny")), "{last:#?}");
         assert!(last.len() <= 18, "{last:#?}");
     }
 }
