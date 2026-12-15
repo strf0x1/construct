@@ -25,8 +25,12 @@ may expose a different address from the one the hub binds.
   keys and registry.
 - `hub/service.json` stores the listener selector and expected controller
   public key. Installed homes refuse a missing or different key. No model
-  credentials or shell environment are copied into the job. The hub still
-  holds the sole instance lock and uses the same registry and session replay.
+  credentials or shell environment are copied into the job. The macOS
+  LaunchAgent sets `TERM=xterm-256color` beside `HOME` and `CONSTRUCT_HOME`
+  because the Tailscale GUI CLI prints a plain-text error and exits 0 instead
+  of JSON without a terminal type, which would leave a `--listen tailscale`
+  hub waiting for a provider it cannot probe. The hub still holds the sole
+  instance lock and uses the same registry and session replay.
 - A managed process starts local control independently of peer listener
   readiness. Report the intended address, actual bound URL if any, and
   observed provider readiness separately. Direct sockets, including tunnel
@@ -57,3 +61,15 @@ installing shell. A different executable location requires reinstalling.
 provider loss, port contention, service management, address changes, identity
 and session preservation. `peer_acp.rs` covers the mid-turn crash and
 single execution. The manual reboot procedure is in `docs/peer-drop.md`.
+
+A real reboot check on 2026-12-15 used the v0.9.2 release binary:
+
+- A Linux peer (systemd user unit, lingering enabled) rebooted while the
+  macOS hub stayed up. The unit came back active with the new binary, the
+  peer redialled with its pinned key, and the hub reattached the existing
+  session at its prior turn with no duplicate submission or model call.
+- The macOS hub host (managed LaunchAgent with `--listen tailscale`) then
+  rebooted while that peer stayed up. After login the LaunchAgent started
+  the hub, which bound the tailnet listener after startup provider probes
+  and reattached the same session and pinned peer with the same controller
+  key and no duplicate work.
