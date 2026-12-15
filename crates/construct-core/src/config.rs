@@ -261,29 +261,10 @@ impl Config {
         Ok(cfg)
     }
 
-    /// The `[mcp]` table as it is on disk now, through the same baked,
-    /// stamped and file layers as [`Config::load`] (#143). A running session
-    /// calls this at turn boundaries so an added or edited server can be
-    /// approved and swapped in without a restart.
+    /// The `[mcp]` table as it is on disk now, through the same layers as
+    /// [`Config::load`] (#143).
     pub fn load_mcp(paths: &Paths) -> Result<BTreeMap<String, McpServer>> {
-        #[derive(Deserialize, Default)]
-        #[serde(default)]
-        struct McpLayer {
-            mcp: BTreeMap<String, McpServer>,
-        }
-        let path = paths.config();
-        let stamped = stamp::current()?;
-        let mut merged = baked::load(&path, stamped.map(|s| &s.config))?;
-        let mcp = merged.table.remove("mcp").unwrap_or_else(|| toml::Value::Table(toml::Table::new()));
-        let mut table = toml::Table::new();
-        table.insert("mcp".into(), mcp);
-        let layer: McpLayer = toml::Value::Table(table)
-            .try_into()
-            .with_context(|| format!("in the [mcp] config ({})", path.display()))?;
-        for name in layer.mcp.keys() {
-            mcp::check_server_name(name).with_context(|| format!("in {}", path.display()))?;
-        }
-        Ok(layer.mcp)
+        mcp::load(paths)
     }
 
     /// The top-level endpoint, as `config.toml` declares it.
