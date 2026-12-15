@@ -1,8 +1,10 @@
 ---
 id: setup
-status: built
+status: verified
 surfaces: [tui]
 depends: [crates/construct-core/src/setup.rs, crates/construct-tui/src/overlays/setup, crates/construct-core/src/llm/discover.rs, crates/construct-core/src/llm/overlay.rs]
+verified_at: fa164c165b
+verified_deps: 2af027fda2a23253
 ---
 # First-run setup
 
