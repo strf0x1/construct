@@ -18,7 +18,7 @@ use ratatui::text::{Line, Span};
 use render::{ISO_PITCH, ISO_YAW, Pose};
 use tachyonfx::{Effect, Interpolation, fx};
 
-pub(super) const LOGO: Logo = Logo { name: "cube", art, intro, exit: None };
+pub(super) const LOGO: Logo = Logo { name: "cube", art, intro };
 
 /// The emblem's size in cells, and the gap before the wordmark.
 const EW: u16 = 9;

@@ -1,6 +1,6 @@
 # 0093 — The splash rotates its logo, a logo may have an exit, and the tagline shows what was learned
 
-Status: accepted. 2026-12-14. Amends 0065.
+Status: accepted. 2026-12-14. Amends 0065. Keystone's exit is amended by 0095 (it slices at launch; no logo has an exit).
 
 ## Context
 
