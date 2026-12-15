@@ -161,10 +161,13 @@ impl Peers {
         }
     }
 
-    /// Fold in one message from the poller; what to say about it, if anything.
-    pub(crate) fn on(&mut self, msg: Msg, catalog: Option<&Catalog>) -> Option<(Color, String)> {
+    /// Fold in one message from the poller; what to say about it, if anything,
+    /// and whether the hub transcript should hear it. An act's confirmation
+    /// while a peer view is open is a toast only: the peer's own transcript
+    /// carries the prompt and tool call, so the hub stays clean (#518).
+    pub(crate) fn on(&mut self, msg: Msg, catalog: Option<&Catalog>) -> Option<(Color, String, bool)> {
         match msg {
-            Msg::Hub(view, rows) => self.on_hub(view, rows),
+            Msg::Hub(view, rows) => self.on_hub(view, rows).map(|(c, t)| (c, t, true)),
             Msg::Done { show_focused, res } => {
                 let (color, text) = match res {
                     Ok(said) => (theme::CYAN, format!("⇄ {said}")),
@@ -176,7 +179,7 @@ impl Peers {
                 if show_focused && let Some(a) = self.attach.as_mut() {
                     a.push(Item::Notice(color, text.clone()));
                 }
-                Some((color, text))
+                Some((color, text, self.attach.is_none()))
             }
             Msg::Session(id, lane, res) => {
                 if let Some(a) = self.attach.as_mut().filter(|a| a.id() == id && a.lane() == lane.as_deref()) {
@@ -344,12 +347,30 @@ mod tests {
         let (mut p, _rx) = peers(vec![]);
         let live = |rows: Vec<PeerRow>| Msg::Hub(HubView { state: HubState::Listening, ..HubView::default() }, rows);
         let rows = |a| vec![PeerRow { lanes: vec![lane("w1", a)], ..test_row("pi", Standing::Pinned) }];
-        let (color, said) = p.on(live(rows(Some("error"))), None).unwrap();
+        let (color, said, hub) = p.on(live(rows(Some("error"))), None).unwrap();
         assert_eq!(color, theme::RED);
+        assert!(hub, "detached: the hub transcript hears it");
         assert_eq!(said, "⇄ pi: wake lane w1 ended in error · /peer pi --lane w1 opens it");
         assert_eq!(p.on(live(rows(Some("error"))), None), None, "said once");
         assert_eq!(p.on(live(rows(Some("permission"))), None), None, "a question goes to the popup");
         assert!(p.on(live(rows(Some("error"))), None).is_some(), "a new failure is said again");
+    }
+
+    #[test]
+    fn a_confirmation_while_attached_is_a_toast_not_a_transcript_notice() {
+        let (tx, _rx) = watch::channel(None);
+        let (acts, _got) = mpsc::unbounded_channel();
+        let mut p = Peers { watching: Some(tx), acts: Some(acts), ..Peers::default() };
+        p.rows = vec![test_row("pi", Standing::Pinned)];
+        p.unhide_and_attach("pi", None);
+        let (color, said, hub) =
+            p.on(Msg::Done { show_focused: false, res: Ok("sent to pi: hi".into()) }, None).unwrap();
+        assert_eq!(color, theme::CYAN);
+        assert_eq!(said, "⇄ sent to pi: hi");
+        assert!(!hub, "the hub transcript stays clean while a peer view is open");
+        p.detach();
+        let (_, _, hub) = p.on(Msg::Done { show_focused: false, res: Ok("sent to pi: hi".into()) }, None).unwrap();
+        assert!(hub, "detached, the confirmation lands in the transcript");
     }
 
     #[test]
@@ -376,7 +397,8 @@ mod tests {
         };
         let cached_row = PeerRow { cached: true, connectivity: Connectivity::Unknown, ..join };
         let first = p.on(Msg::Hub(stopped.clone(), vec![cached_row.clone()]), None);
-        let (_, said) = first.expect("stopping the hub is explained");
+        let (_, said, hub) = first.expect("stopping the hub is explained");
+        assert!(hub, "a hub-state notice lands in the transcript");
         assert!(
             said.contains("hub stopped") && said.contains("known peers cached") && said.contains("/peer start"),
             "{said}"

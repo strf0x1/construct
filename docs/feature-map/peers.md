@@ -3,8 +3,8 @@ id: peers
 status: verified
 surfaces: [tui]
 depends: [crates/construct-core/src/hub_state, crates/construct-tui/src/overlays/peers, crates/construct-tui/src/overlays/rail, crates/construct/src/cli/hub.rs, crates/construct/src/cli/hub/tui.rs, crates/construct-hub/src/status, crates/construct-hub/src/state, crates/construct-hub/src/registry, crates/construct-hub/src/server.rs, crates/construct-hub/src/server/listener.rs, crates/construct-hub/src/conn.rs, crates/construct-hub/src/service.rs, crates/construct-hub/src/remote.rs, crates/construct-hub/src/remote, crates/construct-hub/src/view, crates/construct-hub/src/model.rs, crates/construct-dev/tests/hub.rs, crates/construct-dev/tests/hub_service.rs, crates/construct-dev/tests/peer_acp.rs, crates/construct-dev/tests/peer_tui.rs, crates/construct-dev/tests/peer_llm.rs]
-verified_at: f3ef350b
-verified_deps: 1da11669ea7f4c1a
+verified_at: ca1e2e6a
+verified_deps: aee2a03e55951460
 ---
 # Peers in the TUI
 
@@ -16,7 +16,7 @@ The hub and peer views share one explicit state machine (`construct_core::hub_st
 
 - `peers-tile` one row per peer with its state, code and open-question count.
 - `peers-join` a pending join opens the JOIN popup; `a` approves (pins the key), `d` denies, esc puts it aside; it expires after five minutes.
-- `peers-ask` a peer's permission question opens the PEER popup; `y` `s` `a` `n` answer with the peer's own options, and the hub refuses an answer whose question moved.
+- `peers-ask` a peer's permission question opens the PEER popup; `y` `s` `a` `n` answer with the peer's own options, and the hub refuses an answer whose question moved. Answering while a peer view is focused confirms with a toast only; answering from the hub posts one truncated line, so the hub transcript never takes a multi-line block (#518).
 - `peers-prompt` `/peer <name> <prompt>` sends a prompt to a pinned peer.
 - `peers-model` `/peer <name> --model <selector>` sets the hub's model override for that peer, kept in `hub/peers.json`; the tile marks it `(hub)`; `--model --clear` removes it, `--model` alone says which model it uses. While focused on an `llm = "hub"` peer, `/model` and `/models [query]` open a cyan `Model for <peer> (hub override)` picker (and `/model <selector>` / `/model --clear` set or clear that peer's hub override directly), leaving the hub's own model untouched. Focusing an `llm = "local"` peer shows an amber warning in the focused view instead of opening the picker or mutating the hub.
 - `peers-attach` `/peer <name>` (or `ctrl+g` peer switcher) opens the focused peer view using the TUI's rich `Transcript` (markdown, collapsible tool calls, `ctrl+o` expand, `up`/`down`/`pgup`/`pgdn` scroll); the composer shifts to cyan (`⇄ <peer> ›`) and sends directly to that peer or wake lane; `esc` cancels a working peer (second `esc` returns to local) or closes when idle.
@@ -62,7 +62,7 @@ Preconditions:
 
 - Letters are sent with `type`, not `key`: `key a` is not a key name.
 - The popup's border breathes between cyan and lavender, so `settle` never returns while it is open, and the badge's background changes from frame to frame; check its foreground only.
-- `/peer <name>` brings back a question that was put aside, and the popup takes tab and esc first; put it aside again before stepping lanes. A notice said while the attach view is open lands under it: close the view before waiting for it.
+- `/peer <name>` brings back a question that was put aside, and the popup takes tab and esc first; put it aside again before stepping lanes. A hub-state notice said while the attach view is open lands under it: close the view before waiting for it; an act's confirmation (answering, sending, cancelling) is a toast instead, so watch for it while the view is open.
 - The tile is polled once a second, so a `wait` for a state change needs a budget above that.
 - The join's countdown is the hub's (`APPROVAL_TTL_SECS`, five minutes); the recipe approves long before it.
 - In the outage recipe the watcher is file/journal-driven (first turn end, then `/peer start` via `waiting_provider` status); keep its provider flip delay long enough for the drive script to snap the waiting state.

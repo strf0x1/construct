@@ -45,10 +45,11 @@ key enter
 wait "about its own machine" 4000
 sleep 600
 type y
+wait "answered" 4000
 gone "about its own machine" 3000
-# the notice lands in the transcript, under the attach view
+# the answer confirms as a toast while the view is open; the hub transcript
+# stays clean of peer traffic (#518)
 key esc
 gone "tab next session" 2000
-wait "answered" 4000
 snap --style after
 image {evidence}/after.png

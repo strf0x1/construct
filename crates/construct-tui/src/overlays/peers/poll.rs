@@ -87,12 +87,64 @@ fn said(act: &Act) -> String {
         Act::StartHub => "starting the hub".into(),
         Act::Approve(id) => format!("{id} approved: its key is pinned"),
         Act::Deny(id) => format!("{id}'s join denied"),
-        Act::Prompt { id, session: Some(s), text } => format!("sent to {id} ({s}): {text}"),
-        Act::Prompt { id, session: None, text } => format!("sent to {id}: {text}"),
+        Act::Prompt { id, session: Some(s), text } => one_line(&format!("sent to {id} ({s}): {text}")),
+        Act::Prompt { id, session: None, text } => one_line(&format!("sent to {id}: {text}")),
         Act::Cancel { id, session: Some(s) } => format!("cancelled {id} ({s})"),
         Act::Cancel { id, session: None } => format!("cancelled {id}"),
         Act::Model { id, model: Some(m) } => format!("{id}'s model calls now go to {m} (hub override)"),
         Act::Model { id, model: None } => format!("{id} uses the model it asks for"),
-        Act::Answer { id, title, option, .. } => format!("{id}: answered {option:?} to {title}"),
+        Act::Answer { id, title, option, .. } => one_line(&format!("{id}: answered {option:?} to {title}")),
+    }
+}
+
+/// How wide a notice's own text may get (#518).
+const MAX_LINE: usize = 72;
+
+/// One crisp line (#518): the first line only, cut to [`MAX_LINE`] chars with
+/// an ellipsis, so a long prompt or permission title never floods the hub
+/// transcript with a block of text.
+fn one_line(text: &str) -> String {
+    let first = text.lines().next().unwrap_or("");
+    if first.chars().count() <= MAX_LINE {
+        return first.to_string();
+    }
+    let head: String = first.chars().take(MAX_LINE - 1).collect();
+    format!("{head}…")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_prompt_or_title_stays_one_crisp_line() {
+        let act = Act::Prompt { id: "pi".into(), session: None, text: "x".repeat(200) };
+        let sent = said(&act);
+        assert_eq!(sent.chars().count(), MAX_LINE);
+        assert!(sent.starts_with("sent to pi: "));
+        assert!(sent.ends_with('…'));
+        let act = Act::Answer { id: "pi".into(), question: 1, title: "cargo build".repeat(20), option: "once".into() };
+        let answer = said(&act);
+        assert_eq!(answer.chars().count(), MAX_LINE);
+        assert!(answer.starts_with("pi: answered \"once\" to cargo build"));
+        assert!(answer.ends_with('…'));
+    }
+
+    #[test]
+    fn a_notice_keeps_only_its_first_line() {
+        let act = Act::Prompt { id: "pi".into(), session: Some("w1".into()), text: "first line\nsecond line".into() };
+        assert_eq!(said(&act), "sent to pi (w1): first line");
+        let act = Act::Prompt { id: "pi".into(), session: None, text: "read\nand then write".into() };
+        assert_eq!(said(&act), "sent to pi: read");
+    }
+
+    #[test]
+    fn a_short_notice_is_untouched() {
+        let act = Act::Answer { id: "pi".into(), question: 1, title: "read Cargo.toml".into(), option: "once".into() };
+        assert_eq!(said(&act), "pi: answered \"once\" to read Cargo.toml");
+        let act = Act::Prompt { id: "pi".into(), session: None, text: "y".repeat(MAX_LINE - "sent to pi: ".len()) };
+        let said = said(&act);
+        assert_eq!(said.chars().count(), MAX_LINE);
+        assert!(!said.ends_with('…'), "exactly at the width keeps no ellipsis");
     }
 }
