@@ -171,14 +171,17 @@ pub fn api_key(secret_name: &str) -> Option<String> {
 }
 
 /// The message when no endpoint key resolves; nothing is sent without one.
-pub fn missing_key(secret_name: &str) -> String {
+/// `openrouter` says the endpoint is OpenRouter itself — the one endpoint
+/// `OPENROUTER_API_KEY` is offered for, and the only place an error may
+/// name it (#516).
+pub fn missing_key(secret_name: &str, openrouter: bool) -> String {
     if managed() {
         return format!(
             "no API key: {secret_name} is not set in this Deck task; Deck injects host credentials at the gateway"
         );
     }
     let mut names = vec![secret_name];
-    if secret_name != "OPENROUTER_API_KEY" {
+    if openrouter && secret_name != "OPENROUTER_API_KEY" {
         names.push("OPENROUTER_API_KEY");
     }
     // An env-only build has no `secrets set` to suggest (ADR 0051).
@@ -302,7 +305,7 @@ mod tests {
             if !managed() {
                 assert_eq!(err.to_string(), ENV_ONLY);
             }
-            assert!(!missing_key("OPENAI_API_KEY").contains("secrets set"));
+            assert!(!missing_key("OPENAI_API_KEY", false).contains("secrets set"));
         }
     }
 }

@@ -54,6 +54,7 @@ This directory is the maintained source for the user-facing behavior of construc
 - [Motion: peers tile, popup and attach view](./peer-motion.md) — peer tile beam-ins, reactions and orbital working beacon; JOIN/PEER popup border draw and confirm-pop dissolve; attach tune-in, scroll fade and tune-out ghost
 - [Slash commands](./slash-commands.md) — `/help`, `/skills`, `/model`, `/memory`, `/learn`, `/new`, `/quit`, `/<skill>`, and the `/` palette
 - [Providers](./providers.md) — named endpoints with their own url, key and models; `provider/model` selection; `construct providers [test <name>]`
+- [First-run setup](./setup.md) — `/setup` probes local servers and adds a provider in place, usable without a restart
 - [Model picker](./model-picker.md) — `/model` opens the catalog: search, limits beside the list, switch
 - [Reasoning effort](./reasoning-effort.md) — `/effort` sets this session's reasoning level; the journal keeps it across resume
 - [Scroll and copy](./scroll-copy.md) — wheel and keys scroll the transcript; `/copy` puts the last reply on the clipboard

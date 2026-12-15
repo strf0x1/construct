@@ -14,6 +14,7 @@ pub(crate) mod peers;
 pub(crate) mod picker;
 pub(crate) mod rail;
 pub(crate) mod sessions;
+pub(crate) mod setup;
 
 /// A choice's full label as a filled bar, wrapped to `w` columns: the row
 /// that says what answering it means. The permission panel and the peer popup

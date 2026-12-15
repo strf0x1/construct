@@ -8,7 +8,7 @@
 //! (the top-level fields) when none does. So the same config always routes
 //! the same way, cached list or not.
 
-use crate::endpoint::Endpoint;
+use crate::endpoint::{self, Endpoint};
 use crate::models::ModelEntry;
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -133,7 +133,7 @@ impl Provider {
         let secret = match (&self.api_key_secret, p) {
             (Some(s), _) => s.clone(),
             (None, Some(p)) => p.secret.to_string(),
-            (None, None) if loopback(base_url) => String::new(),
+            (None, None) if endpoint::loopback(base_url) => String::new(),
             (None, None) => format!("{}_API_KEY", name.to_uppercase().replace('-', "_")),
         };
         let provider = ProviderConfig {
@@ -176,13 +176,6 @@ impl Provider {
         }
         Ok(())
     }
-}
-
-/// Whether `url` names this machine, where a server usually takes no key.
-fn loopback(url: &str) -> bool {
-    let host = url.split_once("://").map_or(url, |(_, r)| r).split('/').next().unwrap_or_default();
-    let host = host.rsplit_once(':').filter(|(h, _)| !h.ends_with(':')).map_or(host, |(h, _)| h);
-    matches!(host, "localhost" | "127.0.0.1" | "[::1]") || host.ends_with(".localhost")
 }
 
 #[cfg(test)]
@@ -284,16 +277,6 @@ mod tests {
         );
         assert!(w[0].contains("default/minimax/m1"), "{}", w[0]);
         assert!(w[1].contains("in qwen's models (e.g. qwen/qwen3)") && w[1].contains("qwen/qwen/qwen3"), "{}", w[1]);
-    }
-
-    #[test]
-    fn loopback_hosts() {
-        for u in ["http://127.0.0.1:8000/v1", "http://localhost/v1", "http://[::1]:8080/v1", "http://ai.localhost/v1"] {
-            assert!(loopback(u), "{u}");
-        }
-        for u in ["http://10.0.0.5:8000/v1", "https://openrouter.ai/api/v1", "http://127.0.0.1.evil.example/v1"] {
-            assert!(!loopback(u), "{u}");
-        }
     }
 
     #[test]

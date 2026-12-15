@@ -8,6 +8,7 @@ use crate::overlays::ask::AskOutcome;
 use crate::overlays::inspector::Outcome as InspectorOutcome;
 use crate::overlays::peers::AttachAction;
 use crate::overlays::picker::Target as PickerTarget;
+use crate::overlays::setup::Outcome as SetupOutcome;
 use crate::theme;
 use crate::transcript::{Item, Scroll};
 use crate::worker::Cmd;
@@ -53,6 +54,16 @@ impl App {
                 self.cancel();
                 return false;
             }
+        }
+        if let Some(mut s) = self.setup.take() {
+            match s.key(k) {
+                SetupOutcome::Stay => self.setup = Some(s),
+                SetupOutcome::Close => {}
+                SetupOutcome::Add { url, name } => {
+                    let _ = cmd.send(Cmd::AddProvider { url, name });
+                }
+            }
+            return false;
         }
         if self.peers.popup_key(k) {
             return false;

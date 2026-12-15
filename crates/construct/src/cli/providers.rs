@@ -8,11 +8,10 @@
 //! `config.toml` in place and never a key: it names the command that stores
 //! one, since typing it here would echo it.
 
-use anyhow::{Context, Result, anyhow, bail, ensure};
+use anyhow::{Result, bail};
 use clap::Subcommand;
-use construct_core::config::{Config, Paths, write_atomic};
+use construct_core::config::{Config, Paths};
 use construct_core::llm::{self, Message, catalog};
-use construct_core::providers::{Discover, Provider};
 use serde_json::json;
 use std::time::{Duration, Instant};
 
@@ -100,7 +99,8 @@ fn list(cfg: &Config, paths: &Paths) -> String {
 
 /// `construct providers add`: refuses a taken name, a bad table and a
 /// server that doesn't answer (unless `--discover off`), and leaves the file
-/// as it was when the result would not load.
+/// as it was when the result would not load. The writing lives in
+/// `construct_core::setup`, which the TUI's `/setup` shares (#516).
 async fn add(
     cfg: &Config,
     paths: &Paths,
@@ -109,84 +109,20 @@ async fn add(
     key_secret: Option<String>,
     discover: Option<String>,
 ) -> Result<()> {
-    let file = paths.config();
-    ensure!(
-        !cfg.provider_names().iter().any(|n| n == name),
-        "{name} is already a provider; edit it in {}",
-        file.display()
-    );
-    let base_url = url.trim_end_matches('/').to_string();
-    let decl = Provider { base_url: base_url.clone(), api_key_secret: key_secret.clone(), ..Provider::default() };
-    decl.check(name)?;
-    let ep = decl.endpoint(name);
-    let key = ep.key();
-    let client = llm::Client::new(&ep, key.clone())?;
-    let how = match discover {
-        Some(d) => serde_json::from_value(json!(d))
-            .map_err(|_| anyhow!("--discover {d:?}: one of openai, vllm, llama.cpp, ollama, off"))?,
-        None => llm::discover::guess(&client).await,
-    };
-    let listed = match how {
-        Discover::Off => vec![],
-        _ => llm::discover::fetch(&client, how).await.map_err(|e| match (&key, ep.key_secret()) {
-            (None, Some(secret)) => {
-                anyhow!("{name}: {e:#}; it may want its key: construct secrets set {secret}, then add it again")
-            }
-            _ => anyhow!(
-                "{name}: {e:#}; check --url (up to and including /v1), or pass --discover off to add it unprobed"
-            ),
-        })?,
-    };
-    let before = std::fs::read_to_string(&file).unwrap_or_default();
-    write_atomic(&file, with_table(&before, name, &base_url, key_secret.as_deref(), how)?.as_bytes())?;
-    if let Err(e) = Config::load(paths) {
-        write_atomic(&file, before.as_bytes())?;
-        return Err(e.context(format!("{} would not load with [providers.{name}]; left as it was", file.display())));
-    }
-    if !listed.is_empty() {
-        catalog::store(paths, &ep.base_url, &listed);
-    }
+    let added = construct_core::setup::add_provider(cfg, paths, name, url, key_secret, discover).await?;
     let window =
-        listed.iter().filter_map(|m| m.context).max().map_or(String::new(), |w| format!(", windows up to {w}"));
-    let key_line = match (ep.key_secret(), key.is_some()) {
+        added.models.iter().filter_map(|m| m.context).max().map_or(String::new(), |w| format!(", windows up to {w}"));
+    let key_line = match (added.key_secret.as_deref(), added.key_set) {
         (None, _) => "none".to_string(),
         (Some(s), true) => s.to_string(),
         (Some(s), false) => format!("{s}, not set yet: construct secrets set {s}"),
     };
-    println!("added [providers.{name}] to {}", file.display());
-    println!("  url       {}", ep.base_url);
+    println!("added [providers.{}] to {}", added.name, added.file.display());
+    println!("  url       {}", added.base_url);
     println!("  key       {key_line}");
-    println!("  discover  {} ({} listed{window})", how.as_str(), listed.len());
-    println!("next: construct providers test {name}, then /model {name}/<id>");
+    println!("  discover  {} ({} listed{window})", added.discover.as_str(), added.models.len());
+    println!("next: construct providers test {}, then /model {}/<id>", added.name, added.name);
     Ok(())
-}
-
-/// `text` with `[providers.<name>]` added, everything else as it was.
-fn with_table(
-    text: &str,
-    name: &str,
-    base_url: &str,
-    api_key_secret: Option<&str>,
-    discover: Discover,
-) -> Result<String> {
-    use toml_edit::{DocumentMut, Item, Table, value};
-    let mut doc: DocumentMut = text.parse().context("parsing config.toml")?;
-    let providers = doc.entry("providers").or_insert_with(|| {
-        let mut t = Table::new();
-        t.set_implicit(true);
-        Item::Table(t)
-    });
-    let Some(providers) = providers.as_table_mut() else { bail!("config.toml: `providers` is not a table") };
-    let mut t = Table::new();
-    t["base_url"] = value(base_url);
-    if let Some(s) = api_key_secret {
-        t["api_key_secret"] = value(s);
-    }
-    if discover != Discover::Openai {
-        t["discover"] = value(discover.as_str());
-    }
-    providers.insert(name, Item::Table(t));
-    Ok(doc.to_string())
 }
 
 fn ago(d: Duration) -> String {
