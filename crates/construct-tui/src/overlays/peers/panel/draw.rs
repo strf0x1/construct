@@ -1,23 +1,27 @@
 //! Rendering the peer join/question popup: distinct cyan/lavender breathing
-//! border, peer badge, wrapped details and choice bars.
+//! border, peer badge, the question in a scrollable block, and the choices
+//! pinned at the bottom — the selected label as a filled bar, its keys as a
+//! compact legend — however long the question is (#515).
 
 use super::super::types::{PeerRow, clean};
 use super::{Item, choices};
 use crate::markdown::wrap;
+use crate::overlays::choice_bar;
 use crate::theme;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph};
-use unicode_width::UnicodeWidthStr;
+use std::cell::Cell;
 
 const BADGE_FG: Color = Color::Rgb(26, 27, 38);
 
-/// The popup's rows `w` columns wide.
-fn body(item: &Item, selected: usize, w: usize, now: u64) -> Vec<Line<'static>> {
+/// The item's content: every line to read about it, in order. The popup shows
+/// these as one scrollable block; nothing here is cut.
+fn content(item: &Item, w: usize, now: u64) -> Vec<Line<'static>> {
     let strong = Style::new().fg(Color::Rgb(235, 238, 255)).add_modifier(Modifier::BOLD);
-    let mut out = vec![Line::default()];
+    let mut out = vec![];
     let from = |p: &PeerRow| p.remote.clone().unwrap_or_else(|| "an unknown address".into());
     match item {
         Item::Join(p) => {
@@ -58,45 +62,82 @@ fn body(item: &Item, selected: usize, w: usize, now: u64) -> Vec<Line<'static>> 
             }
         }
     }
-    out.push(Line::default());
-    for (i, c) in choices(item).into_iter().enumerate() {
-        let on = i == selected;
-        let bg = if on { theme::SELECTED_BG } else { Color::Reset };
-        let key = c.key.map(|k| format!("{k} ")).unwrap_or_default();
-        let mut style = Style::new().fg(c.color).bg(bg);
-        if on {
-            style = style.add_modifier(Modifier::BOLD);
-        }
-        // What is approved wraps, never cut: a folder's whole path stays readable.
-        let mark =
-            Span::styled(if on { " ❯ " } else { "   " }, Style::new().fg(c.color).bg(bg).add_modifier(Modifier::BOLD));
-        let hang = Span::styled("   ", Style::new().bg(bg));
-        let room = w.saturating_sub(2).max(8);
-        for (n, mut line) in
-            wrap(vec![Span::styled(c.text, style)], room, vec![mark], vec![hang]).into_iter().enumerate()
-        {
-            let end = if n == 0 { key.clone() } else { String::new() };
-            let fill = w.saturating_sub(line.width() + end.width());
-            line.spans.push(Span::styled(" ".repeat(fill), Style::new().bg(bg)));
-            line.spans.push(Span::styled(end, Style::new().fg(theme::DIM).bg(bg)));
-            out.push(line);
-        }
-    }
     out
+}
+
+/// The choices as a compact legend: `[y] once  [s] session  …`, wrapped.
+fn legend(item: &Item, w: usize) -> Vec<Line<'static>> {
+    let mut spans: Vec<Span<'static>> = vec![];
+    for (i, c) in choices(item).into_iter().enumerate() {
+        if i > 0 {
+            spans.push(Span::raw("   "));
+        }
+        if let Some(k) = c.key {
+            spans.push(Span::styled(format!("[{k}] "), theme::dim()));
+        }
+        spans.push(Span::styled(c.option.clone(), Style::new().fg(c.color)));
+    }
+    wrap(spans, w, vec![], vec![])
+}
+
+/// The popup's rows for a popup `w` columns wide inside `rows` tall: the item
+/// in a scrollable window, then the pinned choices. Returns the far the
+/// content can scroll, for the popup to remember. The chrome is measured
+/// first — spacer, indicator (reserved even when not needed), detail, legend —
+/// so the choices stay on screen however long the question is (#515).
+fn layout(item: &Item, selected: usize, scroll: usize, w: usize, rows: usize, now: u64) -> (Vec<Line<'static>>, usize) {
+    let content = content(item, w, now);
+    let opts = choices(item);
+    let detail = match opts.get(selected.min(opts.len().saturating_sub(1))) {
+        Some(c) => choice_bar(&c.text, c.color, w),
+        None => vec![],
+    };
+    let legend = legend(item, w);
+    // The rows that are always there: spacer, detail bar, legend. The
+    // indicator joins them only once the content does not fit, so the window
+    // it leaves is exact: reserving it up front would push the last content
+    // row out of the very popup sized around it (#515).
+    let chrome = 1 + detail.len() + legend.len();
+    let budget = rows.saturating_sub(chrome);
+    let count = content.len();
+    let (window, indicator) = if count <= budget { (count, 0) } else { (budget.saturating_sub(1), 1) };
+    let limit = count.saturating_sub(window);
+    let start = scroll.min(limit);
+    let end = (start + window).min(count);
+    let mut lines = vec![Line::default()];
+    lines.extend(content.iter().skip(start).take(end.saturating_sub(start)).cloned());
+    if indicator > 0 {
+        lines.push(Line::from(Span::styled(
+            format!("  rows {}-{end}/{count} · ↑↓ scroll · pgup/pgdn · home/end", start + 1),
+            theme::dim(),
+        )));
+    }
+    lines.extend(detail);
+    lines.extend(legend);
+    (lines, limit)
+}
+
+/// What the popup remembers between draws: which choice is selected, and how
+/// far the question is scrolled (and how far it can go).
+pub(super) struct View<'a> {
+    pub(super) selected: usize,
+    pub(super) scroll: usize,
+    pub(super) scroll_limit: &'a Cell<usize>,
 }
 
 pub(super) fn render_item(
     f: &mut Frame,
     area: Rect,
     item: &Item,
-    selected: usize,
+    view: &View,
     ready: bool,
     phase: f32,
     now: u64,
 ) -> Rect {
     let width = area.width.saturating_sub(4).min(76);
     let inner_w = width.saturating_sub(4) as usize;
-    let lines = body(item, selected, inner_w, now);
+    let (lines, limit) = layout(item, view.selected, view.scroll, inner_w, area.height.saturating_sub(2) as usize, now);
+    view.scroll_limit.set(limit);
     let height = (lines.len() as u16 + 2).min(area.height);
     let at = Rect::new(area.x + (area.width - width) / 2, area.y + (area.height - height) / 2, width, height);
     let edge = theme::pulse(phase, theme::CYAN, theme::ACCENT2);
@@ -106,7 +147,7 @@ pub(super) fn render_item(
     };
     let badge =
         Span::styled(format!(" ⇄ {what} · {id} "), Style::new().fg(BADGE_FG).bg(edge).add_modifier(Modifier::BOLD));
-    let hint = if ready { " ↑↓ select · enter confirm · esc later " } else { " … " };
+    let hint = if ready { " ←→ select · enter confirm · esc later " } else { " … " };
     let block = Block::bordered()
         .border_type(BorderType::Rounded)
         .border_style(Style::new().fg(edge))
@@ -124,9 +165,14 @@ pub(super) fn render_item(
 mod tests {
     use super::super::super::types::{Question, Standing, test_row as row};
     use super::*;
+    use unicode_width::UnicodeWidthStr;
 
     fn text(lines: &[Line]) -> Vec<String> {
         lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect()
+    }
+
+    fn layout_for(item: &Item, selected: usize, scroll: usize, w: usize, rows: usize, now: u64) -> Vec<String> {
+        text(&layout(item, selected, scroll, w, rows, now).0)
     }
 
     #[test]
@@ -134,12 +180,13 @@ mod tests {
         let mut p = row("old-pc", Standing::Pinned);
         let opts = ["once", "session", "always", "deny"].map(|o| (o.to_string(), format!("peer says {o}")));
         p.questions = vec![Question { title: "read /etc/shadow\x1b[2J".into(), options: opts.to_vec() }];
-        let rows = text(&body(&Item::Ask(p, 0), 0, 60, 0));
+        let rows = layout_for(&Item::Ask(p.clone(), 0), 0, 0, 60, 18, 0);
         assert!(rows.iter().any(|r| r.contains("old-pc asks, about its own machine (10.0.0.5:5000)")), "{rows:#?}");
         assert!(rows.iter().any(|r| r.contains("read /etc/shadow\\u{1b}[2J")), "escaped: {rows:#?}");
-        assert!(rows.iter().any(|r| r.contains("Always allow · saved to old-pc's config")), "{rows:#?}");
         assert!(rows.iter().any(|r| r.contains("❯ Allow once on old-pc")), "{rows:#?}");
         assert!(rows.iter().all(|r| r.width() <= 60), "{rows:#?}");
+        let rows = layout_for(&Item::Ask(p, 0), 2, 0, 60, 18, 0);
+        assert!(rows.iter().any(|r| r.contains("❯ Always allow · saved to old-pc's config")), "{rows:#?}");
     }
 
     #[test]
@@ -148,7 +195,7 @@ mod tests {
         let folder = format!("/very/long/{}", "directory/".repeat(10));
         let opts = vec![("folder-always".to_string(), format!("Always allow {folder}"))];
         p.questions = vec![Question { title: "read".into(), options: opts }];
-        let rows = text(&body(&Item::Ask(p, 0), 0, 50, 0));
+        let rows = layout_for(&Item::Ask(p, 0), 0, 0, 50, 18, 0);
         let joined: String = rows.concat().split_whitespace().collect();
         assert!(joined.contains(&folder) && joined.contains("savedtoold-pc'sconfig"), "{rows:#?}");
         assert!(rows.iter().all(|r| r.width() <= 50), "{rows:#?}");
@@ -157,9 +204,52 @@ mod tests {
     #[test]
     fn a_join_shows_its_code_and_countdown() {
         let p = PeerRow { code: Some("K7M-4QP".into()), expires: Some(400), ..row("old-pc", Standing::Pending) };
-        let rows = text(&body(&Item::Join(p), 1, 60, 109));
+        let rows = layout_for(&Item::Join(p), 1, 0, 60, 18, 109);
         assert!(rows.iter().any(|r| r == "code  K7M-4QP"), "{rows:#?}");
         assert!(rows.iter().any(|r| r == "expires in 4m 51s"), "{rows:#?}");
         assert!(rows.iter().any(|r| r.starts_with(" ❯ Deny")), "{rows:#?}");
+    }
+
+    /// The popup is sized around its content: re-laying out at the popup's
+    /// own height is a fixed point — a question that fits stays whole, with
+    /// no indicator and nothing pushed out (#515).
+    #[test]
+    fn a_question_that_fits_is_whole_at_the_popups_own_height() {
+        let mut p = row("old-pc", Standing::Pinned);
+        let opts = ["once", "deny"].map(|o| (o.to_string(), format!("peer says {o}")));
+        p.questions = vec![Question { title: "read /etc/shadow".into(), options: opts.to_vec() }];
+        let item = Item::Ask(p, 0);
+        let (first, limit) = layout(&item, 0, 0, 60, 18, 0);
+        assert_eq!(limit, 0, "a short question does not scroll");
+        let rows = text(&first);
+        assert!(!rows.iter().any(|r| r.contains("rows 1-")), "no indicator when it fits: {rows:#?}");
+        assert!(rows.iter().any(|r| r.contains("read /etc/shadow")), "{rows:#?}");
+        // render_item sizes the popup at the row count it just laid out.
+        let rows = text(&layout(&item, 0, 0, 60, rows.len(), 0).0);
+        assert!(rows.iter().any(|r| r.contains("read /etc/shadow")), "{rows:#?}");
+        assert!(!rows.iter().any(|r| r.contains("rows 1-")), "{rows:#?}");
+    }
+
+    #[test]
+    fn a_long_question_scrolls_with_the_choices_pinned() {
+        let mut p = row("old-pc", Standing::Pinned);
+        let opts = ["once", "session", "deny"].map(|o| (o.to_string(), format!("peer says {o}")));
+        p.questions = vec![Question {
+            title: format!("run flagged command: {}", (0..200).map(|i| format!("cmd{i}; ")).collect::<String>()),
+            options: opts.to_vec(),
+        }];
+        let item = Item::Ask(p, 0);
+        let (first, limit) = layout(&item, 0, 0, 60, 18, 0);
+        let first = text(&first);
+        assert!(limit > 0, "the long question must scroll");
+        assert!(first.len() <= 18, "{} rows", first.len());
+        assert!(first.iter().any(|r| r.contains("rows 1-")), "{first:#?}");
+        assert!(first.last().is_some_and(|r| r.contains("deny")), "{first:#?}");
+        let (last, _) = layout(&item, 0, limit, 60, 18, 0);
+        let last = text(&last);
+        assert!(last.iter().any(|r| r.contains("cmd199;")), "{last:#?}");
+        assert!(last.iter().any(|r| r.contains("❯ Allow once on old-pc")), "{last:#?}");
+        assert!(last.last().is_some_and(|r| r.contains("deny")), "{last:#?}");
+        assert!(last.len() <= 18, "{} rows", last.len());
     }
 }

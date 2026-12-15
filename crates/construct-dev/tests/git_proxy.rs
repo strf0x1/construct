@@ -272,7 +272,7 @@ key enter
 wait "PERMISSION" {}
 expect "git:push"
 expect "feature/a"
-expect "Always allow"
+expect "session"
 sleep 600
 type s
 wait "allowed for this session" {}

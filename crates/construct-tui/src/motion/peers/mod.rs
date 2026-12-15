@@ -147,14 +147,14 @@ mod tests {
         b.set_string(area.x, area.y, text, Style::new().fg(theme::GREEN).bg(theme::SELECTED_BG));
     }
 
-    fn draw_popup(b: &mut Buffer, area: Rect, sel_rows: Range<u16>) {
+    fn draw_popup(b: &mut Buffer, area: Rect, sel_rows: Range<u16>, label: &str) {
         Block::bordered().border_type(BorderType::Rounded).render(area, b);
         b.set_string(area.x + 2, area.y + 1, "old-pc wants to join", Style::new().fg(theme::CYAN));
         for y in sel_rows {
             for x in area.x + 2..area.right() - 2 {
                 b[(x, y)].set_bg(theme::SELECTED_BG);
             }
-            b.set_string(area.x + 2, y, " ❯ Approve", Style::new().fg(theme::GREEN).bg(theme::SELECTED_BG));
+            b.set_string(area.x + 2, y, format!(" ❯ {label}"), Style::new().fg(theme::GREEN).bg(theme::SELECTED_BG));
         }
     }
 
@@ -247,7 +247,7 @@ mod tests {
         let mut m = Motion::new(true);
         let area = Rect::new(0, 0, 34, 8);
         let mut b = Buffer::empty(area);
-        draw_popup(&mut b, area, 3..5);
+        draw_popup(&mut b, area, 3..5, "Approve");
         step(&mut m, 30);
         m.peers(
             &mut b,
@@ -259,7 +259,7 @@ mod tests {
         assert_eq!(b[(17, 0)].symbol(), " ", "top middle of border arrives last");
         for _ in 0..14 {
             b = Buffer::empty(area);
-            draw_popup(&mut b, area, 3..5);
+            draw_popup(&mut b, area, 3..5, "Approve");
             step(&mut m, 100);
             m.peers(
                 &mut b,
@@ -272,8 +272,9 @@ mod tests {
         assert_eq!(b[(17, 0)].symbol(), "─", "border settled whole");
         assert!(!m.peers.popup.running(), "arrival + sheen finished");
 
+        // The bar stays on its rows; what moves is the label it says (#515).
         b = Buffer::empty(area);
-        draw_popup(&mut b, area, 5..6);
+        draw_popup(&mut b, area, 3..5, "Deny");
         step(&mut m, 16);
         m.peers(
             &mut b,

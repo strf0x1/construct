@@ -86,9 +86,10 @@ wait "ask construct" {}
 type read it
 key enter
 wait "PERMISSION" {}
-expect "Allow once"
-expect "Always allow"
-expect "a.txt"
+wait "Allow once" {}
+wait "session" {}
+wait "deny" {}
+wait "a.txt" {}
 sleep 600
 type y
 wait "allowed once" {}
@@ -102,9 +103,13 @@ gone "PERMISSION" 500
             budget(3000),
             budget(5000),
             budget(3000),
-            budget(5000),
             budget(3000),
-            budget(5000)
+            budget(3000),
+            budget(3000),
+            budget(5000),
+            budget(5000),
+            budget(5000),
+            budget(3000)
         ),
     );
     quit(&mut d);
@@ -121,8 +126,8 @@ gone "PERMISSION" 500
     assert!(!env.home.join("config.toml").exists());
 }
 
-/// What `tui/prompt.rs` promises to look like: choices colored by
-/// consequence, and the selection a filled bar that moves with the keys. Text
+/// What the panel promises to look like: the selected choice's label a filled
+/// bar that moves with left/right, the legend colored by consequence. Text
 /// alone can't see any of it.
 #[test]
 fn the_prompt_colors_choices_by_consequence_and_fills_the_selected_row() {
@@ -142,12 +147,12 @@ wait "PERMISSION" {}
 sleep 600
 expect-style "PERMISSION" fg=#1a1b26 bold
 expect-style "Allow once" fg=#9ece6a bg=#2c3048 bold
-expect-style "Always allow" fg=#e0af68 bg=default
-expect-style "Deny" fg=#f7768e
-key down
+expect-style "session" fg=#9ece6a bg=default !bold
+expect-style "always" fg=#e0af68 bg=default
+expect-style "deny" fg=#f7768e bg=default
+key right
 sleep 100
-expect-style "Allow for this session" bg=#2c3048 bold
-expect-style "Allow once" bg=default !bold
+expect-style "Allow for this session" fg=#9ece6a bg=#2c3048 bold
 image {}
 key enter
 wait "all done" {}
@@ -162,6 +167,66 @@ wait "all done" {}
     assert_eq!(access_rows(&env)[0]["decision"], "session");
     let svg = std::fs::read_to_string(&image).unwrap();
     assert!(svg.starts_with("<svg") && svg.contains("fill=\"#2c3048\""), "{svg}");
+}
+
+/// #515: a command taller than the panel scrolls with the position indicator,
+/// while the choices stay pinned; the scroll keys never answer the prompt.
+#[test]
+fn a_long_flagged_command_scrolls_with_the_choices_pinned() {
+    let env = Env::new(
+        "perm-scroll",
+        json!({ "steps": [
+            { "call": "bash", "args": { "command": format!("git reset --hard {}", "payload ".repeat(600)) } },
+            { "text": "all done" }
+        ] }),
+    );
+    let mut d = tui(&env, &[]);
+    play(
+        &mut d,
+        &format!(
+            r#"
+wait "ask construct" {}
+type reset it
+key enter
+wait "PERMISSION" {}
+wait "A shell command was flagged for review:" {}
+wait "rows 1-" {}
+wait "Allow and run once" {}
+wait "deny" {}
+sleep 600
+key down
+key down
+wait "rows 3-" {}
+key pgdn
+wait "rows 8-" {}
+key pgup
+wait "rows 3-" {}
+key end
+key home
+wait "rows 1-" {}
+type n
+wait "denied" {}
+wait "all done" {}
+"#,
+            budget(3000),
+            budget(8000),
+            budget(3000),
+            budget(3000),
+            budget(3000),
+            budget(3000),
+            budget(3000),
+            budget(3000),
+            budget(3000),
+            budget(3000),
+            budget(3000),
+            budget(5000)
+        ),
+    );
+    quit(&mut d);
+    let rows = access_rows(&env);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0]["decision"], "deny");
+    assert!(results(&env)[0].contains("declined"), "{}", results(&env)[0]);
 }
 
 #[test]
@@ -250,15 +315,18 @@ wait "ask construct" {}
 type cat it
 key enter
 wait "PERMISSION" {}
-expect "A shell command was blocked"
-expect "runs the command again"
-expect "d.txt"
+wait "A shell command was blocked" {}
+wait "runs the command again" {}
+wait "d.txt" {}
 sleep 600
 type y
 wait "all done" {}
 "#,
             budget(3000),
             budget(8000),
+            budget(3000),
+            budget(3000),
+            budget(3000),
             budget(5000)
         ),
     );

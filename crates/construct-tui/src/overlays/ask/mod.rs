@@ -38,6 +38,16 @@ impl Choice {
         }
     }
 
+    /// The compact word the footer legend shows for this choice (#515).
+    pub(super) fn word(self) -> &'static str {
+        match self {
+            Choice::Once => "once",
+            Choice::Session => "session",
+            Choice::Always => "always",
+            Choice::Deny => "deny",
+        }
+    }
+
     fn of(v: Verdict) -> Option<Choice> {
         match v {
             Verdict::Once => Some(Choice::Once),
@@ -138,6 +148,7 @@ impl Prompt {
     pub(super) fn toggle_folder(&mut self) {
         if self.folder_offered().is_some() {
             self.folder = !self.folder;
+            self.scroll = 0; // the content swaps; read it from the top
         }
     }
 

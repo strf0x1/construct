@@ -1,0 +1,27 @@
+# A flagged command taller than the panel scrolls with a position indicator,
+# while the choices stay pinned (#515). The scroll keys never answer it.
+wait "ask construct" 5000
+type reset it
+key enter
+wait "PERMISSION" 8000
+# keys are ignored for 450 ms after the prompt appears (so a stray key can't answer it)
+sleep 600
+wait "A shell command was flagged for review:" 5000
+wait "rows 1-" 5000
+wait "Allow and run once" 3000
+wait "deny" 3000
+image {evidence}/scroll-top.png
+key down
+key down
+key down
+wait "rows 4-" 5000
+image {evidence}/scroll-mid.png
+key pgdn
+wait "rows 9-" 5000
+key end
+key home
+wait "rows 1-" 5000
+type n
+wait "denied" 3000
+gone "PERMISSION" 500
+snap after

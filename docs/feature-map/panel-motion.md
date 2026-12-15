@@ -3,8 +3,8 @@ id: panel-motion
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/motion/mod.rs, crates/construct-tui/src/motion/grow.rs, crates/construct-tui/src/motion/rule.rs, crates/construct-tui/src/motion/panel.rs, crates/construct-tui/src/motion/shaders.rs, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/app/mod.rs, crates/construct-tui/src/overlays/ask, crates/construct-tui/src/theme.rs]
-verified_at: 807d875
-verified_deps: f7d84373a1a8e649
+verified_at: 0237e5a
+verified_deps: 5c72c287b03c3a41
 ---
 # Motion: permission panel and outcomes
 
@@ -37,8 +37,8 @@ Preconditions:
 - Baseline state, motion on. Recipe: `.agents/skills/verify-construct/recipes/panel-motion`; its `drive.env` sets `CONSTRUCT_MOTION=on`, its `setup.sh` writes `outside/a.txt` and a config. The scripted model reads `{outside}/a.txt` (which asks), then runs a shell command that sleeps a second and exits 3, then replies.
 
 - **Arrival.** Drive: `type read it`, `key enter`, `wait "PERMISSION"`, `snap --style arrive-1` … `arrive-3`. Expect: a gap (`─ +─`) in the top edge in one snap, and one snap with fewer rows from `PERMISSION` to the status line than `settled`; `snap --style settled` after 600 ms has no gap.
-- **Selection.** Drive: `key down`, `snap --style sel-1`, `sel-2`. Expect: `fg=#ebeeff` on the `Allow for this session` row.
-- **Dissolve.** Drive: `key up`, `sleep 400`, `key enter`, `snap --style ghost-1` … `ghost-4`. Expect: a green (`fg=#9ece6a`) `╰`, `╯` or `│` of the panel's edge in one snap.
+- **Selection.** Drive: `key right`, `snap --style sel-1`, `sel-2`. Expect: `fg=#ebeeff` on the `Allow for this session` bar.
+- **Dissolve.** Drive: `key left`, `sleep 400`, `key enter`, `snap --style ghost-1` … `ghost-4`. Expect: a green (`fg=#9ece6a`) `╰`, `╯` or `│` of the panel's edge in one snap.
 - **Shake.** Drive: `wait "✗ bash"`, `snap --style fail-1` … `fail-4`. Expect: the `✗ bash` line not at `^  ✗ bash` in one snap; `idle` has it back.
 - **Second view.** The recipe's `check.sh` also reads the journal (the read's `tool_end` returned `alpha`; a `tool_end` with `"ok":false`) and the transcript (`⚠ allowed once`). Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/panel-motion`. Expect: `ok: border drew itself, selection swept, the answered panel dissolved green, the failure shook; read allowed and shell failed in the journal`.
 

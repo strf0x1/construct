@@ -16,6 +16,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::time::Instant;
 
@@ -101,6 +102,9 @@ pub(super) struct Popup {
     /// The item on the popup and when it appeared (the input guard).
     shown: Option<(String, Instant)>,
     selected: usize,
+    /// How far the question text is scrolled, and how far it can go.
+    scroll: usize,
+    scroll_limit: Cell<usize>,
     /// Items put off with esc, or answered and not yet gone from a poll.
     set_aside: HashSet<String>,
     /// The last popup decision, consumed on the next draw for `motion`.
@@ -145,6 +149,7 @@ impl Popup {
         if self.shown.as_ref().map(|s| &s.0) != key.as_ref() {
             self.shown = key.map(|k| (k, Instant::now()));
             self.selected = 0;
+            self.scroll = 0;
         }
         item
     }
@@ -166,13 +171,39 @@ impl Popup {
         }
         let options = choices(&item);
         let n = options.len().max(1);
+        // The choices are a pinned footer moved with left/right; the scroll
+        // keys read the question text however long it is (#515).
         let pick = match k.code {
-            KeyCode::Up | KeyCode::Char('k') => {
+            KeyCode::Left | KeyCode::Char('h') | KeyCode::BackTab => {
                 self.selected = (self.selected + n - 1) % n;
                 None
             }
-            KeyCode::Down | KeyCode::Char('j') | KeyCode::Tab => {
+            KeyCode::Right | KeyCode::Char('l') | KeyCode::Tab => {
                 self.selected = (self.selected + 1) % n;
+                None
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                self.scroll = self.scroll.min(self.scroll_limit.get()).saturating_sub(1);
+                None
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                self.scroll = self.scroll.min(self.scroll_limit.get()).saturating_add(1).min(self.scroll_limit.get());
+                None
+            }
+            KeyCode::PageUp => {
+                self.scroll = self.scroll.min(self.scroll_limit.get()).saturating_sub(5);
+                None
+            }
+            KeyCode::PageDown => {
+                self.scroll = self.scroll.min(self.scroll_limit.get()).saturating_add(5).min(self.scroll_limit.get());
+                None
+            }
+            KeyCode::Home => {
+                self.scroll = 0;
+                None
+            }
+            KeyCode::End => {
+                self.scroll = self.scroll_limit.get();
                 None
             }
             KeyCode::Enter => options.get(self.selected).map(|o| (self.selected, o)),
@@ -222,7 +253,8 @@ impl Popup {
     ) -> (Option<PopupDrawn>, Option<Decision>) {
         let drawn = if allow && let Some(item) = self.current(rows) {
             let ready = self.shown.as_ref().is_some_and(|s| s.1.elapsed() >= theme::GRACE);
-            let at = draw::render_item(f, area, &item, self.selected, ready, phase, now);
+            let view = draw::View { selected: self.selected, scroll: self.scroll, scroll_limit: &self.scroll_limit };
+            let at = draw::render_item(f, area, &item, &view, ready, phase, now);
             Some(PopupDrawn { area: at, key: item.key(), is_join: matches!(item, Item::Join(_)) })
         } else {
             None

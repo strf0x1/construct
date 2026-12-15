@@ -3,8 +3,8 @@ id: peer-motion
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/motion/peers, crates/construct-tui/src/motion/mod.rs, crates/construct-tui/src/motion/shaders.rs, crates/construct-tui/src/overlays/peers, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/theme.rs]
-verified_at: 1f06ee04b7a87d05e614ae7087fd614439a1e4de
-verified_deps: 1f8aab06b2c337ad
+verified_at: 0237e5a
+verified_deps: 29521037cd1fae78
 ---
 # Motion: peers tile, popup and attach view
 
@@ -33,7 +33,7 @@ Preconditions:
 
 - `drive.env` sets `CONSTRUCT_MOTION=on`; `setup.sh` starts a real hub with pairing open and a peer `old-pc` whose scripted model reads `{outside}/secret.txt` then returns 26 lines of output. Recipe: `.agents/skills/verify-construct/recipes/peer-motion`.
 
-- **Join motion.** Drive: `wait "JOIN · old-pc"`, `snap --style arrive-1` … `arrive-3`, `sleep 650`, `key down`, `snap --style sel-1`, `sel-2`, `key up`, `key enter`, `snap --style ghost-1` … `ghost-4`. Expect: no shaded blocks in arrival, `Deny` swept white (`fg=#ebeeff`), green ghost (`fg=#9ece6a`) after approve.
+- **Join motion.** Drive: `wait "JOIN · old-pc"`, `snap --style arrive-1` … `arrive-3`, `sleep 650`, `key right`, `snap --style sel-1`, `sel-2`, `key left`, `key enter`, `snap --style ghost-1` … `ghost-4`. Expect: no shaded blocks in arrival, `Deny` swept white (`fg=#ebeeff`), green ghost (`fg=#9ece6a`) after approve.
 - **Working tile & ask.** Drive: `type /peer old-pc read the secret`, `key enter`, `wait "about its own machine"`, `sleep 600`, `snap --style ask-settled`, `type y`. Expect: orbital glyph (`◐`/`◓`/`◑`/`◒`) on `old-pc working` in `ask-settled`.
 - **Attach motion & model.** Drive: `type /peer old-pc`, `key enter`, `wait "peer finished"`, `snap --style attach-settled`, `key esc`, `snap --style attach-close-1`, `type /peer old-pc --model small`, `key enter`. Expect: scroll-faded top row in `attach-settled`, crisp peer tile during `attach-close-1`, and `small (hub)` in the tile.
 - **Second view.** The recipe's `check.sh` verifies both the styled snaps and the real hub registry (`hub/peers.json`) and peer journal (`tool_end`, `access`). Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/peer-motion`. Expect: `ok: peer beam arrival, selection sweep, green dissolve ghost, orbital working tile, attach scroll fade, and real hub/peer state verified`.

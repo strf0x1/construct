@@ -20,9 +20,10 @@ mod shaders;
 pub(crate) mod splash;
 
 use super::theme;
-use ratatui::buffer::Buffer;
+use ratatui::buffer::{Buffer, Cell};
 use ratatui::layout::Rect;
 use ratatui::style::Color;
+use std::ops::Range;
 use std::time::Instant;
 use tachyonfx::fx;
 use tachyonfx::pattern::SweepPattern;
@@ -40,6 +41,18 @@ const FLASH_OK: Color = Color::Rgb(230, 255, 210);
 const FLASH_ERR: Color = Color::Rgb(255, 200, 210);
 /// The `│` of a tool's output gutter (`    │ `), counted from the left edge.
 const GUTTER_X: u16 = 4;
+
+/// Whether the kept cells of rows `rows` still say what a fresh draw of
+/// `inner` says. A permission panel's selection is a bar pinned to one row
+/// (#515), so moving it is a change of what the bar says, not of where it
+/// is; the border breathes and sits outside `inner`, so it is never
+/// compared.
+pub(super) fn rows_differ(kept: &[Cell], area: Rect, buf: &Buffer, inner: Rect, rows: Range<u16>) -> bool {
+    (rows.start..rows.end).any(|y| {
+        let start = (y - area.y) as usize * area.width as usize;
+        (inner.x..inner.right()).any(|x| buf.cell((x, y)).is_some_and(|c| c != &kept[start + (x - area.x) as usize]))
+    })
+}
 
 /// Where a block landed in the last transcript drawn: its left column, first
 /// row (after the blank line before it), how many rows, and how wide its widest
@@ -323,14 +336,17 @@ mod tests {
         assert!((0..80).any(|x| b[(x, 0)].fg != theme::FAINT && b[(x, 0)].symbol() == "─"), "a tail");
     }
 
-    /// A drawn panel: rounded border, a selected row, text.
-    fn panel_frame(b: &mut Buffer, area: Rect, sel: u16) {
+    /// A drawn panel: rounded border, text, and the selection bar saying `label`
+    /// on row `sel` (the bar is pinned to one row, #515, so the label is what a
+    /// move changes).
+    fn panel_frame(b: &mut Buffer, area: Rect, sel: u16, label: &str) {
         use ratatui::widgets::{Block, BorderType, Widget};
         Block::bordered().border_type(BorderType::Rounded).render(area, b);
         b.set_string(area.x + 2, area.y + 1, "bash wants to read", ratatui::style::Style::new());
         for x in area.x + 2..area.x + area.width - 2 {
             b[(x, area.y + 2 + sel)].set_bg(theme::SELECTED_BG);
         }
+        b.set_string(area.x + 2, area.y + 2 + sel, format!(" ❯ {label}"), ratatui::style::Style::new());
     }
 
     fn step(m: &mut Motion, ms: u64) {
@@ -344,13 +360,13 @@ mod tests {
         let mut m = Motion::new(true);
         let area = Rect::new(0, 0, 30, 6);
         let mut b = Buffer::empty(area);
-        panel_frame(&mut b, area, 0);
+        panel_frame(&mut b, area, 0, "Allow once");
         step(&mut m, 30);
         m.panel(&mut b, area);
         assert_eq!(b[(15, 0)].symbol(), " ", "the top middle is reached last");
         assert_eq!(b[(15, 5)].symbol(), "─", "the bottom middle is where it starts");
         for _ in 0..8 {
-            panel_frame(&mut b, area, 0);
+            panel_frame(&mut b, area, 0, "Allow once");
             step(&mut m, 100);
             m.panel(&mut b, area);
         }
@@ -364,12 +380,13 @@ mod tests {
         let area = Rect::new(0, 0, 30, 6);
         let mut b = Buffer::empty(area);
         for _ in 0..8 {
-            panel_frame(&mut b, area, 0);
+            panel_frame(&mut b, area, 0, "Allow once");
             step(&mut m, 100);
             m.panel(&mut b, area);
         }
+        // The bar stays on its row; what moves is the label it says (#515).
         let mut b = Buffer::empty(area);
-        panel_frame(&mut b, area, 1);
+        panel_frame(&mut b, area, 0, "Allow for this session");
         step(&mut m, 16);
         m.panel(&mut b, area);
         assert_eq!(m.panel_fx.iter().map(|(p, _)| *p).collect::<Vec<_>>(), [Part::Selected]);
@@ -381,7 +398,7 @@ mod tests {
         let area = Rect::new(0, 0, 30, 6);
         let mut b = Buffer::empty(area);
         for _ in 0..8 {
-            panel_frame(&mut b, area, 0);
+            panel_frame(&mut b, area, 0, "Allow once");
             step(&mut m, 100);
             m.panel(&mut b, area);
         }
