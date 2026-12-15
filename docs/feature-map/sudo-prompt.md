@@ -3,8 +3,8 @@ id: sudo-prompt
 status: verified
 surfaces: [tui]
 depends: [crates/construct-core/src/sudo, crates/construct-core/src/permission, crates/construct-core/src/tools/builtin/shell/github_env.rs, crates/construct-tui/src/overlays/ask, crates/construct-dev/tests/sudo_broker.rs]
-verified_at: fe2387d
-verified_deps: 5a77b62d6c71b041
+verified_at: 807d875
+verified_deps: 5d6c9e86a582c7f0
 ---
 # Sudo password dialog
 
