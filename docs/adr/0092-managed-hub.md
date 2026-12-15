@@ -1,4 +1,4 @@
-# 0093 — An opt-in hub service with independent listener readiness
+# 0092 — An opt-in hub service with independent listener readiness
 
 Status: accepted. 2026-12-14. #528. Extends ADRs 0069, 0070, 0076 and 0077.
 
