@@ -116,9 +116,9 @@ pub(crate) async fn run(
             r.detach();
             Ok(vec![])
         });
+        s.registry.disconnect(&id, now());
+        s.save();
     }
-    s.registry.seen(&id, now());
-    s.save();
     drop(s);
     eprintln!("construct hub: {id} disconnected");
 }
@@ -156,45 +156,53 @@ async fn follow<S: FrameStream>(
     loop {
         tokio::select! {
             got = recv_with_keepalive(link, KeepAlive::default(), &mut ka) => match got {
-                Ok(env) if env.channel == Channel::Control => {
-                    if matches!(env.decode_control(), Ok(Control::Close { .. })) {
-                        return;
+                Ok(env) => {
+                    if env.channel != Channel::Control {
+                        lock(hub).activity(id, now());
                     }
-                }
-                Ok(env) if env.channel == Channel::Script => {
-                    if let Ok(script::Msg::Reply { id: n, reply }) = script::Msg::decode(&env)
-                        && let Some(tx) = scripts.remove(&n)
-                    {
-                        let _ = tx.send(reply);
-                    }
-                }
-                Ok(env) if env.channel == Channel::Acp => {
-                    let line = String::from_utf8_lossy(&env.bytes);
-                    // Refused (no-op) for a join still waiting for a human.
-                    let _ = lock(hub).drive(id, |r| Ok(r.receive(&line)));
-                }
-                Ok(env) => match llm::Frame::decode(&env) {
-                    Ok(llm::Frame { msg: llm::Msg::Request { id: call }, bytes }) => {
-                        // Checked on every call: a revoked or waiting peer gets
-                        // nothing, and an override set since the last call applies.
-                        let (pinned, model) = {
-                            let s = lock(hub);
-                            let pinned = s.pinned(id) && s.online.get(id).is_some_and(|c| c.waiting.is_none());
-                            (pinned, s.registry.get(id).and_then(|p| p.model.clone()))
-                        };
-                        let admit = || {
-                            let mut s = lock(hub);
-                            let b = s.upstream.cfg().hub.budget_for(id).clone();
-                            s.meters.admit(id, call, &b, now())
-                        };
-                        if let Some(asked) = calls.request(call, bytes, pinned, model.as_deref(), admit) {
-                            lock(hub).asked.insert(id.to_string(), asked);
+                    match env.channel {
+                        Channel::Control => {
+                            if matches!(env.decode_control(), Ok(Control::Close { .. })) {
+                                return;
+                            }
                         }
+                        Channel::Script => {
+                            if let Ok(script::Msg::Reply { id: n, reply }) = script::Msg::decode(&env)
+                                && let Some(tx) = scripts.remove(&n)
+                            {
+                                let _ = tx.send(reply);
+                            }
+                        }
+                        Channel::Acp => {
+                            let line = String::from_utf8_lossy(&env.bytes);
+                            // Refused (no-op) for a join still waiting for a human.
+                            let _ = lock(hub).drive(id, |r| Ok(r.receive(&line)));
+                        }
+                        _ => match llm::Frame::decode(&env) {
+                            Ok(llm::Frame { msg: llm::Msg::Request { id: call }, bytes }) => {
+                                // Checked on every call: a revoked or waiting peer gets
+                                // nothing, and an override set since the last call applies.
+                                let (pinned, model) = {
+                                    let s = lock(hub);
+                                    let pinned =
+                                        s.pinned(id) && s.online.get(id).is_some_and(|c| c.waiting.is_none());
+                                    (pinned, s.registry.get(id).and_then(|p| p.model.clone()))
+                                };
+                                let admit = || {
+                                    let mut s = lock(hub);
+                                    let b = s.upstream.cfg().hub.budget_for(id).clone();
+                                    s.meters.admit(id, call, &b, now())
+                                };
+                                if let Some(asked) = calls.request(call, bytes, pinned, model.as_deref(), admit) {
+                                    lock(hub).asked.insert(id.to_string(), asked);
+                                }
+                            }
+                            Ok(llm::Frame { msg: llm::Msg::Cancel { id: call }, .. }) => calls.cancel(call),
+                            // Hub-to-peer frames from a peer, or garbage: ignored.
+                            Ok(_) | Err(_) => {}
+                        },
                     }
-                    Ok(llm::Frame { msg: llm::Msg::Cancel { id: call }, .. }) => calls.cancel(call),
-                    // Hub-to-peer frames from a peer, or garbage: ignored.
-                    Ok(_) | Err(_) => {}
-                },
+                }
                 Err(_) => return,
             },
             out = calls.next() => {

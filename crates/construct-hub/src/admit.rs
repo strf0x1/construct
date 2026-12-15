@@ -87,6 +87,8 @@ impl Registry {
             )),
             State::Pinned if row.key.as_deref() == Some(hex.as_str()) => {
                 row.last_seen = Some(now);
+                row.last_activity = Some(now);
+                row.disconnected_at = None;
                 Admission::Pinned
             }
             State::Pinned | State::Pending => {

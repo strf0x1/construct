@@ -6,21 +6,24 @@
 //! while the TUI runs is simply found or missed on the next poll.
 
 use construct_core::event::Event;
+use construct_core::hub_state::{Connectivity, HubFacts, classify};
 use construct_hub::Files;
 use construct_hub::control::{self, Request, Response};
-use construct_hub::registry::State;
+use construct_hub::registry::{Registry, State};
 use construct_hub::status::PeerStatus;
 use construct_hub::view::FeedCursor;
 use construct_tui::{Act, Lane, PeerHub, PeerRow, PeerSession, Question, Standing};
-use std::path::PathBuf;
 
 pub(in crate::cli) struct Socket {
-    path: PathBuf,
+    files: Files,
+    path: std::path::PathBuf,
 }
 
 impl Socket {
     pub(in crate::cli) fn new(paths: &construct_core::config::Paths) -> Self {
-        Self { path: Files::new(&paths.home).socket() }
+        let files = Files::new(&paths.home);
+        let path = files.socket();
+        Self { files, path }
     }
 
     async fn ask(&self, req: &Request) -> Result<Response, String> {
@@ -33,8 +36,11 @@ impl Socket {
     }
 }
 
-fn row(p: PeerStatus) -> PeerRow {
+fn row(p: PeerStatus, cached: bool) -> PeerRow {
     let model = p.model().map(|(m, set)| (m.to_string(), set));
+    let connectivity = p.connectivity.unwrap_or(if p.online { Connectivity::Connected } else { Connectivity::Unknown });
+    let disconnected_at = p.peer.disconnected_at;
+    let last_confirmed = p.last_confirmed.or_else(|| Registry::last_confirmed(&p.peer));
     PeerRow {
         model,
         llm_mode: p.llm_mode,
@@ -54,6 +60,10 @@ fn row(p: PeerStatus) -> PeerRow {
         online: p.online,
         working: p.working,
         last_seen: p.peer.last_seen,
+        connectivity,
+        last_confirmed,
+        disconnected_at,
+        cached,
         remote: p.remote,
         code: p.code,
         expires: p.expires,
@@ -70,16 +80,24 @@ fn row(p: PeerStatus) -> PeerRow {
 
 #[async_trait::async_trait]
 impl PeerHub for Socket {
-    async fn peers(&self) -> Result<Option<Vec<PeerRow>>, String> {
-        match control::request(&self.path, &Request::Status).await {
-            Ok(Some(r)) => Ok(r.status.map(|s| s.peers.into_iter().map(row).collect())),
-            Ok(None) => Ok(None),
-            Err(e) => Err(format!("{e:#}")),
+    async fn snapshot(&self) -> (construct_core::hub_state::HubView, Vec<PeerRow>) {
+        match super::status(&self.files).await {
+            Ok(status) => {
+                let view = status.view();
+                let cached = view.state.is_cached();
+                let rows = status.peers.into_iter().map(|p| row(p, cached)).collect();
+                (view, rows)
+            }
+            Err(e) => (classify(&HubFacts { socket_error: Some(format!("{e:#}")), ..HubFacts::default() }), Vec::new()),
         }
     }
 
     async fn act(&self, act: Act) -> Result<(), String> {
+        if matches!(act, Act::StartHub) {
+            return construct_hub::service::start_quiet(&self.files).map_err(|e| format!("{e:#}"));
+        }
         let req = match act {
+            Act::StartHub => unreachable!("handled above"),
             Act::Approve(id) => Request::Approve { id },
             Act::Deny(id) => Request::Deny { id },
             Act::Prompt { id, session, text } => Request::Prompt { id, text, session },

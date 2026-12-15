@@ -107,7 +107,7 @@ pub(crate) fn render(f: &mut Frame, plan: &Plan) {
 pub(crate) fn plan(peers: &Peers, catalog: Option<&Catalog>, rail: &Rail, area: Rect) -> Plan {
     let now = crate::overlays::peers::now();
     let focused = peers.focused().map(|f| f.id.to_string());
-    let (peer_lines, peer_rows) = peers.rail_lines(now, focused.as_deref());
+    let (hub_line, peer_lines, peer_rows) = peers.rail_lines(now, focused.as_deref());
     let mcp = catalog.map(|c| c.mcp_status()).unwrap_or_default();
     let ephemeral = catalog.map(|c| c.wake_snapshots()).unwrap_or_default();
     let mut wakes: Vec<WakeSnapshot> = ephemeral;
@@ -115,5 +115,5 @@ pub(crate) fn plan(peers: &Peers, catalog: Option<&Catalog>, rail: &Rail, area: 
         wakes.extend(w.wakes.iter().cloned());
         wakes.extend(w.scripts.iter().cloned());
     }
-    draw::plan(&peer_lines, &peer_rows, &mcp, &wakes, draw::now_ms(), area)
+    draw::plan(hub_line.as_ref(), &peer_lines, &peer_rows, &mcp, &wakes, draw::now_ms(), area)
 }

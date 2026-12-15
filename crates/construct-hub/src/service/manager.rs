@@ -55,7 +55,7 @@ impl Manager {
         service::write_file(&self.path, &job, 0o644).with_context(|| format!("write {}", self.path.display()))
     }
 
-    pub fn start(&self) -> Result<()> {
+    pub fn start(&self, announce: bool) -> Result<()> {
         ensure!(self.path.is_file(), "missing {}; reinstall the hub service", self.path.display());
         if let Some(domain) = &self.domain {
             let target = format!("{domain}/{}", self.label);
@@ -66,11 +66,15 @@ impl Manager {
                 launchctl(&["bootstrap", domain, &self.path.display().to_string()])
                     .context("cannot load the LaunchAgent; try from a logged-in desktop session")?;
             }
-            println!("hub starts at login");
+            if announce {
+                println!("hub starts at login");
+            }
         } else {
             systemctl(false, &["daemon-reload"])?;
             systemctl(false, &["enable", "--now", &self.label])?;
-            println!("hub starts at login, or at boot with lingering enabled (`loginctl enable-linger`)");
+            if announce {
+                println!("hub starts at login, or at boot with lingering enabled (`loginctl enable-linger`)");
+            }
         }
         Ok(())
     }

@@ -22,6 +22,7 @@ pub(crate) fn now_ms() -> u64 {
 }
 
 pub(crate) fn plan(
+    hub_line: Option<&Line<'static>>,
     peer_lines: &[Line<'static>],
     peer_rows: &[TileRow],
     mcp: &[McpSnapshot],
@@ -32,6 +33,9 @@ pub(crate) fn plan(
     let width = area.width as usize;
     let max_h = area.height as usize;
     let mut sections: Vec<(&'static str, Vec<Line<'static>>)> = Vec::new();
+    if let Some(line) = hub_line {
+        sections.push(("hub", vec![line.clone()]));
+    }
     if !peer_lines.is_empty() {
         sections.push(("peers", peer_lines.to_vec()));
     }
@@ -192,10 +196,10 @@ mod tests {
     #[test]
     fn empty_sections_are_omitted_and_sections_clip_to_height() {
         let area = Rect::new(0, 0, WIDTH, 5);
-        let p = plan(&[], &[], &[], &[], 0, area);
+        let p = plan(None, &[], &[], &[], &[], 0, area);
         assert!(p.lines.is_empty());
         let mcp = [McpSnapshot { name: "calc".into(), status: McpStatus::Idle }];
-        let p = plan(&[], &[], &mcp, &[], 0, area);
+        let p = plan(None, &[], &[], &mcp, &[], 0, area);
         assert_eq!(p.lines.len(), 2);
         assert_eq!(p.lines[0].spans[0].content, "mcp");
         // Three sections at height 5 keep peers + mcp; wakes is clipped away.
@@ -206,7 +210,7 @@ mod tests {
             next_fire_at: None,
             paused: false,
         }];
-        let p = plan(&[Line::from(" ● pi online ")], &[], &mcp, &wakes, 0, area);
+        let p = plan(None, &[Line::from(" ● pi online ")], &[], &mcp, &wakes, 0, area);
         assert_eq!(p.lines.len(), 5, "peers rows, blank, mcp header + row");
         assert!(!p.lines.iter().any(|l| l.spans.iter().any(|s| s.content == "wakes")));
     }

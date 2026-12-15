@@ -148,6 +148,15 @@ fn two_prompts_run_in_one_session_and_a_hub_killed_mid_turn_reattaches_without_r
     assert_eq!(kept["session"], sid.as_str(), "the session survives the hub: {kept}");
     assert_eq!(kept["prompt"]["text"], "say two", "so does the unanswered prompt: {kept}");
     let key = kept["prompt"]["key"].as_str().unwrap().to_string();
+    // An abrupt exit never invents a disconnect time: status reports cached
+    // rows with the last confirmed activity and unknown connectivity (#529).
+    let offline = crate::hub::status(&env);
+    assert_eq!(offline["state"], "stopped", "{offline:#}");
+    let cached = crate::hub::peer(&offline, "old-pc").unwrap();
+    assert_eq!(cached["connectivity"], "unknown", "{cached}");
+    assert!(cached["last_confirmed"].as_u64().is_some(), "{cached}");
+    assert!(cached["disconnected_at"].is_null(), "abrupt exit has no observed disconnect: {cached}");
+    assert!(cached["last_activity"].as_u64().is_some(), "{cached}");
 
     // A new hub on the same address: the peer redials, the hub reloads the
     // session, resends the prompt with its key, and sees the turn finish.

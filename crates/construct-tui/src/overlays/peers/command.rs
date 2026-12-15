@@ -3,9 +3,10 @@
 //! The design choice: keeping command dispatch separate from `Peers`'s
 //! rendering and key routing keeps both files focused on a single concern.
 
-use super::{Act, ModelTarget, Peers, Standing, Tile, lanes, tile, types::now};
+use super::{Act, ModelTarget, Peers, Standing, hub, lanes, tile, types::now};
 use crate::theme;
 use construct_core::config::Llm;
+use construct_core::hub_state::HubAction;
 use ratatui::style::Color;
 
 impl Peers {
@@ -15,7 +16,7 @@ impl Peers {
         self.rows
             .iter()
             .map(|r| {
-                let mut desc = Tile::of(r, at).word().to_string();
+                let mut desc = tile::display(r, at).word().to_string();
                 if let Some((m, set)) = &r.model {
                     let short = m.rsplit('/').next().unwrap_or(m);
                     desc.push_str(&format!(" · {short}{}", if *set { " (hub)" } else { "" }));
@@ -36,15 +37,23 @@ impl Peers {
         if self.acts.is_none() {
             return Some((theme::DIM, "no peers: this build has no hub".into()));
         }
+        if id == "start" && text.is_empty() {
+            return self.start_command();
+        }
         if id.is_empty() {
+            let hub_info = hub::summary(&self.hub, self.rows.len(), now());
             let list = tile::lines(&self.rows, now(), self.focused_id());
             if list.is_empty() {
+                if let Some(info) = hub_info {
+                    return Some((theme::DIM, info));
+                }
                 let none = "no peers yet (is `construct hub` running? `construct hub invite <id>` adds one)";
                 return Some((theme::DIM, none.into()));
             }
             let rows: Vec<String> = list.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
             let how = "ctrl+g switches · /peer <name> focuses · /peer <name> <prompt> sends · /peer <name> --model <model> switches · /peer <name> --lane lists lanes";
-            return Some((theme::DIM, format!("peers:\n{}\n{how}", rows.join("\n"))));
+            let head = hub_info.map(|h| format!("{h}\n")).unwrap_or_default();
+            return Some((theme::DIM, format!("{head}peers:\n{}\n{how}", rows.join("\n"))));
         }
         let Some(row) = self.row(id) else {
             return Some((theme::YELLOW, format!("no peer {id} — /peer lists them")));
@@ -56,6 +65,9 @@ impl Peers {
             return self.lane_command(id, rest.trim());
         }
         if text == "--cancel" {
+            if let Some(warn) = self.unavailable() {
+                return Some(warn);
+            }
             self.send(Act::Cancel { id: id.to_string(), session: None });
             return None;
         }
@@ -64,11 +76,38 @@ impl Peers {
             return None;
         }
         if row.standing != Standing::Pinned {
-            let state = Tile::of(row, now()).word();
+            let state = tile::display(row, now()).word();
             return Some((theme::YELLOW, format!("{id} is {state}: only a joined peer takes prompts")));
+        }
+        if let Some(warn) = self.unavailable() {
+            return Some(warn);
         }
         self.send(Act::Prompt { id: id.to_string(), session: None, text: text.to_string() });
         None
+    }
+
+    fn start_command(&mut self) -> Option<(Color, String)> {
+        if self.hub.state.control_reachable() {
+            return Some((theme::DIM, "hub is already running".into()));
+        }
+        match self.hub.action {
+            Some(HubAction::StartService) => {
+                self.send(Act::StartHub);
+                None
+            }
+            Some(HubAction::InstallService) | Some(HubAction::StartForeground) => Some((
+                theme::YELLOW,
+                "no hub service is installed; install it with `construct hub --install --listen <address>` or run `construct hub`".into(),
+            )),
+            Some(HubAction::FixIdentity) => Some((
+                theme::YELLOW,
+                "restore the installed hub.key from backup or remove the service with `construct hub --uninstall`".into(),
+            )),
+            Some(HubAction::CheckSocket) => {
+                Some((theme::YELLOW, "check the control socket permissions and `construct hub status`".into()))
+            }
+            _ => Some((theme::DIM, "no hub service to start".into())),
+        }
     }
 
     fn lane_command(&mut self, id: &str, arg: &str) -> Option<(Color, String)> {
@@ -96,6 +135,9 @@ impl Peers {
         let Some(row) = self.row(id) else {
             return Some(Err((theme::YELLOW, format!("{id} is no longer listed by the hub"))));
         };
+        if let Some(warn) = self.unavailable() {
+            return Some(Err(warn));
+        }
         if row.standing == Standing::Revoked {
             return Some(Err((theme::YELLOW, format!("{id} is revoked"))));
         }
@@ -114,6 +156,9 @@ impl Peers {
         let Some(row) = self.row(id) else {
             return Some((theme::YELLOW, format!("{id} is no longer listed by the hub")));
         };
+        if let Some(warn) = self.unavailable() {
+            return Some(warn);
+        }
         if row.standing == Standing::Revoked {
             return Some((theme::YELLOW, format!("{id} is revoked")));
         }
@@ -137,6 +182,7 @@ impl Peers {
                 Some((theme::DIM, shown))
             }
             _ if row.standing == Standing::Revoked => Some((theme::YELLOW, format!("{id} is revoked"))),
+            _ if self.unavailable().is_some() => self.unavailable(),
             "--clear" => {
                 self.send(Act::Model { id: id.to_string(), model: None });
                 None

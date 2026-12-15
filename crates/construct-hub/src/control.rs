@@ -16,7 +16,7 @@ use crate::view::{FeedCursor, SessionView};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::future::Future;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::Path;
 use std::pin::Pin;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -184,11 +184,16 @@ impl Response {
 }
 
 /// Send one request to the hub at `socket`. `Ok(None)` means no hub is
-/// listening there (no socket, or a stale one nobody accepts on).
+/// listening there (no socket, or a stale one nobody accepts on); a path
+/// that exists but is not a socket at all is an error, so a broken control
+/// socket reads distinct from a stopped hub (#529).
 pub async fn request(socket: &Path, req: &Request) -> Result<Option<Response>> {
     let stream = match UnixStream::connect(socket).await {
         Ok(s) => s,
-        Err(e) if matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused) => {
+        Err(e)
+            if e.kind() == std::io::ErrorKind::NotFound
+                || (e.kind() == std::io::ErrorKind::ConnectionRefused && path_is_socket(socket)) =>
+        {
             return Ok(None);
         }
         Err(e) => return Err(e).with_context(|| format!("connect {}", socket.display())),
@@ -203,6 +208,11 @@ pub async fn request(socket: &Path, req: &Request) -> Result<Option<Response>> {
         anyhow::bail!("the hub closed the control socket without answering");
     }
     Ok(Some(serde_json::from_str(&reply).context("parse hub response")?))
+}
+
+/// Whether `path` exists and is a unix socket, live or stale.
+fn path_is_socket(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_socket())
 }
 
 /// Bind the control socket at `path`, replacing a stale socket file (the

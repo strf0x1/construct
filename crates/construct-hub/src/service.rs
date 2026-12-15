@@ -47,16 +47,26 @@ pub fn install(files: &Files, listen: String) -> Result<()> {
         manager.write(files)?;
         service::write_file(&files.service(), &serde_json::to_string_pretty(&install)?, 0o600)?;
     }
-    manager.start()?;
+    manager.start(true)?;
     println!("installed {}. Check `construct hub status` for listener readiness.", manager.path.display());
     Ok(())
 }
 
 pub fn start(files: &Files) -> Result<()> {
+    start_with(files, true)
+}
+
+/// Start the installed job without writing to the terminal, for the TUI's
+/// explicit start action (#529).
+pub fn start_quiet(files: &Files) -> Result<()> {
+    start_with(files, false)
+}
+
+fn start_with(files: &Files, announce: bool) -> Result<()> {
     let install = Installation::required(files)?;
     validate(&install.listen)?;
     install.identity(files)?;
-    Manager::new(files)?.start()
+    Manager::new(files)?.start(announce)
 }
 
 /// Disable autostart before stopping, even when the service has crashed

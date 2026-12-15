@@ -88,6 +88,10 @@ may_use = []
 [crates.construct-core.modules.http]
 may_use = []
 
+# Shared hub and peer view state for the CLI and TUI (#529): pure classification, no I/O.
+[crates.construct-core.modules.hub_state]
+may_use = []
+
 [crates.construct-core.modules.jev]
 may_use = ["config", "journal", "secrets", "text"]
 

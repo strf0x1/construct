@@ -38,24 +38,33 @@ pub(super) async fn run(
                 }
             }
         }
-        let rows = hub.peers().await.ok().flatten();
+        let (view, rows) = hub.snapshot().await;
+        let reachable = view.state.control_reachable();
         let watching = attached.borrow_and_update().clone();
-        fast = is_working(rows.as_deref(), watching.as_ref());
-        if tx.send(Msg::Peers(rows)).is_err() {
+        fast = reachable && is_working(&rows, watching.as_ref());
+        if tx.send(Msg::Hub(view, rows)).is_err() {
             return;
         }
         if let Some((id, lane)) = watching {
-            let cur =
-                cursor.as_ref().filter(|(cid, clane, _, _)| cid == &id && clane == &lane).map(|(_, _, e, s)| (*e, *s));
-            let session = hub.session(&id, lane.as_deref(), cur).await;
-            if let Ok(ref s) = session {
-                cursor = Some((id.clone(), lane.clone(), s.epoch, s.seq));
-                if s.prompt.is_some() || s.state.as_deref() == Some("working") {
-                    fast = true;
+            if reachable {
+                let cur = cursor
+                    .as_ref()
+                    .filter(|(cid, clane, _, _)| cid == &id && clane == &lane)
+                    .map(|(_, _, e, s)| (*e, *s));
+                let session = hub.session(&id, lane.as_deref(), cur).await;
+                if let Ok(ref s) = session {
+                    cursor = Some((id.clone(), lane.clone(), s.epoch, s.seq));
+                    if s.prompt.is_some() || s.state.as_deref() == Some("working") {
+                        fast = true;
+                    }
                 }
-            }
-            if tx.send(Msg::Session(id, lane, Box::new(session))).is_err() {
-                return;
+                if tx.send(Msg::Session(id, lane, Box::new(session))).is_err() {
+                    return;
+                }
+            } else {
+                // Keep the cached view and its cursor; the next live poll
+                // resumes incrementally from where it stopped.
+                fast = false;
             }
         } else {
             cursor = None;
@@ -63,8 +72,8 @@ pub(super) async fn run(
     }
 }
 
-fn is_working(rows: Option<&[PeerRow]>, watching: Option<&(String, Option<String>)>) -> bool {
-    let (Some(rows), Some((id, lane))) = (rows, watching) else { return false };
+fn is_working(rows: &[PeerRow], watching: Option<&(String, Option<String>)>) -> bool {
+    let Some((id, lane)) = watching else { return false };
     let Some(row) = rows.iter().find(|r| &r.id == id) else { return false };
     match lane {
         None => row.working,
@@ -75,6 +84,7 @@ fn is_working(rows: Option<&[PeerRow]>, watching: Option<&(String, Option<String
 /// The transcript's line for an act that went through.
 fn said(act: &Act) -> String {
     match act {
+        Act::StartHub => "starting the hub".into(),
         Act::Approve(id) => format!("{id} approved: its key is pinned"),
         Act::Deny(id) => format!("{id}'s join denied"),
         Act::Prompt { id, session: Some(s), text } => format!("sent to {id} ({s}): {text}"),

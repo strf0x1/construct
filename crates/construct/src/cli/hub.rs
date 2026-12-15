@@ -7,12 +7,14 @@
 
 mod invite;
 mod model;
+mod probe;
 mod script;
 mod session;
 pub(super) mod tool;
 pub(super) mod tui;
 
 pub(super) use invite::invite;
+pub(crate) use probe::status;
 
 use anyhow::{Result, bail};
 use construct_core::config::{Config, Paths};
@@ -21,7 +23,7 @@ use construct_hub::invite::parse_span;
 use construct_hub::registry::State;
 use construct_hub::server::{DEFAULT_LISTEN, DEFAULT_PORT};
 use construct_hub::tailnet;
-use construct_hub::{Files, Options, Status, offline, service};
+use construct_hub::{Files, Options, offline, service};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(clap::Args)]
@@ -266,16 +268,6 @@ pub(super) async fn run(cfg: Config, paths: &Paths, args: HubArgs) -> Result<()>
         }
     }
     Ok(())
-}
-
-pub(super) async fn status(files: &Files) -> Result<Status> {
-    match ask(files, &Request::Status).await? {
-        Some(resp) => match resp.status {
-            Some(s) => Ok(*s),
-            None => bail!("hub: {}", resp.error.unwrap_or_else(|| "no status in the reply".into())),
-        },
-        None => Status::offline(files),
-    }
 }
 
 fn expect_ok(resp: Option<Response>) -> Result<()> {

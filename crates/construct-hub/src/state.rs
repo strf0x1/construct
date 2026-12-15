@@ -16,11 +16,14 @@ use crate::registry::{Peer, Registry, State};
 use crate::remote::Remote;
 use crate::status::{PeerStatus, Status};
 use construct_core::config::Llm;
+use construct_core::hub_state::{Connectivity, HubView};
 use construct_peer::PublicKey;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::{mpsc, watch};
+
+mod view;
 
 /// Everything the hub's tasks share, behind one mutex.
 pub(crate) struct Shared {
@@ -49,6 +52,10 @@ pub(crate) struct Shared {
     pub(crate) held: Held,
     /// Where webhooks are accepted, when the hub accepts any (#420).
     pub(crate) webhooks: Option<String>,
+    /// Last second each peer's confirmed activity was saved (#529).
+    pub(crate) activity_saved: HashMap<String, u64>,
+    /// The last classified hub view, including the last transition (#529).
+    pub(crate) view: HubView,
 }
 
 /// One live link.
@@ -133,10 +140,19 @@ impl Shared {
                     peer.key = Some(w.key.to_hex());
                 }
                 let remote = self.remotes.get(&p.id);
+                let connectivity = if conn.is_some() {
+                    Connectivity::Connected
+                } else if p.disconnected_at.is_some() {
+                    Connectivity::Disconnected
+                } else {
+                    Connectivity::Unknown
+                };
                 PeerStatus {
-                    peer,
+                    peer: peer.clone(),
                     online: conn.is_some(),
                     remote: conn.map(|c| c.remote.clone()),
+                    connectivity: Some(connectivity),
+                    last_confirmed: Registry::last_confirmed(&peer),
                     code: waiting.map(|w| w.code.clone()),
                     llm: self.usage.get(&p.id).cloned(),
                     llm_mode: self.llm_mode.get(&p.id).copied().or_else(|| {
@@ -168,6 +184,7 @@ impl Shared {
             pid: Some(std::process::id()),
             listen: self.listen.clone(),
             readiness: Some(self.readiness.clone()),
+            hub: self.current_view(now()),
             key: Some(self.key.clone()),
             socket: self.files.socket().display().to_string(),
             pairing_until: self.pairing_until.filter(|&u| u > now()),
@@ -232,6 +249,18 @@ impl Shared {
     /// Whether `id` may make model calls: only while its key is pinned.
     pub(crate) fn pinned(&self, id: &str) -> bool {
         self.registry.get(id).is_some_and(|p| p.state == State::Pinned)
+    }
+
+    /// Record confirmed authenticated activity from `id`, saving at most once
+    /// a second so an abrupt hub exit still has an honest last-confirmed time
+    /// without writing the registry on every streamed delta (#529).
+    pub(crate) fn activity(&mut self, id: &str, now: u64) {
+        self.registry.activity(id, now);
+        let saved = self.activity_saved.get(id).copied().unwrap_or(0);
+        if now.saturating_sub(saved) >= 1 || saved == 0 {
+            self.activity_saved.insert(id.to_string(), now);
+            self.save();
+        }
     }
 
     pub(crate) fn save(&self) {

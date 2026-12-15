@@ -139,6 +139,12 @@ fn a_tunnel_origin_recovers_from_an_occupied_port_without_claiming_route_health(
     let _hub = managed(&env);
     let s = phase(&env, "waiting");
     assert!(s["running"] == true && s["listen"].is_null());
+    assert_eq!(s["state"], "retrying");
+    assert_eq!(s["mode"], "managed");
+    assert_eq!(s["intended_listen"], addr.to_string());
+    assert_eq!(s["route"], "unknown");
+    assert!(s["retry_at"].is_number());
+    assert!(s["last_transition"].is_object());
     assert!(s["readiness"]["reason"].as_str().unwrap().contains("cannot bind"));
     assert!(s["readiness"]["retry_at"].is_number());
     let invite = hub(&env, &["invite", "early"]).output().unwrap();
@@ -149,9 +155,14 @@ fn a_tunnel_origin_recovers_from_an_occupied_port_without_claiming_route_health(
     drop(busy);
     let up = phase(&env, "listening");
     assert_eq!(s["pid"], up["pid"]);
+    assert_eq!(up["state"], "listening");
     assert_eq!(up["listen"], format!("ws://{addr}"));
+    assert_eq!(up["bound_listen"], format!("ws://{addr}"));
     assert_eq!(up["readiness"]["route"], "unknown");
-    assert!(up["readiness"]["last_failure"].is_string());
+    assert_eq!(up["route"], "unknown");
+    assert!(up["last_failure"].is_string(), "recovery keeps the recent failure: {up:#}");
+    assert_eq!(up["last_transition"]["state"], "listening");
+    assert_eq!(up["readiness"]["last_failure"], up["last_failure"]);
 }
 
 #[test]
@@ -161,6 +172,8 @@ fn offline_invites_preserve_the_service_address_and_reconfiguration_warns_existi
     let port = free_port();
     let first = format!("127.0.0.1:{port}");
     run(&env, &["--install", "--listen", &first]);
+    let stopped = status(&env);
+    assert_eq!(stopped["state"], "no_peers", "an unused installation stays quiet and is not failed: {stopped:#}");
     run(&env, &["--install"]);
     let invite: Value = serde_json::from_str(&run(&env, &["invite", "early", "--json"])).unwrap();
     assert_eq!(invite["url"], format!("ws://{first}"));
@@ -172,8 +185,11 @@ fn offline_invites_preserve_the_service_address_and_reconfiguration_warns_existi
     let _new = managed(&env);
     let s = phase(&env, "listening");
     assert_eq!(s["listen"], format!("ws://{next}"));
+    assert_eq!(s["bound_listen"], format!("ws://{next}"));
     assert_eq!(s["readiness"]["previous_listen"], invite["url"]);
-    assert!(run(&env, &["status"]).contains("update peers"));
+    assert!(s["address_warning"].as_str().unwrap().contains("update peers"), "{s:#}");
+    let human = run(&env, &["status"]);
+    assert!(human.contains("update peers") && !human.to_lowercase().contains("re-pair"), "{human}");
     assert!(peer(&s, "early").is_some());
 }
 
@@ -189,11 +205,20 @@ fn provider_late_lost_and_restored_then_crash_rejoins_the_same_peer_session() {
     let first = managed(&env);
     let s = phase(&env, "waiting");
     assert_eq!(s["readiness"]["route"], "provider_unavailable");
-    assert!(run(&env, &["status"]).contains("tailscale up"));
+    assert_eq!(s["state"], "waiting_provider");
+    assert_eq!(s["route"], "provider_unavailable");
+    assert_eq!(s["intended_listen"], format!("tailscale:{port}"));
+    assert!(s["retry_at"].is_number());
+    let human = run(&env, &["status"]);
+    assert!(human.contains("tailscale up") && human.contains("waiting for connection provider"), "{human}");
     fs::write(&provider, ready).unwrap();
     let up = phase(&env, "listening");
+    assert_eq!(up["state"], "listening");
     assert_eq!(up["listen"], format!("ws://127.0.0.1:{port}"));
+    assert_eq!(up["bound_listen"], format!("ws://127.0.0.1:{port}"));
     assert_eq!(up["readiness"]["route"], "provider_ready");
+    assert_eq!(up["route"], "provider_ready");
+    assert!(up["last_failure"].is_string(), "the provider failure stays visible after recovery: {up:#}");
     let _peer = Process(join(&env));
     ok(&env, &["hub", "prompt", "old-pc", "hello", "--wait"]);
     let sid = session(&env)["session"].clone();

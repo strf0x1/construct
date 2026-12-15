@@ -151,13 +151,26 @@ fn hub_admits_peers_reports_them_and_runs_once_per_home() {
     // for a human is gone with its link: pending is never written.
     let s = status(&env);
     assert_eq!(s["running"], false);
+    assert_eq!(s["state"], "stopped");
+    assert_eq!(s["mode"], "foreground");
+    assert!(s["last_transition"].is_object(), "last transition kept: {s:#}");
     assert!(peer(&s, "old-pc").is_none(), "{s:#}");
     let pi = peer(&s, "desk-pi").unwrap();
     assert_eq!((pi["state"].as_str(), pi["online"].as_bool()), (Some("pinned"), Some(false)));
+    assert_eq!(pi["connectivity"], "unknown", "missing hub never claims a peer is down: {pi}");
+    assert!(pi["last_confirmed"].as_u64().is_some());
+    assert!(pi["disconnected_at"].as_u64().is_some(), "a graceful stop observed the disconnect: {pi}");
     assert!(pi["last_seen"].as_u64().is_some());
     let lines = command(&env, &["hub", "status"]).output().unwrap();
     let lines = String::from_utf8_lossy(&lines.stdout).to_string();
-    assert!(lines.contains("hub: not running") && lines.contains("desk-pi  pinned  offline"), "{lines}");
+    assert!(
+        lines.contains("hub: not running")
+            && lines.contains("state: stopped")
+            && lines.contains("desk-pi  pinned  cached  last confirmed")
+            && lines.contains("last transition: stopped"),
+        "{lines}"
+    );
+    assert!(!lines.to_lowercase().contains("re-pair"), "stopping a hub never suggests re-pairing: {lines}");
 
     // And a new hub may start on the same home with the same key.
     let mut again = spawn_hub(&env);
@@ -195,4 +208,38 @@ fn hub_status_and_key_work_with_no_hub() {
     assert_eq!(peer(&status(&env), "old-pc").unwrap()["state"], "revoked");
     let approve = command(&env, &["hub", "approve", "old-pc"]).output().unwrap();
     assert!(!approve.status.success() && text(&approve).contains("no hub is running"), "{}", text(&approve));
+}
+
+#[test]
+fn an_unavailable_control_socket_is_distinct_from_a_stopped_hub_and_keeps_cached_peers() {
+    let env = Env::new("hub-socket-error", json!({"steps": []}));
+    // A pinned peer known from files before any hub runs.
+    let desk_pi = Keypair::generate().unwrap();
+    std::fs::create_dir_all(env.home.join("hub")).unwrap();
+    std::fs::write(
+        env.home.join("hub/peers.json"),
+        serde_json::to_vec(&json!({"version": 1, "peers": [
+            {"id": "desk-pi", "name": "desk-pi", "state": "pinned", "key": desk_pi.public().to_hex(), "last_activity": 100}
+        ]}))
+        .unwrap(),
+    )
+    .unwrap();
+    // Not a unix socket: connecting fails with a socket error, not "no hub".
+    std::fs::write(env.home.join("hub.sock"), b"not a socket").unwrap();
+    let s = status(&env);
+    assert_eq!(s["running"], false);
+    assert_eq!(s["state"], "unavailable");
+    assert!(
+        s["reason"].as_str().unwrap().contains("hub.sock") || s["reason"].as_str().unwrap().contains("socket"),
+        "{s:#}"
+    );
+    let pi = peer(&s, "desk-pi").unwrap();
+    assert_eq!(pi["state"], "pinned");
+    assert_eq!(pi["connectivity"], "unknown");
+    assert_eq!(pi["last_confirmed"], 100);
+    assert!(s.get("key").is_none(), "diagnostics carry no key: {s:#}");
+    let lines = command(&env, &["hub", "status"]).output().unwrap();
+    let lines = String::from_utf8_lossy(&lines.stdout).to_string();
+    assert!(lines.contains("hub: control socket unavailable") && lines.contains("desk-pi  pinned  cached"), "{lines}");
+    assert!(!lines.contains("re-pair") && !lines.contains("hub.key"), "{lines}");
 }
