@@ -129,7 +129,7 @@ impl Catalog {
         notes
     }
 
-    /// Start an MCP server if needed and add the tools it lists, minus
+    /// Retry starting an MCP server if needed and add the tools it lists, minus
     /// `[tools] disabled`. Calling it again for a started server adds nothing.
     pub async fn start_mcp(&self, server: &str) -> Result<()> {
         let Some(m) = &self.mcp else { bail!("no MCP server {server}") };
@@ -171,6 +171,27 @@ impl Catalog {
     /// started: what `enable_tools` may offer (#271).
     pub fn groups(&self) -> BTreeSet<Group> {
         self.tools().iter().map(|t| t.group()).collect()
+    }
+
+    /// Every configured MCP server and its current state; never blocks.
+    pub fn mcp_status(&self) -> Vec<crate::mcp::McpSnapshot> {
+        self.mcp.as_ref().map(|m| m.statuses()).unwrap_or_default()
+    }
+
+    /// A signal that changes when an MCP server's status changes.
+    pub fn mcp_changed(&self) -> Option<tokio::sync::watch::Receiver<u64>> {
+        self.mcp.as_ref().map(|m| m.changed())
+    }
+
+    /// Ephemeral wakes set by tools in this catalog (the `wake` tool's live registry).
+    pub fn wake_snapshots(&self) -> Vec<crate::wake::WakeSnapshot> {
+        let mut out = Vec::new();
+        for t in self.tools().iter() {
+            if let Some(s) = t.wake_status() {
+                out.extend(s.snapshots());
+            }
+        }
+        out
     }
 
     /// Tool definitions for the enabled groups, in a stable order.

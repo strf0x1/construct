@@ -23,7 +23,12 @@ fn dir(name: &str) -> PathBuf {
 }
 
 fn ctx(d: &Path) -> SourceCtx {
-    SourceCtx { cwd: d.join("work"), paths: Paths { home: d.join("home") }, sandbox: SandboxConfig::default() }
+    SourceCtx {
+        cwd: d.join("work"),
+        paths: Paths { home: d.join("home") },
+        sandbox: SandboxConfig::default(),
+        status: Default::default(),
+    }
 }
 
 fn log_trigger(path: &str, pattern: &str) -> WakeTriggerConfig {

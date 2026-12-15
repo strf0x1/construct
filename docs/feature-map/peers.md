@@ -3,12 +3,12 @@ id: peers
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/overlays/peers, crates/construct/src/cli/hub/tui.rs, crates/construct-hub/src/status.rs, crates/construct-hub/src/state.rs, crates/construct-hub/src/conn.rs, crates/construct-hub/src/remote.rs, crates/construct-hub/src/remote, crates/construct-hub/src/view, crates/construct-hub/src/model.rs, crates/construct-dev/tests/peer_tui.rs, crates/construct-dev/tests/peer_llm.rs]
-verified_at: 576da82
-verified_deps: 1f78239953e0974b
+verified_at: 1f06ee04b7a87d05e614ae7087fd614439a1e4de
+verified_deps: 3bd2926819a0cd77
 ---
 # Peers in the TUI
 
-With `construct hub` running for the same home, the TUI shows a tile in the upper right: one row per peer with its state (`pending` with its SAS code, `online`, `working`, `away`, `stale`, `revoked`, or `expected` for an invite nobody used yet) and `?N` when the peer is waiting on N permission questions, a red `!N` when N of its wake lanes need a human (#418), then the model its calls use (its last path segment), in lavender with `(hub)` when the hub set it. A join waiting for approval opens a JOIN popup with the peer's name, its address, the code the peer prints, and a countdown; approving pins its key and nothing is typed on the peer. A peer's permission question opens a PEER popup that names the peer and says the question is about its own machine; "Always" says it is saved to that peer's config. `/peer <name> <prompt>` sends a prompt, `/peer <name>` opens a read-only view of its session over the transcript (tab steps through its wake lanes), `/peer <name> --lane [<id>]` lists or opens its wake lanes, `/peer <name> --model <selector>` switches the model its hub-proxied calls use (`--clear` goes back to its own; ADR 0078), `/peer` lists the peers. No hub, no tile; the first frame never waits on one.
+With `construct hub` running for the same home, the TUI shows the peer section at the top of the right-side ambient rail on wide terminals (120+ columns; see [Ambient right-side rail](./ambient-rail.md)): one row per peer with its state (`pending` with its SAS code, `online`, `working`, `away`, `stale`, `revoked`, or `expected` for an invite nobody used yet) and `?N` when the peer is waiting on N permission questions, a red `!N` when N of its wake lanes need a human (#418), then the model its calls use (its last path segment), in lavender with `(hub)` when the hub set it. A join waiting for approval opens a JOIN popup with the peer's name, its address, the code the peer prints, and a countdown; approving pins its key and nothing is typed on the peer. A peer's permission question opens a PEER popup that names the peer and says the question is about its own machine; "Always" says it is saved to that peer's config. `/peer <name> <prompt>` sends a prompt, `/peer <name>` opens a read-only view of its session over the transcript (tab steps through its wake lanes), `/peer <name> --lane [<id>]` lists or opens its wake lanes, `/peer <name> --model <selector>` switches the model its hub-proxied calls use (`--clear` goes back to its own; ADR 0078), `/peer` lists the peers. No hub, no tile; the first frame never waits on one.
 
 ## Sub-features
 
@@ -42,6 +42,7 @@ With `construct hub` running for the same home, the TUI shows a tile in the uppe
 Preconditions:
 
 - `setup.sh` starts a hub in the TUI's home with its pairing window open, and a peer `old-pc` with its own home, work dir and scripted model (read `{outside}/secret.txt`, then `peer finished`), waiting for approval; `teardown.sh` stops them. Recipe: `.agents/skills/verify-construct/recipes/peer-tile`.
+- The peer recipes start with `resize 140 36` so the rail and its sections have room beside a focused peer view.
 - For lanes, `setup.sh` joins `old-pc` by invite with two `[[wakes]]`, wakes `nightly` (its model call fails: an error lane) and then `alert` (its model reads `{outside}/log.txt`: a lane waiting for permission) before the TUI starts. Recipe: `.agents/skills/verify-construct/recipes/peer-lanes`.
 - For focused peer model overrides, `setup.sh` starts a hub (`model = "hub-model"`, catalog `small`/`fast`) and joins `hub-pc` (`llm = "hub"`, `model = "big"`) and `local-pc` (`llm = "local"`). Recipe: `.agents/skills/verify-construct/recipes/peer-model`.
 

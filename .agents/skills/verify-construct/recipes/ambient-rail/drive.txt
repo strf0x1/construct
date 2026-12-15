@@ -1,0 +1,35 @@
+resize 130 36
+wait "ask construct" 5000
+wait "○ calc" 5000
+wait "lint-watch ×0" 5000
+wait "gate ×1" 5000
+sleep 200
+snap --style initial
+expect-style "○" fg=#6e7696
+image {evidence}/initial.png
+type use calc
+key enter
+wait "both are on" 8000
+wait "● calc 2t" 4000
+wait "mcp:calc" 4000
+wait "w1 timer every 1h" 4000
+expect-style "●" fg=#9ece6a
+snap --style wide
+image {evidence}/wide.png
+type /rail off
+key enter
+wait "ambient rail off" 3000
+gone "lint-watch" 3000
+gone "● calc 2t" 3000
+snap rail-off
+image {evidence}/rail-off.png
+type /rail on
+key enter
+wait "lint-watch" 3000
+resize 100 30
+sleep 250
+gone "lint-watch" 3000
+gone "● calc 2t" 3000
+wait "both are on" 3000
+snap --style narrow
+image {evidence}/narrow.png

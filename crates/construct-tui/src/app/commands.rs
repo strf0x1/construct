@@ -153,6 +153,7 @@ impl App {
                 Ok(rows) => self.transcript.push(listing::status(&rows)),
                 Err(why) => self.transcript.push(Item::Notice(theme::DIM, why)),
             },
+            "rail" => self.rail_command(arg),
             "copy" => self.copy(arg),
             "peer" => {
                 if let Some((color, text)) = self.peers.command(arg) {

@@ -16,7 +16,7 @@ use crate::spec::Plan;
 use construct_core::config::Paths;
 use construct_core::event::Events;
 use construct_core::jobs::{self, Jobs, Kind, Run, Sink};
-use construct_core::wake::{self, SourceCtx, WakeEvent, WakeSources};
+use construct_core::wake::{self, SourceCtx, WakeEvent, WakeSnapshot, WakeSources, WakeStatus};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
@@ -36,6 +36,9 @@ struct Wake {
     id: String,
     plan: Plan,
     fires_left: u32,
+    run_count: u64,
+    every: Option<Duration>,
+    next_fire: Option<Instant>,
     expires: Instant,
     /// The job waiting for the next fire; `None` while paused.
     job: Option<String>,
@@ -102,7 +105,22 @@ impl Live {
     pub fn create(&self, host: &Host, id: String, plan: Plan) -> Result<String, String> {
         let expires = Instant::now() + plan.lasts;
         let fires_left = plan.fires;
-        self.reg().wakes.push(Wake { id: id.clone(), plan, fires_left, expires, job: None, stop: None, events: None });
+        let every = match plan.trigger.kind.as_str() {
+            "timer" | "command" => plan.trigger.every_duration().ok().flatten(),
+            _ => None,
+        };
+        self.reg().wakes.push(Wake {
+            id: id.clone(),
+            plan,
+            fires_left,
+            run_count: 0,
+            every,
+            next_fire: None,
+            expires,
+            job: None,
+            stop: None,
+            events: None,
+        });
         match self.arm(host, &id) {
             Ok(job) => Ok(job),
             Err(e) => {
@@ -133,6 +151,7 @@ impl Live {
                 return Err(format!("wake {id} was removed"));
             };
             w.stop = Some(stop);
+            w.next_fire = w.every.map(|d| Instant::now() + d);
             w.events = Some(Arc::new(tokio::sync::Mutex::new(rx)));
         }
         self.next_job(host, id)
@@ -180,6 +199,7 @@ impl Live {
                 return Err(format!("wake {id} is already paused"));
             }
             w.events = None;
+            w.next_fire = None;
             (w.job.take(), w.stop.take())
         };
         if let Some(j) = job {
@@ -239,7 +259,28 @@ impl Live {
 /// The source context for wakes set in `cwd`: the home's sandbox settings,
 /// the same ones `construct watch` runs `[[wakes]]` under.
 pub fn source_ctx(cwd: &std::path::Path, paths: &Paths, sandbox: construct_core::config::SandboxConfig) -> SourceCtx {
-    SourceCtx { cwd: cwd.to_path_buf(), paths: paths.clone(), sandbox }
+    SourceCtx { cwd: cwd.to_path_buf(), paths: paths.clone(), sandbox, status: Default::default() }
+}
+
+impl WakeStatus for Live {
+    fn snapshots(&self) -> Vec<WakeSnapshot> {
+        let now = Instant::now();
+        let wall = wake::now_ms();
+        self.reg()
+            .wakes
+            .iter()
+            .map(|w| WakeSnapshot {
+                id: w.id.clone(),
+                label: format!("{} {}", w.id, crate::spec::describe(&w.plan.trigger)),
+                run_count: w.run_count,
+                next_fire_at: w.next_fire.map(|t| {
+                    let left = t.saturating_duration_since(now).as_millis() as u64;
+                    wall.saturating_add(left)
+                }),
+                paused: w.stop.is_none(),
+            })
+            .collect()
+    }
 }
 
 fn unknown(reg: &Registry, id: &str) -> String {

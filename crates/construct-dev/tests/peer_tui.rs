@@ -55,7 +55,7 @@ fn a_join_is_approved_by_its_code_and_a_peer_question_is_answered_from_its_own_p
         &[construct().display().to_string()],
         &env.env(),
         Some(env.work.to_str().unwrap()),
-        110,
+        120,
         34,
     )
     .unwrap();
@@ -113,7 +113,7 @@ fn ctrl_g_switches_to_focused_peer_mode_with_direct_prompt_and_tool_expand() {
         &[construct().display().to_string()],
         &env.env(),
         Some(env.work.to_str().unwrap()),
-        110,
+        120,
         34,
     )
     .unwrap();
@@ -213,7 +213,7 @@ fn focused_model_and_models_change_hub_peer_override_without_touching_hub() {
         &[construct().display().to_string()],
         &env.env(),
         Some(env.work.to_str().unwrap()),
-        110,
+        120,
         34,
     )
     .unwrap();
@@ -287,7 +287,7 @@ fn focused_local_llm_peer_warns_on_model_and_models_without_mutating_hub() {
         &[construct().display().to_string()],
         &env.env(),
         Some(env.work.to_str().unwrap()),
-        110,
+        120,
         34,
     )
     .unwrap();

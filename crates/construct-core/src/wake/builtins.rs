@@ -43,6 +43,7 @@ impl WakeSource for TimerSource {
                 .ok_or_else(|| anyhow::anyhow!("timer {:?} needs non-zero `every`", cfg.name))?;
             let cfg = cfg.clone();
             let tx = tx.clone();
+            let status = _ctx.status.clone();
             let mut cancel = cancel.clone();
             handles.push(tokio::spawn(async move {
                 let mut ticker = tokio::time::interval_at(Instant::now() + every, every);
@@ -58,6 +59,7 @@ impl WakeSource for TimerSource {
                         }
                         _ = ticker.tick() => {
                             tick += 1;
+                            status.source_tick(&cfg.name);
                             let ev = WakeEvent {
                                 id: next_id(),
                                 source_kind: "timer".into(),
@@ -117,6 +119,7 @@ impl WakeSource for CommandSource {
             let cfg = cfg.clone();
             let ctx = ctx.clone();
             let tx = tx.clone();
+            let status = ctx.status.clone();
             let mut cancel = cancel.clone();
             handles.push(tokio::spawn(async move {
                 let mut ticker = tokio::time::interval_at(Instant::now() + every, every);
@@ -130,6 +133,7 @@ impl WakeSource for CommandSource {
                             }
                         }
                         _ = ticker.tick() => {
+                            status.source_tick(&cfg.name);
                             if let Some(ev) = run_probe(&cfg, &script, &ctx).await
                                 && tx.send(ev).is_err()
                             {

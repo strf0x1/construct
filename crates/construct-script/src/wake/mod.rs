@@ -36,7 +36,7 @@ use crate::state::Store;
 use crate::tool::{Host, WakeTools};
 use async_trait::async_trait;
 use construct_core::config::{Paths, ScriptConfig};
-use construct_core::wake::{FilterDecision, WakeEvent, WakeFilter, WakeNote};
+use construct_core::wake::{FilterDecision, WakeEvent, WakeFilter, WakeNote, WakeSnapshot, WakeStatus};
 use event::{event_json, woken};
 use run::WakeScript;
 use std::collections::BTreeMap;
@@ -70,6 +70,8 @@ pub(crate) struct Inner {
     /// Notes per script, keyed by origin, waiting for the next event that
     /// script passes.
     notes: BTreeMap<String, Vec<WakeNote>>,
+    /// How many times each script's `onEvent` ran, keyed by origin key.
+    runs: BTreeMap<String, u64>,
 }
 
 impl WakeScripts {
@@ -94,8 +96,44 @@ impl WakeScripts {
             limits,
             tools: None,
             notes: BTreeMap::new(),
+            runs: BTreeMap::new(),
         };
         Self { inner: Arc::new(Mutex::new(inner)) }
+    }
+
+    /// Every live script with its execution count, for the ambient rail and
+    /// the watcher's `wake.sock` status reply. Reloads first so scripts appear
+    /// before their first event.
+    pub fn snapshots(&self) -> Vec<WakeSnapshot> {
+        let mut g = self.locked();
+        g.reload();
+        let mut out = Vec::new();
+        for (_, s) in g.library.iter() {
+            let key = &s.origin.key;
+            out.push(WakeSnapshot {
+                id: key.clone(),
+                label: s.origin.name.clone(),
+                run_count: g.runs.get(key).copied().unwrap_or(0),
+                next_fire_at: None,
+                paused: false,
+            });
+        }
+        for lib in g.projects.values() {
+            for (_, s) in lib.iter() {
+                if g.library.has(&s.origin.name) {
+                    continue;
+                }
+                let key = &s.origin.key;
+                out.push(WakeSnapshot {
+                    id: key.clone(),
+                    label: s.origin.name.clone(),
+                    run_count: g.runs.get(key).copied().unwrap_or(0),
+                    next_fire_at: None,
+                    paused: false,
+                });
+            }
+        }
+        out
     }
 
     /// Give every script `ctx.tools` over `tools`, from the next event on.
@@ -138,6 +176,7 @@ impl WakeScripts {
         let mut current = event;
         let mut handled = Vec::new();
         for script in scripts {
+            self.locked().runs.entry(script.origin.key.clone()).and_modify(|n| *n += 1).or_insert(1);
             match self.call(&script, &current).await {
                 Ok(Some(next)) => current = next,
                 Ok(None) => return FilterDecision::Drop,
@@ -188,6 +227,16 @@ impl WakeScripts {
 impl WakeFilter for WakeScripts {
     async fn filter(&self, event: WakeEvent) -> FilterDecision {
         self.run(event).await
+    }
+
+    fn snapshots(&self) -> Vec<WakeSnapshot> {
+        WakeScripts::snapshots(self)
+    }
+}
+
+impl WakeStatus for WakeScripts {
+    fn snapshots(&self) -> Vec<WakeSnapshot> {
+        WakeScripts::snapshots(self)
     }
 }
 
