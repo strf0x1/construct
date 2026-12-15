@@ -100,9 +100,9 @@ fn a_join_is_approved_by_its_code_and_a_peer_question_is_answered_from_its_own_p
 /// (#518). The deny still reaches the peer: its read is refused.
 #[test]
 fn answering_a_peer_question_while_attached_keeps_the_hub_transcript_clean() {
-    let outside = Env::dir_for("peer-tui-toast").join("outside/secret.txt");
+    let outside = Env::dir_for("pt-toast").join("outside/secret.txt");
     let env = Env::new(
-        "peer-tui-toast",
+        "pt-toast",
         json!({ "steps": [
             { "call": "read", "args": { "path": outside.display().to_string() } },
             { "text": "peer finished" }
