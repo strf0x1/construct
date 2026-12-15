@@ -200,15 +200,6 @@ impl App {
         self.turn.refused();
     }
 
-    pub(crate) fn on_peer_msg(&mut self, msg: PeerMsg) {
-        if let Some((color, text)) = self.peers.on(msg, self.catalog.as_deref()) {
-            if self.peers.focused().is_some() {
-                self.toast = Some((text.clone(), color, Instant::now()));
-            }
-            self.transcript.push(Item::Notice(color, text));
-        }
-    }
-
     pub(crate) fn on_rail_msg(&mut self, msg: rail::Msg) {
         match msg {
             rail::Msg::Watched(w) => self.rail.set_watched(w),

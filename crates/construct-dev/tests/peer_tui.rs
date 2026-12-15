@@ -95,6 +95,76 @@ fn a_join_is_approved_by_its_code_and_a_peer_question_is_answered_from_its_own_p
     let _ = hub.wait();
 }
 
+/// Answering a peer's question while attached to it confirms with a toast and
+/// leaves the hub transcript clean; returning to local shows no peer notice
+/// (#518). The deny still reaches the peer: its read is refused.
+#[test]
+fn answering_a_peer_question_while_attached_keeps_the_hub_transcript_clean() {
+    let outside = Env::dir_for("peer-tui-toast").join("outside/secret.txt");
+    let env = Env::new(
+        "peer-tui-toast",
+        json!({ "steps": [
+            { "call": "read", "args": { "path": outside.display().to_string() } },
+            { "text": "peer finished" }
+        ] }),
+    );
+    env.config("[learn]\nenabled = false\n");
+    std::fs::create_dir_all(outside.parent().unwrap()).unwrap();
+    std::fs::write(&outside, "secret value\n").unwrap();
+    let mut hub = hub_on(&env, free_port());
+    ok(&env, &["hub", "pair", "--for", "10m"]);
+    let url = ok(&env, &["hub", "status", "--json"]);
+    let status: Value = serde_json::from_str(&url).unwrap();
+    let log = std::fs::File::create(peer_log(&env)).unwrap();
+    let mut peer = command(&env, &["peer", "--id", "old-pc"])
+        .args(["--url", status["listen"].as_str().unwrap(), "--hub-key", status["key"].as_str().unwrap()])
+        .stdout(Stdio::null())
+        .stderr(log)
+        .spawn()
+        .unwrap();
+    wait_log(&env, "waiting for approval", 1);
+    let printed = std::fs::read_to_string(peer_log(&env)).unwrap();
+    let code = printed.split("code ").nth(1).and_then(|r| r.split_whitespace().next()).unwrap().to_string();
+
+    let mut d = drive::Driver::spawn(
+        &[construct().display().to_string()],
+        &env.env(),
+        Some(env.work.to_str().unwrap()),
+        120,
+        34,
+    )
+    .unwrap();
+    let screen = play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" 5000\nwait \"old-pc pending {code}\" 8000\nwait \"wants to join this hub\" 3000\n\
+             sleep 600\ntype a\nwait \"old-pc online\" 5000\n\
+             type /peer old-pc\nkey enter\nwait \"message old-pc\" 3000\n\
+             type read the secret\nkey enter\nwait \"about its own machine\" 15000\nwait \"Allow once on old-pc\" 5000\n\
+             sleep 600\ntype n\nwait \"answered\" 5000\ngone \"about its own machine\" 3000\n\
+             type /back\nkey enter\nwait \"ask construct\" 3000\nsleep 6500\nsnap done\n"
+        ),
+    );
+    // The confirmation was a toast while attached; the hub transcript stays clean.
+    assert!(!screen.contains("answered"), "the hub transcript was flooded:\n{screen}");
+    // The deny reached the peer: its read was refused.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(budget(10_000));
+    let access = loop {
+        let access: Vec<Value> = env.journal().into_iter().filter(|r| r.ty == "access").map(|r| r.payload).collect();
+        if access.iter().any(|a| a["decision"] == "deny") || std::time::Instant::now() > deadline {
+            break access;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    assert!(access.iter().any(|a| a["decision"] == "deny"), "{access:?}");
+
+    d.send(b"/quit\r").unwrap();
+    let _ = peer.kill();
+    let _ = peer.wait();
+    let _ = command(&env, &["hub", "stop"]).output();
+    let _ = hub.wait();
+}
+
 #[test]
 fn ctrl_g_switches_to_focused_peer_mode_with_direct_prompt_and_tool_expand() {
     let env = Env::new(

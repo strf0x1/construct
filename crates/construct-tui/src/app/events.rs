@@ -1,8 +1,9 @@
-//! Fold live events into transcript blocks, turn state, totals and status.
-//! Historical replay uses durable messages separately because streaming deltas
-//! are deliberately absent.
+//! Fold live events into transcript blocks, turn state, totals and status, and
+//! peer messages into their toast or hub notice. Historical replay uses
+//! durable messages separately because streaming deltas are deliberately absent.
 
 use super::App;
+use crate::overlays::peers::Msg as PeerMsg;
 use crate::theme;
 use crate::transcript::Item;
 use crate::turn::Phase;
@@ -155,6 +156,16 @@ impl App {
                     self.toast = Some((status, theme::ACCENT2, Instant::now()));
                 }
             }
+        }
+    }
+
+    pub(crate) fn on_peer_msg(&mut self, msg: PeerMsg) {
+        let Some((color, text, hub)) = self.peers.on(msg, self.catalog.as_deref()) else { return };
+        if self.peers.focused().is_some() {
+            self.toast = Some((text.clone(), color, Instant::now()));
+        }
+        if hub {
+            self.transcript.push(Item::Notice(color, text));
         }
     }
 }
