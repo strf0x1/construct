@@ -14,6 +14,9 @@ use construct_core::config::Llm;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 
+mod readiness;
+pub use readiness::{Phase, Readiness, Route};
+
 /// The hub and its peers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Status {
@@ -23,6 +26,9 @@ pub struct Status {
     /// The URL peers dial (`ws://host:port`), when running.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub listen: Option<String>,
+    /// Absent on older hubs and homes without a service.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub readiness: Option<Readiness>,
     /// The controller's public key (hex), once one exists.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
@@ -135,6 +141,7 @@ impl Status {
             running: false,
             pid: None,
             listen: None,
+            readiness: Readiness::offline(files)?,
             key,
             socket: files.socket().display().to_string(),
             webhooks: None,
@@ -151,11 +158,22 @@ impl Status {
             (Some(url), Some(pid)) if self.running => {
                 let _ = writeln!(out, "hub: running (pid {pid}), peers dial {url}");
             }
+            (None, Some(pid)) if self.running => {
+                let _ = writeln!(out, "hub: running (pid {pid}), no peer listener");
+            }
             _ => {
                 let _ = writeln!(out, "hub: not running");
             }
         }
-        let _ = writeln!(out, "key: {}", self.key.as_deref().unwrap_or("none yet (`construct hub key` creates it)"));
+        if let Some(r) = &self.readiness {
+            r.render(&mut out, now);
+        }
+        let missing = if self.readiness.as_ref().is_some_and(|r| r.managed) {
+            "missing (restore hub.key from backup)"
+        } else {
+            "none yet (`construct hub key` creates it)"
+        };
+        let _ = writeln!(out, "key: {}", self.key.as_deref().unwrap_or(missing));
         let _ = writeln!(out, "socket: {}", self.socket);
         if let Some(url) = self.webhooks.as_deref().filter(|_| self.running) {
             let _ = writeln!(out, "webhooks: {url}<route>");
@@ -241,6 +259,7 @@ mod tests {
         let s = Status {
             running: true,
             pid: Some(42),
+            readiness: None,
             listen: Some("ws://127.0.0.1:9443".into()),
             key: Some("cd".repeat(32)),
             socket: "/h/hub.sock".into(),

@@ -4,7 +4,17 @@ title: Code mode
 
 # Code mode
 
-Code mode adds one tool, `codemode { code }`, that runs a short JavaScript program over the session's other tools. A run of several calls costs one model round, and only the program's answer enters the conversation: the intermediate results stay in the program. It is for work that would otherwise take many calls, such as reading a set of files, searching and then reading the hits, running a command per item, or filtering a long output.
+Suppose a workspace has dozens of packages and you only need the ones missing a test script. Code mode lets the model write a short JavaScript program to inspect the files and return just those names.
+
+Try it for one session with the full build.
+
+```sh
+CONSTRUCT_TOOLS_CODEMODE=on construct
+```
+
+> Use code mode to check each packages/*/package.json for a test script. Return the paths missing one and list any files you couldn’t parse.
+
+Look for a `codemode` call with file operations underneath it. The model receives the program’s answer in one round. You can still inspect individual operations in the transcript.
 
 The program is a tool script with no file and no state. Each call compiles the code into the same confined QuickJS runtime that wake scripts and tool scripts use, and is served by the same host bridge. Every call it makes goes through the session's catalog, sandbox, permission prompts and journal, exactly as a tool script's would. QuickJS is not linked into `construct-core`, so code mode exists only in a build with the `script` feature. The default `full` build has it; a `lean` build does not, and the `[tools.codemode]` table has no effect there.
 

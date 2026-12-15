@@ -1466,12 +1466,14 @@ fn a_keyless_endpoint_is_sent_no_key_not_the_openrouter_fallback() {
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     assert_eq!(env.auth_seen(), vec![Value::Null], "api_key_secret = \"\" means keyless");
 
-    // A declared secret that is unset still falls back, as it always has.
-    let env = Env::new("keyed-endpoint-fallback", json!({ "steps": [{ "text": "done" }] }));
-    let out =
-        env.run_with(&[("OPENAI_API_KEY", ""), ("OPENROUTER_API_KEY", "orou-CCCC")], &["run", "--no-learn", "go"]);
+    // A local endpoint with no key anywhere is keyless (#516): pointing
+    // CONSTRUCT_BASE_URL at a server on this machine needs no
+    // api_key_secret = "" and no error. A key that does resolve is still sent,
+    // and the OpenRouter fallback is OpenRouter's alone (endpoint unit tests).
+    let env = Env::new("loopback-keyless", json!({ "steps": [{ "text": "done" }] }));
+    let out = env.run_with(&[("OPENAI_API_KEY", ""), ("OPENROUTER_API_KEY", "")], &["run", "--no-learn", "go"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    assert_eq!(env.auth_seen(), vec![json!("Bearer orou…")]);
+    assert_eq!(env.auth_seen(), vec![Value::Null], "a keyless local endpoint is sent no key");
 }
 
 #[test]

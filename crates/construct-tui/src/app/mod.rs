@@ -26,9 +26,11 @@ use crate::overlays::peers::{Msg as PeerMsg, PeerHub, Peers};
 use crate::overlays::picker::Picker;
 use crate::overlays::rail::{self, Rail};
 use crate::overlays::sessions::Browser;
+use crate::overlays::setup::Setup;
 use crate::theme;
 use crate::transcript::{InspectKind, InspectStatus, Item, Transcript};
 use crate::turn::Turn;
+use crate::worker::SetupMsg;
 use construct_core::agent::Event;
 use construct_core::config::{Config, Paths};
 use construct_core::skills::{Skill, Stack};
@@ -84,14 +86,20 @@ pub(crate) struct App {
     skills: Option<Stack>,
     peers: Peers,
     rail: Rail,
+    /// The first-run / setup box (#516): local servers probing found, plus a
+    /// line to type any other url. `None` when it is not open.
+    setup: Option<Setup>,
+    /// Asks the worker to (re)probe local servers; the results come back over
+    /// the setup channel the UI loop reads.
+    pub(crate) setup_tx: Option<mpsc::UnboundedSender<SetupMsg>>,
 }
 
 impl App {
     pub(crate) fn new(cfg: Config) -> Self {
         let permission_mode = cfg.permissions.mode;
         Self {
+            transcript: Transcript::with_pictures(cfg.tui.reasoning),
             cfg,
-            transcript: Transcript::with_pictures(),
             composer: Composer::default(),
             motion: Motion::from_env(),
             splash: splash::Splash::pick(),
@@ -122,6 +130,52 @@ impl App {
             skills: None,
             peers: Peers::default(),
             rail: Rail::default(),
+            setup: None,
+            setup_tx: None,
+        }
+    }
+
+    /// Open the setup box and ask for a fresh probe of the local servers (#516).
+    /// The first frame is already up; the probe fills the box when it lands.
+    pub(crate) fn open_setup(&mut self) {
+        self.setup = Some(Setup::open(&[], true));
+        if let Some(tx) = self.setup_tx.clone() {
+            tokio::spawn(async move {
+                let found = construct_core::setup::probe_local().await;
+                let probed: Vec<(String, String, usize)> =
+                    found.iter().map(|(c, f)| (c.name.to_string(), c.url.to_string(), f.models.len())).collect();
+                let _ = tx.send(SetupMsg::Probed(probed));
+            });
+        }
+    }
+
+    /// Background probing landed: fill the open box (or drop the result).
+    pub(crate) fn on_setup_probe(&mut self, probed: &[(String, String, usize)]) {
+        if let Some(s) = self.setup.as_mut() {
+            s.set_probed(probed);
+        }
+    }
+
+    /// A provider add finished (#516): reload the config so the box and the
+    /// picker see the new provider, and say what happened.
+    pub(crate) fn on_setup_result(&mut self, result: Result<(String, usize), String>) {
+        match result {
+            Ok((name, models)) => {
+                if let Ok(paths) = construct_core::config::Paths::resolve()
+                    && let Ok(mut fresh) = Config::load(&paths)
+                {
+                    construct_core::llm::overlay::lay_lists(&mut fresh, &paths);
+                    self.cfg = fresh;
+                }
+                let models = if models == 1 { "1 model".to_string() } else { format!("{models} models") };
+                let text = format!("added {name} · {models} · /model to switch");
+                self.toast = Some((text.clone(), theme::GREEN, Instant::now()));
+                self.transcript.push(Item::Notice(theme::GREEN, text));
+            }
+            Err(msg) => {
+                self.toast = Some((msg.clone(), theme::RED, Instant::now()));
+                self.transcript.push(Item::Notice(theme::RED, msg));
+            }
         }
     }
 

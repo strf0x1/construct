@@ -21,6 +21,7 @@ pub(super) fn bytes(name: &str) -> Result<Vec<u8>> {
         "pgup" => b"\x1b[5~".to_vec(),
         "pgdn" => b"\x1b[6~".to_vec(),
         "alt-o" => b"\x1bo".to_vec(),
+        "alt-t" => b"\x1bt".to_vec(),
         "alt-enter" => b"\x1b\r".to_vec(),
         k if k.starts_with("ctrl-") && k.len() == 6 => {
             let c = k.as_bytes()[5].to_ascii_lowercase();

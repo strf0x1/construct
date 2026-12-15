@@ -39,7 +39,7 @@ use ratatui::backend::CrosstermBackend;
 use std::io::Write;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
-use worker::{Cmd, Launch, Out, Ready, agent_task};
+use worker::{Cmd, Launch, Out, Ready, SetupMsg, agent_task};
 
 pub use overlays::peers::{Act, Lane, PeerHub, PeerRow, PeerSession, Question, Standing};
 
@@ -150,9 +150,17 @@ async fn run_inner(
     // No term.clear(): it asks the terminal for the cursor position (a round
     // trip), and a freshly entered alternate screen is already blank.
     let mut term = Terminal::new(CrosstermBackend::new(std::io::stdout()))?;
+    // Setup probing and provider adds (#516).
+    let (setup_tx, mut setup_rx) = mpsc::unbounded_channel::<SetupMsg>();
     let mut app = App::new(cfg.clone());
+    app.setup_tx = Some(setup_tx.clone());
     if startup_browser {
         app.open_startup_browser(paths.clone(), std::env::current_dir()?);
+    }
+    // A fresh machine with no way to reach a model opens the setup box; the
+    // probe runs in the background, so the first frame is already up (#516).
+    if construct_core::setup::needs_setup(&cfg) {
+        app.open_setup();
     }
     app.draw(&mut term)?;
     construct_core::trace::mark("first frame");
@@ -167,7 +175,14 @@ async fn run_inner(
     // A provider's model list landing, maybe after the session started.
     let (landed_tx, mut landed_rx) = mpsc::unbounded_channel::<()>();
     let (refused_tx, mut refused_rx) = mpsc::unbounded_channel::<()>();
-    let out = Out { tx: ev_tx, ready: ready_tx, prompts: prompt_tx, landed: landed_tx, refused: refused_tx };
+    let out = Out {
+        tx: ev_tx,
+        ready: ready_tx,
+        prompts: prompt_tx,
+        landed: landed_tx,
+        refused: refused_tx,
+        setup: setup_tx.clone(),
+    };
     let worker = tokio::spawn(agent_task(
         cfg.clone(),
         paths.clone(),
@@ -197,6 +212,13 @@ async fn run_inner(
             Some(()) = landed_rx.recv() => {
                 // A file read: the fetch is done. The running model's window stays the agent's.
                 app.on_models_landed(&paths);
+                dirty = true;
+            }
+            Some(msg) = setup_rx.recv() => {
+                match msg {
+                    SetupMsg::Probed(probed) => app.on_setup_probe(&probed),
+                    SetupMsg::Added(result) => app.on_setup_result(result),
+                }
                 dirty = true;
             }
             Some(mut ready) = ready_rx.recv() => {

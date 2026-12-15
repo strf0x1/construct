@@ -139,6 +139,10 @@ may_use = []
 [crates.construct-core.modules.sessions]
 may_use = ["agent", "config", "event", "jobs", "journal", "tools", "wake"]
 
+# First-run setup (#516): probing local servers and adding providers to config.toml.
+[crates.construct-core.modules.setup]
+may_use = ["config", "endpoint", "llm", "providers"]
+
 [crates.construct-core.modules.skills]
 may_use = ["clock", "guard", "home", "project"]
 
@@ -239,7 +243,10 @@ may_use = []
 may_use = ["questions", "registry", "view"]
 
 [crates.construct-hub.modules.server]
-may_use = ["conn", "control", "files", "lock", "proxy", "registry", "state", "status", "webhook"]
+may_use = ["conn", "control", "files", "lock", "proxy", "registry", "service", "state", "status", "tailnet", "webhook"]
+
+[crates.construct-hub.modules.service]
+may_use = ["files", "lock", "registry", "tailnet"]
 
 [crates.construct-hub.modules.state]
 may_use = ["budget", "files", "held", "proxy", "registry", "remote", "status"]

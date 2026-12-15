@@ -6,24 +6,38 @@ use super::ask;
 use anyhow::{Result, bail};
 use construct_hub::control::Request;
 use construct_hub::invite::{DEFAULT_TTL_SECS, InviteReply};
-use construct_hub::{Files, offline};
+use construct_hub::server::{DEFAULT_LISTEN, DEFAULT_PORT};
+use construct_hub::{Files, offline, service::Installation, tailnet};
 
 /// Expect `id` and mint its token: through the running hub, or straight into
-/// the registry when none runs (dialing `url`, else `offline_url`).
+/// the registry when none runs (dialing an explicit URL, else the active or installed listener).
 /// `construct build --invite` shares it.
 pub(in crate::cli) async fn invite(
     files: &Files,
     id: &str,
     ttl: u64,
     url: Option<String>,
-    offline_url: String,
+    listen: Option<String>,
 ) -> Result<InviteReply> {
     match ask(files, &Request::Invite { id: id.to_string(), ttl_secs: ttl, url: url.clone() }).await? {
         Some(resp) => match resp.invite {
             Some(i) => Ok(i),
             None => bail!("hub: {}", resp.error.unwrap_or_else(|| "no invite in the reply".into())),
         },
-        None => offline::invite(files, id, ttl, url.unwrap_or(offline_url)),
+        None => {
+            let url = match url {
+                Some(url) => url,
+                None => {
+                    let installed = Installation::load(files)?.map(|job| job.listen);
+                    let spec = listen.or(installed);
+                    format!(
+                        "ws://{}",
+                        tailnet::resolve_listen(spec.as_deref().unwrap_or(DEFAULT_LISTEN), DEFAULT_PORT)?
+                    )
+                }
+            };
+            offline::invite(files, id, ttl, url)
+        }
     }
 }
 

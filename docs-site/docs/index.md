@@ -2,61 +2,58 @@
 title: Overview
 ---
 
-<div class="construct-masthead"><span class="prompt">$</span> <span class="name">construct</span> // docs</div>
+<div class="construct-masthead">construct &nbsp; / &nbsp; Field guide</div>
 
-# construct
+# Start with one machine.
 
-construct is a single-binary agent harness written in Rust. It runs one agent loop against any OpenAI-compatible model endpoint, executes tools inside a sandbox, records each session in a SQLite journal, and runs a learning pass after a session ends.
+Open a terminal in a project. Ask construct to find the test command, explain a failing build or review your changes. Watch which tools it uses and pick up the same session tomorrow.
 
-You install one binary. There is no runtime, no package manager, and no background service. Configuration is one TOML file under `$CONSTRUCT_HOME`, which defaults to `~/.construct`.
+[Run your first session →](quickstart.md){ .md-button } &nbsp; [Connect a Raspberry Pi ↗](peers/walkthrough.md)
 
 ## Install
+
+On Linux or macOS, run this once.
 
 ```sh
 curl -fsSL https://construct.sprawlcommons.com/install.sh | sh
 ```
 
-The installer selects a target, checks the release SHA-256, verifies that the binary runs on the machine, and installs to `~/.local/bin`. It never uses sudo and never edits your shell profile. [Install](install.md) covers the targets, the manual archive path, and building from source.
+The installer checks the download and puts one binary in `$HOME/.local/bin`. It leaves your shell profile alone. [Check supported systems or install manually](install.md).
 
-## What you get
+## What do you want to do?
 
-- A full-screen terminal UI, started by running `construct` with no arguments.
-- Headless runs with `construct run "prompt"`, which print the answer and exit.
-- Named providers, so several OpenAI-compatible endpoints can sit side by side and be selected as `provider/model`.
-- A sandbox for shell commands and MCP servers: Landlock on Linux, Seatbelt on macOS. Permission modes decide what asks first.
-- A per-project journal with resume, export, and read-only SQL queries.
-- Skills, memory, background jobs, history recall, MCP servers, and an Agent Client Protocol mode for editors.
+<div class="routes" markdown="1">
+
+[**Use a local model** Point construct at a server you already run and test a tool call.](quickstart.md#a-first-local-endpoint)
+
+[**Work across machines** Switch from your laptop to a Pi or ask one agent to coordinate both.](peers/index.md)
+
+[**Watch a build log** Give an agent a reason to wake up when something fails.](features/wakes.md)
+
+[**Teach a release routine** Save project conventions and reuse a sequence of steps.](features/skills-memory.md)
+
+</div>
+
+## Before you hand over a task
+
+Start in the directory you want the agent to work in. Use [permissions](permissions.md) to decide when it should ask you first. Store provider keys in the [keyring](secrets.md). A hosted model receives the conversation and tool results, so choose a [provider](providers.md) appropriate for your project.
 
 ## How a run works
 
-1. construct loads `$CONSTRUCT_HOME/config.toml`, then any keys baked into the binary or carried by a stamp, then environment overrides.
-2. It resolves the selected `provider/model` to an endpoint and one key, and opens that project's journal.
-3. The agent sends a small first request: the core tools, `enable_tools`, and an index of your skills. The model turns on the groups it needs.
-4. Shell commands and MCP servers run under the sandbox, with a credential-free environment.
-5. Every message, tool call, and permission decision is written to the journal as it happens.
-6. When the session ends, a cheap gate decides whether a learning pass is worth running.
-
-Nothing routes a turn in between the model and its tools. The model chooses a tool group or a skill by name, and the tool runs.
+1. Construct reads your settings, selects a model and opens the project journal. Run `construct config` to see which settings took effect.
+2. The model starts with core tools and an index of available skills. It can enable more tools as the task changes.
+3. Construct uses an OS sandbox for shell commands and MCP servers. [Check what happens if shell isolation is unavailable](permissions.md#when-shell-isolation-is-unavailable). The journal records tool calls and permission decisions as you work.
+4. When the session ends, construct checks whether there’s enough evidence to [save a lesson](features/skills-memory.md).
 
 ## Requirements
 
-Linux or macOS on a supported target; there is no Windows build. Linux needs kernel 5.13 or newer for the sandbox, and the glibc build needs glibc 2.35 or newer. macOS needs a supported macOS release; the build is new and less tested than the Linux one. See [Install](install.md).
+Use Linux or macOS on a [supported target](install.md#supported-targets). Linux needs kernel 5.13 or newer for the sandbox. The glibc build needs glibc 2.35 or newer. There’s no native Windows build.
 
-## Map of this site
-
-- [Install](install.md): supported targets, installer behavior, manual download, source build.
-- [Quick start](quickstart.md): first key, first TUI session, first headless run, resume.
-- [Providers](providers.md): endpoints, named providers, model selection, local servers.
-- [Secrets](secrets.md): the OS keyring, environment stripping, redaction, protected paths.
-- [Permissions](permissions.md): the sandbox boundary and the three permission modes.
-- [Features](features/tools.md): tools, code mode, wakes, skills and memory.
-- [Hub and peers](peers/index.md): running construct on another machine.
-- [Build and bundles](build.md): release builds, feature bundles, stamped peers.
-- [Troubleshooting](troubleshooting.md): config and journal locations, model and sandbox errors.
+## Check your setup
 
 ```sh
 construct --help
 construct config
 ```
 
-`construct --help` lists the subcommands this binary was built with; `construct config` prints the effective configuration and where each value came from.
+The first command lists what your build supports. The second shows active settings and their sources. If a command is missing, [compare builds](build.md). For connection or sandbox errors, see [troubleshooting](troubleshooting.md).

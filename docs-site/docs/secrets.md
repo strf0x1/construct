@@ -4,7 +4,14 @@ title: Secrets
 
 # Secrets
 
-construct keeps credentials out of prompts, tool environments, tool output, and the journal. The rules are the same in every permission mode; a mode decides what asks, not what a secret is.
+If a provider asks for a key, enter it at the keyring prompt. Keep it out of chat, shell history and project files.
+
+```sh
+construct secrets set OPENROUTER_API_KEY
+construct secrets status
+```
+
+Look for the key’s name and status. If the provider still uses an old key, check whether your shell has an environment override. Redaction can miss secrets, so avoid asking the agent to print credentials.
 
 ## Where a secret comes from
 

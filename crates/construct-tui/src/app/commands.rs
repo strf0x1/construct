@@ -9,7 +9,8 @@ use crate::overlays::sessions::Browser;
 use crate::theme;
 use crate::transcript::Item;
 use crate::worker::Cmd;
-use construct_core::config::{Effort, Paths, PermissionMode};
+use construct_core::config::{Effort, Paths, PermissionMode, ReasoningMode};
+use ratatui::style::Color;
 use tokio::sync::mpsc;
 
 impl App {
@@ -93,6 +94,28 @@ impl App {
                         .push(Item::Notice(color, format!("reasoning effort: {now}\nusage: /effort {names}")));
                 }
             },
+            // Reasoning visibility (#522): bare toggles hide/show, a level
+            // sets it; alt-t is the key for the bare form.
+            "thinking" => match arg {
+                "" => {
+                    let (color, msg) = self.toggle_reasoning();
+                    self.transcript.push(Item::Notice(color, msg));
+                }
+                name => match ReasoningMode::parse(name) {
+                    Some(m) if m == self.transcript.reasoning() => {
+                        self.transcript.push(Item::Notice(theme::DIM, format!("reasoning is already {}", m.name())));
+                    }
+                    Some(m) => {
+                        self.transcript.set_reasoning(m);
+                        self.transcript.push(Item::Notice(theme::ACCENT2, format!("reasoning → {}", m.name())));
+                    }
+                    None => {
+                        let names = ReasoningMode::ALL.map(|m| m.name()).join("|");
+                        self.transcript
+                            .push(Item::Notice(theme::YELLOW, format!("not a mode: {arg}\nusage: /thinking {names}")));
+                    }
+                },
+            },
             "mode" => match PermissionMode::ALL.into_iter().find(|m| m.name() == arg) {
                 Some(m) if m == self.permission_mode => {
                     self.transcript.push(Item::Notice(theme::DIM, format!("permission mode is already {}", m.name())));
@@ -172,6 +195,9 @@ impl App {
                     self.toast = Some((text, color, std::time::Instant::now()));
                 }
             }
+            "setup" => {
+                self.open_setup();
+            }
             "help" | "?" => {
                 let skills = self.skills();
                 self.transcript.push(Item::Help(help::skill_rows(&skills)));
@@ -179,6 +205,25 @@ impl App {
             other => self.run_skill(other, arg, rest, cmd),
         }
         false
+    }
+
+    /// alt-t and bare `/thinking`: hide reasoning, or bring it back at the
+    /// level the config asks for (#522). Returns the line to toast or post.
+    pub(super) fn toggle_reasoning(&mut self) -> (Color, String) {
+        let now = self.transcript.reasoning();
+        let next = if now == ReasoningMode::Hidden {
+            let back = self.cfg.tui.reasoning;
+            if back == ReasoningMode::Hidden { ReasoningMode::Summary } else { back }
+        } else {
+            ReasoningMode::Hidden
+        };
+        self.transcript.set_reasoning(next);
+        let msg = if next == ReasoningMode::Hidden {
+            "reasoning hidden".into()
+        } else {
+            format!("reasoning visible ({})", next.name())
+        };
+        (theme::ACCENT2, msg)
     }
 
     /// Show a peer-scoped notice in the focused view (and toast) rather than

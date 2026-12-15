@@ -48,6 +48,7 @@ mod github_broker;
 mod hub;
 #[path = "hub_scripts.rs"]
 mod hub_scripts;
+mod hub_service;
 #[path = "inspector.rs"]
 mod inspector;
 #[path = "jobs.rs"]
@@ -90,6 +91,8 @@ mod providers;
 mod proxy;
 #[path = "rail.rs"]
 mod rail;
+#[path = "reasoning.rs"]
+mod reasoning;
 #[path = "recovery.rs"]
 mod recovery;
 #[path = "sandbox_fallback.rs"]

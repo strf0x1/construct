@@ -168,8 +168,13 @@ pub fn env_file(vars: &[(String, String)]) -> Result<String> {
 
 /// One `ExecStart=`/value word in systemd's syntax: quoted when it has to be,
 /// with `%` and `$` escaped so systemd expands nothing.
-fn quote(word: &str) -> String {
-    let w = escape(word).replace('$', "$$");
+pub fn quote(word: &str) -> String {
+    quote_value(&word.replace('$', "$$"))
+}
+
+/// An assignment in Environment= has no shell variable expansion.
+pub fn quote_value(word: &str) -> String {
+    let w = escape(word);
     if !w.is_empty() && !w.contains(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '\\' | ';')) {
         return w;
     }

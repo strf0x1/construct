@@ -26,6 +26,51 @@ pub const DEFAULT: &str = "default";
 const IDLE_SECS: u64 = 120;
 const FIRST_BYTE_SECS: u64 = 600;
 
+/// The host of a url: scheme, port and path stripped (`https://x.ai/v1` ->
+/// `x.ai`). A bracketed IPv6 address keeps its brackets.
+pub fn host_of(url: &str) -> String {
+    let host = url.split_once("://").map_or(url, |(_, r)| r).split('/').next().unwrap_or_default();
+    host.rsplit_once(':').filter(|(h, _)| !h.ends_with(':')).map_or(host, |(h, _)| h).to_string()
+}
+
+/// Whether `url` names this machine, where a server usually takes no key.
+pub fn loopback(url: &str) -> bool {
+    let host = host_of(url);
+    matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]") || host.ends_with(".localhost")
+}
+
+/// Whether `url` names OpenRouter itself: the one endpoint `OPENROUTER_API_KEY`
+/// is the key for, and the one place an error may offer it (#516).
+pub fn is_openrouter(url: &str) -> bool {
+    let host = host_of(url).to_ascii_lowercase();
+    host == "openrouter.ai" || host.ends_with(".openrouter.ai")
+}
+
+/// Whether `url` names a local machine: loopback, or an address that does not
+/// route to the public internet (RFC1918, link-local, the CGNAT space tailnets
+/// use, IPv6 unique-local). A server there usually takes no key, so a config
+/// that declares no key gets none (#516). Hostnames are not guessed: only
+/// what parses as an address counts.
+pub fn local(url: &str) -> bool {
+    if loopback(url) {
+        return true;
+    }
+    let host = host_of(url);
+    let bare = host.trim_matches(|c| c == '[' || c == ']');
+    match bare.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(v4)) => v4.is_private() || v4.is_link_local() || is_cgnat(v4),
+        Ok(std::net::IpAddr::V6(v6)) => v6.is_loopback() || v6.is_unique_local() || v6.is_unicast_link_local(),
+        Err(_) => false,
+    }
+}
+
+/// The CGNAT space (100.64.0.0/10) tailnets like Tailscale draw addresses
+/// from: not RFC1918-private, but it never routes to the public internet.
+fn is_cgnat(v4: std::net::Ipv4Addr) -> bool {
+    let o = v4.octets();
+    o[0] == 100 && (o[1] & 0xC0) == 0x40
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Endpoint {
     /// The provider: `default` for the top-level fields.
@@ -180,24 +225,33 @@ impl Endpoint {
     }
 
     /// The key for a session in this process: the keyring and environment.
-    /// No secret declared means keyless, never the fallback.
+    /// No secret declared means keyless, never the fallback; the OpenRouter
+    /// fallback is OpenRouter's alone, so a key found under its name is never
+    /// offered to another host (#516).
     pub fn key(&self) -> Option<String> {
         match (self.key_secret(), self.fallback) {
             (None, _) => None,
-            (Some(s), true) => crate::secrets::api_key(s),
-            (Some(s), false) => crate::secrets::get(s),
+            (Some(s), true) if is_openrouter(&self.base_url) => crate::secrets::api_key(s),
+            (Some(s), _) => crate::secrets::get(s),
         }
     }
 
     /// `key`, unless a secret is declared and nothing resolved: then nothing
     /// is sent, and the error names the secret (and the provider, if named).
+    /// A local default endpoint is the exception: pointing `base_url` /
+    /// `CONSTRUCT_BASE_URL` at a server on this machine or the LAN needs no
+    /// `api_key_secret = ""` and no error, so it goes keyless instead (#516).
+    /// A key that does resolve is still sent.
     pub fn require(&self, key: Option<String>) -> Result<Option<String>> {
         if key.is_none()
             && let Some(secret) = self.key_secret()
         {
+            if self.name == DEFAULT && local(&self.base_url) {
+                return Ok(None);
+            }
             let name = &self.name;
             if name == DEFAULT {
-                bail!(crate::secrets::missing_key(secret));
+                bail!(crate::secrets::missing_key(secret, is_openrouter(&self.base_url)));
             }
             bail!(
                 "{name}: no API key: set {secret} (or construct secrets set {secret}); \
@@ -240,6 +294,109 @@ mod tests {
         let ep = declared().moved("http://x/v1", "CONSTRUCT_TEST_UNSET_KEY");
         assert!(ep.require(None).unwrap_err().to_string().contains("CONSTRUCT_TEST_UNSET_KEY"));
         assert_eq!(ep.moved("http://y/v1", "").require(None).unwrap(), None, "keyless is fine");
+    }
+
+    #[test]
+    fn a_local_default_endpoint_goes_keyless_instead_of_erroring() {
+        // #516: pointing the top-level base_url at a server on this machine or
+        // the LAN needs no api_key_secret = "" and no error.
+        let loopback = Endpoint::declared(
+            "http://127.0.0.1:8080/v1",
+            "OPENAI_API_KEY",
+            BTreeMap::new(),
+            ProviderConfig::default(),
+        );
+        assert_eq!(loopback.require(None).unwrap(), None, "loopback, no key: keyless");
+        let lan =
+            Endpoint::declared("http://192.168.1.50/v1", "OPENAI_API_KEY", BTreeMap::new(), ProviderConfig::default());
+        assert_eq!(lan.require(None).unwrap(), None, "LAN, no key: keyless");
+        // A key that resolves is still sent.
+        assert_eq!(loopback.require(Some("k".into())).unwrap(), Some("k".into()));
+        // Off this machine with no key: still an error.
+        let remote =
+            Endpoint::declared("https://api.example.com/v1", "MY_KEY", BTreeMap::new(), ProviderConfig::default());
+        assert!(remote.require(None).is_err(), "a public endpoint with no key still errors");
+    }
+
+    #[test]
+    fn loopback_hosts() {
+        for u in ["http://127.0.0.1:8000/v1", "http://localhost/v1", "http://[::1]:8080/v1", "http://ai.localhost/v1"] {
+            assert!(loopback(u), "{u}");
+        }
+        for u in ["http://10.0.0.5:8000/v1", "https://openrouter.ai/api/v1", "http://127.0.0.1.evil.example/v1"] {
+            assert!(!loopback(u), "{u}");
+        }
+    }
+
+    #[test]
+    fn local_covers_addresses_that_never_route_publicly() {
+        for u in [
+            "http://127.0.0.1:8000/v1",
+            "http://localhost/v1",
+            "http://[::1]:8080/v1",
+            "http://ai.localhost/v1",
+            "http://10.0.0.5:8000/v1",
+            "http://172.16.3.9/v1",
+            "http://192.168.1.50:1234/v1",
+            "http://169.254.10.10/v1",
+            "http://100.64.0.1/v1",
+            "http://100.115.92.2/v1",
+            "http://100.127.255.255/v1",
+            "http://[fd00::5]:8080/v1",
+        ] {
+            assert!(local(u), "{u}");
+        }
+        for u in [
+            "https://openrouter.ai/api/v1",
+            "https://api.openai.com/v1",
+            "http://127.0.0.1.evil.example/v1",
+            "http://8.8.8.8/v1",
+            "http://box.internal.example/v1",
+            "http://100.63.255.255/v1",
+            "http://100.128.0.1/v1",
+        ] {
+            assert!(!local(u), "{u}");
+        }
+    }
+
+    #[test]
+    fn only_openrouter_ai_is_openrouter() {
+        for u in ["https://openrouter.ai/api/v1", "https://openrouter.ai", "https://api.openrouter.ai/v1"] {
+            assert!(is_openrouter(u), "{u}");
+        }
+        for u in ["https://openrouter.ai.evil.example/v1", "https://evil.example/openrouter.ai", "http://10.0.0.5/v1"] {
+            assert!(!is_openrouter(u), "{u}");
+        }
+    }
+
+    #[test]
+    fn the_openrouter_fallback_never_leaves_openrouter() {
+        // A key stored under OPENROUTER_API_KEY is offered to OpenRouter and
+        // to no other host, whatever secret the endpoint declares (#516). The
+        // declared name is one nothing sets, so only the fallback can answer.
+        let key = "CONSTRUCT_TEST_UNSET_KEY";
+        // Test-only env mutation; the name is the fallback's own, and the
+        // tests around it read no environment (the overlay tests use their
+        // own unique name).
+        unsafe { std::env::set_var("OPENROUTER_API_KEY", "orou-test") };
+        let or = Endpoint::declared("https://openrouter.ai/api/v1", key, BTreeMap::new(), ProviderConfig::default());
+        assert_eq!(or.key().as_deref(), Some("orou-test"), "OpenRouter takes the fallback");
+        let other = Endpoint::declared("https://internal.example/v1", key, BTreeMap::new(), ProviderConfig::default());
+        assert_eq!(other.key(), None, "another host gets only its own secret");
+        unsafe { std::env::remove_var("OPENROUTER_API_KEY") };
+    }
+
+    #[test]
+    fn a_missing_key_error_blames_only_the_configured_provider() {
+        let or =
+            Endpoint::declared("https://openrouter.ai/api/v1", "MY_KEY", BTreeMap::new(), ProviderConfig::default());
+        let err = or.require(None).unwrap_err().to_string();
+        assert!(err.contains("MY_KEY or OPENROUTER_API_KEY"), "{err}");
+        let other =
+            Endpoint::declared("https://internal.example/v1", "MY_KEY", BTreeMap::new(), ProviderConfig::default());
+        let err = other.require(None).unwrap_err().to_string();
+        assert!(err.contains("set MY_KEY"), "{err}");
+        assert!(!err.contains("OPENROUTER_API_KEY"), "a non-OpenRouter endpoint must not mention OpenRouter: {err}");
     }
 
     #[test]

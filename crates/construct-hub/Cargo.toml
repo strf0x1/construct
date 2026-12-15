@@ -36,7 +36,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 subtle = "2"
 # `construct build` (#363) writes the stamp's TOML config layer.
 toml.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "signal", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
 
 [dev-dependencies]
 construct-peer = { workspace = true }

@@ -2,9 +2,11 @@
 title: Quick start
 ---
 
-# Quick start
+# Run your first session
 
-This page takes you from an installed binary to a first session, a first headless run, and a first local model endpoint. [Install](install.md) covers getting the binary.
+Give construct a tiny project and ask it to find the test command. You’ll see which file it reads and how to resume the conversation.
+
+[Install construct](install.md), then pick one model connection. For OpenRouter, follow the keyring steps below. For a server you already run, [connect a local model](#a-first-local-endpoint), then come back to [the sample project](#start-the-tui).
 
 ## Store a key
 
@@ -20,18 +22,28 @@ The command prompts on stdin when the value is omitted, so the key does not land
 construct secrets status
 ```
 
-`status` lists the known secret names and marks the ones that resolve. It never prints a value. The known names are `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `TYPESAFE_API_KEY`, `EXA_API_KEY`, `BRAVE_API_KEY`, and `TAVILY_API_KEY`; a provider can declare more. See [Secrets](secrets.md) for where values come from and what tools can see.
+`status` shows which keys resolve without printing their values. Check that `OPENROUTER_API_KEY` resolves before continuing. A hosted model may charge for requests.
 
 ## Start the TUI
 
-Run construct in the directory you want it to work in:
+Create a temporary project with one file. Keep this shell open so you can return to the same directory.
 
 ```sh
-cd ~/src/my-project
-construct
+project=$(mktemp -d) && cd "$project" &&
+  printf '%s\n' 'Run tests with make check.' > README.md
 ```
 
-With no arguments and no subcommand, construct starts its full-screen terminal UI. The working directory becomes the workspace, and the session is recorded in that project's journal.
+Run `construct` in that directory. For a local model, use `construct --model local/MODEL_ID` instead, replacing `MODEL_ID` with an ID from your server.
+
+Try this prompt.
+
+> How do I run the tests? Read the project instructions and quote the line that tells you. Don’t run the tests or change files.
+
+Look for a tool call that reads `README.md`. The answer should cite `make check`. The sample has no test suite, so you can tell whether the agent followed the instructions.
+
+Type `/status` to see the session ID. Type `/quit`, then run `construct -c` in the same directory. Ask “Which file gave you that command?” to check that the conversation came back.
+
+## Find your way around
 
 Useful first commands inside the TUI:
 
@@ -45,7 +57,7 @@ Useful first commands inside the TUI:
 | `/resume` | Browse saved sessions in this directory, or resume one by id. |
 | `/quit` | Exit. |
 
-The default permission mode is `default`: routine work in the workspace runs without a prompt, and anything outside it asks. `auto` also allows benign reads outside the workspace, and `strict` asks before every shell command and outside path. The sandbox is on in every mode.
+The default permission mode is `default`: routine work in the workspace runs without a prompt, and anything outside it asks. `auto` also allows benign reads outside the workspace, and `strict` asks before most shell commands and outside paths. The sandbox is on in every mode.
 
 ### Review an edit
 
@@ -56,10 +68,12 @@ Press **Alt+O** to toggle all tool output or **Ctrl+O** to inspect a single call
 ## Run one prompt headless
 
 ```sh
-construct run "summarize the failing tests in this repo"
+construct run "Read README.md and print only the test command."
 ```
 
-`construct run` runs one prompt, prints the answer, and exits. It does not start the TUI. Useful flags:
+Expect `make check` in the sample project. This starts a separate session, prints the answer and exits. If you chose a local model, put `--model local/MODEL_ID` before `run` again.
+
+Try these in a real repository.
 
 ```sh
 construct run --json "list the top-level directories"   # every event as a JSON line
@@ -140,10 +154,12 @@ Any OpenAI-compatible server can be added as a named provider. The common local 
 ```sh
 construct providers add local --url http://127.0.0.1:8080/v1
 construct providers test local
-construct --model local/qwen3-coder
+construct providers
 ```
 
-`providers add` probes the server, works out how to read its model list and context windows, and appends a `[providers.local]` table to `~/.construct/config.toml`. A loopback server gets no key by default. `providers test` checks three things separately: the model list, a short reply, and a tool call, printing the time each took.
+Use a model ID from the local catalog in place of `MODEL_ID`. Start the session from your project directory with `construct --model local/MODEL_ID`.
+
+`providers add` saves the server in `$HOME/.construct/config.toml`. A loopback server gets no key by default. Check the three results from `providers test` separately. If the server lists models and answers a prompt but fails the tool call, try a model with tool support before starting the sample project.
 
 If the server is on another machine, name the secret that holds its key:
 

@@ -4,8 +4,9 @@
 //! socket's path must fit `sockaddr_un` (104 bytes on macOS, 108 on Linux), so
 //! a very deep home is refused with a clear error rather than a bind failure.
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use construct_peer::{Keypair, keyfile};
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// The longest socket path every supported platform accepts (macOS's
@@ -31,8 +32,16 @@ impl Files {
         self.home.join("hub.key")
     }
 
-    /// The controller's keypair, created on first use.
+    pub(crate) fn service(&self) -> PathBuf {
+        self.home.join("hub/service.json")
+    }
+
+    /// An installed home must never silently acquire a new identity, even
+    /// from an offline invite, a build or a foreground hub.
     pub fn keypair(&self) -> Result<Keypair> {
+        if let Some(job) = Installation::load(self)? {
+            return job.identity(self);
+        }
         keyfile::load_or_create(&self.key()).context("hub key")
     }
 
@@ -71,5 +80,33 @@ impl Files {
             );
         }
         Ok(path)
+    }
+}
+
+/// The expected controller identity and symbolic address of an installed service.
+#[derive(Serialize, Deserialize)]
+pub struct Installation {
+    pub listen: String,
+    pub(crate) key: String,
+}
+
+impl Installation {
+    pub fn load(files: &Files) -> Result<Option<Self>> {
+        let data = match std::fs::read(files.service()) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
+        Ok(Some(serde_json::from_slice(&data).context("read hub/service.json")?))
+    }
+
+    pub fn required(files: &Files) -> Result<Self> {
+        Self::load(files)?.context("no hub service installed; use `construct hub --install --listen <address>`")
+    }
+
+    pub(crate) fn identity(&self, files: &Files) -> Result<Keypair> {
+        let key = keyfile::load(&files.key())?.context("missing hub.key; restore the original key from backup")?;
+        ensure!(key.public().to_hex() == self.key, "hub.key changed; restore the original hub.key");
+        Ok(key)
     }
 }

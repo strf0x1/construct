@@ -2,8 +2,9 @@
 //!
 //! Startup order is the design choice: take the instance lock first, so a
 //! second hub fails before it touches the key, the socket or the port; then
-//! load the key and registry, bind the peer port, and only then replace the
-//! socket file. Each peer connection runs WebSocket upgrade, Noise IK and the
+//! load the key and registry. Foreground hubs bind the port before replacing
+//! the socket file. Managed hubs expose local control while waiting for a
+//! route. Each peer connection runs WebSocket upgrade, Noise IK and the
 //! mandatory 1-RTT `Hello` under one deadline before the registry sees it, so
 //! a scanner without the hub's public key never reaches a log line, a row, or
 //! the status; what happens after is `conn.rs`, the shared state
@@ -11,14 +12,16 @@
 //! link with a `Close`, saves the registry and removes the socket; the lock
 //! goes with the process.
 
-use crate::conn;
+mod listener;
+
 use crate::control::{self, Request};
 use crate::files::Files;
 use crate::lock;
 use crate::proxy::Upstream;
 use crate::registry::Registry;
+use crate::service::Installation;
 use crate::state::{Hub, Shared, lock as hub_lock, stopped};
-use crate::status::Status;
+use crate::status::{Readiness, Route, Status};
 use crate::webhook;
 use anyhow::{Context, Result};
 use construct_core::config::Config;
@@ -34,7 +37,7 @@ use tokio::task::JoinSet;
 /// (#364) passes the tailnet or LAN interface explicitly.
 pub const DEFAULT_LISTEN: &str = "127.0.0.1:9443";
 /// The port of [`DEFAULT_LISTEN`], also used for `--listen tailscale`.
-pub const DEFAULT_PORT: u16 = 9443;
+pub use crate::tailnet::DEFAULT_PORT;
 
 /// How long shutdown waits for peer links to say goodbye.
 const CLOSE_GRACE: Duration = Duration::from_secs(2);
@@ -53,13 +56,36 @@ pub struct Options {
 /// Run a hub until it is stopped. `ready` is called once everything is bound,
 /// with the first status (so a caller can print the URL and key).
 pub async fn serve(opts: Options, ready: impl FnOnce(&Status)) -> Result<()> {
+    run(opts, None, ready).await
+}
+
+/// A managed job must reload the same identity. Network readiness is
+/// independent of local control, including while the first bind is pending.
+pub async fn serve_managed(files: Files, cfg: Config) -> Result<()> {
+    let job = Installation::required(&files)?;
+    crate::service::validate(&job.listen)?;
+    let opts = Options { home: files.home, listen: job.listen.clone(), cfg };
+    run(opts, Some(job), |_| {}).await
+}
+
+async fn run(opts: Options, job: Option<Installation>, ready: impl FnOnce(&Status)) -> Result<()> {
     let files = Files::new(&opts.home);
     let socket = files.checked_socket()?;
     let _instance = lock::acquire(&files.lock())?;
-    let keypair = Arc::new(files.keypair()?);
+    let keypair = Arc::new(match &job {
+        Some(job) => job.identity(&files)?,
+        None => files.keypair()?,
+    });
     let registry = Registry::load(&files.registry())?;
-    let tcp = TcpListener::bind(&opts.listen).await.with_context(|| format!("listen on {}", opts.listen))?;
-    let listen = format!("ws://{}", tcp.local_addr()?);
+    let mut readiness = Readiness::starting(opts.listen.clone(), job.is_some(), crate::state::now());
+    let (tcp, listen) = if job.is_some() {
+        (None, None)
+    } else {
+        let tcp = TcpListener::bind(&opts.listen).await.with_context(|| format!("listen on {}", opts.listen))?;
+        let url = format!("ws://{}", tcp.local_addr()?);
+        readiness.listening(Route::Unknown, crate::state::now());
+        (Some(tcp), Some(url))
+    };
     // Webhooks (#420): bound and their secrets resolved before anything is
     // reported ready, so a bad address or a missing secret stops the start.
     let hooks = match &opts.cfg.hub.webhooks_listen {
@@ -77,6 +103,7 @@ pub async fn serve(opts: Options, ready: impl FnOnce(&Status)) -> Result<()> {
         files,
         key: keypair.public().to_hex(),
         listen,
+        readiness,
         registry,
         online: HashMap::new(),
         next_conn: 1,
@@ -102,18 +129,11 @@ pub async fn serve(opts: Options, ready: impl FnOnce(&Status)) -> Result<()> {
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     let mut peers = JoinSet::new();
     let mut stopping = stop_rx.clone();
-    loop {
-        tokio::select! {
-            accepted = tcp.accept() => {
-                let Ok((stream, addr)) = accepted else { continue };
-                peers.spawn(conn::run(hub.clone(), keypair.clone(), stream, addr, stop_rx.clone()));
-            }
-            () = stopped(&mut stopping) => break,
-            _ = tokio::signal::ctrl_c() => break,
-            _ = term.recv() => break,
-        }
-        // Reap finished peer tasks so the set does not grow without bound.
-        while peers.try_join_next().is_some() {}
+    tokio::select! {
+        () = listener::run(&hub, &mut peers, keypair, stop_rx.clone(), tcp, &opts.listen) => {}
+        () = stopped(&mut stopping) => {}
+        _ = tokio::signal::ctrl_c() => {}
+        _ = term.recv() => {}
     }
 
     let _ = stop_tx.send(true);
