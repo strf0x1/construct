@@ -4,9 +4,41 @@ title: Wakes
 
 # Wakes
 
-A wake is an event that starts a turn without a person. Wakes are how construct runs headless: `construct watch` is a standalone watcher for a home, with no hub needed, and `construct peer` routes wakes on its ACP actor too.
+A wake starts an agent turn when something happens. For example, you can have construct read a failing build log while you work in another terminal.
 
-A wake is delivered only at a turn boundary, and exactly once. Arrival is journaled as `WakeReceived`, delivery as `WakesDelivered` carrying the message, so nothing interrupts a running turn. The same choke point serves job completions that wake a session. A wake from outside the session is fenced before the model sees it, as `<wake source="ci" kind="log" untrusted="true">`. A `timer` wake is trusted; `command`, `cli` and `file` default to untrusted; `log` and `webhook` are always untrusted, and config load rejects `untrusted = false` for either.
+## Watch a build fail
+
+In the full build, add this trigger once to `$HOME/.construct/config.toml` (or your custom construct home). Use a test directory with no sensitive files. This example sends a model request when the log matches.
+
+```toml
+[[wakes]]
+name = "build-demo"
+kind = "log"
+path = "build-demo.log"
+match = "FAIL"
+prompt = "Summarize the failing test and suggest one next check. Do not edit files."
+```
+
+In the first terminal, create the log before starting the watcher.
+
+```sh
+touch build-demo.log
+construct watch
+```
+
+In a second terminal in the same directory, confirm that `build-demo` appears in the list. On first start, the watcher skips old lines. Give it a few seconds to find the end of the file before appending a failure.
+
+```sh
+construct wake list
+sleep 3
+printf '%s\n' 'FAIL checkout_test expected 200, got 503' >> build-demo.log
+```
+
+In the first terminal, look for `watch: wake "build-demo"` followed by a session ID. Run `construct sessions show ID` with that ID to see the turn about `checkout_test`. If nothing happens, check that you appended the line after the watcher started and that both terminals use the same construct home. Stop the watcher with Ctrl+C and remove the demo trigger when you’re done.
+
+## When a wake arrives
+
+A busy agent finishes its turn before receiving the next event. The journal records arrival as `WakeReceived` and delivery as `WakesDelivered`. Log lines and webhook bodies are always marked untrusted. Put your instructions in `prompt` so the model can tell them apart from incoming data.
 
 ## Sources
 

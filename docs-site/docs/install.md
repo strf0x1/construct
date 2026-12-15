@@ -12,6 +12,14 @@ The installer downloads a published GitHub release, verifies it, checks that the
 
 It never uses sudo, never edits your shell profile, and configures no models. It talks to GitHub only. If `~/.local/bin` is not on your `PATH`, it prints the line to add; it does not add it for you.
 
+## Check the installation
+
+```sh
+construct --version
+```
+
+If you see a version number, [run your first session](quickstart.md). If you see “command not found”, run `$HOME/.local/bin/construct --version`. If that works, use the PATH instruction printed by the installer.
+
 ## What the installer does
 
 1. Identifies the operating system and architecture, and picks one target.

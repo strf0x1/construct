@@ -4,7 +4,14 @@ title: Build and bundles
 
 # Build and bundles
 
-The workspace builds one binary, `construct`, from `crates/construct`. That crate is the composition root: it picks the TUI, the tool crates, and the optional hub and peer pieces. Everything testable lives in `construct-core` and the other library crates.
+Use the [installer](install.md) for a normal workstation. Build from source when you want to choose which tools ship in the binary. For a standalone machine that needs neither hub nor peer support, try the lean build. Keep the full build on the laptop if it needs to run the hub.
+
+```sh
+cargo build --release -p construct --no-default-features --features lean
+target/release/construct --help
+```
+
+Check the commands in that output against the features you need before copying the binary to another machine. To prepare a peer for a different CPU, see [stamped peers](#stamped-peers).
 
 ## A release build
 
@@ -68,7 +75,7 @@ The tool crates in `full` are the model's optional groups. Their contents are de
 
 Sizes depend on target, version, and profile. As a guide:
 
-- A full release binary in this checkout measures 10,133,360 bytes (about 9.7 MiB) on macOS arm64. The exact size varies by target and version.
+- The full [v0.9.1 release](https://github.com/strf0x1/construct/releases/tag/v0.9.1) executable measures 10,466,288 bytes (9.98 MiB) on macOS arm64 after extraction. The exact size varies by target and version.
 - ADR 0064 recorded 8,393,936 bytes for `full` and 6,322,912 bytes for `lean` on arm64 macOS at an earlier revision. Those are historical measurements, not the current binary.
 
 The static musl builds are larger than the glibc and macOS builds because they bake in Mozilla's TLS roots as extra roots, so an HTTPS model call works with no certificate store on the host.

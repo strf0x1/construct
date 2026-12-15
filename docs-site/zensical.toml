@@ -21,7 +21,7 @@ nav = [
   ] },
   { "Hub and peers" = [
     { "Overview" = "peers/index.md" },
-    { "A real deployment" = "peers/walkthrough.md" },
+    { "Connect a Raspberry Pi" = "peers/walkthrough.md" },
   ] },
   { "Build and bundles" = "build.md" },
   { "Troubleshooting" = "troubleshooting.md" },
@@ -32,6 +32,7 @@ extra_css = ["stylesheets/extra.css"]
 [project.theme]
 language = "en"
 font = false
+logo = "assets/images/favicon.svg"
 favicon = "assets/images/favicon.svg"
 features = [
   "content.code.copy",

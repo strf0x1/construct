@@ -1,959 +1,477 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>construct</title>
-<meta name="description" content="A single-binary agent harness: its own memory, skills it writes itself, and every tool call inside a sandbox.">
-<meta name="theme-color" content="#07060f">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1 31 16 16 31 1 16z' fill='%237f74e0'/%3E%3Cpath d='M16 1 20 14 31 16 16 16z' fill='%23e6e0ff'/%3E%3Cpath d='M1 16 12 18 16 31 16 16z' fill='%231a1752'/%3E%3C/svg%3E">
-<link rel="preload" href="mono.ttf" as="font" type="font/ttf" crossorigin>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>construct · a small thing with gravity</title>
+<meta name="description" content="An open-source agent harness in one ten-megabyte binary. It sandboxes its tools, keeps your keys out of the prompt, and learns as it goes." />
+<meta name="theme-color" content="#06070b" />
+<link rel="icon" href="mark.svg" />
+<link rel="preload" href="mono.ttf" as="font" type="font/ttf" crossorigin />
 <style>
-@font-face{font-family:"JetBrains Mono";src:url("mono.ttf") format("truetype");font-display:swap;font-weight:100 800}
-:root{
-  --bg:#07060f; --ink:#e7e4f8; --dim:#8b87ab; --faint:#2c2948;
-  --accent:#b9aff5; --accent-rgb:185,175,245; --deep:#1a1752;
-  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+@font-face { font-family: Mono; src: url(mono.ttf); font-weight: 100 800; font-display: swap; }
+:root {
+  --void: #06070b;
+  --fg: #c0caf5;
+  --bright: #e1e7ff;
+  --soft: #969ec0;
+  --dim: #6e7696;
+  --faint: #464c66;
+  --accent: #7aa2f7;
+  --cyan: #7dcfff;
+  --lav: #bb9af7;
+  --green: #9ece6a;
 }
-*{box-sizing:border-box}
-html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font:14px/1.6 var(--mono);overflow-x:hidden;transition:background .6s}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-#bloom{pointer-events:none;filter:blur(14px) saturate(1.3);mix-blend-mode:screen;opacity:.75}
-#gl.hot{cursor:pointer}
-/* scanlines, grain, vignette */
-.fx{position:fixed;inset:0;pointer-events:none;z-index:2;
-  background:
-    radial-gradient(ellipse at 60% 45%,transparent 40%,rgba(0,0,0,.65) 100%),
-    repeating-linear-gradient(to bottom,rgba(0,0,0,.1) 0 1px,transparent 1px 3px)}
-.fx::after{content:"";position:absolute;inset:-50%;opacity:.07;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation:grain 1s steps(4) infinite}
-@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}}
+* { box-sizing: border-box; }
+html { background: var(--void); color: var(--fg); font: 15px/1.75 Mono, ui-monospace, monospace; }
+body { margin: 0; }
+a, button { color: inherit; text-decoration: none; font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a:hover, button:hover { color: var(--cyan); }
 
-.page{position:relative;z-index:3;min-height:100svh;display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:minmax(0,1fr);padding:24px clamp(16px,4vw,56px);pointer-events:none}
-.page a,.page button,.page code,.page .install{pointer-events:auto}
-a{color:inherit}
-.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
-.home-link{display:flex;align-items:center;gap:12px;color:var(--accent);font-size:clamp(11px,1.25vw,16px);font-weight:600;letter-spacing:.22em;text-decoration:none;transition:filter .2s}
-.home-link:hover{filter:brightness(1.2)}
-.home-link svg{width:24px;height:28px;flex:none;fill:none;stroke:currentColor;stroke-width:1.1;stroke-linejoin:round}
-.bar nav{display:flex;align-items:center;gap:22px}
-.bar nav a{text-decoration:none;transition:color .2s}
-.bar nav a:hover{color:var(--accent)}
-.swatches{display:flex;gap:8px}
-.swatches button{width:12px;height:12px;padding:0;border:1px solid transparent;transform:rotate(45deg);cursor:pointer;background:var(--c);opacity:.45;transition:opacity .2s,box-shadow .2s}
-.swatches button[aria-pressed=true]{opacity:1;box-shadow:0 0 10px var(--c)}
-.swatches button:focus-visible{outline:1px solid var(--ink);outline-offset:3px}
+#void { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
 
-.hero{align-self:end;min-width:0;max-width:620px;padding:0 0 4vh}
-.kicker{margin:0 0 18px;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);opacity:.85}
-.kicker::before{content:"";display:inline-block;width:28px;height:1px;background:currentColor;vertical-align:middle;margin-right:12px}
-/* nowrap: the scramble's glyphs (/ \ [ <) are break opportunities, and a wrap
-   pushes a second line up out of the bottom-anchored hero mid-animation */
-h1{margin:0;font-weight:300;font-size:clamp(44px,8.4vw,108px);line-height:.95;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;
-  text-shadow:0 0 28px rgba(var(--accent-rgb),.35)}
-h1.glitch{animation:glitch .38s steps(2) 1}
-@keyframes glitch{
-  0%{text-shadow:-3px 0 rgba(255,60,140,.8),3px 0 rgba(60,220,255,.8);transform:translateX(2px)}
-  50%{text-shadow:2px 0 rgba(255,60,140,.8),-2px 0 rgba(60,220,255,.8);transform:translateX(-2px) skewX(-4deg)}
-  100%{text-shadow:0 0 28px rgba(var(--accent-rgb),.35);transform:none}}
-.lede{margin:22px 0 30px;max-width:30em;color:var(--dim);font-size:15px}
-.lede b{color:var(--ink);font-weight:400}
-.install{display:flex;align-items:center;gap:14px;max-width:100%;padding:14px 14px 14px 18px;
-  background:rgba(10,9,24,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
-  border:1px solid var(--faint);border-left:2px solid var(--accent);
-  box-shadow:0 0 0 1px rgba(var(--accent-rgb),.04),0 20px 60px -20px rgba(var(--accent-rgb),.25)}
-.install .prompt{color:var(--accent);user-select:none}
-.install code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;font:inherit;font-size:13.5px;scrollbar-width:none}
-.install code::-webkit-scrollbar{display:none}
-.install code::after{content:"";display:inline-block;width:.55em;height:1.1em;margin-left:4px;vertical-align:-.2em;background:var(--accent);animation:blink 1.1s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
-.install button{flex:none;font:inherit;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);
-  background:transparent;border:1px solid var(--faint);padding:7px 12px;cursor:pointer;transition:border-color .2s,color .2s}
-.install button:hover{border-color:var(--accent);color:var(--accent)}
-.install button:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
-.install-links{display:flex;flex-wrap:wrap;gap:6px 22px;margin:12px 0 0;font-size:11.5px;color:var(--dim)}
-.install-links a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--faint);padding:6px 0;transition:border-color .2s,color .2s}
-.install-links a:hover{color:var(--accent);border-color:var(--accent)}
-.install-links span{padding:6px 0;opacity:.8}
-.specs{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 28px;font-size:12px;color:var(--dim)}
-.specs li{display:flex;gap:10px}
-.specs span{color:var(--accent);opacity:.7}
-
-.hud{position:fixed;z-index:3;right:clamp(16px,4vw,56px);bottom:24px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);
-  display:grid;grid-template-columns:auto auto;gap:4px 18px;pointer-events:none;font-variant-numeric:tabular-nums}
-.hud dt{opacity:.6}.hud dd{margin:0;color:var(--ink);text-align:right}
-.meter{display:inline-block;width:84px;height:6px;margin-right:8px;vertical-align:0;
-  background:repeating-linear-gradient(90deg,var(--accent) 0 5px,transparent 5px 7px);
-  -webkit-mask:linear-gradient(90deg,#000 var(--v,100%),rgba(0,0,0,.18) var(--v,100%));mask:linear-gradient(90deg,#000 var(--v,100%),rgba(0,0,0,.18) var(--v,100%))}
-.hint{position:fixed;z-index:3;left:50%;bottom:24px;transform:translateX(-50%);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);opacity:.45;pointer-events:none;transition:opacity .4s;white-space:nowrap}
-.scrolled .hint{opacity:0}
-
-/* ------------------------------------------------ the acts below the fold */
-.acts{position:relative;z-index:3;padding:0 clamp(16px,4vw,56px);pointer-events:none}
-.acts a,.acts button,.acts .card,.acts .install{pointer-events:auto}
-.step{min-height:92vh;display:flex;flex-direction:column;justify-content:center;max-width:min(540px,44vw);padding:8vh 0;
-  opacity:.28;transform:translateY(16px);transition:opacity .6s,transform .6s}
-.step.on{opacity:1;transform:none}
-/* no backdrop-filter here: over the fixed WebGL canvas it let the crystal paint through the text */
-.card{padding:22px 24px 24px;background:rgba(10,9,24,.84);
-  border:1px solid var(--faint);border-left:2px solid var(--accent);box-shadow:0 20px 60px -30px rgba(var(--accent-rgb),.3)}
-.card.bare{background:none;border:0;box-shadow:none;padding:0}
-.acts h2{margin:0 0 22px;font-weight:300;font-size:clamp(28px,3.4vw,46px);line-height:1.08;letter-spacing:.08em;text-transform:uppercase;
-  text-shadow:0 0 24px rgba(var(--accent-rgb),.3)}
-.acts p{margin:0 0 14px;color:var(--dim);font-size:14px;line-height:1.75}
-.acts p:last-child{margin-bottom:0}
-.acts b,.acts p code,.acts dd code{color:var(--ink);font:inherit;font-weight:400}
-.label{display:flex;gap:12px;align-items:baseline;margin:0 0 14px;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--accent)}
-.label span{opacity:.55}
-.cmd{display:block;margin:0 0 16px;padding:10px 12px;background:rgba(0,0,0,.35);border:1px solid var(--faint);color:var(--ink);
-  font:inherit;font-size:12.5px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
-.cmd::-webkit-scrollbar{display:none}
-.cmd::before{content:"$ ";color:var(--accent)}
-.layers{margin:2px 0 18px;display:grid;grid-template-columns:max-content 1fr;gap:12px 18px;font-size:13px;line-height:1.65}
-.layers dt{color:var(--accent);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;padding-top:2px}
-.layers dd{margin:0;color:var(--dim)}
-.bundles{display:flex;gap:8px;margin:0 0 16px}
-.bundles button{font:inherit;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);background:transparent;
-  border:1px solid var(--faint);padding:7px 14px;cursor:pointer;transition:border-color .2s,color .2s,box-shadow .2s}
-.bundles button:hover{color:var(--ink)}
-.bundles button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);box-shadow:0 0 14px -4px var(--accent)}
-.bundles button:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
-.readout{min-height:5.3em}
-.outro{min-height:100svh;max-width:620px;justify-content:center}
-.outro .install{margin-top:26px}
-.outro .install-links{margin-bottom:0}
-.colophon{margin-top:36px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);opacity:.7}
-.colophon a{text-decoration:none;border-bottom:1px solid var(--faint)}
-.colophon a:hover{color:var(--accent);border-color:var(--accent)}
-
-.lab{position:fixed;z-index:4;top:64px;right:clamp(16px,4vw,56px);display:none;gap:10px;padding:14px;font-size:11px;color:var(--dim);background:rgba(10,9,24,.85);border:1px solid var(--faint)}
-.lab.on{display:grid}
-.lab label{display:grid;gap:4px}.lab input{accent-color:var(--accent)}
-
-.nogl #gl,.nogl #bloom{display:none}
-.fallback{display:none}
-.nogl .fallback{display:block;position:fixed;z-index:1;top:30%;left:66%;width:min(40vw,360px);transform:translate(-50%,-50%)}
-
-@media (max-width:999px){
-  .hero{max-width:none;padding-bottom:12vh}
-  .step{max-width:none;min-height:100svh;justify-content:flex-end;padding:0 0 9vh}
-  .card,.card.bare{background:rgba(10,9,24,.92)}
-  .card.bare{padding:20px 22px}
-  .outro{justify-content:flex-end}
-  .hud{display:none}
-  .nogl .fallback{left:50%;top:28%;width:60vw}
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 3;
+  display: flex; gap: 30px; padding: 22px 6vw;
+  font-size: 13px; color: var(--dim);
+  background: linear-gradient(var(--void) 35%, #06070bcc 60%, transparent);
+  padding-bottom: 40px;
 }
-@media (max-width:560px){
-  .bar nav a.opt{display:none}
-  .specs{grid-template-columns:1fr}
-  .lede{font-size:14px}
-  .hint{display:none}
-  .layers{grid-template-columns:1fr;gap:4px}
-  .layers dd{margin-bottom:10px}
+nav .brand { margin-right: auto; color: var(--fg); letter-spacing: .02em; }
+nav .brand i { font-style: normal; color: var(--lav); margin-right: 8px; }
+
+.hud {
+  position: fixed; right: 6vw; bottom: 22px; z-index: 3;
+  font-size: 11px; color: var(--faint); text-align: right;
+  font-variant-numeric: tabular-nums; letter-spacing: .04em;
+  pointer-events: none;
 }
-@media (prefers-reduced-motion:reduce){
-  .fx::after,.install code::after{animation:none}
-  .step{transition:none;transform:none}
+.hud b { color: var(--dim); font-weight: 400; }
+
+main { position: relative; z-index: 1; }
+section {
+  min-height: 115vh; padding: 14vh 6vw;
+  display: flex; flex-direction: column; justify-content: center;
+}
+section > * { max-width: 560px; text-shadow: 0 0 18px var(--void), 0 0 4px var(--void); }
+.hero { min-height: 100vh; justify-content: flex-end; padding-bottom: 13vh; }
+.install { min-height: 100vh; justify-content: flex-end; padding-bottom: 18vh; }
+
+.label { font-size: 12px; color: var(--faint); letter-spacing: .16em; }
+.label i { font-style: normal; color: var(--lav); margin-right: 10px; letter-spacing: 0; }
+
+h1, h2 { font-weight: 250; letter-spacing: -.045em; line-height: 1.04; color: var(--bright); margin: .35em 0 .55em; }
+h1 { font-size: clamp(42px, 6.4vw, 96px); max-width: 900px; }
+h2 { font-size: clamp(32px, 4vw, 60px); }
+p { color: var(--soft); margin: 0 0 1.4em; max-width: 46ch; }
+p em { font-style: normal; color: var(--fg); }
+
+.lines { font-size: 13.5px; color: var(--dim); margin-top: .6em; }
+.lines div { white-space: pre; }
+.lines .k { color: var(--fg); }
+.lines .ok { color: var(--green); }
+.lines .acc { color: var(--accent); }
+.lines .lav { color: var(--lav); }
+.lines .cy { color: var(--cyan); }
+
+.prompt { font-size: 14px; color: var(--fg); margin-top: .4em; }
+.prompt .ps { color: var(--lav); margin-right: 12px; }
+.prompt button { margin-left: 14px; }
+.prompt code { font: inherit; overflow-wrap: anywhere; }
+.prompt .cur { display: inline-block; width: .6em; height: 1.05em; background: var(--accent); vertical-align: -.18em; margin-left: 2px; }
+.prompt button { color: var(--faint); font-size: 12px; }
+.prompt button:hover { color: var(--cyan); }
+.meta { font-size: 12px; color: var(--faint); margin-top: 1.2em; }
+
+footer {
+  position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px 28px;
+  padding: 0 6vw 60px; font-size: 12px; color: var(--faint);
+}
+
+.r { opacity: 0; transform: translateY(10px); transition: opacity 1.4s ease, transform 1.4s cubic-bezier(.2,.7,.2,1); transition-delay: calc(var(--d, 0) * 130ms + 150ms); }
+.in .r { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .prompt .cur { animation: blink 1.1s steps(2) infinite; }
+}
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .r { opacity: 1; transform: none; transition: none; }
+}
+@media (max-width: 760px) {
+  nav { gap: 18px; padding: 18px 6vw; }
+  nav a:not(.brand):not(:last-child) { display: none; }
+  section { min-height: 105vh; justify-content: flex-end; padding-bottom: 12vh; }
+  .lines { font-size: 12px; }
+  .lines div { white-space: pre-wrap; padding-left: 2ch; text-indent: -2ch; margin-bottom: .3em; }
+  .hud { left: 6vw; right: auto; text-align: left; }
 }
 </style>
 </head>
 <body>
-<canvas id="bg" aria-hidden="true"></canvas>
-<canvas id="gl" aria-label="A faceted crystal that breaks into fragments and reassembles"></canvas>
-<canvas id="bloom" aria-hidden="true"></canvas>
-<canvas id="ov" aria-hidden="true" style="pointer-events:none"></canvas>
-<svg class="fallback" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2 98 50 50 98 2 50z" fill="#4b43b0"/><path d="M50 2 62 44 98 50 50 50z" fill="#e6e0ff"/><path d="M2 50 38 56 50 98 50 50z" fill="#1a1752"/><path d="M50 50 98 50 50 98z" fill="#736bdb"/></svg>
-<div class="fx" aria-hidden="true"></div>
+<canvas id="void" aria-hidden="true"></canvas>
 
-<div class="page">
-  <header class="bar">
-    <a class="home-link" href="https://sprawlcommons.com" aria-label="Sprawl Commons home">
-      <svg viewBox="0 0 30 34" aria-hidden="true"><path d="M15 2 28 17 15 32 2 17 15 2Z M2 17h26 M15 2v30 M15 2 20 17 15 32 10 17Z"/></svg>
-      <span>Sprawl // Commons</span>
-    </a>
-    <nav>
-      <a class="opt" href="/docs/">docs</a>
-      <a href="https://github.com/strf0x1/construct">github</a>
-      <span class="swatches" role="group" aria-label="Palette">
-        <button data-p="lavender" style="--c:#b9aff5" aria-label="Lavender / silver"></button>
-        <button data-p="ocean" style="--c:#8cc8ff" aria-label="Ocean / ice"></button>
-        <button data-p="jade" style="--c:#7fe0bd" aria-label="Jade / mint"></button>
-        <button data-p="ruby" style="--c:#ff8585" aria-label="Ruby / red"></button>
-        <button data-p="iridescent" style="--c:#c6c1ff;background:linear-gradient(135deg,#8ce8e0,#c6afff,#ffabd6,#ffe5ad)" aria-label="Iridescent / pearl"></button>
-      </span>
-    </nav>
-  </header>
+<nav>
+  <a class="brand" href="#"><i>◆</i>construct</a>
+  <a href="/docs/">docs</a>
+  <a href="https://github.com/strf0x1/construct">github</a>
+  <a href="#install">install</a>
+</nav>
 
-  <main class="hero">
-    <p class="kicker">agent harness // local-first</p>
-    <h1 id="title">construct</h1>
-    <p class="lede">A <b>single-binary agent harness</b>: its own memory, skills it writes itself, and every tool call inside a sandbox.</p>
-    <div class="install">
-      <span class="prompt">$</span>
-      <code id="cmd">curl -fsSL https://construct.sprawlcommons.com/install.sh | sh</code>
-      <button id="copy" type="button">copy</button>
-    </div>
-    <p class="install-links"><a href="/install.sh">read the installer</a><a href="https://github.com/strf0x1/construct/releases/latest">download manually</a><span>linux x86-64 · linux arm64 · macos · no sudo · checksum-verified</span></p>
-    <ul class="specs">
-      <li><span>01</span>one binary, no runtime</li>
-      <li><span>02</span>sandboxed tools</li>
-      <li><span>03</span>memory + self-written skills</li>
-      <li><span>04</span>full-screen TUI</li>
-    </ul>
-  </main>
-  <div></div>
-</div>
+<div class="hud" aria-hidden="true"><b id="hud-scale">10<sup>21</sup> m</b><br /><span id="hud-name">spiral galaxy</span></div>
 
-<div class="acts">
-  <section id="swarm" aria-labelledby="swarm-h">
-    <div class="step" data-scene="swarm" data-step="0">
-      <div class="card bare">
-        <div class="kicker">01 // swarm</div>
-        <h2 id="swarm-h">Drop it on anything. Your agent becomes the control plane.</h2>
-        <p>This is the part I'm most excited about, and as far as I know no other harness does it. construct turns your one agent into the control plane for every other machine you own. It can stamp a copy of itself for another box with your hub's address and key baked into the file, so you copy it to a Raspberry Pi or a NAS or some cloud box, run it once, and it dials back. From then on it's a peer, and you can hand it work from wherever you're sitting.</p>
-      </div>
-    </div>
-    <div class="step" data-scene="swarm" data-step="1">
-      <div class="card">
-        <div class="label"><span>01</span>stamp</div>
-        <code class="cmd">construct build --name nas --tailscale --invite</code>
-        <p>One command builds the peer. The hub's URL and public key ride along in a trailer at the end of the file, and <code>--invite</code> prints a single-use token for the first join. Ask for another target (<code>aarch64</code> for a Pi) and it fetches the published bare build and checks its SHA-256 before stamping it.</p>
-      </div>
-    </div>
-    <div class="step" data-scene="swarm" data-step="2">
-      <div class="card">
-        <div class="label"><span>02</span>drop</div>
-        <code class="cmd">scp construct-nas nas: &amp;&amp; ssh nas 'CONSTRUCT_JOIN=… ./construct-nas'</code>
-        <p>It's a static musl binary, about 7.7 MB on arm64, so there's no libc to match and nothing to install first. Run with no arguments, a stamped binary just is a peer, and <code>--install</code> writes a systemd unit (or a launchd job on a Mac) so it comes back after a reboot.</p>
-      </div>
-    </div>
-    <div class="step" data-scene="swarm" data-step="3">
-      <div class="card">
-        <div class="label"><span>03</span>dial out</div>
-        <p>The peer dials out, so you don't open any ports on the box. That's the same shape as pull-based GitOps or Teleport's reverse tunnels: the machine inside your network only ever opens an outbound connection, and nothing on it is listening. The link is Noise IK end to end (the hub's key is stamped in, the peer's key is pinned on first join, which is trust on first use, and the token is spent), and it rides Tailscale or your LAN, so anything sitting in the middle only ever sees ciphertext.</p>
-      </div>
-    </div>
-    <div class="step" data-scene="swarm" data-step="4">
-      <div class="card">
-        <div class="label"><span>04</span>dispatch</div>
-        <code class="cmd">construct hub prompt nas --wait what is using the most disk here</code>
-        <p>From the hub you can prompt a peer, read its transcript, answer its permission questions, swap its model or revoke it. A coordinator agent gets the same moves through its <code>peer</code> tool, so one construct can farm work out to the others and get woken up when they answer.</p>
-        <p>Model calls go back through the hub too, which means the box on the other end never holds an API key at all (I like that a lot for a box I don't fully trust). The whole walkthrough is in <a href="/docs/peers/walkthrough/">the docs</a>.</p>
-      </div>
+<main>
+  <section class="hero" data-form="0">
+    <div class="label r"><i>◆</i>construct · v0.9.1</div>
+    <h1 class="r" style="--d:1">A small thing<br />with gravity.</h1>
+    <p class="r" style="--d:2">An open-source agent harness in one ten-megabyte binary. It sandboxes its tools, keeps your keys out of the prompt, and learns as it goes.</p>
+    <div class="prompt r" style="--d:3"><span class="ps">$</span><code>curl -fsSL https://construct.sprawlcommons.com/install.sh | sh<span class="cur"></span></code><button data-copy>copy</button></div>
+  </section>
+
+  <section data-form="1">
+    <div class="label r"><i>◆</i>137.508°</div>
+    <h2 class="r" style="--d:1">Growth from<br />one rule.</h2>
+    <p class="r" style="--d:2">A sunflower places each seed 137.5° from the last. Nothing plans the spiral. construct grows the same way: correct the test command once and it remembers. Walk it through a release a few times and it writes the skill itself.</p>
+    <div class="lines">
+      <div class="r" style="--d:3"><span class="lav">◆</span> <span class="k">memory  </span> capped, per project, written by the agent</div>
+      <div class="r" style="--d:4"><span class="lav">◆</span> <span class="k">skills  </span> one line each; the model opens what it needs</div>
+      <div class="r" style="--d:5"><span class="lav">◆</span> <span class="k">learning</span> a gate runs before a review spends a token</div>
     </div>
   </section>
 
-  <section id="secrets" aria-labelledby="secrets-h">
-    <div class="step" data-scene="secrets" data-step="0">
-      <div class="card bare">
-        <div class="kicker">02 // secrets</div>
-        <h2 id="secrets-h">Keys stay out of the context window.</h2>
-        <p>I don't want an API key anywhere a model can read it, mostly because once something lands in the context window you can't really take it back out. It's in the journal, it's in the provider's logs, and it might get written into a memory note and replayed into every prompt after that. So construct keeps keys a few layers away from the model, and the ordinary path never puts one in front of it.</p>
-      </div>
-    </div>
-    <div class="step" data-scene="secrets" data-step="1">
-      <div class="card">
-        <div class="label"><span>05</span>layers</div>
-        <dl class="layers">
-          <dt>keyring</dt><dd><code>construct secrets set</code> reads a key from stdin into the OS keyring through secretspec, so it isn't sitting in a dotfile or your shell history.</dd>
-          <dt>tool env</dt><dd>Every tool starts with anything named like KEY, TOKEN, SECRET, PASSWORD, AUTH or COOKIE stripped out, whether anyone declared it or not, plus your ssh agent socket.</dd>
-          <dt>paths</dt><dd>Tools read the project, system paths and toolchains. <code>~/.ssh</code> and <code>~/.gnupg</code> are never offered as a grant, even inside a folder you allow.</dd>
-          <dt>mcp</dt><dd>An MCP server runs under the same sandbox as the shell and gets only the secrets its config names.</dd>
-          <dt>memory</dt><dd>Memory and anything the learning pass keeps goes through a check that refuses things shaped like keys, so a token you pasted once doesn't get replayed forever.</dd>
-          <dt>peers</dt><dd>A dropped peer with <code>llm = "hub"</code> has no key on disk. The hub adds it on the way out.</dd>
-        </dl>
-        <p>None of this is a proof. The name matching is a heuristic, and if you let a tool read a <code>.env</code> it will happily print it, but I'd rather the safe thing be what happens when you aren't thinking about it.</p>
-      </div>
+  <section data-form="2">
+    <div class="label r"><i>◆</i>one binary</div>
+    <h2 class="r" style="--d:1">Everything it is<br />fits in its code.</h2>
+    <p class="r" style="--d:2">No runtime, no daemon, no telemetry. The tools it runs live inside it, and so does the cage they run in.</p>
+    <div class="lines">
+      <div class="r" style="--d:3"><span class="ok">✓</span> <span class="k">sandbox</span>  Landlock on Linux, Seatbelt on macOS</div>
+      <div class="r" style="--d:4"><span class="ok">✓</span> <span class="k">secrets</span>  read from your keyring per request, never in context</div>
+      <div class="r" style="--d:5"><span class="ok">✓</span> <span class="k">wakes  </span>  watch a log for free; call a model when it matters</div>
+      <div class="r" style="--d:6"><span class="ok">✓</span> <span class="k">size   </span>  9.98 MiB on macOS arm64</div>
     </div>
   </section>
 
-  <section id="parts" aria-labelledby="parts-h">
-    <div class="step" data-scene="parts" data-step="0">
-      <div class="card bare">
-        <div class="kicker">03 // parts</div>
-        <h2 id="parts-h">Only what you compile.</h2>
-        <p>Most of construct is optional at build time. Web search, memory, skills, the hub, the peer dialer and wake scripts are each their own crate behind a cargo feature, so a build without one doesn't contain a line of it. That's honestly where the small peer binary comes from, because I couldn't see another way to get the size down without forking the code.</p>
-      </div>
-    </div>
-    <div class="step" data-scene="parts" data-step="1">
-      <div class="card">
-        <div class="label"><span>06</span>bundles</div>
-        <div class="bundles" role="group" aria-label="Build bundle">
-          <button type="button" data-bundle="full" aria-pressed="true">full</button>
-          <button type="button" data-bundle="lean" aria-pressed="false">lean</button>
-          <button type="button" data-bundle="peer" aria-pressed="false">peer</button>
-        </div>
-        <p class="readout" id="readout" aria-live="polite"></p>
-        <code class="cmd" id="bundle-cmd">cargo build --release -p construct</code>
-        <p>The glow in the middle is <code>construct-core</code>: the loop, the sandbox, the journal and six tools (bash, read, write, edit, grep, glob). Everything that flies off it is a feature you can leave out.</p>
-      </div>
-    </div>
-    <div class="step" data-scene="parts" data-step="2">
-      <div class="card">
-        <div class="label"><span>07</span>without recompiling</div>
-        <p>You can still add things after the fact. MCP servers run under the same sandbox as the shell, tool scripts are small JS files on a confined QuickJS runtime (a project's own scripts only run once you approve them), and skills are written by the agent itself as it learns your repo.</p>
-        <p>Does it need a real plugin system on top of that? WASM keeps coming up, so maybe, but I'm honestly not sure yet, and for now it's this.</p>
-      </div>
+  <section data-form="3">
+    <div class="label r"><i>◆</i>peers</div>
+    <h2 class="r" style="--d:1">One terminal.<br />Every machine.</h2>
+    <p class="r" style="--d:2">Give your Pi and home server agents of their own. Each peer opens an encrypted tunnel back to your hub: no inbound ports, and the model keys stay on your laptop.</p>
+    <div class="lines">
+      <div class="r" style="--d:3"><span class="acc">›</span> <span class="k">check last night’s backup on every machine</span></div>
+      <div class="r" style="--d:4"><span class="lav">↳</span> peer.send  mini, nas, pi</div>
+      <div class="r" style="--d:5">  <span class="cy">mini</span> <span class="ok">✓</span> archive verified</div>
+      <div class="r" style="--d:6">  <span class="cy">nas </span> <span class="ok">✓</span> 412 GB free</div>
+      <div class="r" style="--d:7">  <span class="cy">pi  </span> <span class="ok">✓</span> timer ran at 02:00</div>
     </div>
   </section>
 
-  <section id="run" aria-labelledby="run-h">
-    <div class="step outro" data-scene="end" data-step="0">
-      <div class="card bare">
-        <div class="kicker">agent harness // local-first</div>
-        <h2 id="run-h">Try it.</h2>
-        <p>It's still mostly one person's project, so things move quickly and some edges are rough. If you drop it on hardware I haven't tried, or it does something weird, I'd really like to hear about it (the <a href="https://github.com/strf0x1/construct/issues">issues</a> are open).</p>
-        <div class="install">
-          <span class="prompt">$</span>
-          <code>curl -fsSL https://construct.sprawlcommons.com/install.sh | sh</code>
-          <button type="button">copy</button>
-        </div>
-        <div class="install-links"><a href="/install.sh">read the installer</a><a href="https://github.com/strf0x1/construct">source</a><a href="https://sprawlcommons.com">sprawl commons</a></div>
-        <div class="colophon">MIT · no telemetry · <a href="https://github.com/strf0x1/construct/releases/latest">v0.8.0</a></div>
-      </div>
-    </div>
+  <section class="install" id="install" data-form="4">
+    <div class="label r"><i>◆</i>install</div>
+    <h2 class="r" style="--d:1">Start small.</h2>
+    <div class="prompt r" style="--d:2"><span class="ps">$</span><code>curl -fsSL https://construct.sprawlcommons.com/install.sh | sh<span class="cur"></span></code><button data-copy>copy</button></div>
+    <div class="meta r" style="--d:3">linux x86-64 · arm64 · macOS · no sudo · <a href="/install.sh">read the installer ↗</a> · <a href="https://github.com/strf0x1/construct/releases/latest">manual download ↗</a></div>
   </section>
-</div>
+</main>
 
-<dl class="hud" aria-hidden="true">
-  <dt id="h0">ice</dt><dd><span class="meter" id="meter"></span><span id="v0">100%</span></dd>
-  <dt id="h1">shards</dt><dd id="v1">096</dd>
-  <dt id="h2">state</dt><dd id="v2">locked</dd>
-</dl>
-<div class="hint" aria-hidden="true">click the construct · scroll</div>
-
-<div class="lab" id="lab">
-  <label>shards <input id="lvl" type="range" min="0" max="4" step="1" value="2"></label>
-  <label>separation <input id="spread" type="range" min="0" max="1.6" step=".01" value="1"></label>
-  <label>rotation <input id="speed" type="range" min="0" max="1" step=".01" value=".25"></label>
-</div>
+<footer>
+  <a href="/docs/">docs</a>
+  <a href="https://github.com/strf0x1/construct">github</a>
+  <a href="https://github.com/strf0x1/construct/releases/tag/v0.9.1">v0.9.1 release ↗</a>
+  <a href="https://sprawlcommons.com">sprawl commons</a>
+  <span>MIT · no telemetry</span>
+</footer>
 
 <script>
-'use strict';
-// ---------------------------------------------------------------- palettes
-const PALETTES={
-  lavender:{shadow:'#1a1650',mid:'#6f66d6',high:'#ece8ff',accent:'#b9aff5',bg:'#07060f'},
-  ocean:   {shadow:'#0a1c40',mid:'#3a7cc8',high:'#e2f3ff',accent:'#8cc8ff',bg:'#04080f'},
-  jade:    {shadow:'#062a20',mid:'#2b9b77',high:'#ddfff1',accent:'#7fe0bd',bg:'#040c0a'},
-  ruby:    {shadow:'#400b15',mid:'#c83a4a',high:'#ffe5e5',accent:'#ff8585',bg:'#100507'},
-  iridescent:{shadow:'#161a38',mid:'#828bc4',high:'#f5f2ff',accent:'#c6c1ff',bg:'#070910'},
-};
-const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
-let pal, palName;
-function setPalette(name){
-  palName=PALETTES[name]?name:'lavender';
-  const p=PALETTES[palName];
-  pal={shadow:hex(p.shadow),mid:hex(p.mid),high:hex(p.high),accent:hex(p.accent),accentHex:p.accent,bg:p.bg};
-  const r=document.documentElement.style;
-  r.setProperty('--accent',p.accent);
-  r.setProperty('--accent-rgb',hex(p.accent).map(v=>Math.round(v*255)).join(','));
-  r.setProperty('--bg',p.bg);
-  document.querySelector('meta[name=theme-color]').content=p.bg;
-  document.querySelectorAll('.swatches button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===palName));
-  try{localStorage.setItem('construct-palette',palName)}catch{}
-}
-let saved=null;try{saved=localStorage.getItem('construct-palette')}catch{}
-setPalette(saved||'lavender');
-document.querySelectorAll('.swatches button').forEach(b=>b.onclick=()=>setPalette(b.dataset.p));
+(() => {
+  const TAU = Math.PI * 2, GOLD = Math.PI * (3 - Math.sqrt(5));
+  const cv = document.getElementById("void");
+  const ctx = cv.getContext("2d", { alpha: false });
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// ---------------------------------------------------------------- vectors
-const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
-const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
-const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
-const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const unit=a=>mul(a,1/(Math.hypot(a[0],a[1],a[2])||1));
-const mean=ps=>mul(ps.reduce(add,[0,0,0]),1/ps.length);
-function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+  // ---- particles: fixed random traits; every form reads the same traits ----
+  const N = Math.round(Math.min(7200, Math.max(2600, (innerWidth * innerHeight) / 150)));
+  const S0 = Math.round(N * 0.07); // background stars, never morph
+  const M = N - S0;
+  let seed = 1337;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const U1 = new Float32Array(N), U2 = new Float32Array(N), U3 = new Float32Array(N),
+        U4 = new Float32Array(N), U5 = new Float32Array(N), D = new Float32Array(N), B = new Float32Array(N);
+  const C = new Uint8Array(N);
+  // the TUI palette: dim, soft, accent, cyan, lavender, near-white
+  const RGB = ["110,118,150", "150,158,192", "122,162,247", "125,207,255", "187,154,247", "225,232,255"];
+  const COL = RGB.map((c) => `rgb(${c})`);
+  const WEIGHT = [0.44, 0.25, 0.14, 0.07, 0.07, 0.03];
+  for (let i = 0; i < N; i++) {
+    U1[i] = rnd(); U2[i] = rnd(); U3[i] = rnd(); U4[i] = rnd(); U5[i] = rnd();
+    D[i] = rnd();
+    B[i] = 0.18 + 0.82 * Math.pow(rnd(), 2.6);
+    let x = rnd(), c = 0;
+    while (c < WEIGHT.length - 1 && x > WEIGHT[c]) x -= WEIGHT[c++];
+    C[i] = c;
+  }
+  // draw order grouped by colour so fillStyle changes six times a frame, not seven thousand
+  const ORDER = Array.from({ length: M }, (_, k) => k + S0).sort((a, b) => C[a] - C[b]);
 
-// ---------------------------------------------------------------- geometry
-// Eight pyramids around a square ring; each face is folded at an offset ridge,
-// which gives the pinwheel facets of the logo. Every surface triangle becomes a
-// solid tetrahedron reaching to the centre, so breaking it apart shows real
-// interior faces. Bisecting the longest edge keeps the assembled shell closed.
-const IMPACT=unit([.6,.5,.8]);
-let pieces=[];
-function buildCrystal(level){
-  pieces=[];
-  const rand=rng(7),ring=[[1,0,0],[0,0,.92],[-1,0,0],[0,0,-.92]];
-  let facet=0;
-  function subdivide(tri,flags,lvl,f){
-    if(lvl===0){
-      const v=[...tri,[0,0,0]],outer=mean(tri);
-      const dir=unit(add(outer,[(rand()-.5)*.5,(rand()-.5)*.35,(rand()-.5)*.5]));
-      // odd facets stand for the optional crates (FEATURES), even ones for core
-      pieces.push({v,flags,center:mean(v),dir,group:f%2?(f-1)/2:-1,pres:1,
-        axis:unit([rand()-.5,rand()-.5,rand()-.5]),
-        spin:(rand()<.5?-1:1)*(1.2+rand()*2.2),
-        dist:.38+rand()*.5,
-        delay:.22*(1-dot(unit(outer),IMPACT))/2+rand()*.05,
-        tone:facetTone[f]+(rand()-.5)*.04,
-        phase:rand()*6.28});
-      return;
+  // ---- forms: each writes a point in its own unit space to ox, oy, oz ----
+  let ox = 0, oy = 0, oz = 0, og = 1; // og: a form's brightness for this particle
+  const rotX = (a) => { const c = Math.cos(a), s = Math.sin(a), y = oy * c - oz * s; oz = oy * s + oz * c; oy = y; };
+  const rotY = (a) => { const c = Math.cos(a), s = Math.sin(a), x = ox * c + oz * s; oz = -ox * s + oz * c; ox = x; };
+  const rotZ = (a) => { const c = Math.cos(a), s = Math.sin(a), x = ox * c - oy * s; oy = ox * s + oy * c; ox = x; };
+
+  // 0 · a spiral galaxy: two logarithmic arms (the same curve as a nautilus shell), a bulge, a haze
+  function galaxy(i, t) {
+    const kind = U4[i], tri = U3[i] + U5[i] - 1; // −1..1, peaked at 0
+    let r, th, y;
+    if (kind < 0.14) {
+      r = 0.008 + U1[i] * U1[i] * 0.17;
+      th = U2[i] * TAU + t * 0.2;
+      y = tri * 0.55 * (0.19 - r);
+    } else if (kind < 0.7) {
+      r = 0.07 + Math.pow(U1[i], 1.15) * 0.93;
+      const arm = U2[i] < 0.38 ? 0 : U2[i] < 0.76 ? Math.PI : U2[i] < 0.88 ? Math.PI * 0.5 : Math.PI * 1.5;
+      const wide = U2[i] < 0.76 ? 1 : 1.8; // two strong arms, two faint spurs
+      th = arm + Math.log(r / 0.07) * 3.1 + (tri * wide * (0.05 + 0.11 * r)) / r;
+      th += 0.012 * Math.sin(t * 0.6 + U5[i] * TAU); // stars breathe in place; the arms never wind up
+      y = tri * 0.025 * (1.1 - r);
+    } else {
+      r = 0.04 - 0.3 * Math.log(1 - U1[i] * 0.95);
+      th = U2[i] * TAU;
+      y = tri * 0.04 * (1.2 - r);
     }
-    const len=tri.map((p,i)=>Math.hypot(...sub(p,tri[(i+1)%3])));
-    let e=0;for(let i=1;i<3;i++)if(len[i]>len[e])e=i;
-    const a=tri[e],b=tri[(e+1)%3],c=tri[(e+2)%3],m=mean([a,b]);
-    const fab=flags[e],fbc=flags[(e+1)%3],fca=flags[(e+2)%3];
-    subdivide([a,m,c],[fab,0,fca],lvl-1,f);
-    subdivide([m,b,c],[fab,fbc,0],lvl-1,f);
+    th -= t * 0.028; // the pattern turns, trailing arms
+    ox = r * Math.cos(th); oz = r * Math.sin(th); oy = y;
+    rotX(-0.62); rotZ(0.32);
   }
-  const facetTone=Array.from({length:24},()=>(rand()-.5)*.5);
-  for(let half=0;half<2;half++)for(let side=0;side<4;side++){
-    const a=[0,half?-1.08:1.08,0],b=ring[side],c=ring[(side+1)%4];
-    const ridge=add(add(mul(a,.38),mul(b,.34)),mul(c,.28));
-    const peak=add(ridge,mul(unit(cross(sub(b,a),sub(c,a))),half?-.26:.26));
-    for(const tri of [[a,b,peak],[b,c,peak],[c,a,peak]])subdivide(tri,[1,1,1],level,facet++);
+  // 1 · a sunflower head: seed n at radius √n, turned the golden angle from the last
+  function phyllo(i, t) {
+    const j = i - S0;
+    const r = 0.95 * Math.sqrt((j + 0.5) / M), th = j * GOLD + t * 0.02;
+    ox = r * Math.cos(th); oy = r * Math.sin(th); oz = -0.32 * r * r;
+    og = 0.45 + 1.25 * r * r; // seeds swell toward the rim, so the spirals read
+    rotX(0.5); rotY(-0.4 + Math.sin(t * 0.05) * 0.08);
   }
-  allocate();
-}
-
-// ---------------------------------------------------------------- dom refs
-const $=s=>document.querySelector(s);
-const bg=$('#bg'),bctx=bg.getContext('2d'),glc=$('#gl'),bloom=$('#bloom'),blctx=bloom.getContext('2d'),ov=$('#ov'),octx=ov.getContext('2d');
-const meterEl=$('#meter'),title=$('#title'),hudT=['#h0','#h1','#h2'].map($),hudV=['#v0','#v1','#v2'].map($);
-const MONO='"JetBrains Mono",ui-monospace,Menlo,monospace';
-const lvl=$('#lvl'),spreadIn=$('#spread'),speedIn=$('#speed');
-const setText=(el,t)=>{if(el.textContent!==t)el.textContent=t};
-if(new URLSearchParams(location.search).has('lab'))$('#lab').classList.add('on');
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-// ---------------------------------------------------------------- copy
-document.querySelectorAll('.install button').forEach(btn=>btn.onclick=async()=>{
-  const code=btn.parentElement.querySelector('code'),text=code.textContent;
-  try{await navigator.clipboard.writeText(text)}
-  catch{const s=getSelection(),r=document.createRange();r.selectNodeContents(code);s.removeAllRanges();s.addRange(r);document.execCommand('copy')}
-  btn.textContent='copied';setTimeout(()=>btn.textContent='copy',1400);
-});
-
-// ---------------------------------------------------------------- title scramble
-const GLYPHS='▓▒░<>/\\[]{}=+*^#_01';
-function scramble(el,ms=900){
-  const text=el.firstChild,final=text?.textContent??el.textContent,start=performance.now();
-  if(reduced)return;
-  (function step(now){
-    const k=Math.min(1,(now-start)/ms);let out='';
-    for(let i=0;i<final.length;i++)out+=i<k*final.length?final[i]:GLYPHS[Math.random()*GLYPHS.length|0];
-    if(text)text.data=out;else el.textContent=out;
-    if(k<1)requestAnimationFrame(step);
-  })(start);
-}
-scramble(title);
-
-// ---------------------------------------------------------------- webgl
-const gl=glc.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true});
-if(!gl){document.documentElement.classList.add('nogl')}
-
-const VS_FACE=`#version 300 es
-in vec3 aPos;in vec3 aNor;in vec2 aTone;
-uniform vec2 uScale,uOffset;uniform float uD;
-out vec3 vPos;out vec3 vNor;out vec2 vTone;
-void main(){float z=uD-aPos.z,n=.1,f=40.;
- gl_Position=vec4(aPos.xy*uScale+uOffset*z,z*(f+n)/(f-n)-2.*f*n/(f-n),z);
- vPos=aPos;vNor=aNor;vTone=aTone;}`;
-const FS_FACE=`#version 300 es
-precision highp float;
-in vec3 vPos;in vec3 vNor;in vec2 vTone;
-uniform vec3 uShadow,uMid,uHigh,uCorePos;uniform float uD,uCore,uFlash,uIridescent;
-out vec4 o;
-void main(){
- vec3 N=normalize(vNor),V=normalize(vec3(0,0,uD)-vPos);
- vec3 L=normalize(vec3(-.75,.9,.45)),L2=normalize(vec3(.9,-.4,.25));
- float t=clamp(max(dot(N,L),0.)*1.05+max(dot(N,L2),0.)*.22+vTone.x-.12,0.,1.);
- vec3 c=mix(uShadow,uMid,smoothstep(.12,.62,t));
- c=mix(c,uHigh,smoothstep(.55,1.05,t)*.9);
- float spec=pow(max(dot(N,normalize(L+V)),0.),48.);
- float fres=pow(1.-max(dot(N,V),0.),3.);
- c+=uHigh*(spec*.55+fres*.28);
- float filmLight=.3+t*.75;
- if(vTone.y>.5){ // interior: dark glass lit from the core
-  float d=length(vPos-uCorePos);
-  float coreLight=clamp(uCore*exp(-d*1.6)*1.1,0.,1.);
-  c=mix(uShadow*.55,uHigh,coreLight);
-  c+=uMid*fres*.3;
-  filmLight=.18+coreLight*.75+fres*.15;
- }
- if(uIridescent>.5){ // pearlescent film: hue shifts with each facet's viewing angle
-  float angle=1.-abs(dot(N,V));
-  float phase=angle*1.8+dot(N,normalize(vec3(.6,.8,.3)))*.35;
-  vec3 film=.5+.5*cos(6.2831853*(phase+vec3(0.,.33,.67)));
-  film=mix(vec3(.72),film,.65);
-  c=mix(c,film*filmLight,.7);
-  c+=uHigh*spec*.35;
- }
- c+=uHigh*uFlash*.35;
- o=vec4(c,1);}`;
-const VS_LINE=`#version 300 es
-in vec3 aPos;in float aA;
-uniform vec2 uScale,uOffset;uniform float uD;
-out float vA;
-void main(){float z=uD-aPos.z,n=.1,f=40.;
- gl_Position=vec4(aPos.xy*uScale+uOffset*z,z*(f+n)/(f-n)-2.*f*n/(f-n),z);vA=aA;}`;
-const FS_LINE=`#version 300 es
-precision highp float;in float vA;uniform vec3 uColor;out vec4 o;
-void main(){o=vec4(uColor*vA,vA);}`;
-
-function program(vs,fs){
-  const p=gl.createProgram();
-  for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
-    const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
-    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));
-    gl.attachShader(p,s);
-  }
-  gl.linkProgram(p);
-  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
-  const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
-  for(let i=0;i<n;i++){const name=gl.getActiveUniform(p,i).name;u[name]=gl.getUniformLocation(p,name)}
-  return{p,u};
-}
-function vao(prog,buf,layout){
-  const v=gl.createVertexArray();gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
-  const stride=layout.reduce((s,[,n])=>s+n,0)*4;let off=0;
-  for(const [name,n] of layout){const loc=gl.getAttribLocation(prog.p,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,stride,off);off+=n*4}
-  gl.bindVertexArray(null);return v;
-}
-
-let faceProg,lineProg,faceBuf,lineBuf,faceVao,lineVao,faceData,lineData,lineCount=0;
-if(gl){
-  faceProg=program(VS_FACE,FS_FACE);lineProg=program(VS_LINE,FS_LINE);
-  faceBuf=gl.createBuffer();lineBuf=gl.createBuffer();
-  faceVao=vao(faceProg,faceBuf,[['aPos',3],['aNor',3],['aTone',2]]);
-  lineVao=vao(lineProg,lineBuf,[['aPos',3],['aA',1]]);
-}
-function allocate(){
-  if(!gl)return;
-  faceData=new Float32Array(pieces.length*12*8);
-  lineData=new Float32Array(pieces.length*(12+2)*4);
-  gl.bindBuffer(gl.ARRAY_BUFFER,faceBuf);gl.bufferData(gl.ARRAY_BUFFER,faceData.byteLength,gl.DYNAMIC_DRAW);
-  gl.bindBuffer(gl.ARRAY_BUFFER,lineBuf);gl.bufferData(gl.ARRAY_BUFFER,lineData.byteLength,gl.DYNAMIC_DRAW);
-}
-buildCrystal(Number(lvl.value));
-lvl.oninput=()=>buildCrystal(Number(lvl.value));
-
-// ---------------------------------------------------------------- layout
-// O and S are where the crystal sits and how big it is right now; each frame
-// eases them toward what the current scene wants (viewTarget).
-let W=0,H=0,DPR=1,S=1,O=[0,0],horizon=0,baseS=1,placed=false;
-const D=6;
-function resize(){
-  W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,2);
-  for(const c of [bg,glc,ov]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}
-  bloom.width=Math.round(W/4);bloom.height=Math.round(H/4);
-  bctx.setTransform(DPR,0,0,DPR,0,0);octx.setTransform(DPR,0,0,DPR,0,0);
-  const wide=W>=1000;
-  baseS=wide?Math.min(W*.14,H*.23):Math.min(W*.27,H*.13);
-  horizon=wide?H*.72:H*.47;
-  // a resize snaps rather than eases: the old position may be off the new canvas
-  if(!placed){O=wide?[W*.7,H*.45]:[W*.5,H*.24];S=baseS;placed=true}else{const t=viewTarget();O=[t[0],t[1]];S=t[2]}
-}
-addEventListener('resize',resize);resize();
-
-// ---------------------------------------------------------------- scenes
-// The fixed canvases never scroll. Each .step names a scene; the step nearest
-// the middle of the viewport is the current one, and every visual eases
-// toward it, so fast scrolling never makes anything jump.
-const steps=[...document.querySelectorAll('.step')];
-const mix={hero:1,swarm:0,secrets:0,parts:0,end:0};
-let scene='hero',sceneStep=0,activeStep=null,explode=0;
-function readScroll(){
-  let best=null,bd=Infinity;
-  for(const el of steps){
-    const r=el.getBoundingClientRect();if(r.bottom<0||r.top>H)continue;
-    const d=Math.abs((r.top+r.bottom)/2-H*.55);if(d<bd){bd=d;best=el}
-  }
-  if(scrollY<H*.45)best=null;
-  scene=best?best.dataset.scene:'hero';sceneStep=best?Number(best.dataset.step):0;
-  if(best!==activeStep){activeStep?.classList.remove('on');best?.classList.add('on');activeStep=best}
-  document.body.classList.toggle('scrolled',scrollY>40);
-}
-// The box the swarm is laid out in: right of the text on wide screens, the top half on narrow ones.
-function swarmBox(){return W>=1000?{l:Math.max(W*.46,600),r:W-90,t:90,b:H-150}:{l:24,r:W-24,t:60,b:H*.44}}
-function viewTarget(){
-  const wide=W>=1000;
-  if(scene==='swarm'){const b=swarmBox();return[(b.l+b.r)/2,(b.t+b.b)/2,baseS*(wide?.5:.42)]}
-  const k=scene==='secrets'?.8:scene==='parts'?.72:1;
-  return wide?[W*(scene==='parts'?.68:.7),H*(scene==='parts'?.47:.45),baseS*k]:[W*.5,H*(scene==='parts'?.25:.24),baseS*k];
-}
-
-// ---------------------------------------------------------------- swarm
-// A hub (the crystal) and five peers. The step you're on decides how far the
-// story has got: expected, stamped, dropped, dialing, pinned, then working.
-const PEERS=[['pi','aarch64 · tailnet',-82],['nas','x86-64 · lan',-14],['vps','x86-64 · tailnet',42],['mac-mini','launchd',118],['gpu-box','x86-64 · lan',192]]
-  .map(([name,sub,deg],i)=>({name,sub,ang:deg*Math.PI/180,x:0,y:0,busy:0,next:.6+i*.55,packets:[],hs:-1,linkedOnce:false}));
-let swarmSt=0,joined=0;
-const spaced=(c,v)=>{if('letterSpacing' in c)c.letterSpacing=v};
-function diamond(c,x,y,r){c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r*.8,y);c.lineTo(x,y+r);c.lineTo(x-r*.8,y);c.closePath()}
-function drawSwarm(m,dt,a){
-  const box=swarmBox(),rx=(box.r-box.l)/2*.84,ry=(box.b-box.t)/2*.84;
-  const st=swarmSt,stamped=smooth(st-.4);
-  const ink=`231,228,248`;
-  joined=0;
-  bctx.save();bctx.textAlign='center';bctx.lineWidth=1;
-  // the hub's own label, under the crystal
-  bctx.font=`10px ${MONO}`;spaced(bctx,'.2em');
-  bctx.fillStyle=`rgba(${a},${.8*m})`;bctx.fillText('HUB',O[0],O[1]+S*1.3+18);
-  bctx.fillStyle=`rgba(${ink},${.45*m})`;bctx.fillText('holds the keys',O[0],O[1]+S*1.3+32);
-  PEERS.forEach((p,i)=>{
-    p.x=O[0]+Math.cos(p.ang)*rx;p.y=O[1]+Math.sin(p.ang)*ry;
-    const dropped=smooth((st-1.4)*2-i*.22),linked=smooth((st-2.4)*1.7-i*.28),work=smooth((st-3.4)*2);
-    if(linked>.98){joined++;if(!p.linkedOnce){p.linkedOnce=true;p.hs=time}}else if(linked<.5)p.linkedOnce=false;
-    const dx=O[0]-p.x,dy=O[1]-p.y,dist=Math.hypot(dx,dy)||1,ux=dx/dist,uy=dy/dist;
-    const near=14,far=Math.max(near,dist-S*1.05-10);
-    const ax=p.x+ux*near,ay=p.y+uy*near,bx=p.x+ux*far,by=p.y+uy*far; // peer end, hub end
-    // the link grows from the peer: it dials out, the hub never dials in
-    if(linked>.001){
-      const k=linked;bctx.strokeStyle=`rgba(${a},${.55*m})`;bctx.setLineDash(k<.98?[3,4]:[]);
-      bctx.beginPath();bctx.moveTo(ax,ay);bctx.lineTo(ax+(bx-ax)*k,ay+(by-ay)*k);bctx.stroke();bctx.setLineDash([]);
+  // 2 · a double helix: two strands a major groove apart, base pairs between
+  const HL = 2.7, PITCH = 0.78, R0 = 0.26, GROOVE = Math.PI * 0.78;
+  function helix(i, t) {
+    let x, a;
+    if (U4[i] < 0.7) {
+      x = (U1[i] - 0.5) * HL;
+      a = (x * TAU) / PITCH + t * 0.3 + (U2[i] < 0.5 ? 0 : GROOVE);
+      const r = R0 + (U3[i] - 0.5) * 0.035;
+      oy = r * Math.cos(a); oz = r * Math.sin(a);
+    } else {
+      const rungs = 36, k = Math.floor(U1[i] * rungs);
+      x = ((k + 0.5) / rungs - 0.5) * HL;
+      a = (x * TAU) / PITCH + t * 0.3;
+      const f = U2[i];
+      oy = R0 * ((1 - f) * Math.cos(a) + f * Math.cos(a + GROOVE));
+      oz = R0 * ((1 - f) * Math.sin(a) + f * Math.sin(a + GROOVE));
+      x += (U3[i] - 0.5) * 0.008;
     }
-    // prompts go out, answers come back
-    if(work>.5&&!reduced){p.next-=dt;if(p.next<=0&&!p.busy&&!p.packets.length){p.packets.push({t:0,out:true});p.next=1.8+Math.random()*2.6}}
-    if(work<.1){p.packets.length=0;p.busy=0}
-    for(const k of p.packets)k.t+=dt*.75;
-    p.packets=p.packets.filter(k=>{if(k.t<1)return true;if(k.out)p.busy=.8+Math.random()*1.6;return false});
-    if(p.busy>0){p.busy-=dt;if(p.busy<=0){p.busy=0;p.packets.push({t:0,out:false})}}
-    for(const k of p.packets){
-      for(let j=0;j<4;j++){
-        const t=clamp01(k.t-j*.025),u=k.out?t:1-t;
-        const x=bx+(ax-bx)*u,y=by+(ay-by)*u;
-        bctx.fillStyle=k.out?`rgba(${a},${(1-j*.25)*m})`:`rgba(255,255,255,${(1-j*.25)*.9*m})`;
-        bctx.fillRect(x-1.5,y-1.5,3,3);
+    ox = x;
+    rotZ(-0.5); rotY(0.35);
+  }
+  // 3 · peers: a hub and four machines, work streaming between them
+  const NODES = [[0, 0, 0, 0.16], [0.8, 0.16, 0.1, 0.085], [-0.66, 0.3, -0.3, 0.08], [-0.28, -0.6, 0.35, 0.075], [0.46, -0.52, -0.28, 0.07]];
+  function peers(i, t) {
+    if (U4[i] < 0.15) {
+      const n = NODES[1 + Math.floor(U1[i] * 4)], h = NODES[0];
+      const dir = U3[i] < 0.5 ? 1 : -1;
+      let f = (U2[i] + t * 0.06 * dir) % 1; if (f < 0) f += 1;
+      const w = Math.sin(f * Math.PI) * (U5[i] - 0.5) * 0.05;
+      ox = h[0] + (n[0] - h[0]) * f + w; oy = h[1] + (n[1] - h[1]) * f + w; oz = h[2] + (n[2] - h[2]) * f;
+    } else {
+      const n = NODES[U5[i] < 0.38 ? 0 : 1 + Math.floor(((U5[i] - 0.38) / 0.62) * 4)];
+      const rad = n[3] * Math.pow(U1[i], 1.7);
+      const th = U2[i] * TAU + (t * 0.25) / (rad * 8 + 0.3), cz = U3[i] * 2 - 1, sz = Math.sqrt(1 - cz * cz);
+      ox = n[0] + rad * sz * Math.cos(th); oy = n[1] + rad * cz; oz = n[2] + rad * sz * Math.sin(th);
+    }
+    rotY(t * 0.04); rotX(0.25);
+  }
+  // 4 · the binary: everything falls into one small, bright point
+  function point(i, t) {
+    if (U4[i] < 0.9) {
+      const r = 0.05 + U1[i] * U1[i] * 0.13;
+      const a = U2[i] * TAU + (t * 0.018) / Math.pow(r, 1.5);
+      ox = r * Math.cos(a); oz = r * Math.sin(a); oy = (U3[i] - 0.5) * 0.004;
+      rotX(-0.2); rotZ(0.12);
+    } else {
+      const r = 0.035 * Math.pow(U1[i], 2), th = U2[i] * TAU, cz = U3[i] * 2 - 1, sz = Math.sqrt(1 - cz * cz);
+      ox = r * sz * Math.cos(th); oy = r * cz; oz = r * sz * Math.sin(th);
+    }
+  }
+  const FORMS = [galaxy, phyllo, helix, peers, point];
+  const SCALE = [[21, "spiral galaxy"], [-2, "sunflower head · 137.508°"], [-9, "double helix"], [1, "one hub · four peers"], [null, "one binary · 9.98 MiB"]];
+
+  // ---- layout ----
+  let W = 0, H = 0, DPR = 1, LAY = [], anchors = [];
+  const sections = [...document.querySelectorAll("[data-form]")];
+  function measure() {
+    DPR = Math.min(devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const m = Math.min(W, H), wide = W >= 900;
+    const at = (x, y, s, mx = 0.5, my = 0.36, ms = s) =>
+      wide ? { cx: W * x, cy: H * y, s: m * s } : { cx: W * mx, cy: H * my, s: Math.min(W, H * 0.6) * ms };
+    LAY = [
+      at(0.64, 0.42, 0.56, 0.5, 0.34, 0.9),
+      at(0.69, 0.5, 0.42, 0.5, 0.32, 0.72),
+      at(0.66, 0.5, 0.4, 0.5, 0.32, 0.58),
+      at(0.67, 0.5, 0.46, 0.5, 0.32, 0.7),
+      at(0.5, 0.36, 0.95, 0.5, 0.36, 1.3),
+    ];
+    anchors = sections.map((s) => s.offsetTop + s.offsetHeight / 2 - H / 2);
+    anchors[0] = 0;
+    anchors[anchors.length - 1] = Math.min(anchors[anchors.length - 1], document.documentElement.scrollHeight - H);
+    ctx.fillStyle = "#06070b"; ctx.fillRect(0, 0, W, H);
+  }
+  function formAt(y) {
+    if (y <= anchors[0]) return 0;
+    for (let k = 0; k < anchors.length - 1; k++) {
+      if (y < anchors[k + 1]) {
+        const f = (y - anchors[k]) / (anchors[k + 1] - anchors[k]);
+        return k + Math.min(1, Math.max(0, (f - 0.15) / 0.7)); // hold each form while its text is read
       }
     }
-    // the peer itself
-    const r=9+(p.busy>0?1.8*Math.sin(time*9)**2:0);
-    diamond(bctx,p.x,p.y,r);
-    bctx.setLineDash(dropped<.5?[2,3]:[]);
-    bctx.strokeStyle=`rgba(${a},${(.22+.55*Math.max(stamped,dropped))*m})`;bctx.stroke();bctx.setLineDash([]);
-    if(dropped>.01){bctx.fillStyle=`rgba(${a},${dropped*m*(p.busy>0?1:.62)})`;bctx.fill()}
-    if(p.hs>=0&&time-p.hs<1.2){const k=(time-p.hs)/1.2;bctx.strokeStyle=`rgba(${a},${(1-k)*.8*m})`;bctx.beginPath();bctx.arc(p.x,p.y,12+k*26,0,Math.PI*2);bctx.stroke()}
-    const state=dropped<.5?(stamped>.5?'stamped':'expected'):linked<.02?'dropped':linked<.98?'dialing':p.busy>0||p.packets.length?'working':'pinned';
-    bctx.font=`10.5px ${MONO}`;spaced(bctx,'.18em');
-    bctx.fillStyle=`rgba(${ink},${(.35+.6*Math.max(stamped,dropped))*m})`;bctx.fillText(p.name.toUpperCase(),p.x,p.y+26);
-    bctx.font=`9.5px ${MONO}`;spaced(bctx,'.08em');
-    bctx.fillStyle=`rgba(${a},${.6*m})`;bctx.fillText(state,p.x,p.y+40);
-    if(W>=1000){bctx.fillStyle=`rgba(${ink},${.3*m*stamped})`;bctx.fillText(p.sub,p.x,p.y+53)}
+    return anchors.length - 1;
+  }
+
+  // ---- input: the cursor is a small mass that bends the light around it ----
+  let mx = -1e4, my = -1e4, lmx = -1e4, lmy = -1e4, lens = 0, lensTarget = 0;
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    mx = e.clientX; my = e.clientY; lensTarget = 1;
+    if (lmx < -1e3) { lmx = mx; lmy = my; }
+    if (reduce) kick();
   });
-  spaced(bctx,'0px');bctx.restore();
-}
+  document.documentElement.addEventListener("pointerleave", () => (lensTarget = 0));
 
-// ---------------------------------------------------------------- secrets
-// The dashed ring is the sandbox. Names drift in toward the crystal: ordinary
-// variables pass through, anything that looks like a credential stops at the
-// ring and gets scrubbed. Drawn above the crystal, on the overlay canvas.
-const LEAKS=['OPENROUTER_API_KEY','GITHUB_TOKEN','AWS_SECRET_ACCESS_KEY','ANTHROPIC_API_KEY','DB_PASSWORD','SSH_AUTH_SOCK','~/.ssh/id_ed25519','SESSION_COOKIE','~/.gnupg','NPM_TOKEN','EXA_API_KEY','sk-or-v1-9f3a…'];
-const SAFE=['PATH','HOME','LANG','TERM','TMPDIR','PWD','SHELL','USER'];
-const pick=xs=>xs[Math.random()*xs.length|0];
-let tokens=[],flashes=[],spawnIn=0,blocked=0;
-function drawSecrets(m,dt,a){
-  const R=S*1.75,c=octx;
-  c.save();c.lineWidth=1;c.textAlign='center';c.textBaseline='middle';
-  c.strokeStyle=`rgba(${a},${.5*m})`;c.setLineDash([2,6]);c.lineDashOffset=reduced?0:-time*10;
-  c.beginPath();c.arc(O[0],O[1],R,0,Math.PI*2);c.stroke();c.setLineDash([]);
-  c.font=`10px ${MONO}`;spaced(c,'.24em');c.fillStyle=`rgba(${a},${.75*m})`;c.fillText('SANDBOX',O[0],O[1]-R-14);
-  spaced(c,'.04em');c.font=`11px ${MONO}`;
-  if(reduced){ // a still picture: a few names held at the ring
-    LEAKS.slice(0,6).forEach((t,i)=>{const g=i/6*Math.PI*2-.4;c.fillStyle=`rgba(${a},${.6*m})`;c.fillText('░'.repeat(4)+t.slice(4),O[0]+Math.cos(g)*(R+40),O[1]+Math.sin(g)*(R+22))});
-    c.restore();return;
+  // ---- render ----
+  const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+  let sx = 0, sy = 0, sd = 0;
+  function place(k, i, t) {
+    og = 1;
+    FORMS[k](i, t);
+    const L = LAY[k], p = 1 / (1 + oz * 0.32);
+    sx = L.cx + ox * L.s * p; sy = L.cy + oy * L.s * p; sd = oz;
   }
-  if(m>.6){spawnIn-=dt;if(spawnIn<=0){
-    spawnIn=.28+Math.random()*.35;
-    const secret=Math.random()<.62,g=Math.random()*Math.PI*2,lo=W>=1000?Math.max(W*.46,600):12;
-    tokens.push({text:secret?pick(LEAKS):pick(SAFE),secret,born:time,hit:-1,dead:false,
-      x:Math.min(W-30,Math.max(lo,O[0]+Math.cos(g)*R*2.6)),y:Math.min(H-30,Math.max(30,O[1]+Math.sin(g)*R*2.2))});
-  }}
-  for(const t of tokens){
-    const dx=O[0]-t.x,dy=O[1]-t.y,d=Math.hypot(dx,dy)||1;
-    if(t.hit<0){
-      const v=(64+26*(1-d/(R*3)))*dt;t.x+=dx/d*v;t.y+=dy/d*v;
-      if(t.secret&&d<=R+3){t.hit=time;blocked++;flashes.push({g:Math.atan2(-dy,-dx),t:time})}
-      if(!t.secret&&d<S*.95)t.dead=true;
+  function glow(x, y, r, rgb, a) {
+    if (a < 0.002) return;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const hudScale = document.getElementById("hud-scale"), hudName = document.getElementById("hud-name");
+  let hudLast = "";
+  function hud(f) {
+    const k0 = Math.floor(f), k1 = Math.min(SCALE.length - 1, k0 + 1), fr = f - k0;
+    const near = SCALE[fr < 0.5 ? k0 : k1];
+    let scale;
+    if (near[0] === null) scale = "10<sup>7</sup> B";
+    else {
+      const a = SCALE[k0][0], b = SCALE[k1][0] ?? a;
+      const e = a + (b - a) * sm(fr);
+      scale = `10<sup>${e.toFixed(Math.abs(e - Math.round(e)) < 0.05 ? 0 : 1).replace("-", "−")}</sup> m`;
     }
-    let alpha=clamp01((time-t.born)*2)*m,txt=t.text;
-    if(t.hit>=0){
-      const k=time-t.hit,n=Math.round(clamp01(k/.45)*txt.length);
-      txt='░'.repeat(n)+txt.slice(n);alpha*=1-clamp01((k-.7)/.8);if(k>1.5)t.dead=true;
-    }else if(!t.secret&&d<R)alpha*=clamp01((d-S*.95)/(R-S*.95));
-    c.fillStyle=t.secret?(t.hit>=0?`rgba(${a},${alpha*.85})`:`rgba(255,150,172,${alpha*.9})`):`rgba(231,228,248,${alpha*.55})`;
-    c.fillText(txt,t.x,t.y);
+    const key = scale + near[1];
+    if (key !== hudLast) { hudLast = key; hudScale.innerHTML = scale; hudName.textContent = near[1]; }
   }
-  tokens=tokens.filter(t=>!t.dead);
-  for(const f of flashes){const k=(time-f.t)/.6;if(k>1)continue;
-    c.strokeStyle=`rgba(${a},${(1-k)*.95*m})`;c.lineWidth=2;c.beginPath();c.arc(O[0],O[1],R,f.g-.22,f.g+.22);c.stroke()}
-  flashes=flashes.filter(f=>time-f.t<.6);
-  spaced(c,'0px');c.restore();
-}
 
-// ---------------------------------------------------------------- parts
-// The crystal breaks open and holds; each odd facet is one cargo feature,
-// labelled where its shards ended up. A bundle you didn't pick shrinks away.
-const FEATURES=['keyring','web','memory','skills','history','jobs','deck','hub','peer','script','wakes','wake-tool'];
-const BUNDLES={
-  full:{on:FEATURES.map((_,i)=>i),cmd:'cargo build --release -p construct',
-    note:'Every release build. All twelve features, so the keyring, the hub, the peer side, wake scripts and the rest are all in there.'},
-  lean:{on:[1,2,3],cmd:'cargo build --release -p construct --no-default-features --features lean',
-    note:'The small drop build. Web, memory and skills on top of the six core tools, and keys come from the environment only (no keyring).'},
-  peer:{on:[8],cmd:'cargo build --release -p construct --no-default-features --features peer',
-    note:'What construct build stamps. Core tools and the dialer, static musl, about 7.7 MB on arm64 and 9.1 MB on x86-64.'},
-};
-for(const b of Object.values(BUNDLES))b.set=new Set(b.on);
-let bundle='full';
-const gAcc=FEATURES.map(()=>({x:0,y:0,n:0,pres:0}));
-function setBundle(name){
-  bundle=name;
-  document.querySelectorAll('.bundles button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.bundle===name));
-  $('#readout').textContent=BUNDLES[name].note;$('#bundle-cmd').textContent=BUNDLES[name].cmd;
-}
-document.querySelectorAll('.bundles button').forEach(b=>b.onclick=()=>setBundle(b.dataset.bundle));
-setBundle('full');
-function drawParts(m,a){
-  const c=octx,rx=Math.min(S*2.3,W-O[0]-120,O[0]-60),ry=Math.min(S*2.05,O[1]-40,H-O[1]-60);
-  const items=[];
-  gAcc.forEach((g,i)=>{
-    if(!g.n)return;const alpha=m*clamp01(g.pres/g.n);if(alpha<.02)return;
-    const x=g.x/g.n,y=g.y/g.n;items.push({i,x,y,alpha,ang:Math.atan2((y-O[1])/ry,(x-O[0])/rx)});
-  });
-  // Spread the labels round a ring outside the cloud: each starts at its own
-  // shards' angle, then neighbours push apart, and the bottom is kept for the core.
-  const gap=Math.min(.42,(Math.PI*2-1)/Math.max(1,items.length)),norm=t=>Math.atan2(Math.sin(t),Math.cos(t));
-  for(let it=0;it<40&&items.length>1;it++){
-    items.forEach(p=>p.ang=norm(p.ang));items.sort((p,q)=>p.ang-q.ang);
-    for(let k=0;k<items.length;k++){
-      const p=items[k],q=items[(k+1)%items.length];
-      const d=norm(q.ang-p.ang),dd=d<0?d+Math.PI*2:d;
-      if(dd<gap){const push=(gap-dd)/2;p.ang-=push;q.ang+=push}
+  const T0 = performance.now();
+  function frame(now) {
+    const t = reduce ? 40 : (now - T0) / 1000 + 6;
+    const intro = reduce ? 1 : Math.min(1, (now - T0) / 4600);
+    const f = formAt(scrollY);
+    const k0 = Math.floor(f), k1 = Math.min(FORMS.length - 1, k0 + 1), fr = f - k0;
+    lens += (lensTarget - lens) * 0.04;
+    lmx += (mx - lmx) * 0.08; lmy += (my - lmy) * 0.08;
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = reduce ? "#06070b" : "rgba(6,7,11,0.42)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = "lighter";
+
+    // faint cores: the galaxy's bulge, the binary's point
+    const w = (k) => (k === k0 ? 1 - fr : k === k1 ? fr : 0) * intro;
+    glow(LAY[0].cx, LAY[0].cy, LAY[0].s * 0.42, "187,154,247", 0.07 * w(0));
+    glow(LAY[0].cx, LAY[0].cy, LAY[0].s * 0.12, "225,232,255", 0.1 * w(0));
+    glow(LAY[4].cx, LAY[4].cy, LAY[4].s * 0.22, "122,162,247", 0.08 * w(4) + 0.12 * (1 - intro));
+    glow(LAY[4].cx, LAY[4].cy, LAY[4].s * 0.04, "225,232,255", 0.35 * w(4) + 0.4 * (1 - intro));
+
+    // background stars, a little parallax on scroll
+    for (let i = 0; i < S0; i++) {
+      const y = (((U2[i] * H * 1.2 - scrollY * 0.03 * (0.3 + U3[i])) % (H * 1.2)) + H * 1.2) % (H * 1.2) - H * 0.1;
+      ctx.globalAlpha = (0.12 + 0.5 * B[i]) * (0.65 + 0.35 * Math.sin(t * (0.4 + U4[i] * 1.6) + U5[i] * TAU));
+      ctx.fillStyle = COL[C[i]];
+      ctx.fillRect(U1[i] * W, y, 1, 1);
     }
-    for(const p of items){const d=norm(p.ang-Math.PI/2);if(Math.abs(d)<.5)p.ang=Math.PI/2+(d<0?-.5:.5)}
-  }
-  c.save();c.font=`10.5px ${MONO}`;spaced(c,'.16em');c.textBaseline='middle';c.lineWidth=1;
-  for(const p of items){
-    const cs=Math.cos(p.ang),sn=Math.sin(p.ang),lx=O[0]+cs*rx,ly=O[1]+sn*ry;
-    c.strokeStyle=`rgba(${a},${.32*p.alpha})`;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(lx,ly);c.stroke();
-    c.fillStyle=`rgba(${a},${p.alpha})`;c.fillRect(p.x-1.5,p.y-1.5,3,3);c.fillRect(lx-2,ly-2,4,4);
-    c.textAlign=cs>=0?'left':'right';c.fillStyle=`rgba(231,228,248,${.9*p.alpha})`;
-    c.fillText(FEATURES[p.i].toUpperCase(),lx+(cs>=0?10:-10),ly);
-  }
-  // the core, straight down from the glow
-  const cy=O[1]+ry;
-  c.strokeStyle=`rgba(${a},${.45*m})`;c.beginPath();c.moveTo(O[0],O[1]+S*.25);c.lineTo(O[0],cy);c.stroke();
-  c.fillStyle=`rgba(${a},${m})`;c.fillRect(O[0]-2,cy-2,4,4);
-  c.textAlign='center';c.fillStyle=`rgba(255,255,255,${.95*m})`;c.fillText('CONSTRUCT-CORE',O[0],cy+16);
-  spaced(c,'0px');c.restore();
-}
 
-// ---------------------------------------------------------------- hud
-// Three rows that change meaning with the scene, so the corner tells the story too.
-function updateHud(l,heroBurst,present){
-  let rows,v;
-  if(scene==='swarm'){v=joined/PEERS.length;rows=[['peers',String(joined).padStart(2,'0')],['link','noise ik'],['keys on peers','0']]}
-  else if(scene==='secrets'){v=1;rows=[['env','scrubbed'],['blocked',String(blocked).padStart(3,'0')],['keys in context','0']]}
-  else if(scene==='parts'){const n=BUNDLES[bundle].on.length;v=n/FEATURES.length;rows=[['features',String(n).padStart(2,'0')],['bundle',bundle],['shards',String(present).padStart(3,'0')]]}
-  else{
-    const ice=Math.round(100-heroBurst*97);v=ice/100;
-    rows=[['ice',String(ice).padStart(3,' ')+'%'],['shards',String(present).padStart(3,'0')],
-      ['state',l<T.charge||l>T.end?'locked':l<T.burst?'charging':l<T.hold?'breach':l<T.ret?'suspended':l<T.lock?'reassembly':'locked']];
-  }
-  meterEl.style.setProperty('--v',Math.round(v*100)+'%');
-  rows.forEach(([t,x],i)=>{setText(hudT[i],t);setText(hudV[i],x)});
-}
-
-// ---------------------------------------------------------------- timeline
-// idle → charge → burst → suspended → snap back → locked. 13 s per cycle.
-const T={charge:7,burst:7.7,hold:8.5,ret:10.4,lock:11.9,end:13.2};
-const clamp01=x=>x<0?0:x>1?1:x;
-const smooth=x=>(x=clamp01(x),x*x*(3-2*x));
-const outExpo=x=>x>=1?1:1-Math.pow(2,-10*clamp01(x));
-const inOutCubic=x=>(x=clamp01(x),x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2);
-function burstAt(l){
-  if(l<T.burst)return 0;
-  if(l<T.hold)return outExpo((l-T.burst)/(T.hold-T.burst));
-  if(l<T.ret)return 1;
-  if(l<T.lock){const x=(l-T.ret)/(T.lock-T.ret);return 1-inOutCubic(x)*(.85)-Math.pow(x,6)*.15}
-  return 0;
-}
-let time=0,cycle=reduced?-1e9:0,last=performance.now(),yaw=.5,lockedFlag=false;
-const mouse={x:0,y:0,tx:0,ty:0};
-addEventListener('pointermove',e=>{mouse.tx=e.clientX/W*2-1;mouse.ty=e.clientY/H*2-1;
-  glc.classList.toggle('hot',breachable()&&Math.hypot(e.clientX-O[0],e.clientY-O[1])<S*1.3)});
-const breachable=()=>scene==='hero'||scene==='end';
-function trigger(){if(!breachable())return;const l=time-cycle;if(l<T.charge||l>T.end||reduced&&l>T.lock)cycle=time-T.charge}
-glc.addEventListener('click',e=>{if(Math.hypot(e.clientX-O[0],e.clientY-O[1])<S*1.5)trigger()});
-// Enter, not space: the page scrolls now, and space is how people scroll it.
-addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target===document.body)trigger()});
-
-// ---------------------------------------------------------------- background
-const stars=Array.from({length:70},(_, i)=>{const r=rng(i+99);return{x:r(),y:r(),z:.3+r()*.7,p:r()*6.28}});
-let scroll=0;
-function drawBackground(st,dt){
-  const a=pal.accent.map(v=>Math.round(v*255)).join(',');
-  bctx.clearRect(0,0,W,H);
-  // core light, between the shards
-  if(st.core>.01){
-    const g=bctx.createRadialGradient(st.coreScreen[0],st.coreScreen[1],0,st.coreScreen[0],st.coreScreen[1],S*1.6);
-    g.addColorStop(0,`rgba(255,255,255,${st.core})`);
-    g.addColorStop(.06,`rgba(${a},${.8*st.core})`);g.addColorStop(.3,`rgba(${a},${.18*st.core})`);
-    g.addColorStop(1,`rgba(${a},0)`);
-    bctx.fillStyle=g;bctx.fillRect(0,0,W,H);
-  }
-  // constellations
-  const drift=reduced?0:time*.004;
-  const pts=stars.map(s=>[((s.x-drift*s.z)%1+1)%1*W,s.y*horizon*.98,s]);
-  bctx.lineWidth=1;
-  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
-    const d=Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1]);
-    if(d<110){bctx.strokeStyle=`rgba(${a},${(1-d/110)*.1})`;bctx.beginPath();bctx.moveTo(pts[i][0],pts[i][1]);bctx.lineTo(pts[j][0],pts[j][1]);bctx.stroke()}
-  }
-  for(const [x,y,s] of pts){const tw=.35+.35*Math.sin(time*1.3+s.p);bctx.fillStyle=`rgba(${a},${tw*s.z})`;bctx.fillRect(x,y,1.5,1.5)}
-  // perspective floor
-  scroll+=dt*(reduced?0:.35+st.burst*2.2);
-  const F=W*.55,h=1.1,vx=O[0];
-  bctx.save();bctx.beginPath();bctx.rect(0,horizon,W,H-horizon);bctx.clip();
-  bctx.strokeStyle=`rgba(${a},.16)`;bctx.beginPath();
-  for(let x=-24;x<=24;x++){bctx.moveTo(vx+x*F/.4,horizon+h*F/.4);bctx.lineTo(vx,horizon)}
-  for(let k=0;k<40;k++){const z=k+1-(scroll%1);if(z<.4)continue;const y=horizon+h*F/z;if(y>H+2)continue;bctx.moveTo(0,y);bctx.lineTo(W,y)}
-  bctx.stroke();
-  const fade=bctx.createLinearGradient(0,horizon,0,horizon+(H-horizon)*.6);
-  fade.addColorStop(0,pal.bg);fade.addColorStop(1,pal.bg+'00');
-  bctx.fillStyle=fade;bctx.fillRect(0,horizon,W,H-horizon);
-  bctx.restore();
-  // horizon line
-  const hl=bctx.createLinearGradient(0,0,W,0);
-  hl.addColorStop(0,`rgba(${a},0)`);hl.addColorStop(clamp01(vx/W),`rgba(${a},${.35+st.flash*.5})`);hl.addColorStop(1,`rgba(${a},0)`);
-  bctx.fillStyle=hl;bctx.fillRect(0,horizon,W,1);
-  if(mix.swarm>.01)drawSwarm(mix.swarm,dt,a);
-  // lock shockwave
-  if(st.since>=0&&st.since<1.4){
-    for(const lag of [0,.16]){
-      const k=clamp01((st.since-lag)/1.1);if(k<=0)continue;
-      bctx.strokeStyle=`rgba(${a},${(1-k)*.7})`;bctx.lineWidth=1.5*(1-k)+.5;
-      bctx.beginPath();bctx.ellipse(O[0],O[1],S*(1.1+k*2.6),S*(1.1+k*2.6),0,0,Math.PI*2);bctx.stroke();
-    }
-  }
-}
-
-// ---------------------------------------------------------------- frame
-function rot(yaw,pitch,roll){
-  const cy=Math.cos(yaw),sy=Math.sin(yaw),cx=Math.cos(pitch),sx=Math.sin(pitch),cz=Math.cos(roll),sz=Math.sin(roll);
-  // R = Rx(pitch) · Ry(yaw) · Rz(roll)
-  const ry=[[cy,0,sy],[0,1,0],[-sy,0,cy]],rx=[[1,0,0],[0,cx,-sx],[0,sx,cx]],rz=[[cz,-sz,0],[sz,cz,0],[0,0,1]];
-  const m=(A,B)=>A.map(r=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
-  return m(rx,m(ry,rz));
-}
-const apply=(M,p)=>[M[0][0]*p[0]+M[0][1]*p[1]+M[0][2]*p[2],M[1][0]*p[0]+M[1][1]*p[1]+M[1][2]*p[2],M[2][0]*p[0]+M[2][1]*p[1]+M[2][2]*p[2]];
-function rodrigues(v,k,c,s){const kv=cross(k,v),kd=dot(k,v)*(1-c);return[v[0]*c+kv[0]*s+k[0]*kd,v[1]*c+kv[1]*s+k[1]*kd,v[2]*c+kv[2]*s+k[2]*kd]}
-const FACES=[[0,1,2],[0,3,1],[1,3,2],[2,3,0]];
-const EDGES=[[0,1,0],[1,2,1],[2,0,2],[0,3,-1],[1,3,-1],[2,3,-1]];
-
-function frame(now){
-  const dt=Math.min((now-last)/1000,.05);last=now;time+=dt;
-  readScroll();
-  const ease=k=>reduced?1:Math.min(1,dt*k);
-  for(const k in mix)mix[k]+=((scene===k?1:0)-mix[k])*ease(2.5);
-  const [tx,ty,ts]=viewTarget();
-  O[0]+=(tx-O[0])*ease(2.2);O[1]+=(ty-O[1])*ease(2.2);S+=(ts-S)*ease(2.2);
-  if(scene==='swarm')swarmSt+=(sceneStep-swarmSt)*ease(2);
-  explode+=((scene==='parts'?1:0)-explode)*ease(1.4);
-  const heroOn=clamp01(mix.hero+mix.end);
-  // the breach cycle only runs where you can see it
-  if(heroOn<.5&&!reduced){const l0=time-cycle;if(l0<T.charge)cycle+=dt;else if(l0>T.end)cycle=time}
-  if(!reduced&&time-cycle>T.end)cycle=time;
-  const l=time-cycle,spread=Number(spreadIn.value);
-  const charge=smooth((l-T.charge)/(T.burst-T.charge))*(1-smooth((l-T.burst)/.5))*heroOn;
-  const heroBurst=burstAt(l)*heroOn,burst=Math.max(heroBurst,explode*.8);
-  const since=l>=T.lock?l-T.lock:-1;
-  const flash=since>=0?Math.exp(-since*6)*heroOn:0;
-  if(since>=0&&!lockedFlag){lockedFlag=true;if(heroOn>.5){title.classList.remove('glitch');void title.offsetWidth;title.classList.add('glitch')}}
-  if(since<0)lockedFlag=false;
-  const hold=l>T.hold&&l<T.lock?l-T.hold:0;
-
-  mouse.x+=(mouse.tx-mouse.x)*Math.min(1,dt*3);mouse.y+=(mouse.ty-mouse.y)*Math.min(1,dt*3);
-  yaw+=dt*Number(speedIn.value)*(reduced?.3:1)*(1+burst*.6);
-  const M=rot(yaw+mouse.x*.35,-.14+mouse.y*.22,.06);
-  const wobble=since>=0?1+.05*Math.sin(since*26)*Math.exp(-since*5):1;
-  const bob=[0,reduced?0:Math.sin(time*.9)*.05,0];
-  const core=clamp01(burst*1.2)*(.75+.25*Math.sin(time*9))+charge*.35;
-
-  // project the core for the background glow
-  const zc=D-bob[2],coreScreen=[O[0]+bob[0]*S*D/zc,O[1]-bob[1]*S*D/zc];
-  drawBackground({core:core*clamp01(burst*3+charge),coreScreen,burst,flash,since:heroOn>.5?since:-1},dt);
-
-  let present=pieces.length;
-  if(gl){
-    let fi=0,li=0;present=0;
-    const keep=scene==='parts'?BUNDLES[bundle].set:null;
-    for(const g of gAcc){g.x=g.y=g.n=g.pres=0}
-    for(const p of pieces){
-      p.pres+=((keep&&p.group>=0&&!keep.has(p.group)?0:1)-p.pres)*ease(3);
-      if(p.pres<.01)continue;
-      if(p.pres>.5)present++;
-      const pr=p.pres;
-      const e=Math.max(burstAt(l-p.delay)*heroOn,smooth(explode*1.35-p.delay*1.6))*spread;
-      const ang=e*p.spin+hold*p.spin*.12*e+explode*e*.3*Math.sin(time*.5+p.phase),c=Math.cos(ang),s=Math.sin(ang);
-      const jitter=charge*.018*Math.sin(time*70+p.phase);
-      const float=e*.06*Math.sin(time*1.4+p.phase);
-      const off=add(mul(p.dir,e*p.dist+jitter+float),[0,e*.05*Math.cos(time+p.phase),0]);
-      // a piece that's leaving shrinks about its own centre and sinks toward the core
-      const pts=p.v.map(v=>add(apply(M,add(add(mul(rodrigues(sub(v,p.center),p.axis,c,s),pr),mul(p.center,.35+.65*pr)),off)).map(x=>x*wobble),bob));
-      const cen=mean(pts);
-      if(p.group>=0){const z=D-cen[2],g=gAcc[p.group];g.x+=O[0]+cen[0]*S*D/z;g.y+=O[1]-cen[1]*S*D/z;g.n++;g.pres+=pr}
-      for(const f of FACES){
-        const a=pts[f[0]],b=pts[f[1]],d=pts[f[2]];
-        let n=unit(cross(sub(b,a),sub(d,a)));
-        if(dot(n,sub(mean([a,b,d]),cen))<0)n=mul(n,-1);
-        const interior=f===FACES[0]?0:1;
-        for(const q of [a,b,d]){faceData.set([q[0],q[1],q[2],n[0],n[1],n[2],p.tone,interior],fi);fi+=8}
+    const R = 150, lensOn = lens > 0.01;
+    const c0 = LAY[k0], c1 = LAY[k1];
+    let lastC = -1;
+    for (let n = 0; n < ORDER.length; n++) {
+      const i = ORDER[n];
+      place(k0, i, t);
+      let x = sx, y = sy, d = sd, g = og;
+      if (fr > 0) {
+        const e = sm(fr * 1.5 - D[i] * 0.5);
+        if (e > 0) {
+          const ax = x, ay = y;
+          place(k1, i, t);
+          x = ax + (sx - ax) * e; y = ay + (sy - ay) * e; d = d + (sd - d) * e; g = g + (og - g) * e;
+          // flow along a curve, not a line: swirl around the travelling centre
+          const cx = c0.cx + (c1.cx - c0.cx) * e, cy = c0.cy + (c1.cy - c0.cy) * e;
+          const sw = Math.sin(Math.PI * e) * 0.55, cs = Math.cos(sw), sn = Math.sin(sw);
+          const dx = x - cx, dy = y - cy;
+          x = cx + dx * cs - dy * sn; y = cy + dx * sn + dy * cs;
+        }
       }
-      const base=.32+charge*.75+flash*.8;
-      for(const [i,j,k] of EDGES){
-        const alpha=k>=0&&p.flags[k]?base+e*.25:e*.32;
-        if(alpha<.005)continue;
-        lineData.set([...pts[i],alpha,...pts[j],alpha],li);li+=8;
+      if (intro < 1 && k0 !== 4) {
+        const e = sm(intro * 1.7 - D[i] * 0.7);
+        if (e < 1) {
+          const bx = x, by = y;
+          place(4, i, t);
+          x = sx + (bx - sx) * e; y = sy + (by - sy) * e;
+        }
       }
-      const link=e*.22*(Math.sin(time*13+p.phase*7)>-.2?1:0);
-      if(link>.005){lineData.set([...bob,link*1.6,...cen,0],li);li+=8}
+      if (lensOn) {
+        const dx = x - lmx, dy = y - lmy, d2 = dx * dx + dy * dy;
+        if (d2 < R * R) {
+          const dd = Math.sqrt(d2) + 0.001, p = (R - dd) / R, amt = p * p * 44 * lens;
+          x += (dx / dd) * amt; y += (dy / dd) * amt;
+        }
+      }
+      const depth = Math.min(1, Math.max(0, 0.55 - d * 0.9));
+      ctx.globalAlpha = Math.min(1, B[i] * g * (0.35 + 0.65 * depth));
+      if (C[i] !== lastC) { lastC = C[i]; ctx.fillStyle = COL[lastC]; }
+      const z = B[i] * g > 0.82 ? 1.6 : 1;
+      ctx.fillRect(x, y, z, z);
     }
-    lineCount=li/4;
-
-    gl.viewport(0,0,glc.width,glc.height);
-    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    const ox=O[0]/W*2-1,oy=1-O[1]/H*2,sx=S/(W/2)*D,sy=S/(H/2)*D;
-
-    gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
-    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);
-    gl.useProgram(faceProg.p);
-    const u=faceProg.u;
-    gl.uniform2f(u.uScale,sx,sy);gl.uniform2f(u.uOffset,ox,oy);gl.uniform1f(u.uD,D);
-    gl.uniform3fv(u.uShadow,pal.shadow);gl.uniform3fv(u.uMid,pal.mid);gl.uniform3fv(u.uHigh,pal.high);
-    gl.uniform1f(u.uIridescent,palName==='iridescent'?1:0);
-    gl.uniform3fv(u.uCorePos,bob);gl.uniform1f(u.uCore,core*clamp01(burst*3));gl.uniform1f(u.uFlash,flash);
-    gl.bindBuffer(gl.ARRAY_BUFFER,faceBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,faceData);
-    gl.bindVertexArray(faceVao);gl.drawArrays(gl.TRIANGLES,0,fi/8);
-    gl.disable(gl.POLYGON_OFFSET_FILL);
-
-    gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
-    gl.useProgram(lineProg.p);
-    const v=lineProg.u;
-    gl.uniform2f(v.uScale,sx,sy);gl.uniform2f(v.uOffset,ox,oy);gl.uniform1f(v.uD,D);
-    gl.uniform3fv(v.uColor,pal.high.map((h,i)=>h*.6+pal.accent[i]*.4));
-    gl.bindBuffer(gl.ARRAY_BUFFER,lineBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,lineData,0,li);
-    gl.bindVertexArray(lineVao);gl.drawArrays(gl.LINES,0,lineCount);
-    gl.bindVertexArray(null);
-
-    // cheap bloom: a quarter-size copy, blurred and screen-blended by CSS
-    blctx.clearRect(0,0,bloom.width,bloom.height);
-    blctx.globalAlpha=.35+burst*.35+flash*.5+charge*.3;
-    blctx.drawImage(glc,0,0,bloom.width,bloom.height);
+    ctx.globalAlpha = 1;
+    hud(f);
+    if (!reduce) requestAnimationFrame(frame);
   }
+  let queued = false;
+  function kick() { if (!queued) { queued = true; requestAnimationFrame((n) => { queued = false; frame(n); }); } }
 
-  octx.clearRect(0,0,W,H);
-  const a=pal.accent.map(v=>Math.round(v*255)).join(',');
-  if(mix.secrets>.01)drawSecrets(mix.secrets,dt,a);else{tokens.length=0;flashes.length=0}
-  if(mix.parts>.01&&gl)drawParts(mix.parts*smooth(explode*1.5-.4),a);
-  updateHud(l,heroBurst,present);
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
+  measure();
+  addEventListener("resize", () => { measure(); if (reduce) kick(); });
+  if (reduce) { addEventListener("scroll", kick, { passive: true }); kick(); }
+  else requestAnimationFrame(frame);
+
+  // ---- text arrives as its section does ----
+  const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add("in")), { threshold: 0.25 });
+  sections.forEach((s) => io.observe(s));
+
+  document.querySelectorAll("[data-copy]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText("curl -fsSL https://construct.sprawlcommons.com/install.sh | sh"); b.textContent = "copied"; }
+      catch { b.textContent = "select it"; }
+      setTimeout(() => (b.textContent = "copy"), 1600);
+    })
+  );
+})();
 </script>
 </body>
 </html>
