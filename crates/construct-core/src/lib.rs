@@ -37,6 +37,7 @@ pub mod sandbox;
 pub mod secrets;
 pub mod sessions;
 pub mod skills;
+pub mod sudo;
 pub mod text;
 pub mod tools;
 pub mod trace;

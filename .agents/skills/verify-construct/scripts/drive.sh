@@ -78,7 +78,8 @@ extra=(); [ -f "$recipe/serve.args" ] && read -r -a extra <"$recipe/serve.args"
 port=$("$root/scripts/mock.sh" "$scratch/mock" "$scratch/model.json" --dump "$scratch/requests" ${extra[@]+"${extra[@]}"})
 envs=(--env CONSTRUCT_MOTION=off)
 if [ -f "$recipe/drive.env" ]; then
-  while IFS= read -r kv; do [ -n "$kv" ] && envs+=(--env "$kv"); done <"$recipe/drive.env"
+  fill "$recipe/drive.env" >"$scratch/drive.env"
+  while IFS= read -r kv; do [ -n "$kv" ] && envs+=(--env "$kv"); done <"$scratch/drive.env"
 fi
 set +e
 DRIVE_RAW_LOG="$EVIDENCE/raw.log" "$root/target/debug/construct-dev" drive --metrics --cols "$cols" --rows "$rows" --cwd "$WORK" \

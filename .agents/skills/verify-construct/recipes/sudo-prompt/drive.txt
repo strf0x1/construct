@@ -1,0 +1,34 @@
+# Sudo broker pops a bounded, scrollable masked password dialog without clearing
+# the transcript, retries wrong passwords, and scrubs short passwords from output.
+wait "ask construct" 5000
+type run sudo verification
+key enter
+wait "SUDO" 8000
+sleep 600
+expect "run sudo verification"
+expect "www-data"
+expect "rows 1–"
+expect "↑/↓ to scroll"
+expect-style "SUDO" fg=#1a1b26 bold
+snap --style sudo-top
+image {evidence}/sudo-top.png
+key end
+sleep 150
+expect "FINAL_TAIL_TOKEN"
+type bad1
+sleep 150
+expect "Password: ••••"
+image {evidence}/sudo-masked.png
+key enter
+wait "Incorrect password — try again" 6000
+sleep 600
+expect "attempt 2/3"
+snap --style sudo-retry
+image {evidence}/sudo-retry.png
+type pw42
+sleep 150
+expect "Password: ••••"
+key enter
+wait "all sudo verified" 6000
+gone "⚠ SUDO" 1000
+snap after

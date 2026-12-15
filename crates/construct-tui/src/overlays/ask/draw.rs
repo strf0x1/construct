@@ -72,6 +72,7 @@ impl Prompt {
             (Request::Command(_), Choice::Once) => "Allow and run once".into(),
             (Request::Command(_), Choice::Session) => "Allow this exact command this session".into(),
             (Request::Command(_), Choice::Always) => "Unavailable".into(),
+            (Request::Sudo(_), _) => "Deny".into(),
             (_, Choice::Deny) => "Deny".into(),
         };
         let color = match c {
@@ -200,6 +201,7 @@ impl Prompt {
                     budget.max(1),
                 ));
             }
+            Request::Sudo(_) => {}
         }
         out.push(Line::default());
         for (i, c) in self.choices().into_iter().enumerate() {
@@ -227,11 +229,34 @@ impl Prompt {
     /// Rows the panel needs at `width`, borders included.
     /// `max` is the most the screen can give it.
     pub(super) fn height(&self, width: u16, max: u16) -> u16 {
+        if let Request::Sudo(s) = &self.request {
+            return super::sudo::height(
+                s,
+                self.secret_input.chars().count(),
+                self.scroll,
+                &self.scroll_limit,
+                width,
+                max,
+            );
+        }
         let inner = self.lay_out((width as usize).saturating_sub(4), max.saturating_sub(2) as usize);
         (inner.len() as u16 + 2).min(max)
     }
 
     pub(super) fn render(&self, f: &mut Frame, area: Rect, waiting: usize, phase: f32) {
+        if let Request::Sudo(s) = &self.request {
+            super::sudo::render(
+                s,
+                self.secret_input.chars().count(),
+                self.scroll,
+                &self.scroll_limit,
+                f,
+                area,
+                waiting,
+                phase,
+            );
+            return;
+        }
         let edge = theme::pulse(phase, theme::ORANGE, theme::YELLOW);
         let badge = Span::styled(" ⚠ PERMISSION ", Style::new().fg(BADGE_FG).bg(edge).add_modifier(Modifier::BOLD));
         let title = Line::from(vec![badge, Span::raw(" ")]);
