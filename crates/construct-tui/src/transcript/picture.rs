@@ -6,13 +6,15 @@
 use super::tool::RenderCtx;
 use super::{Block, Transcript};
 use crate::picture::Pictures;
+use construct_core::config::ReasoningMode;
 use ratatui::text::Line;
 use serde_json::Value;
 
 impl Transcript {
-    /// A transcript that draws pictures when the terminal does.
-    pub(crate) fn with_pictures() -> Self {
-        Self { pictures: Pictures::from_env(), ..Self::default() }
+    /// A transcript that draws pictures when the terminal does and presents
+    /// reasoning as `reasoning` (#522), the level `[tui]` asks for.
+    pub(crate) fn with_pictures(reasoning: ReasoningMode) -> Self {
+        Self { pictures: Pictures::from_env(), reasoning, ..Self::default() }
     }
 
     /// Read the cell size again after a resize.

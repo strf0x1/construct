@@ -5,6 +5,7 @@ use super::tool::RenderCtx;
 use super::{Block, Kind, Status, Transcript, group};
 use crate::motion::{Motion, Place};
 use crate::{boxed, help, markdown, theme};
+use construct_core::config::ReasoningMode;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 
@@ -36,30 +37,48 @@ impl Block {
                 }
             }
             Kind::Reasoning => {
-                let st = Style::new().fg(theme::DIM).add_modifier(Modifier::ITALIC);
-                if self.status == Status::Running || shown_expanded {
-                    let label = if self.status == Status::Running { "thinking" } else { "thought" };
+                // #522: the mode decides what a thought shows; pinning or
+                // alt+o wins, because the user asked for this one inline.
+                let inline = shown_expanded || ctx.reasoning == ReasoningMode::Expanded;
+                if ctx.reasoning == ReasoningMode::Hidden && !shown_expanded {
+                    // The journal and the ctrl+o inspector still carry it.
+                } else if self.status == Status::Running || inline {
+                    let st = Style::new().fg(theme::DIM).add_modifier(Modifier::ITALIC);
                     let mut head = vec![Span::styled("  ✻ ", Style::new().fg(theme::ACCENT2))];
+                    let label = if self.status == Status::Running { "thinking" } else { "thought" };
                     head.push(Span::styled(label.to_string(), theme::dim()));
+                    if self.status == Status::Running {
+                        head.push(Span::styled(format!(" {:.1}s", self.started.elapsed().as_secs_f32()), theme::dim()));
+                    }
                     if ctx.pinned && !ctx.expand {
                         head.push(Span::styled(" ◈", Style::new().fg(theme::ACCENT2)));
                     }
                     out.push(Line::from(head));
-                    let text = self.text.trim();
-                    let lines: Vec<Line<'static>> = text
-                        .split('\n')
-                        .flat_map(|p| {
-                            markdown::wrap(
-                                vec![Span::styled(p.to_string(), st)],
-                                width,
-                                vec![Span::raw("    ")],
-                                vec![Span::raw("    ")],
-                            )
-                        })
-                        .collect();
-                    let keep = if shown_expanded { 400 } else { 3 };
-                    let skip = lines.len().saturating_sub(keep);
-                    out.extend(lines.into_iter().skip(skip));
+                    // summary streams the indicator alone; preview keeps its
+                    // 3-line tail; inline shows the whole thought.
+                    let keep = if inline {
+                        400
+                    } else if ctx.reasoning == ReasoningMode::Summary {
+                        0
+                    } else {
+                        3
+                    };
+                    if keep > 0 {
+                        let text = self.text.trim();
+                        let lines: Vec<Line<'static>> = text
+                            .split('\n')
+                            .flat_map(|p| {
+                                markdown::wrap(
+                                    vec![Span::styled(p.to_string(), st)],
+                                    width,
+                                    vec![Span::raw("    ")],
+                                    vec![Span::raw("    ")],
+                                )
+                            })
+                            .collect();
+                        let skip = lines.len().saturating_sub(keep);
+                        out.extend(lines.into_iter().skip(skip));
+                    }
                 } else {
                     out.push(Line::from(vec![
                         Span::styled("  ✻ ", Style::new().fg(theme::FAINT)),
@@ -137,6 +156,7 @@ impl Transcript {
             diff_k,
             collapse,
             cell: self.pictures.cell(),
+            reasoning: self.reasoning,
         });
         // spacing: a blank line before user turns and assistant text
         if allow_gap && i > 0 && b.needs_gap_after(&self.blocks[i - 1]) {
@@ -224,5 +244,86 @@ impl Transcript {
         let start = end.saturating_sub(main_h as usize);
         self.last_view_end = end;
         (body[start..end].to_vec(), start, places)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ctx(mode: ReasoningMode, expand: bool, pinned: bool) -> RenderCtx {
+        RenderCtx {
+            width: 80,
+            phase: 0.0,
+            expand,
+            pinned,
+            motion_on: false,
+            diff_k: 1.0,
+            collapse: None,
+            cell: None,
+            reasoning: mode,
+        }
+    }
+
+    fn text_of(lines: &[Line]) -> String {
+        lines
+            .iter()
+            .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect::<String>())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn thought(status: Status, text: &str) -> Block {
+        let mut b = Block::new(Kind::Reasoning, text);
+        b.status = status;
+        b.ms = 2100;
+        b
+    }
+
+    #[test]
+    fn summary_streams_the_indicator_alone_and_collapses_to_one_line() {
+        let lines = thought(Status::Running, "let me look at the file first").render_lines(ctx(
+            ReasoningMode::Summary,
+            false,
+            false,
+        ));
+        let text = text_of(&lines);
+        assert_eq!(lines.len(), 1, "the indicator, no chatter: {text}");
+        assert!(text.contains("✻ thinking"), "{text}");
+        assert!(!text.contains("let me look"), "{text}");
+
+        let lines = thought(Status::Ok, "let me look at the file first").render_lines(ctx(
+            ReasoningMode::Summary,
+            false,
+            false,
+        ));
+        let text = text_of(&lines);
+        assert_eq!(lines.len(), 1);
+        assert!(text.contains("thought for 2.1s"), "{text}");
+    }
+
+    #[test]
+    fn hidden_draws_nothing_unless_pinned_or_expanded() {
+        for status in [Status::Running, Status::Ok] {
+            let lines = thought(status, "let me look").render_lines(ctx(ReasoningMode::Hidden, false, false));
+            assert!(lines.is_empty(), "hidden draws nothing: {}", text_of(&lines));
+        }
+        // Pinning or alt+o asks for this thought inline, so it wins.
+        let pinned = thought(Status::Ok, "let me look").render_lines(ctx(ReasoningMode::Hidden, false, true));
+        assert!(text_of(&pinned).contains("let me look"));
+        let expanded = thought(Status::Ok, "let me look").render_lines(ctx(ReasoningMode::Hidden, true, false));
+        assert!(text_of(&expanded).contains("let me look"));
+    }
+
+    #[test]
+    fn preview_keeps_its_tail_and_expanded_shows_the_whole_thought() {
+        let running = thought(Status::Running, "one\ntwo\nthree\nfour\nfive");
+        let tail = text_of(&running.render_lines(ctx(ReasoningMode::Preview, false, false)));
+        assert!(tail.contains("three") && tail.contains("four") && tail.contains("five"), "{tail}");
+        assert!(!tail.contains("one"), "the tail is the last 3 lines: {tail}");
+
+        let settled = thought(Status::Ok, "let me look at the file first");
+        let text = text_of(&settled.render_lines(ctx(ReasoningMode::Expanded, false, false)));
+        assert!(text.contains("let me look at the file first"), "{text}");
     }
 }

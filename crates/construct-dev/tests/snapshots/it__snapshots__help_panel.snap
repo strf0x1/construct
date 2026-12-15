@@ -3,9 +3,6 @@ source: crates/construct-dev/tests/snapshots.rs
 expression: "screen(&env, &d)"
 ---
 
-
-
-
   ╭─ commands ─────────────────────────────────────────────────────────────────╮
   │ /resume [id]           browse saved sessions here, or resume by id         │
   │ /rename <title>        name the current session                            │
@@ -14,6 +11,8 @@ expression: "screen(&env, &d)"
   │ /models [query]        search the endpoint's model list: window and price  │
   │ /setup                 find local servers and add a provider               │
   │ /effort [level]        reasoning effort: none/low/medium/high/default      │
+  │ /thinking [mode]       hide or show reasoning:                             │
+  │                        hidden/summary/preview/expanded                     │
   │ /mode [mode]           permission mode: default/auto/strict                │
   │ /skills [name]         list the skill library, or run one (also /<name>    │
   │                        <request>)                                          │
@@ -35,6 +34,7 @@ expression: "screen(&env, &d)"
   │ alt+enter ctrl+j    newline                                                │
   │ esc                 interrupt                                              │
   │ ctrl+o alt+o        inspect tool calls (alt+o expands all inline)          │
+  │ alt+t               hide or show reasoning text                            │
   │ ctrl+g              switch between local and peers                         │
   │ wheel ↑↓ pgup pgdn  scroll                                                 │
   │ ctrl+p ctrl+n       input history                                          │

@@ -132,14 +132,12 @@ impl Accumulator {
             self.finish = f.to_string();
         }
         let Some(d) = choice.get("delta") else { return };
-        let mut saw_reasoning = false;
         let mut saw_protocol_reasoning = false;
         for key in REASONING_KEYS {
             if let Some(t) = d.get(key).and_then(Value::as_str) {
                 saw_protocol_reasoning = true;
                 self.think.lock_protocol(&mut self.content, &mut self.reasoning, tx);
                 if !t.is_empty() {
-                    saw_reasoning = true;
                     self.reasoning_field.get_or_insert(key);
                     self.reasoning.push_str(t);
                     self.watch_reasoning(t);
@@ -155,12 +153,23 @@ impl Accumulator {
                 self.think.lock_protocol(&mut self.content, &mut self.reasoning, tx);
             }
             for b in blocks {
-                if !saw_reasoning {
+                // A details-only stream carries the thought here: forward its
+                // text so the thinking indicator behaves as with
+                // `reasoning_content` (#522). The echo back stays the
+                // structured blocks, so `reasoning` itself is not filled.
+                if self.reasoning_field.is_none() && !saw_protocol_reasoning {
+                    let mut sent = false;
                     for key in ["text", "summary"] {
                         if let Some(t) = b.get(key).and_then(Value::as_str)
                             && !t.is_empty()
                         {
                             self.watch_reasoning(t);
+                            if !sent {
+                                sent = true;
+                                if let Some(tx) = tx {
+                                    let _ = tx.send(Delta::Reasoning(t.to_string()));
+                                }
+                            }
                         }
                     }
                 }
@@ -420,6 +429,37 @@ mod tests {
             ]))
         );
         assert!(m.reasoning.is_none(), "details alone are not plain reasoning");
+    }
+
+    #[test]
+    fn details_only_streaming_forwards_the_thought_as_a_reasoning_delta() {
+        let mut acc = Accumulator::default();
+        let mut notes = crate::journal::notes::Coalescer::default();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let text = |t: &str| json!({ "type": "reasoning.text", "text": t, "index": 0 });
+        acc.feed(&delta(json!({ DETAILS: [text("Let me ")] })), Some(&tx), &mut notes);
+        acc.feed(&delta(json!({ DETAILS: [text("look.")] })), Some(&tx), &mut notes);
+        // A summary-only block forwards too, once per block.
+        acc.feed(
+            &delta(json!({ DETAILS: [{ "type": "reasoning.summary", "summary": "checked.", "index": 0 }] })),
+            Some(&tx),
+            &mut notes,
+        );
+        assert!(matches!(rx.try_recv(), Ok(Delta::Reasoning(t)) if t == "Let me "));
+        assert!(matches!(rx.try_recv(), Ok(Delta::Reasoning(t)) if t == "look."));
+        assert!(matches!(rx.try_recv(), Ok(Delta::Reasoning(t)) if t == "checked."));
+        assert!(rx.try_recv().is_err());
+        let m = acc.finish().unwrap().message;
+        assert!(m.reasoning.is_none(), "the echo back stays the structured blocks");
+        assert!(m.reasoning_details.is_some());
+
+        // Once a protocol key carries the thought, details do not echo it again.
+        let mut acc = Accumulator::default();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        acc.feed(&delta(json!({ "reasoning": "plan" })), Some(&tx), &mut notes);
+        acc.feed(&delta(json!({ DETAILS: [text("plan again")] })), Some(&tx), &mut notes);
+        assert!(matches!(rx.try_recv(), Ok(Delta::Reasoning(t)) if t == "plan"));
+        assert!(rx.try_recv().is_err(), "details must not duplicate protocol reasoning");
     }
 
     #[test]

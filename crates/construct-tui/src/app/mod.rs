@@ -97,8 +97,8 @@ impl App {
     pub(crate) fn new(cfg: Config) -> Self {
         let permission_mode = cfg.permissions.mode;
         Self {
+            transcript: Transcript::with_pictures(cfg.tui.reasoning),
             cfg,
-            transcript: Transcript::with_pictures(),
             composer: Composer::default(),
             motion: Motion::from_env(),
             mouse: mouse::Mouse::default(),

@@ -90,6 +90,8 @@ mod providers;
 mod proxy;
 #[path = "rail.rs"]
 mod rail;
+#[path = "reasoning.rs"]
+mod reasoning;
 #[path = "recovery.rs"]
 mod recovery;
 #[path = "sandbox_fallback.rs"]

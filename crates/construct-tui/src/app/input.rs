@@ -160,6 +160,10 @@ impl App {
                 let heights = self.transcript.toggle_expand();
                 self.motion.toggle_expand(heights);
             }
+            KeyCode::Char('t') if alt => {
+                let (color, msg) = self.toggle_reasoning();
+                self.toast = Some((msg, color, Instant::now()));
+            }
             KeyCode::Char('l') if ctrl => self.transcript.clear_cache(),
             // Up/Down scroll the transcript: with alternate-scroll the wheel arrives
             // as these keys and can't be told apart. History moves to ctrl+p/n.

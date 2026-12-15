@@ -22,6 +22,7 @@ mod sandbox;
 mod script;
 pub mod stamp;
 mod tools;
+mod tui;
 mod wake;
 pub use budget::Budget;
 pub use github::{GithubConfig, GithubMode, GithubToken, valid_repo};
@@ -35,6 +36,7 @@ pub use sandbox::{
 };
 pub use script::{ScriptCodeConfig, ScriptConfig, ScriptToolsConfig, ScriptWakesConfig};
 pub use tools::{CodeModeConfig, DEFAULT_INITIAL, SEARCH_TOOL, ToolsConfig, WebConfig};
+pub use tui::{ReasoningMode, TuiConfig};
 pub use wake::{WakeRuntimeConfig, WakeTriggerConfig, parse_duration, validate as validate_wakes};
 pub use {context::CompactionConfig, context::ContextConfig, deck::DeckConfig, learn::LearnConfig, mcp::McpServer};
 
@@ -84,6 +86,10 @@ pub struct Config {
     #[serde(default, skip_serializing_if = "GithubConfig::is_default")]
     pub github: GithubConfig,
     pub tools: ToolsConfig,
+    /// How the TUI presents the run (`[tui]`, #522). Skipped when default so
+    /// an ordinary session's config hash stays unchanged.
+    #[serde(default, skip_serializing_if = "TuiConfig::is_default")]
+    pub tui: TuiConfig,
     /// Deck's boundary status endpoint, set by the VM runtime (`DECK_BOUNDARY_URL`).
     /// Absent outside a Deck task, which keeps the boundary tools out of the
     /// catalog; skipped when absent so an ordinary session's config hash does not change.
@@ -177,6 +183,7 @@ impl Default for Config {
             permissions: PermissionsConfig::default(),
             github: GithubConfig::default(),
             tools: ToolsConfig::default(),
+            tui: TuiConfig::default(),
             deck: None,
             github_gateway: None,
             llm: Llm::Local,
