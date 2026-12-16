@@ -25,9 +25,20 @@ impl Composer {
         };
         let prompt_w = sigil.width();
         let avail = width.saturating_sub(prompt_w + 1).max(4);
-        let mut lines = vec![];
-        let mut cur = (0u16, prompt_w as u16);
-        let mut row = 0u16;
+        let mut lines: Vec<Line<'static>> = vec![];
+        // A clipboard image waiting to ride the prompt (issue #490): one
+        // indicator line above the input, so the user sees it is attached
+        // before they type and send. The cursor rows below count past it.
+        let attached = self.image_count();
+        if attached > 0 {
+            lines.push(Line::from(Span::styled(
+                format!("📎 {attached} image{} attached", if attached == 1 { "" } else { "s" }),
+                Style::new().fg(theme::GREEN),
+            )));
+        }
+        let head = lines.len() as u16;
+        let mut cur = (head, prompt_w as u16);
+        let mut row = head;
         let mut offset = 0usize;
         let placeholder = self.input.is_empty();
         let text = if placeholder {

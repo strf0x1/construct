@@ -21,6 +21,9 @@ pub(crate) struct Composer {
     palette: Option<Palette>,
     /// The input esc closed the palette on; it stays closed until that changes.
     palette_off: Option<String>,
+    /// Images the user attached from the clipboard, as `(mime, bytes)`, riding
+    /// the next prompt (issue #490). They are taken when the prompt is sent.
+    images: Vec<(String, Vec<u8>)>,
 }
 
 impl Composer {
@@ -31,11 +34,27 @@ impl Composer {
     pub(crate) fn clear(&mut self) {
         self.input.clear();
         self.cursor = 0;
+        self.images.clear();
     }
 
     pub(crate) fn insert(&mut self, s: &str) {
         self.input.insert_str(self.cursor, s);
         self.cursor += s.len();
+    }
+
+    /// Attach a clipboard image to the next prompt (issue #490).
+    pub(crate) fn attach_image(&mut self, mime: String, bytes: Vec<u8>) {
+        self.images.push((mime, bytes));
+    }
+
+    /// The attached images, and leave none behind: the prompt carries them.
+    pub(crate) fn take_images(&mut self) -> Vec<(String, Vec<u8>)> {
+        std::mem::take(&mut self.images)
+    }
+
+    /// How many clipboard images are attached, for the indicator line.
+    pub(crate) fn image_count(&self) -> usize {
+        self.images.len()
     }
 
     /// Replace history after a session restore. On the first session, anything

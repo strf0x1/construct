@@ -10,10 +10,13 @@
 use super::activity::Tracker;
 use crate::view::{Activity, EventFeed, FeedCursor};
 use construct_core::acp::map;
+use construct_core::blobs::Blobs;
 use construct_core::event::Event;
 use construct_core::tools::{OutputKind, ToolKind};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::sync::LazyLock;
 
 /// Most UI events kept per session; the oldest drop first.
 const MAX_EVENTS: usize = 2048;
@@ -144,6 +147,7 @@ impl Feed {
                         kind,
                         data: None,
                         code: None,
+                        images: vec![],
                     });
                 }
             }
@@ -163,6 +167,7 @@ impl Feed {
                         kind,
                         data: None,
                         code: None,
+                        images: vec![],
                     });
                 }
             }
@@ -210,10 +215,14 @@ impl Feed {
     }
 }
 
+/// A store that holds nothing: the hub never keeps a peer's image bytes, so an
+/// image reference arriving here reads as absent and stays text.
+static EMPTY_BLOBS: LazyLock<Blobs> = LazyLock::new(|| Blobs::at(PathBuf::from("/nonexistent-construct-hub")));
+
 /// Convert a lossless `Event` into the `session/update` values `view::transcript`
 /// and `view::reply` expect.
 fn event_to_updates(ev: &Event) -> Vec<Value> {
-    if let Some(u) = map::update(ev, &|_| ToolKind::Other) {
+    if let Some(u) = map::update(ev, &|_| ToolKind::Other, &EMPTY_BLOBS) {
         return vec![u];
     }
     match ev {

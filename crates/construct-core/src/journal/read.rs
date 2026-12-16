@@ -8,6 +8,7 @@ use crate::event::Event;
 use crate::llm::Message;
 use anyhow::Result;
 use rusqlite::params;
+use std::collections::HashSet;
 
 /// One parsed row.
 #[derive(Debug, Clone)]
@@ -59,6 +60,28 @@ impl Journal {
             }
         }
         Ok(None)
+    }
+
+    /// Every image blob name any row of every session references — the keep
+    /// set of the blob sweep. A picture rides a `user` message's `images` or a
+    /// `tool_end`'s, so only rows whose payload mentions `images` are parsed;
+    /// a row this build cannot parse contributes nothing, never an error.
+    pub fn image_refs(&self) -> Result<HashSet<String>> {
+        let mut st = self.conn.prepare_cached("SELECT payload FROM events WHERE payload LIKE '%\"images\"%'")?;
+        let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+        let mut refs = HashSet::new();
+        for p in rows.flatten() {
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(&p) else { continue };
+            for images in [v.pointer("/message/images"), v.pointer("/images")] {
+                let Some(arr) = images.and_then(serde_json::Value::as_array) else { continue };
+                for img in arr {
+                    if let Some(blob) = img.get("blob").and_then(serde_json::Value::as_str) {
+                        refs.insert(blob.to_string());
+                    }
+                }
+            }
+        }
+        Ok(refs)
     }
 }
 

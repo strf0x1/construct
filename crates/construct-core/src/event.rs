@@ -9,7 +9,7 @@
 //! Message-bearing variants carry the model-facing `llm::Message` verbatim so
 //! resume replays exactly what the model saw.
 
-use crate::llm::Message;
+use crate::llm::{ImageRef, Message};
 use crate::manifest::Manifest;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -132,6 +132,10 @@ pub enum Event {
         /// Stable error code when `ok` is false.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         code: Option<String>,
+        /// References for the images the call returned (ADR 0085): the bytes
+        /// are in the blob store, and an ACP client shows them with the call.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        images: Vec<ImageRef>,
     },
     /// One model call's accounting: `cached` of `prompt` read from the cache,
     /// `cache_write` written; `cost` and `served` (the model the response named) when the provider reports them.

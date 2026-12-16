@@ -8,8 +8,17 @@
 //! notification, the extension mechanism ACP reserves for underscore methods.
 //! A construct parent journals those and ignores the lossy updates; any other
 //! client never sees them.
+//!
+//! A tool result's images ride as ACP image content blocks beside the text
+//! (issue #490): the bytes come from the blob store, and a client that shows
+//! them renders the picture with the call that returned it. The prompt side
+//! reads image blocks back ([`prompt_images`]), so a client that pastes a
+//! picture sends it the way the wire expects.
 
+use crate::base64;
+use crate::blobs::Blobs;
 use crate::event::Event;
+use crate::llm::ImageRef;
 use crate::tools::ToolKind;
 use serde_json::{Value, json};
 
@@ -75,8 +84,10 @@ impl Wire {
 }
 
 /// The `update` payload of a `session/update` for this event, if ACP has a
-/// shape for it. `kind_of` names a tool's category (its `Tool::kind`).
-pub fn update(ev: &Event, kind_of: &dyn Fn(&str) -> ToolKind) -> Option<Value> {
+/// shape for it. `kind_of` names a tool's category (its `Tool::kind`), and
+/// `blobs` reads the images a finished call returned so the client sees them
+/// with the call (issue #490).
+pub fn update(ev: &Event, kind_of: &dyn Fn(&str) -> ToolKind, blobs: &Blobs) -> Option<Value> {
     Some(match ev {
         Event::Text { text } => chunk("agent_message_chunk", text),
         Event::Reasoning { text } => chunk("agent_thought_chunk", text),
@@ -88,22 +99,32 @@ pub fn update(ev: &Event, kind_of: &dyn Fn(&str) -> ToolKind) -> Option<Value> {
             "status": "in_progress",
             "rawInput": serde_json::from_str::<Value>(args).unwrap_or_else(|_| Value::String(args.clone())),
         }),
-        Event::ToolEnd { id, ok, output, .. } => json!({
-            "sessionUpdate": "tool_call_update",
-            "toolCallId": id,
-            "status": if *ok { "completed" } else { "failed" },
-            "content": [{ "type": "content", "content": { "type": "text", "text": output } }],
-        }),
+        Event::ToolEnd { id, ok, output, images, .. } => {
+            let mut content = vec![json!({ "type": "content", "content": { "type": "text", "text": output } })];
+            content.extend(image_blocks(images, blobs));
+            json!({
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": id,
+                "status": if *ok { "completed" } else { "failed" },
+                "content": content,
+            })
+        }
         _ => return None,
     })
 }
 
+/// Build a `tool_call` update. Each argument is a distinct piece of the call
+/// (identity, result, the pictures it returned, the kind lookup), so they are
+/// passed whole rather than bundled into a type only this function reads.
+#[expect(clippy::too_many_arguments, reason = "one builder; each argument is a distinct piece of the call")]
 pub(super) fn call(
     id: &str,
     name: &str,
     args: &str,
     status: &str,
     output: &str,
+    images: &[ImageRef],
+    blobs: &Blobs,
     kind_of: &dyn Fn(&str) -> ToolKind,
 ) -> Value {
     let mut v = json!({
@@ -116,10 +137,31 @@ pub(super) fn call(
     if let Ok(input) = serde_json::from_str::<Value>(args) {
         v["rawInput"] = input;
     }
-    if !output.is_empty() {
-        v["content"] = json!([{ "type": "content", "content": { "type": "text", "text": output } }]);
+    if !output.is_empty() || !images.is_empty() {
+        let mut content = vec![];
+        if !output.is_empty() {
+            content.push(json!({ "type": "content", "content": { "type": "text", "text": output } }));
+        }
+        content.extend(image_blocks(images, blobs));
+        v["content"] = json!(content);
     }
     v
+}
+
+/// One ACP image content block per reference whose blob this store holds; a
+/// missing blob is left out, as the wire does (`Blobs::read`), so a client
+/// never sees a picture the bytes cannot back.
+fn image_blocks(images: &[ImageRef], blobs: &Blobs) -> Vec<Value> {
+    images
+        .iter()
+        .filter_map(|r| {
+            let bytes = blobs.read(&r.blob)?;
+            Some(json!({
+                "type": "content",
+                "content": { "type": "image", "data": base64::encode(&bytes), "mimeType": r.mime }
+            }))
+        })
+        .collect()
 }
 
 pub(super) fn chunk(kind: &str, text: &str) -> Value {
@@ -169,20 +211,78 @@ pub fn prompt_text(blocks: &[Value]) -> String {
     parts.join("\n\n")
 }
 
+/// The base64 length of the largest attachable image, so a prompt cannot make
+/// the reader loop decode an arbitrary amount before the size rule sees it.
+const MAX_DATA_LEN: usize = (crate::tools::image::ATTACH_MAX / 3 + 1) * 4;
+
+/// One image a prompt's content blocks carry, decoded: the picture a client
+/// sent when the user pasted one (issue #490), as `(mime, bytes)`. A block
+/// whose data is not base64, or longer than any attachable image, is skipped;
+/// `prompt_text` ignores images either way.
+pub fn prompt_images(blocks: &[Value]) -> Vec<(String, Vec<u8>)> {
+    let mut out = vec![];
+    for b in blocks {
+        match b.get("type").and_then(Value::as_str) {
+            Some("image") => {
+                let data = b.get("data").and_then(Value::as_str).unwrap_or_default();
+                if data.len() <= MAX_DATA_LEN
+                    && let Some(bytes) = base64::decode(data)
+                {
+                    out.push((b.get("mimeType").and_then(Value::as_str).unwrap_or_default().to_string(), bytes));
+                }
+            }
+            Some("resource") => {
+                let r = &b["resource"];
+                let mime = r.get("mimeType").and_then(Value::as_str).unwrap_or_default();
+                let blob = r.get("blob").and_then(Value::as_str).unwrap_or_default();
+                if mime.starts_with("image/")
+                    && blob.len() <= MAX_DATA_LEN
+                    && let Some(bytes) = base64::decode(blob)
+                {
+                    out.push((mime.to_string(), bytes));
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::tools::OutputKind;
+    use std::path::PathBuf;
+
+    /// A store in its own directory, removed when the test ends.
+    struct Store(PathBuf, Blobs);
+
+    impl Drop for Store {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn store(tag: &str) -> Store {
+        let dir = std::env::temp_dir().join(format!("construct-map-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        Store(dir.clone(), Blobs::at(dir))
+    }
+
+    /// A store with no blobs, for the text-only cases: `read` finds nothing.
+    fn empty() -> Blobs {
+        Blobs::at(PathBuf::from("/nonexistent-construct-map-empty"))
+    }
 
     #[test]
     fn text_and_tools_map_and_the_rest_does_not() {
-        let t = update(&Event::Text { text: "hi".into() }, &|_| ToolKind::Other).unwrap();
+        let t = update(&Event::Text { text: "hi".into() }, &|_| ToolKind::Other, &empty()).unwrap();
         assert_eq!(
             (t["sessionUpdate"].as_str(), t["content"]["text"].as_str()),
             (Some("agent_message_chunk"), Some("hi"))
         );
         let start = Event::ToolStart { id: "c1".into(), name: "read".into(), args: r#"{"path":"a.txt"}"#.into() };
-        let s = update(&start, &|_| ToolKind::Read).unwrap();
+        let s = update(&start, &|_| ToolKind::Read, &empty()).unwrap();
         // The category is ACP's, the name stays in the title.
         assert_eq!((s["title"].as_str(), s["kind"].as_str()), (Some("read a.txt"), Some("read")));
         assert_eq!(s["rawInput"]["path"], "a.txt");
@@ -194,7 +294,7 @@ mod tests {
             (r#"{"operation":"tasks"}"#, "deck tasks"),
         ] {
             let start = Event::ToolStart { id: "c2".into(), name: "deck".into(), args: args.into() };
-            assert_eq!(update(&start, &|_| ToolKind::Execute).unwrap()["title"], want);
+            assert_eq!(update(&start, &|_| ToolKind::Execute, &empty()).unwrap()["title"], want);
         }
         let e = update(
             &Event::ToolEnd {
@@ -206,12 +306,68 @@ mod tests {
                 kind: OutputKind::Plain,
                 data: None,
                 code: None,
+                images: vec![],
             },
             &|_| ToolKind::Other,
+            &empty(),
         )
         .unwrap();
         assert_eq!((e["status"].as_str(), e["toolCallId"].as_str()), (Some("failed"), Some("c1")));
-        assert!(update(&Event::TurnStart, &|_| ToolKind::Other).is_none());
+        assert!(update(&Event::TurnStart, &|_| ToolKind::Other, &empty()).is_none());
+    }
+
+    #[test]
+    fn a_finished_call_carries_its_images_as_content_blocks() {
+        let store = store("images");
+        let blob = store.1.put(b"pixels").unwrap();
+        let images = vec![ImageRef { blob, mime: "image/png".into(), name: "a.png".into(), width: None, height: None }];
+        let e = update(
+            &Event::ToolEnd {
+                id: "c1".into(),
+                name: "read".into(),
+                ok: true,
+                output: "see it".into(),
+                ms: 1,
+                kind: OutputKind::Plain,
+                data: None,
+                code: None,
+                images,
+            },
+            &|_| ToolKind::Read,
+            &store.1,
+        )
+        .unwrap();
+        let content = e["content"].as_array().unwrap();
+        assert_eq!(content.len(), 2);
+        assert_eq!(content[0]["content"]["type"], "text");
+        assert_eq!(content[1]["content"]["type"], "image");
+        assert_eq!(content[1]["content"]["mimeType"], "image/png");
+        assert_eq!(base64::decode(content[1]["content"]["data"].as_str().unwrap()).unwrap(), b"pixels");
+        // A reference whose blob the store lacks is left out, not sent empty.
+        let missing = vec![ImageRef {
+            blob: "0".repeat(64),
+            mime: "image/png".into(),
+            name: "gone.png".into(),
+            width: None,
+            height: None,
+        }];
+        let e = update(
+            &Event::ToolEnd {
+                id: "c2".into(),
+                name: "read".into(),
+                ok: true,
+                output: "x".into(),
+                ms: 1,
+                kind: OutputKind::Plain,
+                data: None,
+                code: None,
+                images: missing,
+            },
+            &|_| ToolKind::Read,
+            &store.1,
+        )
+        .unwrap();
+        assert_eq!(e["content"].as_array().unwrap().len(), 1, "only the text block");
     }
 
     #[test]
@@ -224,5 +380,19 @@ mod tests {
         ];
         let t = prompt_text(&blocks);
         assert!(t.starts_with("fix it\n\n[main.rs](file:///w/main.rs)\n\n<context uri=\"file:///w/a\">\nbody"), "{t}");
+    }
+
+    #[test]
+    fn prompt_images_come_out_decoded_and_the_rest_does_not() {
+        let blocks = vec![
+            json!({"type": "text", "text": "look"}),
+            json!({"type": "image", "data": base64::encode(b"pixels"), "mimeType": "image/png"}),
+            json!({"type": "image", "data": "not base64 !", "mimeType": "image/png"}),
+            json!({"type": "resource", "resource": {"uri": "file:///w/b.png", "blob": base64::encode(b"more"), "mimeType": "image/png"}}),
+        ];
+        let images = prompt_images(&blocks);
+        assert_eq!(images.len(), 2, "{images:?}");
+        assert_eq!(images[0], ("image/png".to_string(), b"pixels".to_vec()));
+        assert_eq!(images[1], ("image/png".to_string(), b"more".to_vec()));
     }
 }

@@ -78,4 +78,10 @@ impl Agent {
     pub fn cwd(&self) -> &std::path::Path {
         self.ctx.cwd()
     }
+
+    /// The project's image blob store (ADR 0085): the bytes tool results
+    /// carry, which an ACP client shows beside the calls that returned them.
+    pub fn blobs(&self) -> &crate::blobs::Blobs {
+        &self.blobs
+    }
 }

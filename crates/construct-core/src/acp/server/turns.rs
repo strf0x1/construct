@@ -24,7 +24,8 @@ impl Server {
         };
         let blocks = params["prompt"].as_array().cloned().unwrap_or_default();
         let text = map::prompt_text(&blocks);
-        match s.enqueue_prompt(id.clone(), attachment, text, key) {
+        let images = map::prompt_images(&blocks);
+        match s.enqueue_prompt(id.clone(), attachment, text, images, key) {
             Enqueue::Queued => {
                 self.start_prompt(sid, turns);
             }

@@ -13,33 +13,49 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 #[derive(Default)]
-pub(super) struct Pictures(Mutex<HashMap<String, ImageRef>>);
+pub(super) struct Pictures(Mutex<HashMap<String, Vec<ImageRef>>>);
 
 impl Pictures {
-    /// Keep call `id`'s image; a failed write is a note, not an error.
-    pub(super) fn keep(&self, blobs: &Blobs, id: &str, img: Image, journal: &Writer, tx: &Events) {
-        match blobs.put(&img.bytes) {
-            Ok(blob) => {
-                let (width, height) = img.size.unzip();
-                let r = ImageRef { blob, mime: img.mime.into(), name: img.name, width, height };
-                #[expect(clippy::unwrap_used, reason = "poisoned lock: a tool task panicked holding it")]
-                self.0.lock().unwrap().insert(id.into(), r);
+    /// Keep the images call `id` returned; a failed write loses one picture,
+    /// not the call: its text already says what the file is. Returns the
+    /// references kept, so the `ToolEnd` event can carry them while the
+    /// message that follows the batch takes them.
+    pub(super) fn keep(
+        &self,
+        blobs: &Blobs,
+        id: &str,
+        images: Vec<Image>,
+        journal: &Writer,
+        tx: &Events,
+    ) -> Vec<ImageRef> {
+        let mut refs = Vec::with_capacity(images.len());
+        for img in images {
+            match blobs.put(&img.bytes) {
+                Ok(blob) => {
+                    let (width, height) = img.size.unzip();
+                    refs.push(ImageRef { blob, mime: img.mime.into(), name: img.name, width, height });
+                }
+                Err(e) => journal.emit(
+                    Event::Note {
+                        class: "tool".into(),
+                        kind: "image_not_kept".into(),
+                        detail: format!("{}: {e}", img.name),
+                        count: 1,
+                    },
+                    tx,
+                ),
             }
-            Err(e) => journal.emit(
-                Event::Note {
-                    class: "tool".into(),
-                    kind: "image_not_kept".into(),
-                    detail: format!("{}: {e}", img.name),
-                    count: 1,
-                },
-                tx,
-            ),
         }
+        if !refs.is_empty() {
+            #[expect(clippy::unwrap_used, reason = "poisoned lock: a tool task panicked holding it")]
+            self.0.lock().unwrap().insert(id.into(), refs.clone());
+        }
+        refs
     }
 
     /// The images call `id` returned, for its message.
     pub(super) fn take(&self, id: &str) -> Vec<ImageRef> {
         #[expect(clippy::unwrap_used, reason = "poisoned lock: a tool task panicked holding it")]
-        self.0.lock().unwrap().remove(id).into_iter().collect()
+        self.0.lock().unwrap().remove(id).unwrap_or_default()
     }
 }

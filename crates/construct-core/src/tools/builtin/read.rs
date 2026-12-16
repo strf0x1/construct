@@ -81,14 +81,19 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<Output, ToolError> {
     let bytes = open::read_file(policy, &path)?;
     if let Some(img) = image::sniff(&bytes) {
         let shown = ctx.shows_images() && img.mime == image::DRAWN;
-        let attach = image::Attach::decide(&img, bytes.len(), ctx.sees_images());
-        let (text, data) = image::describe(&path, bytes.len(), &img, shown, attach);
+        let sees = ctx.sees_images();
+        let len = bytes.len();
+        // Only a model that sees images needs prepared bytes: the decode is
+        // the cost, and a model that sees none gets the words either way.
+        let prepared = if sees { image::prepare(bytes, &img) } else { image::Prepared::as_is(bytes, img.size) };
+        let attach = image::Attach::decide(&img, prepared.bytes.len(), sees);
+        let (text, data) = image::describe(&path, len, &img, shown, attach, Some(&prepared));
         let out = Output::plain(text).with_data(data);
         if attach != image::Attach::Sent {
             return Ok(out);
         }
         let name = path.display().to_string();
-        return Ok(out.with_image(Image { bytes, mime: img.mime, name, size: img.size }));
+        return Ok(out.with_image(Image { bytes: prepared.bytes, mime: img.mime, name, size: prepared.size }));
     }
     if is_utf16(&bytes) {
         return Err(encoding_error(&path.display().to_string(), true));

@@ -19,7 +19,9 @@ pub(super) fn capabilities(cfg: &Config) -> Value {
     let mut caps = json!({
         "loadSession": true,
         "sessionCapabilities": { "resume": {}, "close": {} },
-        "promptCapabilities": { "image": false, "audio": false, "embeddedContext": true },
+        // The agent stores and sends prompt images (issue #490): a client may
+        // attach a picture, and a vision model sees it.
+        "promptCapabilities": { "image": true, "audio": false, "embeddedContext": true },
         "mcpCapabilities": { "http": false, "sse": false },
         "_meta": {
             // Current key only for idempotent prompts; the bare key has

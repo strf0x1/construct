@@ -4,16 +4,18 @@
 //! start (`wake`) has none of this.
 
 use super::{Agent, Event, Events};
-use crate::llm::Message;
+use crate::llm::{ImageRef, Message};
 use crate::tools::Group;
 use anyhow::Result;
 
 /// What the user submitted: the text, a `/<skill>` invocation (name, SKILL.md,
-/// the exact slash line) and the client's idempotency key, if any.
+/// the exact slash line), the client's idempotency key, and any images the
+/// client sent with the prompt (issue #490), as `(mime, bytes)`.
 pub(super) struct UserTurn<'a> {
     pub text: &'a str,
     pub invoked: Option<(&'a str, String, String)>,
     pub key: Option<String>,
+    pub images: Vec<(String, Vec<u8>)>,
 }
 
 impl Agent {
@@ -26,16 +28,23 @@ impl Agent {
 
     pub async fn turn(&mut self, text: &str, tx: &Events) -> Result<()> {
         self.rearm();
-        self.turn_keyed(text, None, tx).await
+        self.turn_keyed(text, vec![], None, tx).await
     }
 
     /// A turn whose prompt carries the client's idempotency key, journaled on
-    /// its `Submitted` row (contract 1.3.0 §12). The caller has already made
-    /// sure the key is new to this session. Unlike `turn`, it leaves the
-    /// cancel flag as it finds it: the caller clears it when it accepts the
-    /// prompt, so a cancel that arrives before the turn starts still stops it.
-    pub async fn turn_keyed(&mut self, text: &str, key: Option<String>, tx: &Events) -> Result<()> {
-        self.run_turn(Some(UserTurn { text, invoked: None, key }), tx).await
+    /// its `Submitted` row (contract 1.3.0 §12), and any images the client
+    /// sent with it (issue #490). The caller has already made sure the key is
+    /// new to this session. Unlike `turn`, it leaves the cancel flag as it
+    /// finds it: the caller clears it when it accepts the prompt, so a cancel
+    /// that arrives before the turn starts still stops it.
+    pub async fn turn_keyed(
+        &mut self,
+        text: &str,
+        images: Vec<(String, Vec<u8>)>,
+        key: Option<String>,
+        tx: &Events,
+    ) -> Result<()> {
+        self.run_turn(Some(UserTurn { text, invoked: None, key, images }), tx).await
     }
 
     /// A turn the user started with `/<skill> text`: the skill's SKILL.md (as
@@ -53,7 +62,7 @@ impl Agent {
             Ok(body) => {
                 let invoked = Some((skill, body, original.to_string()));
                 self.rearm();
-                self.run_turn(Some(UserTurn { text, invoked, key: None }), tx).await.map(|()| true)
+                self.run_turn(Some(UserTurn { text, invoked, key: None, images: vec![] }), tx).await.map(|()| true)
             }
             Err(e) => {
                 self.journal.emit(Event::Error { message: e }, tx);
@@ -63,7 +72,7 @@ impl Agent {
     }
 
     pub(super) async fn begin_user_turn(&mut self, user: UserTurn<'_>, tx: &Events) {
-        let UserTurn { text, invoked, key } = user;
+        let UserTurn { text, invoked, key, images } = user;
         let original = match &invoked {
             Some((_, _, original)) => original.clone(),
             None => text.to_string(),
@@ -82,7 +91,66 @@ impl Agent {
             self.journal.emit(Event::Invoke { skill: name.to_string(), scope: scope.to_string() }, tx);
             content = crate::prompt::invoked_skill(name, &body, text);
         }
-        self.push(Message::user(content), tx);
+        // The pictures the client sent ride the user message by reference; the
+        // wire shows them only to a model that sees images. A model that sees
+        // none is told, so it never claims to have seen what was not sent.
+        let (images, skipped) = self.store_prompt_images(images, tx);
+        let offered = images.len() + skipped;
+        if !self.ctx.sees_images() && offered > 0 {
+            content.push_str(&format!(
+                "\n\n<system-reminder>The user's message included {offered} image{}. This model does not see images, so their pixels are not sent.</system-reminder>",
+                if offered == 1 { "" } else { "s" }
+            ));
+        }
+        self.push(Message { images, ..Message::user(content) }, tx);
         self.learn.on_user_turn();
+    }
+
+    /// Store the pictures a prompt carried, returning their references and the
+    /// number the user sent that could not be stored (an unsupported format, or
+    /// too big even after [`prepare`](crate::tools::image::prepare) scaled it).
+    ///
+    /// An attachable picture is stored whether or not this model sees images:
+    /// a session resumed on a vision model should send the same pixels, and the
+    /// wire gates on `sees_images`. The mime the client claims is not trusted —
+    /// the bytes are sniffed — and only a PNG or JPEG over the send edge is
+    /// scaled, so a pasted screenshot arrives at the size providers count at.
+    fn store_prompt_images(&mut self, images: Vec<(String, Vec<u8>)>, tx: &Events) -> (Vec<ImageRef>, usize) {
+        let mut refs = vec![];
+        let mut skipped = 0;
+        for (_claimed, bytes) in images {
+            let Some(img) = crate::tools::image::sniff(&bytes) else {
+                skipped += 1;
+                continue;
+            };
+            let prepared = crate::tools::image::prepare(bytes, &img);
+            if crate::tools::image::Attach::decide(&img, prepared.bytes.len(), true)
+                != crate::tools::image::Attach::Sent
+            {
+                skipped += 1;
+                continue;
+            }
+            match self.blobs.put(&prepared.bytes) {
+                Ok(blob) => {
+                    let (width, height) = prepared.size.unzip();
+                    let ext = match img.mime {
+                        "image/jpeg" => "jpg",
+                        "image/gif" => "gif",
+                        _ => "png",
+                    };
+                    refs.push(ImageRef { blob, mime: img.mime.into(), name: format!("image.{ext}"), width, height });
+                }
+                Err(e) => self.journal.emit(
+                    Event::Note {
+                        class: "tool".into(),
+                        kind: "image_not_kept".into(),
+                        detail: format!("image: {e}"),
+                        count: 1,
+                    },
+                    tx,
+                ),
+            }
+        }
+        (refs, skipped)
     }
 }

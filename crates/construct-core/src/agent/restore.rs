@@ -245,6 +245,10 @@ impl Agent {
             context.log().len(),
             writer.last_seq(),
         );
+        // Issue #490: reclaim image blobs no session references. Off the first
+        // frame and best-effort, so a session starts even when the sweep cannot
+        // run.
+        spawn_blob_sweep(paths.clone(), ctx.cwd().to_path_buf());
         Ok(Self {
             blobs: crate::blobs::Blobs::for_project(&paths, ctx.cwd()),
             cfg,
@@ -295,6 +299,25 @@ fn learned_ratio(entries: &[journal::Entry]) -> Option<f64> {
         }
     }
     ratio
+}
+
+/// How long a blob must sit unreferenced before the sweep collects it. The
+/// put → journal-append window is milliseconds, so this is generous margin
+/// against a picture whose reference is still in flight from another session.
+const SWEEP_GRACE_MS: u64 = 10 * 60 * 1000;
+
+/// Issue #490's cleanup: delete the image blobs no journal row references.
+/// On a background thread so it never touches the first frame, and
+/// best-effort — a journal that cannot be read, or blobs that cannot be
+/// deleted, simply mean no sweep this session.
+fn spawn_blob_sweep(paths: Paths, cwd: std::path::PathBuf) {
+    std::thread::spawn(move || {
+        let file = journal::path(&paths, &cwd);
+        let Ok(journal) = journal::Journal::read_only(&file) else { return };
+        let Ok(refs) = journal.image_refs() else { return };
+        let blobs = crate::blobs::Blobs::for_project(&paths, &cwd);
+        let _ = blobs.reclaim(&refs, SWEEP_GRACE_MS, journal::now_ms());
+    });
 }
 
 #[cfg(test)]

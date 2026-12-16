@@ -76,8 +76,9 @@ pub fn tokens(msgs: &[Message], on: bool) -> u64 {
     attached(msgs, on).map(|(_, r)| r.tokens()).sum()
 }
 
-/// `msgs` on the wire: each as [`Message::wire`], and after each run of tool
-/// messages with images, a user message showing them.
+/// `msgs` on the wire: each as [`Message::wire`], a user message's own images
+/// join its content, and after each run of tool messages with images, a user
+/// message showing them.
 pub(super) fn wire_messages(msgs: &[Message], on: bool) -> Vec<Value> {
     let mut by_index: Vec<Vec<&ImageRef>> = vec![vec![]; msgs.len()];
     for (i, r) in attached(msgs, on) {
@@ -86,7 +87,11 @@ pub(super) fn wire_messages(msgs: &[Message], on: bool) -> Vec<Value> {
     let mut out = Vec::with_capacity(msgs.len() + 1);
     let mut pending: Vec<&ImageRef> = vec![];
     for (i, m) in msgs.iter().enumerate() {
-        out.push(m.wire());
+        let mut w = m.wire();
+        if m.role == "user" && !by_index[i].is_empty() {
+            with_images(&mut w, &by_index[i]);
+        }
+        out.push(w);
         pending.extend(by_index[i].iter().copied());
         let run_ends = msgs.get(i + 1).is_none_or(|next| next.role != "tool");
         if m.role == "tool" && run_ends && !pending.is_empty() {
@@ -94,6 +99,37 @@ pub(super) fn wire_messages(msgs: &[Message], on: bool) -> Vec<Value> {
         }
     }
     out
+}
+
+/// A picture a prompt carried, as an image part on the wire.
+fn image_part(r: &ImageRef) -> Value {
+    json!({ "type": "image_url", "image_url": { "url": r.url() } })
+}
+
+/// Put a user message's images on its wire content: the text it already has,
+/// then each picture. A content array (parts) keeps its own parts and gains
+/// the images at the end; a bare string becomes a text part plus the images.
+fn with_images(w: &mut Value, images: &[&ImageRef]) {
+    let extra: Vec<Value> = images.iter().map(|r| image_part(r)).collect();
+    match std::mem::take(&mut w["content"]) {
+        Value::String(s) => {
+            let mut parts = vec![];
+            if !s.is_empty() {
+                parts.push(json!({ "type": "text", "text": s }));
+            }
+            parts.extend(extra);
+            w["content"] = json!(parts);
+        }
+        Value::Array(mut parts) => {
+            parts.extend(extra);
+            w["content"] = json!(parts);
+        }
+        other => {
+            let mut parts: Vec<Value> = other.as_array().cloned().unwrap_or_default();
+            parts.extend(extra);
+            w["content"] = json!(parts);
+        }
+    }
 }
 
 fn showing(images: &[&ImageRef]) -> Value {

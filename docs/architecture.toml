@@ -35,7 +35,9 @@ may_use = ["cli"]
 may_use_crates = []
 
 [crates.construct-core.modules.acp]
-may_use = ["agent", "config", "event", "jobs", "journal", "permission", "text", "tools", "wake"]
+# blobs: reading stored images to show a client the pictures a call returned;
+# llm: the image/mime types those references carry (issue #490).
+may_use = ["agent", "base64", "blobs", "config", "event", "jobs", "journal", "llm", "permission", "text", "tools", "wake"]
 
 [crates.construct-core.modules.agent]
 may_use = ["blobs", "compact", "config", "context", "event", "github", "gitstate", "guard", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "project", "prompt", "sandbox", "text", "tools", "wake"]
@@ -114,7 +116,7 @@ may_use = ["budget", "config", "endpoint", "http", "models", "providers", "text"
 may_use = ["config", "llm"]
 
 [crates.construct-core.modules.mcp]
-may_use = ["config", "sandbox", "secrets", "text"]
+may_use = ["base64", "config", "sandbox", "secrets", "text"]
 
 [crates.construct-core.modules.memory]
 may_use = ["config", "guard", "project", "skills"]
@@ -504,10 +506,15 @@ must_not_use_crates = [
 used_only_by = { crates = ["construct"], reason = "the TUI is a front end: the agent and everything under it must run without a terminal (`construct run --json`, `construct acp`, the learner); construct's cli is the one place that chooses to start it" }
 
 [crates.construct-tui.modules.app]
-may_use = ["boxed", "composer", "help", "logo", "motion", "overlays", "picture", "theme", "transcript", "turn", "worker"]
+may_use = ["boxed", "clipboard", "composer", "help", "logo", "motion", "overlays", "picture", "theme", "transcript", "turn", "worker"]
 
 [crates.construct-tui.modules.boxed]
 may_use = ["text", "theme"]
+
+# Reading the user's clipboard image to attach to a prompt (issue #490): arboard
+# reads the pixels, the image crate encodes them to PNG. Nothing else in the TUI.
+[crates.construct-tui.modules.clipboard]
+may_use = []
 
 [crates.construct-tui.modules.composer]
 may_use = ["help", "overlays", "text", "theme"]

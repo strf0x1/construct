@@ -26,7 +26,7 @@ use std::time::Duration;
 use tokio::sync::{Mutex, watch};
 
 mod conn;
-mod content;
+pub(crate) mod content;
 
 /// What OpenAI-compatible APIs accept as a function name: `[A-Za-z0-9_-]`,
 /// at most 64 characters.
@@ -67,10 +67,12 @@ pub struct RemoteTool {
     pub output: Option<Value>,
 }
 
-/// What one `tools/call` gave: its text, and its `structuredContent`.
+/// What one `tools/call` gave: its text, its `structuredContent`, and the
+/// images it carried, decoded (issue #490).
 pub struct Called {
     pub text: String,
     pub structured: Option<Value>,
+    pub images: Vec<content::RawImage>,
 }
 
 /// What one configured MCP server is doing, as the ambient rail shows it.
@@ -200,7 +202,11 @@ impl Manager {
         if res["isError"].as_bool().unwrap_or(false) {
             return Err(text);
         }
-        Ok(Called { text, structured: res.get("structuredContent").filter(|s| !s.is_null()).cloned() })
+        Ok(Called {
+            text,
+            structured: res.get("structuredContent").filter(|s| !s.is_null()).cloned(),
+            images: content::images(&res),
+        })
     }
 }
 

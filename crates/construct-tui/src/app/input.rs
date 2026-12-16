@@ -134,7 +134,7 @@ impl App {
         }
         match k.code {
             KeyCode::Char('c') if ctrl => {
-                if !self.composer.is_empty() {
+                if !self.composer.is_empty() || self.composer.image_count() > 0 {
                     self.composer.clear();
                 } else if self.turn.busy() {
                     if let Some(c) = &self.canceller {
@@ -165,6 +165,16 @@ impl App {
                 self.toast = Some((msg, color, Instant::now()));
             }
             KeyCode::Char('l') if ctrl => self.transcript.clear_cache(),
+            // Paste an image from the clipboard onto the next prompt (issue
+            // #490). The terminal's own paste brings text as an event; this key
+            // reads the clipboard's pixels and encodes them to a PNG.
+            KeyCode::Char('v') if ctrl => match crate::clipboard::grab() {
+                Ok((mime, bytes)) => {
+                    self.composer.attach_image(mime, bytes);
+                    self.toast = Some(("image attached".into(), theme::GREEN, Instant::now()));
+                }
+                Err(reason) => self.toast = Some((reason, theme::RED, Instant::now())),
+            },
             // Up/Down scroll the transcript: with alternate-scroll the wheel arrives
             // as these keys and can't be told apart. History moves to ctrl+p/n.
             KeyCode::Up => self.transcript.scroll_by(Scroll::Up(3)),
@@ -184,8 +194,9 @@ impl App {
                     }
                     self.transcript.scroll_by(Scroll::Bottom);
                     self.turn.submit();
+                    let images = self.composer.take_images();
                     self.transcript.push(Item::User(text.clone()));
-                    let _ = cmd.send(Cmd::Prompt(text));
+                    let _ = cmd.send(Cmd::Prompt { text, images });
                 }
             }
         }

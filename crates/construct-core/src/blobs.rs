@@ -12,6 +12,7 @@ use crate::config::Paths;
 use crate::llm::{ImageRef, Message, image::SCHEME};
 use sha2::{Digest, Sha256};
 use std::borrow::Cow;
+use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -53,6 +54,45 @@ impl Blobs {
 
     fn has(&self, r: &ImageRef) -> bool {
         self.path(&r.blob).is_some_and(|p| p.is_file())
+    }
+
+    /// The bytes of blob `name`, if this store holds them. A reader above the
+    /// engine (the ACP server, showing a client the images a call returned)
+    /// reads them here; the name is validated as a 64-char hex before the
+    /// path is built, so a reference in a journal cannot escape the store.
+    pub fn read(&self, name: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.path(name)?).ok()
+    }
+
+    /// Delete the blobs no journal row references (`keep`) and that are at
+    /// least `older_than_ms` old at `now_ms` — the sweep behind issue #490,
+    /// "stored images are never deleted". The age rule is what makes it safe
+    /// to run while another session writes: a picture whose bytes landed a
+    /// moment ago still has its reference in flight, and a young blob is left
+    /// alone until the next sweep. Returns how many files were removed; a
+    /// store that does not exist yet is simply empty.
+    pub fn reclaim(&self, keep: &HashSet<String>, older_than_ms: u64, now_ms: u64) -> std::io::Result<usize> {
+        let entries = match std::fs::read_dir(&self.dir) {
+            Ok(entries) => entries,
+            Err(_) => return Ok(0),
+        };
+        let mut removed = 0;
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let is_hex = name.len() == 64 && name.bytes().all(|b| b.is_ascii_hexdigit());
+            if !is_hex || keep.contains(&name) {
+                continue;
+            }
+            let Ok(modified) = entry.metadata().and_then(|m| m.modified()) else { continue };
+            let Ok(landed) = modified.duration_since(std::time::UNIX_EPOCH) else { continue };
+            if now_ms.saturating_sub(landed.as_millis() as u64) < older_than_ms {
+                continue;
+            }
+            if std::fs::remove_file(entry.path()).is_ok() {
+                removed += 1;
+            }
+        }
+        Ok(removed)
     }
 
     /// `msgs` without references to blobs this store lacks (a home copied

@@ -99,6 +99,7 @@ fn repairs(entries: &[Entry]) -> Result<Vec<Event>> {
                 kind: crate::event::OutputKind::Plain,
                 data: None,
                 code: Some("interrupted_unknown".into()),
+                images: vec![],
             });
         }
         out.push(Event::ToolResult { id: id.clone(), message: Message::tool(id, output) });

@@ -140,6 +140,7 @@ mod tests {
             kind: OutputKind::Plain,
             data: None,
             code: None,
+            images: vec![],
         };
         let events = [start(), ended("c1.1", "read", true), ended("c1.2", "grep", false), end];
         let entries: Vec<Entry> =
