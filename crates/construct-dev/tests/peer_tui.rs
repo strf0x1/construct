@@ -342,6 +342,98 @@ fn focused_model_and_models_change_hub_peer_override_without_touching_hub() {
     let _ = hub.wait();
 }
 
+/// `/new` while focused on a peer resets that peer's session, not the hub's
+/// (#540): the peer's next prompt opens a second session, and the hub's own
+/// session keeps running in place.
+#[test]
+fn focused_new_starts_a_fresh_session_on_the_peer_and_leaves_the_hub_alone() {
+    let env = Env::new(
+        "pt-new",
+        json!({ "steps": [
+            { "text": "first peer reply" },
+            { "text": "second peer reply" },
+            { "text": "hub reply" }
+        ] }),
+    );
+    env.config("model = \"hub-model\"\n[learn]\nenabled = false\n");
+    let mut hub = hub_on(&env, free_port());
+    let mut peer = join_isolated_peer(&env, "llm = \"hub\"\nmodel = \"big\"\n[learn]\nenabled = false\n", true);
+
+    let mut d = drive::Driver::spawn(
+        &[construct().display().to_string()],
+        &env.env(),
+        Some(env.work.to_str().unwrap()),
+        120,
+        34,
+    )
+    .unwrap();
+    play(
+        &mut d,
+        "wait \"ask construct\" 5000\n\
+         wait \"old-pc online\" 8000\n\
+         key ctrl-g\n\
+         wait \"search peers or lanes\" 3000\n\
+         key down\n\
+         key enter\n\
+         wait \"message old-pc\" 3000\n\
+         type hi one\n\
+         key enter\n\
+         wait \"first peer reply\" 12000\n\
+         type /new\n\
+         key enter\n\
+         wait \"old-pc starts a fresh session\" 5000\n\
+         type hi two\n\
+         key enter\n\
+         wait \"second peer reply\" 12000\n\
+         key esc\n\
+         wait \"ask construct\" 3000\n\
+         type hi hub\n\
+         key enter\n\
+         wait \"hub reply\" 12000\n",
+    );
+
+    // The peer's two prompts ran in two different sessions, and the registry
+    // follows the new one.
+    let peer_home = env.dir.join("peer-home");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(budget(10_000));
+    let sessions = loop {
+        let rows = env.journal_of(&peer_home);
+        let ids: Vec<String> = rows.iter().filter(|r| r.ty == "head").map(|r| r.session.clone()).collect();
+        if ids.len() >= 2 {
+            break ids;
+        }
+        assert!(std::time::Instant::now() < deadline, "the peer never opened a second session; journal: {rows:#?}");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    assert_eq!(sessions.len(), 2, "/new opened exactly one new session: {sessions:?}");
+    assert_ne!(sessions[0], sessions[1], "the second prompt ran in a different session");
+    let reg: Value = serde_json::from_slice(&std::fs::read(env.home.join("hub/peers.json")).unwrap()).unwrap();
+    assert_eq!(
+        reg["peers"][0]["session"].as_str(),
+        Some(sessions[1].as_str()),
+        "the registry follows the new session: {reg}"
+    );
+
+    // The hub's own session is the one its TUI started in; `/new` did not
+    // reset it.
+    let hub_deadline = std::time::Instant::now() + std::time::Duration::from_millis(budget(10_000));
+    let hub_sessions = loop {
+        let ids = env.sessions();
+        if !ids.is_empty() {
+            break ids;
+        }
+        assert!(std::time::Instant::now() < hub_deadline, "the hub's journal never appeared");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    assert_eq!(hub_sessions.len(), 1, "the hub's own session was not reset: {hub_sessions:?}");
+
+    d.send(b"/quit\r").unwrap();
+    let _ = peer.kill();
+    let _ = peer.wait();
+    let _ = command(&env, &["hub", "stop"]).output();
+    let _ = hub.wait();
+}
+
 #[test]
 fn focused_local_llm_peer_warns_on_model_and_models_without_mutating_hub() {
     let env = Env::new("pt-local", json!({ "steps": [{ "text": "hub reply" }] }));

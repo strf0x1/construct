@@ -102,6 +102,9 @@ enum HubCmd {
         #[arg(long)]
         session: Option<String>,
     },
+    /// Start a fresh session on a peer: its current one is closed (any turn
+    /// in it is cancelled) and the next prompt opens a new one (#540).
+    New { id: String },
     /// Switch the model a peer with `llm = "hub"` uses: its next model call
     /// goes to this selector, resolved in this host's config. `--clear` goes
     /// back to the model the peer asks for; with neither, show it.
@@ -247,6 +250,7 @@ pub(super) async fn run(cfg: Config, paths: &Paths, args: HubArgs) -> Result<()>
         }
         HubCmd::Prompt { id, text, wait } => session::prompt(&files, id, text.join(" "), wait).await?,
         HubCmd::Cancel { id, session: lane } => session::cancel(&files, id, lane).await?,
+        HubCmd::New { id } => session::restart(&files, id).await?,
         HubCmd::Model { id, model, clear } => model::run(&files, &cfg, &id, model, clear).await?,
         HubCmd::Session { id, session: lane, json } => session::show(&files, id, lane, json).await?,
         HubCmd::Sessions { id, json } => session::list(&files, id, json).await?,

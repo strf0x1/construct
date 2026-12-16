@@ -30,10 +30,12 @@ pub(super) async fn run(
             Ok(()) = attached.changed() => {}
             act = acts.recv() => {
                 let Some(act) = act else { return };
-                let is_model = matches!(act, Act::Model { .. });
+                // A model switch or a fresh session changes what the focused
+                // view shows: mirror the confirmation into it (#514, #540).
+                let show_focused = matches!(act, Act::Model { .. } | Act::New { .. });
                 let said = said(&act);
                 let res = hub.act(act).await.map(|()| said);
-                if tx.send(Msg::Done { show_focused: is_model || res.is_err(), res }).is_err() {
+                if tx.send(Msg::Done { show_focused: show_focused || res.is_err(), res }).is_err() {
                     return;
                 }
             }
@@ -91,6 +93,7 @@ fn said(act: &Act) -> String {
         Act::Prompt { id, session: None, text } => one_line(&format!("sent to {id}: {text}")),
         Act::Cancel { id, session: Some(s) } => format!("cancelled {id} ({s})"),
         Act::Cancel { id, session: None } => format!("cancelled {id}"),
+        Act::New { id } => format!("{id} starts a fresh session"),
         Act::Model { id, model: Some(m) } => format!("{id}'s model calls now go to {m} (hub override)"),
         Act::Model { id, model: None } => format!("{id} uses the model it asks for"),
         Act::Answer { id, title, option, .. } => one_line(&format!("{id}: answered {option:?} to {title}")),
