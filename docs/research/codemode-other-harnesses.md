@@ -32,6 +32,10 @@ opencode is from source: `anomalyco/opencode` at `6baeebf`
 - Ours: on DeepSeek V4.1 Flash, code-only 14/17 against 16/17 off, 6% fewer
   requests; only 16 of 247 programs made 5+ calls.
 
+The construct column above is the prototype at `838e18c`. ADR 0080 now
+implements typed returns, a capped answer with the full result kept, and
+`Promise.allSettled` guidance.
+
 ## What this says about our three questions
 
 1. **Tasks.** Both treat code mode as a tool for wide work. opencode doesn't even
@@ -41,21 +45,21 @@ opencode is from source: `anomalyco/opencode` at `6baeebf`
    (sweeps, audits, many-file renames, MCP-heavy work) to see the effect.
 2. **Model.** Droid turns Script on by default only for frontier models. DeepSeek
    Flash is the kind of model it leaves to a per-model choice.
-3. **Implementation.** What they do that we don't:
-   - raw-text code input instead of a JSON-escaped string (our template-literal
-     failures, and the escaping tax on every program);
-   - typed return values in the declarations, and structured results with short
-     summaries for edits and writes;
-   - an output cap with the full result kept and searchable (we have
-     `recall_result` for this already);
-   - `Promise.allSettled` as the stated way to batch;
-   - prompts and in-script tool descriptions tuned per model;
-   - long programs that run in the background instead of being stopped.
+3. **Implementation.** Typed returns, a capped answer with the full result kept
+   and `Promise.allSettled` guidance are now in ADR 0080 (PR #444; parts
+   #434/#441). What they do that we still do not: raw-text code input (the
+   OpenAI-compatible dialect's tool arguments are JSON, not freeform),
+   prompts/descriptions tuned per model, and long programs that run in the
+   background instead of being stopped.
 
-## Experiments worth running next
+## Experiments run (2026-12-16)
 
-- A fan-out task family, then code-only vs off on it.
-- The same three arms on one frontier model.
-- Cheap implementation changes, A/B'd on the existing set: raw code input (if the
-  dialect allows it), return types in the declarations, `allSettled` guidance,
-  and capped output with a `recall_result` handle.
+- Fan-out and frontier arms: 7 tasks × 1 round on Kimi K3.1 Pro, Opus 5.5 and
+  DeepSeek V4.1 Flash; four search tasks (fan-out) and three edit tasks.
+  Pooled `bench.py compare`: requests, prompt tokens, completion tokens, wall,
+  cost and agent requests `same`; first request tokens `worse`; per-task
+  `inconclusive` (n=1). `on` chose codemode in 1/21 runs; `only` forced it
+  21/21. Results and table in ADR 0080 Evidence.
+- Cheap implementation changes: typed returns, `Promise.allSettled` guidance
+  and capped answer are in ADR 0080; raw-text input remains unavailable under
+  the OpenAI-compatible dialect; model-tuned prompts were not added.
