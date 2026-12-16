@@ -1,0 +1,21 @@
+{
+  "steps": [
+    {
+      "call": "write",
+      "args": {
+        "path": "notes.md",
+        "content": "# Session notes\n\nA quick summary of the work.\n\n- first item\n- second item\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n| beta | 2 |\n\n```rust\npub fn hello() -> &'static str {\n    \"hello\"\n}\n```\n"
+      }
+    },
+    {
+      "call": "write",
+      "args": {
+        "path": "lib.rs",
+        "content": "use std::fmt;\n\npub fn add(a: i32, b: i32) -> i32 {\n    // add two numbers\n    a + b\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn adds() {\n        assert_eq!(add(2, 3), 5);\n    }\n}\n"
+      }
+    },
+    {
+      "text": "Done."
+    }
+  ]
+}

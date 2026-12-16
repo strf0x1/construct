@@ -5,6 +5,7 @@
 use super::App;
 use crate::overlays::Outcome;
 use crate::overlays::ask::AskOutcome;
+use crate::overlays::files::Outcome as FilesOutcome;
 use crate::overlays::inspector::Outcome as InspectorOutcome;
 use crate::overlays::peers::AttachAction;
 use crate::overlays::picker::Target as PickerTarget;
@@ -32,6 +33,23 @@ impl App {
                     if !self.switch_blocked() {
                         self.turn.switch();
                         let _ = cmd.send(Cmd::Resume(Some(id)));
+                    }
+                }
+            }
+            return false;
+        }
+        if let Some(mut f) = self.files.take() {
+            match f.key(k) {
+                FilesOutcome::Stay => self.files = Some(f),
+                FilesOutcome::Close => {}
+                FilesOutcome::Edit(path) => {
+                    self.files = Some(f);
+                    match crate::overlays::files::editor::Job::from_env(&path, &self.cwd) {
+                        Ok(job) => self.pending_editor = Some(job),
+                        Err(e) => {
+                            self.toast = Some((e.clone(), theme::RED, Instant::now()));
+                            self.transcript.push(Item::Notice(theme::RED, format!("✗ {e}")));
+                        }
                     }
                 }
             }
