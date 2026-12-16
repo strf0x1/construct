@@ -1,8 +1,10 @@
 ---
 id: files
-status: built
+status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/overlays/files, crates/construct-tui/src/syntax.rs, crates/construct-tui/src/markdown.rs, crates/construct-tui/src/app/restore.rs]
+verified_at: de4f3d99db07f1dbb1eb1b752fa5d7609016c20b
+verified_deps: 664024133d5aba13
 ---
 # Session files
 
