@@ -406,6 +406,52 @@ mod tests {
     }
 
     #[test]
+    fn a_fresh_session_closes_the_current_one_and_prompts_open_a_new_session() {
+        let mut r = Remote::new(None, 0);
+        let init = r.attach(Some("/w".into())).remove(0);
+        r.receive(&reply(&init, json!({})));
+        let new = r.prompt("hi".into(), "k1".into()).unwrap().remove(0);
+        let hi = r.receive(&reply(&new, json!({ "sessionId": "s1" }))).remove(0);
+        assert_eq!(parse(&hi)["method"], "session/prompt");
+        r.receive(&reply(&hi, json!({ "stopReason": "end_turn" })));
+        let turn = r.prompt("again".into(), "k2".into()).unwrap().remove(0);
+        assert!(r.restart().is_err(), "a prompt in flight is refused");
+        r.receive(&reply(&turn, json!({ "stopReason": "end_turn" })));
+        let restart = r.restart().unwrap();
+        assert_eq!(parse(&restart[0])["method"], "session/close");
+        assert_eq!(parse(&restart[0])["params"]["sessionId"], "s1");
+        assert_eq!(parse(&restart[1])["method"], "session/new");
+        assert_eq!(parse(&restart[1])["params"]["cwd"], "/w");
+        let v = r.view("old-pc");
+        assert!(v.session.is_none() && v.transcript.is_empty(), "the old session is gone from the view");
+        let close = rpc::ok(&parse(&restart[0])["id"], json!({}));
+        assert!(r.receive(&close).is_empty(), "the close answer changes nothing");
+        let opened = r.receive(&rpc::ok(&parse(&restart[1])["id"], json!({ "sessionId": "s2" })));
+        assert!(opened.is_empty(), "a new session waits for the next prompt");
+        let prompt = r.prompt("hello again".into(), "k3".into()).unwrap().remove(0);
+        assert_eq!(parse(&prompt)["method"], "session/prompt");
+        assert_eq!(parse(&prompt)["params"]["sessionId"], "s2");
+        r.receive(&reply(&prompt, json!({ "stopReason": "end_turn" })));
+        // A detached peer keeps its session: reconnect (and reload it) first.
+        r.detach();
+        assert!(r.restart().is_err(), "a detached peer keeps its session");
+        let init = r.attach(Some("/w".into())).remove(0);
+        let load = r.receive(&reply(&init, json!({}))).remove(0);
+        assert_eq!(parse(&load)["method"], "session/load");
+        r.receive(&reply(&load, json!({})));
+        let restart = r.restart().unwrap();
+        assert_eq!(parse(&restart[0])["method"], "session/close");
+        assert_eq!(parse(&restart[0])["params"]["sessionId"], "s2");
+        // With no session yet, a restart just opens one.
+        let mut fresh = Remote::new(None, 0);
+        let init = fresh.attach(Some("/w".into())).remove(0);
+        fresh.receive(&reply(&init, json!({})));
+        let restart = fresh.restart().unwrap();
+        assert_eq!(restart.len(), 1, "with no session there is nothing to close");
+        assert_eq!(parse(&restart[0])["method"], "session/new");
+    }
+
+    #[test]
     fn a_prompt_the_replay_already_shows_is_not_shown_twice() {
         let mut row = Peer::new("old-pc", crate::registry::State::Pinned);
         row.session = Some("s1".into());

@@ -44,6 +44,13 @@ impl App {
                     let _ = cmd.send(Cmd::Rename(arg.to_string()));
                 }
             }
+            // Focused on a peer, `/new` resets that peer's session instead of
+            // the local one, so a peer session does not run forever (#540).
+            "new" | "clear" if self.peers.focused().is_some() => {
+                if let Some((color, text)) = self.peers.new_focused() {
+                    self.notify_peer(color, text);
+                }
+            }
             "new" | "clear" => {
                 if self.switch_blocked() {
                     return false;

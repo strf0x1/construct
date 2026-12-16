@@ -88,6 +88,13 @@ impl Agent {
         self.client.warm();
     }
 
+    /// End of run: close the MCP servers so each drains a pending
+    /// `notifications/cancelled` and exits before the process does. The sandbox
+    /// helper would otherwise sweep a server that has not read it yet.
+    pub async fn stop_mcp(&self) {
+        self.mcp.shutdown().await;
+    }
+
     /// Switch to `id` for the next request: its catalog entry's window, cap
     /// and endpoint replace the last model's, or the defaults if it has no
     /// entry. A new endpoint or key means a new client; a key that doesn't

@@ -80,6 +80,11 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         model: Option<String>,
     },
+    /// Start a fresh session for pinned peer `id` (#540): close the one it
+    /// runs now — cancelling any turn in it — and open a new one with the
+    /// next prompt. Wake lanes are untouched. Refused while a prompt is
+    /// still running, as the local `/new` refuses a busy turn.
+    New { id: String },
     /// `id`'s session as the hub holds it: turn, transcript, questions, and
     /// its wake lanes; with `session`, that wake lane instead (#418). When
     /// `feed` is set, the response also carries structured `EventFeed` deltas

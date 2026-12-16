@@ -144,6 +144,35 @@ impl Remote {
         }
     }
 
+    /// Start a fresh session on the peer, closing the one it runs now (#540):
+    /// `session/close` retires the old session and cancels any turn in it; the
+    /// next prompt (or `advance`) opens a new one. Refused while a prompt runs.
+    pub(crate) fn restart(&mut self) -> Result<Vec<String>, String> {
+        if self.prompt.is_some() {
+            return Err("a prompt is still running; cancel it or wait".into());
+        }
+        if !matches!(self.phase, Phase::Ready) {
+            return Err("the peer is not attached; its session keeps running".into());
+        }
+        let cwd = self.cwd.clone().ok_or_else(|| "the peer reported no working directory".to_string())?;
+        let mut out = vec![];
+        if let Some(sid) = self.session.take() {
+            out.push(rpc::request(self.id(), "session/close", json!({ "sessionId": sid })));
+        }
+        let id = self.id();
+        out.push(rpc::request(id, "session/new", json!({ "cwd": cwd, "mcpServers": [] })));
+        self.turn = None;
+        self.state = None;
+        self.last = None;
+        self.answered = None;
+        self.cancelled_by = None;
+        self.questions.clear();
+        self.updates.clear();
+        self.feed.reset();
+        self.phase = Phase::Opening { id, load: false };
+        Ok(out)
+    }
+
     /// Answer open question `n` (1-based; may be omitted when only one is
     /// open) with `option`. With `session`, `n` counts in that session;
     /// without, in the peer-wide list `questions` returns.

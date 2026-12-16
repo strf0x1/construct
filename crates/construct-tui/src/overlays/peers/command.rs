@@ -31,7 +31,8 @@ impl Peers {
 
     /// `/peer`, `/peer <name>`, `/peer <name> <prompt>`,
     /// `/peer <name> --model [<selector> | --clear]`,
-    /// `/peer <name> --lane [<session>]`, `/peer <name> --cancel`; what to say.
+    /// `/peer <name> --lane [<session>]`, `/peer <name> --new`,
+    /// `/peer <name> --cancel`; what to say.
     pub(crate) fn command(&mut self, arg: &str) -> Option<(Color, String)> {
         let (id, text) = arg.split_once(' ').map(|(a, b)| (a, b.trim())).unwrap_or((arg, ""));
         if self.acts.is_none() {
@@ -63,6 +64,13 @@ impl Peers {
         }
         if let Some(rest) = text.strip_prefix("--lane").filter(|r| r.is_empty() || r.starts_with(' ')) {
             return self.lane_command(id, rest.trim());
+        }
+        if text == "--new" {
+            if let Some(warn) = self.unavailable() {
+                return Some(warn);
+            }
+            self.send(Act::New { id: id.to_string() });
+            return None;
         }
         if text == "--cancel" {
             if let Some(warn) = self.unavailable() {
