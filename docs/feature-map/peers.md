@@ -3,8 +3,8 @@ id: peers
 status: verified
 surfaces: [tui]
 depends: [crates/construct-core/src/hub_state, crates/construct-tui/src/overlays/peers, crates/construct-tui/src/overlays/rail, crates/construct/src/cli/hub.rs, crates/construct/src/cli/hub/tui.rs, crates/construct-hub/src/status, crates/construct-hub/src/state, crates/construct-hub/src/registry, crates/construct-hub/src/server.rs, crates/construct-hub/src/server/listener.rs, crates/construct-hub/src/conn.rs, crates/construct-hub/src/service.rs, crates/construct-hub/src/remote.rs, crates/construct-hub/src/remote, crates/construct-hub/src/view, crates/construct-hub/src/model.rs, crates/construct-dev/tests/hub.rs, crates/construct-dev/tests/hub_service.rs, crates/construct-dev/tests/peer_acp.rs, crates/construct-dev/tests/peer_tui.rs, crates/construct-dev/tests/peer_llm.rs]
-verified_at: f85ff9cf09
-verified_deps: 77e91a6124bb64de
+verified_at: dfc427a40c
+verified_deps: 19434e997552bc5a
 ---
 # Peers in the TUI
 
