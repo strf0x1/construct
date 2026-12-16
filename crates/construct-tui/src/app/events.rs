@@ -15,6 +15,7 @@ use std::time::Instant;
 impl App {
     pub(super) fn on_event(&mut self, ev: Event) {
         self.last_activity = Instant::now();
+        self.recent_files.observe(&ev, &self.cwd);
         // Anything billed counts, a summary's included.
         self.totals.add(&ev);
         let any_tool = self.transcript.on_event(&ev, self.catalog.as_deref(), &mut self.motion);
@@ -105,7 +106,7 @@ impl App {
                 let effort_only = m.model == self.cfg.model && m.effort != self.effort;
                 self.effort = m.effort;
                 if effort_only {
-                    let now = super::commands::effort_label(m.effort);
+                    let now = super::listing::effort_label(m.effort);
                     self.transcript.push(Item::Notice(theme::ACCENT, format!("reasoning effort → {now}")));
                 } else {
                     let model = m.model;

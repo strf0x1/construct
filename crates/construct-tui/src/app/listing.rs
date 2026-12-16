@@ -68,6 +68,11 @@ pub(super) fn status(rows: &[(&'static str, String)]) -> Item {
     Item::Boxes { max: boxed::NARROW, sections: vec![Section::new("status", theme::ACCENT, rows)], note: String::new() }
 }
 
+/// How `/effort` and its notice name a level; `default` says whose it is.
+pub(super) fn effort_label(e: construct_core::config::Effort) -> String {
+    if e.is_default() { "default (the provider's setting)".into() } else { e.name().into() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

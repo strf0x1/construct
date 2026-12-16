@@ -24,6 +24,7 @@ pub(super) const COMMANDS: &[Entry] = &[
     entry("/new", "", "fresh session (also /clear)"),
     entry("/model", "[id]", "pick from the catalog, or switch to any id"),
     entry("/models", "[query]", "search the endpoint's model list: window and price"),
+    entry("/files", "", "browse files created or edited this session"),
     entry("/setup", "", "find local servers and add a provider"),
     entry("/effort", "[level]", "reasoning effort: none/low/medium/high/default"),
     entry("/thinking", "[mode]", "hide or show reasoning: hidden/summary/preview/expanded"),

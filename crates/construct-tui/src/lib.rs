@@ -12,7 +12,9 @@ mod markdown;
 mod motion;
 mod overlays;
 mod picture;
+mod syntax;
 mod table;
+mod terminal;
 mod text;
 mod theme;
 mod transcript;
@@ -24,77 +26,19 @@ use app::App;
 use construct_core::agent::Event;
 use construct_core::config::{Config, Paths};
 use construct_core::tools::ToolSources;
-use crossterm::event::{
-    DisableBracketedPaste, EnableBracketedPaste, Event as CEvent, EventStream, KeyEventKind, KeyboardEnhancementFlags,
-    PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
-};
-use crossterm::execute;
-use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
+use crossterm::event::{Event as CEvent, EventStream, KeyEventKind};
 use futures::StreamExt;
 use overlays::ask::Prompt;
 use overlays::peers::Msg as PeerMsg;
 use overlays::rail::{self, Msg as RailMsg};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
-use std::io::Write;
 use std::time::{Duration, Instant};
+use terminal::{Guard, enter_terminal, quiet_stderr, restore, restore_stderr};
 use tokio::sync::mpsc;
 use worker::{Cmd, Launch, Out, Ready, SetupMsg, agent_task};
 
 pub use overlays::peers::{Act, Lane, PeerHub, PeerRow, PeerSession, Question, Standing};
-
-struct Guard {
-    kbd: bool,
-}
-
-impl Drop for Guard {
-    fn drop(&mut self) {
-        restore(self.kbd);
-    }
-}
-
-/// Alternate-scroll mode: in the alternate screen the terminal turns the wheel
-/// into up/down keys, so scrolling works without mouse capture and the
-/// terminal keeps native selection. Reset on every exit path.
-const ALT_SCROLL_ON: &str = "\x1b[?1007h";
-const ALT_SCROLL_OFF: &str = "\x1b[?1007l";
-
-fn restore(kbd: bool) {
-    let mut out = std::io::stdout();
-    if kbd {
-        let _ = execute!(out, PopKeyboardEnhancementFlags);
-    }
-    let _ = out.write_all(app::MOUSE_OFF);
-    let _ = out.write_all(ALT_SCROLL_OFF.as_bytes());
-    let _ = execute!(out, DisableBracketedPaste, LeaveAlternateScreen, crossterm::cursor::Show);
-    let _ = terminal::disable_raw_mode();
-}
-
-/// Point fd 2 at a log file while the TUI owns the terminal, so a library
-/// writing to stderr can't scribble over the screen. Returns the saved fd.
-fn quiet_stderr(paths: &Paths) -> Option<i32> {
-    use std::os::fd::AsRawFd;
-    let _ = std::fs::create_dir_all(&paths.home);
-    let f = std::fs::OpenOptions::new().create(true).append(true).open(paths.home.join("stderr.log")).ok()?;
-    // SAFETY: dup/dup2 on valid descriptors; the file outlives the call via dup2.
-    unsafe {
-        let saved = libc::dup(2);
-        if saved < 0 || libc::dup2(f.as_raw_fd(), 2) < 0 {
-            return None;
-        }
-        Some(saved)
-    }
-}
-
-fn restore_stderr(saved: Option<i32>) {
-    if let Some(fd) = saved {
-        // SAFETY: restoring the descriptor saved by quiet_stderr.
-        unsafe {
-            libc::dup2(fd, 2);
-            libc::close(fd);
-        }
-    }
-}
 
 /// Fold in the agent events that have already arrived, so the next decision is
 /// made on the state the agent has reported. A reply is drawn before its
@@ -132,15 +76,8 @@ async fn run_inner(
     hub: Option<std::sync::Arc<dyn PeerHub>>,
 ) -> Result<()> {
     construct_core::trace::mark("tui start");
-    terminal::enable_raw_mode()?;
-    let mut stdout = std::io::stdout();
-    execute!(stdout, EnterAlternateScreen, EnableBracketedPaste)?;
-    stdout.write_all(ALT_SCROLL_ON.as_bytes())?;
-    stdout.flush()?;
-    // Push unconditionally: asking the terminal first costs up to 2s on
-    // terminals that never answer, and the flags are ignored where unsupported.
     let kbd = true;
-    let _ = execute!(stdout, PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES));
+    enter_terminal()?;
     let _guard = Guard { kbd };
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -265,6 +202,18 @@ async fn run_inner(
                     CEvent::Key(k) if k.kind != KeyEventKind::Release => {
                         fold_events(&mut app, &mut ev_rx);
                         if app.handle_key(k, &cmd_tx) { break; }
+                        if let Some(job) = app.pending_editor.take() {
+                            let result = if job.mode() == overlays::files::editor::Mode::Terminal {
+                                restore(kbd);
+                                let r = job.run();
+                                enter_terminal()?;
+                                term.clear()?;
+                                r
+                            } else {
+                                job.run()
+                            };
+                            app.editor_returned(result);
+                        }
                     }
                     CEvent::Mouse(m) if app.handle_mouse(m) => {}
                     CEvent::Paste(s) => app.paste(&s),

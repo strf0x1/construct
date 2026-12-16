@@ -3,6 +3,87 @@
 //! and the property-test text that breaks byte arithmetic. Byte-budget
 //! cutting (`head`/`tail`) stays in `construct_core::text`.
 
+use ratatui::style::Style;
+use ratatui::text::{Line, Span};
+use unicode_width::UnicodeWidthStr;
+
+/// Word-wrap styled spans to `width`, prefixing every line with `indent`
+/// (first line) / `hang` (continuations).
+pub fn wrap(
+    spans: Vec<Span<'static>>,
+    width: usize,
+    indent: Vec<Span<'static>>,
+    hang: Vec<Span<'static>>,
+) -> Vec<Line<'static>> {
+    let iw = indent.iter().map(|s| s.content.width()).sum::<usize>();
+    let hw = hang.iter().map(|s| s.content.width()).sum::<usize>();
+    let mut lines: Vec<Line<'static>> = Vec::new();
+    let mut cur: Vec<Span<'static>> = indent.clone();
+    let mut cur_w = iw;
+    let mut avail = width.saturating_sub(iw).max(8);
+    let mut first = true;
+    // Split spans into words that keep their trailing whitespace.
+    let mut words: Vec<(String, Style)> = Vec::new();
+    for s in spans {
+        let mut buf = String::new();
+        for c in s.content.chars() {
+            buf.push(c);
+            if c == ' ' {
+                words.push((std::mem::take(&mut buf), s.style));
+            }
+        }
+        if !buf.is_empty() {
+            words.push((buf, s.style));
+        }
+    }
+    let flush = |lines: &mut Vec<Line<'static>>, cur: &mut Vec<Span<'static>>| {
+        lines.push(Line::from(std::mem::take(cur)));
+    };
+    for (word, style) in words {
+        let ww = word.trim_end_matches(' ').width(); // a trailing U+3000 or U+00A0 takes columns
+        let used = cur_w - if first { iw } else { hw };
+        if used > 0 && used + ww > avail {
+            // trim the trailing space of the line we're closing
+            if let Some(last) = cur.last_mut() {
+                let t = last.content.trim_end().to_string();
+                last.content = t.into();
+            }
+            flush(&mut lines, &mut cur);
+            cur = hang.clone();
+            cur_w = hw;
+            first = false;
+            avail = width.saturating_sub(hw).max(8);
+        }
+        if ww > avail {
+            // A single word longer than the line: hard-break it.
+            let mut chunk = String::new();
+            let mut cw = cur_w - if first { iw } else { hw };
+            for (i, c) in word.char_indices() {
+                let w = cols_after(word.get(..i).and_then(|p| p.chars().next_back()), c);
+                if cw + w > avail {
+                    cur.push(Span::styled(std::mem::take(&mut chunk), style));
+                    flush(&mut lines, &mut cur);
+                    cur = hang.clone();
+                    first = false;
+                    avail = width.saturating_sub(hw).max(8);
+                    cw = 0;
+                }
+                chunk.push(c);
+                cw += w;
+            }
+            cur_w = cw + if first { iw } else { hw };
+            cur.push(Span::styled(chunk, style));
+            continue;
+        }
+        cur_w += word.width();
+        cur.push(Span::styled(word, style));
+    }
+    if cur.len() > if first { indent.len() } else { hang.len() } || lines.is_empty() {
+        lines.push(Line::from(cur));
+    }
+    lines
+}
+
 /// Columns `c` takes on screen after `prev`, for wrapping one char at a
 /// time. Its own width mostly, but a pair can draw wider than its chars
 /// (`0` and U+FE0F is a two-column emoji), and a control character draws

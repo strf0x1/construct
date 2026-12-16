@@ -2,7 +2,8 @@
 //! that name; built-ins win a clash. Session changes are acknowledged by the
 //! worker before the UI replaces any active state.
 
-use super::{App, clip, listing};
+use super::listing::{self, effort_label};
+use super::{App, clip};
 use crate::help;
 use crate::overlays::picker::Picker;
 use crate::overlays::sessions::Browser;
@@ -133,6 +134,7 @@ impl App {
                     self.transcript.push(Item::Notice(color, format!("permission mode: {now}\nusage: /mode {names}")));
                 }
             },
+            "files" => self.open_files(),
             "models" => {
                 if self.peers.focused().is_some() {
                     self.open_peer_picker(arg, true);
@@ -328,9 +330,4 @@ impl App {
         }
         read().map_err(|e| format!("status unavailable: {e:#}"))
     }
-}
-
-/// How `/effort` and its notice name a level; `default` says whose it is.
-pub(super) fn effort_label(e: Effort) -> String {
-    if e.is_default() { "default (the provider's setting)".into() } else { e.name().into() }
 }

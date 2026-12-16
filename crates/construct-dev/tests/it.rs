@@ -38,6 +38,8 @@ mod deck_control;
 mod deck_github;
 #[path = "e2e.rs"]
 mod e2e;
+#[path = "files.rs"]
+mod files;
 #[path = "git_proxy.rs"]
 mod git_proxy;
 #[path = "git_state.rs"]

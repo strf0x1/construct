@@ -1,9 +1,7 @@
 //! A shared edit view for the transcript and inspector. Unified hunk starts
 //! reset both counters. Old journal rows without offsets stay unnumbered.
 
-mod syntax;
-
-use crate::{markdown, theme};
+use crate::{syntax, theme};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthStr;
@@ -77,7 +75,7 @@ pub(crate) fn render(text: &str, path: &str, width: usize, inline: bool, limit: 
             vec![Span::styled(code, Style::new())]
         };
         let row_width = inner + gutter.width();
-        let mut rows = markdown::wrap(spans, row_width, indent, hang);
+        let mut rows = crate::text::wrap(spans, row_width, indent, hang);
         for row in &mut rows {
             if base.bg.is_some() {
                 row.spans.push(Span::styled(" ".repeat(row_width.saturating_sub(row.width())), base));

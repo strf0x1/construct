@@ -5,8 +5,8 @@
 
 use super::super::types::{PeerRow, clean};
 use super::{Item, choices};
-use crate::markdown::wrap;
 use crate::overlays::choice_bar;
+use crate::text::wrap;
 use crate::theme;
 use ratatui::Frame;
 use ratatui::layout::Rect;

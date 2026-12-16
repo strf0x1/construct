@@ -19,7 +19,7 @@ impl Block {
                 let bar = Span::styled("▌ ", Style::new().fg(theme::ACCENT2));
                 for para in self.text.split('\n') {
                     let style = Style::new().add_modifier(Modifier::BOLD);
-                    let lines = markdown::wrap(
+                    let lines = crate::text::wrap(
                         vec![Span::styled(para.to_string(), style)],
                         width,
                         vec![bar.clone()],
@@ -68,7 +68,7 @@ impl Block {
                         let lines: Vec<Line<'static>> = text
                             .split('\n')
                             .flat_map(|p| {
-                                markdown::wrap(
+                                crate::text::wrap(
                                     vec![Span::styled(p.to_string(), st)],
                                     width,
                                     vec![Span::raw("    ")],
@@ -96,7 +96,7 @@ impl Block {
                 let st = Style::new().fg(*color);
                 // One wrapped paragraph per line, so multi-line notices (/status, /help) keep their breaks.
                 for line in self.text.split('\n') {
-                    out.extend(markdown::wrap(
+                    out.extend(crate::text::wrap(
                         vec![Span::styled(line.to_string(), st)],
                         width,
                         vec![Span::raw("  ")],

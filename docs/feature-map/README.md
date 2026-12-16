@@ -57,6 +57,7 @@ This directory is the maintained source for the user-facing behavior of construc
 - [Providers](./providers.md) — named endpoints with their own url, key and models; `provider/model` selection; `construct providers [test <name>]`
 - [First-run setup](./setup.md) — `/setup` probes local servers and adds a provider in place, usable without a restart
 - [Model picker](./model-picker.md) — `/model` opens the catalog: search, limits beside the list, switch
+- [Session files](./files.md) — `/files` lists files created or edited this session; read them with markdown/code rendering or open them in your editor
 - [Reasoning effort](./reasoning-effort.md) — `/effort` sets this session's reasoning level; the journal keeps it across resume
 - [Reasoning visibility](./reasoning-visibility.md) — `[tui] reasoning`, `alt-t` and `/thinking` hide or show the model's thought; the journal keeps it either way
 - [Scroll and copy](./scroll-copy.md) — wheel and keys scroll the transcript; `/copy` puts the last reply on the clipboard

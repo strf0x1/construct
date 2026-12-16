@@ -12,6 +12,7 @@ mod mouse;
 pub(crate) use mouse::OFF as MOUSE_OFF;
 mod rail_cmd;
 mod restore;
+mod setup;
 mod splash;
 mod status;
 mod view;
@@ -19,6 +20,7 @@ mod view;
 use crate::composer::Composer;
 use crate::motion::Motion;
 use crate::overlays::ask::{Prompt, PromptQueue};
+use crate::overlays::files::{self, Files, editor::Job, list::FileList};
 use crate::overlays::inspector::{
     Child as InspectorChild, Inspector, Item as InspectorItem, Kind as InspectorKind, Status as InspectorStatus,
 };
@@ -80,6 +82,10 @@ pub(crate) struct App {
     prompts: PromptQueue,
     picker: Option<Picker>,
     browser: Option<Browser>,
+    files: Option<Files>,
+    recent_files: FileList,
+    pub(crate) pending_editor: Option<Job>,
+    cwd: PathBuf,
     inspector: Option<Inspector>,
     /// Project kit, then global library. Found on the first `/`, not at
     /// startup, so the first frame never waits on it.
@@ -126,6 +132,10 @@ impl App {
             prompts: PromptQueue::default(),
             picker: None,
             browser: None,
+            files: None,
+            recent_files: FileList::default(),
+            pending_editor: None,
+            cwd: std::env::current_dir().ok().and_then(|p| p.canonicalize().ok()).unwrap_or_default(),
             inspector: None,
             skills: None,
             peers: Peers::default(),
@@ -135,52 +145,22 @@ impl App {
         }
     }
 
-    /// Open the setup box and ask for a fresh probe of the local servers (#516).
-    /// The first frame is already up; the probe fills the box when it lands.
-    pub(crate) fn open_setup(&mut self) {
-        self.setup = Some(Setup::open(&[], true));
-        if let Some(tx) = self.setup_tx.clone() {
-            tokio::spawn(async move {
-                let found = construct_core::setup::probe_local().await;
-                let probed: Vec<(String, String, usize)> =
-                    found.iter().map(|(c, f)| (c.name.to_string(), c.url.to_string(), f.models.len())).collect();
-                let _ = tx.send(SetupMsg::Probed(probed));
-            });
-        }
-    }
-
-    /// Background probing landed: fill the open box (or drop the result).
-    pub(crate) fn on_setup_probe(&mut self, probed: &[(String, String, usize)]) {
-        if let Some(s) = self.setup.as_mut() {
-            s.set_probed(probed);
-        }
-    }
-
-    /// A provider add finished (#516): reload the config so the box and the
-    /// picker see the new provider, and say what happened.
-    pub(crate) fn on_setup_result(&mut self, result: Result<(String, usize), String>) {
-        match result {
-            Ok((name, models)) => {
-                if let Ok(paths) = construct_core::config::Paths::resolve()
-                    && let Ok(mut fresh) = Config::load(&paths)
-                {
-                    construct_core::llm::overlay::lay_lists(&mut fresh, &paths);
-                    self.cfg = fresh;
-                }
-                let models = if models == 1 { "1 model".to_string() } else { format!("{models} models") };
-                let text = format!("added {name} · {models} · /model to switch");
-                self.toast = Some((text.clone(), theme::GREEN, Instant::now()));
-                self.transcript.push(Item::Notice(theme::GREEN, text));
-            }
-            Err(msg) => {
-                self.toast = Some((msg.clone(), theme::RED, Instant::now()));
-                self.transcript.push(Item::Notice(theme::RED, msg));
-            }
-        }
-    }
-
     pub(crate) fn open_startup_browser(&mut self, paths: Paths, cwd: PathBuf) {
         self.browser = Some(Browser::open(paths, cwd, String::new(), true));
+    }
+
+    pub(crate) fn open_files(&mut self) {
+        self.files = Some(files::open(&self.recent_files));
+    }
+
+    pub(crate) fn editor_returned(&mut self, result: Result<(), String>) {
+        if let Some(f) = self.files.as_mut() {
+            f.refresh_view();
+        }
+        if let Err(e) = result {
+            self.toast = Some((e.clone(), theme::RED, Instant::now()));
+            self.transcript.push(Item::Notice(theme::RED, format!("✗ {e}")));
+        }
     }
 
     pub(crate) fn start_peers(&mut self, hub: Arc<dyn PeerHub>, tx: mpsc::UnboundedSender<PeerMsg>) {
@@ -223,7 +203,9 @@ impl App {
 
     pub(crate) fn paste(&mut self, s: &str) {
         let s = s.replace("\r\n", "\n").replace('\r', "\n");
-        if let Some(p) = self.browser.as_mut() {
+        if let Some(f) = self.files.as_mut() {
+            f.paste(&s);
+        } else if let Some(p) = self.browser.as_mut() {
             p.paste(&s);
         } else if !self.prompts.is_empty() {
             // The prompt queue captures every key (input.rs), so a paste must
