@@ -11,6 +11,9 @@
 
 pub mod boundary;
 mod builtin;
+/// Image recognition and preparation, reused by the agent and the ACP server:
+/// one decision about an image's pixels, made where the tools live.
+pub(crate) use builtin::image;
 pub mod call;
 mod catalog;
 #[cfg(any(test, feature = "test-support"))]
@@ -136,9 +139,9 @@ pub struct Output {
     /// What a program gets in place of `text`, shaped as `Tool::returns`
     /// says; never journaled or shown to the model.
     pub value: Option<Value>,
-    /// An image for the model to see; only attached when `Ctx::sees_images`.
-    /// The agent keeps its bytes in the blob store, never in the journal.
-    pub image: Option<Image>,
+    /// Images for the model to see; only attached when `Ctx::sees_images`.
+    /// The agent keeps their bytes in the blob store, never in the journal.
+    pub images: Vec<Image>,
 }
 
 /// The pixels of an [`Output`]: the bytes as read, and what the model is
@@ -152,10 +155,14 @@ pub struct Image {
 
 impl Output {
     pub fn plain(text: impl Into<String>) -> Self {
-        Self { text: text.into(), kind: OutputKind::Plain, data: None, value: None, image: None }
+        Self { text: text.into(), kind: OutputKind::Plain, data: None, value: None, images: vec![] }
     }
     pub fn with_image(mut self, image: Image) -> Self {
-        self.image = Some(image);
+        self.images.push(image);
+        self
+    }
+    pub fn with_images(mut self, images: impl IntoIterator<Item = Image>) -> Self {
+        self.images.extend(images);
         self
     }
     pub fn with_kind(mut self, kind: OutputKind) -> Self {

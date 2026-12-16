@@ -5,6 +5,7 @@
 
 mod app;
 mod boxed;
+mod clipboard;
 mod composer;
 mod help;
 mod logo;

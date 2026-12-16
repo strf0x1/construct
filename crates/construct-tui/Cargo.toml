@@ -20,9 +20,13 @@ workspace = true
 [dependencies]
 construct-core = { workspace = true, default-features = false }
 anyhow.workspace = true
+# Clipboard image paste (issue #490). wayland-data-control lets arboard read the
+# native Wayland clipboard (Hyprland); it falls back to X11 when Wayland is absent.
+arboard = { version = "3.7", features = ["wayland-data-control"] }
 async-trait.workspace = true
 crossterm = { version = "0.29", features = ["event-stream"] }
 futures.workspace = true
+image.workspace = true
 libc.workspace = true
 pulldown-cmark = { version = "0.13", default-features = false }
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }

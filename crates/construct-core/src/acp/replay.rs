@@ -3,6 +3,7 @@
 //! a replay from duplicating journal commits still queued for live delivery.
 
 use super::map::{call, chunk};
+use crate::blobs::Blobs;
 use crate::event::Event;
 use crate::tools::ToolKind;
 use serde_json::Value;
@@ -23,7 +24,7 @@ struct Pending {
 }
 
 impl Transcript {
-    pub fn observe(&mut self, event: &Event, kind_of: &dyn Fn(&str) -> ToolKind) {
+    pub fn observe(&mut self, event: &Event, kind_of: &dyn Fn(&str) -> ToolKind, blobs: &Blobs) {
         match event {
             Event::Submitted(crate::event::Submission { text, .. }) => {
                 self.finish_partial();
@@ -58,10 +59,19 @@ impl Transcript {
                 self.calls
                     .insert(id.clone(), Pending { name: name.clone(), args: args.clone(), status: "in_progress" });
             }
-            Event::ToolEnd { id, name, ok, output, .. } => {
+            Event::ToolEnd { id, name, ok, output, images, .. } => {
                 let pending = self.calls.remove(id);
                 let (name, args) = pending.as_ref().map(|p| (p.name.as_str(), p.args.as_str())).unwrap_or((name, ""));
-                self.committed.push(call(id, name, args, if *ok { "completed" } else { "failed" }, output, kind_of));
+                self.committed.push(call(
+                    id,
+                    name,
+                    args,
+                    if *ok { "completed" } else { "failed" },
+                    output,
+                    images,
+                    blobs,
+                    kind_of,
+                ));
             }
             Event::Recovered { message } => self.committed.push(chunk("agent_message_chunk", message)),
             Event::TurnEnd { .. } => self.finish_partial(),
@@ -77,14 +87,15 @@ impl Transcript {
         }
     }
 
-    pub fn updates(&self, live: bool, kind_of: &dyn Fn(&str) -> ToolKind) -> Vec<Value> {
+    pub fn updates(&self, live: bool, kind_of: &dyn Fn(&str) -> ToolKind, blobs: &Blobs) -> Vec<Value> {
         let mut out = self.committed.clone();
         if !self.partial.is_empty() {
             out.push(chunk("agent_message_chunk", &self.partial));
         }
         for (id, pending) in &self.calls {
             let status = if live { pending.status } else { "failed" };
-            out.push(call(id, &pending.name, &pending.args, status, "", kind_of));
+            // A pending call has not returned, so it carries no images yet.
+            out.push(call(id, &pending.name, &pending.args, status, "", &[], blobs, kind_of));
         }
         out
     }
@@ -96,20 +107,31 @@ impl Transcript {
 /// did not ask for `session.compaction` cannot apply it), and live-only
 /// notices are not history. A call with no recorded outcome is `failed`,
 /// never `pending`: recovery already told the model its outcome was unknown.
-pub(super) fn history(entries: &[crate::journal::Entry], kind_of: &dyn Fn(&str) -> ToolKind) -> Vec<Value> {
+pub(super) fn history(
+    entries: &[crate::journal::Entry],
+    kind_of: &dyn Fn(&str) -> ToolKind,
+    blobs: &Blobs,
+) -> Vec<Value> {
     let mut transcript = Transcript::default();
     for entry in entries {
-        transcript.observe(&entry.event, kind_of);
+        transcript.observe(&entry.event, kind_of, blobs);
     }
-    transcript.updates(false, kind_of)
+    transcript.updates(false, kind_of, blobs)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::blobs::Blobs;
     use crate::journal::Entry;
     use crate::llm::Message;
     use crate::tools::OutputKind;
+    use std::path::PathBuf;
+
+    /// A store with no blobs: the text-only cases here read nothing.
+    fn empty() -> Blobs {
+        Blobs::at(PathBuf::from("/nonexistent-construct-replay-empty"))
+    }
 
     #[test]
     fn history_pairs_prompts_and_reports_final_tool_status() {
@@ -130,12 +152,13 @@ mod tests {
                     kind: OutputKind::Plain,
                     data: None,
                     code: Some("interrupted_unknown".into()),
+                    images: vec![],
                 },
             ),
             e(6, Event::ToolStart { id: "c2".into(), name: "bash".into(), args: r#"{"command":"ls"}"#.into() }),
             e(7, Event::Recovered { message: "interrupted".into() }),
         ];
-        let h = history(&entries, &|_| ToolKind::Read);
+        let h = history(&entries, &|_| ToolKind::Read, &empty());
         let kinds: Vec<&str> = h.iter().filter_map(|u| u["sessionUpdate"].as_str()).collect();
         assert_eq!(
             kinds,

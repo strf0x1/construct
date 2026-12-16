@@ -183,7 +183,11 @@ impl Manager {
         if res["isError"].as_bool().unwrap_or(false) {
             return Err(text);
         }
-        Ok(Called { text, structured: res.get("structuredContent").filter(|s| !s.is_null()).cloned() })
+        Ok(Called {
+            text,
+            structured: res.get("structuredContent").filter(|s| !s.is_null()).cloned(),
+            images: super::content::images(&res),
+        })
     }
 }
 

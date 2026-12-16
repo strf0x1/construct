@@ -63,7 +63,7 @@ impl Server {
         if replay {
             let entries = agent.entries().map_err(|e| (rpc::INTERNAL, format!("{e:#}")))?;
             let catalog = agent.catalog();
-            for update in replay::history(&entries, &|name| catalog.kind_of(name)) {
+            for update in replay::history(&entries, &|name| catalog.kind_of(name), agent.blobs()) {
                 let line = rpc::notification("session/update", json!({ "sessionId": sid, "update": update }));
                 let _ = self.out.send(line);
             }

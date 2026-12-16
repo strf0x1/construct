@@ -107,6 +107,7 @@ impl Agent {
                         kind: OutputKind::Plain,
                         data: Some(serde_json::json!({ "groups": labels })),
                         code: None,
+                        images: vec![],
                     },
                     tx,
                 );
@@ -137,6 +138,7 @@ impl Agent {
                         kind: OutputKind::Plain,
                         data: None,
                         code: None,
+                        images: vec![],
                     },
                     tx,
                 );
@@ -175,11 +177,11 @@ impl Agent {
                 let call = Call::new(&c.id, journal.clone(), tx.clone()).with_catalog(catalog.clone());
                 let r = catalog.call_from_model(&ctx, &call, &c.function.name, &c.function.arguments).await;
                 let ms = t.elapsed().as_millis() as u64;
-                let (ok, mut out, kind, mut data, code, image) = match r {
-                    Ok(o) => (true, o.text, o.kind, o.data, None, o.image),
+                let (ok, mut out, kind, mut data, code, images) = match r {
+                    Ok(o) => (true, o.text, o.kind, o.data, None, o.images),
                     Err(e) => {
                         let data = e.data.map(|d| *d);
-                        (false, format!("Error: {}", e.message), e.kind, data, Some(e.code.to_string()), None)
+                        (false, format!("Error: {}", e.message), e.kind, data, Some(e.code.to_string()), vec![])
                     }
                 };
                 deck::after_tool(boundary.as_ref(), before, &mut out).await;
@@ -210,6 +212,9 @@ impl Agent {
                         &tx,
                     );
                 }
+                // The bytes go to the blob store first, so the event can carry
+                // the references an ACP client shows with the call.
+                let images = kept.keep(blobs, &c.id, images, &journal, &tx);
                 // What scorers read back from the journal: codes and data,
                 // never the prose.
                 journal.emit(
@@ -222,12 +227,10 @@ impl Agent {
                         kind,
                         data,
                         code,
+                        images,
                     },
                     &tx,
                 );
-                if let Some(img) = image {
-                    kept.keep(blobs, &c.id, img, &journal, &tx);
-                }
                 (ok, out)
             }
         };

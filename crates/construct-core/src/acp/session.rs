@@ -12,6 +12,7 @@ use super::rpc;
 use super::turn::Prompt;
 use super::turn_state::{Phase, Turn};
 use crate::agent::Agent;
+use crate::blobs::Blobs;
 use crate::event::Event;
 use crate::jobs::Jobs;
 use crate::tools::Catalog;
@@ -44,6 +45,9 @@ pub(super) struct Session {
     /// pushes late decisions here without taking the agent lock.
     boundary: Option<Arc<dyn BoundaryHost>>,
     cwd: PathBuf,
+    /// The project's image store, so a tool call's images can be read back
+    /// for the client (issue #490). Cloned from the agent; it is a path.
+    blobs: Blobs,
     transcript: Transcript,
     announced: BTreeSet<String>,
     turn: Turn,
@@ -70,7 +74,7 @@ impl Session {
         let mut reason = None;
         let mut keys = Keys::default();
         for entry in &entries {
-            transcript.observe(&entry.event, &|name| catalog.kind_of(name));
+            transcript.observe(&entry.event, &|name| catalog.kind_of(name), agent.blobs());
             keys.observe(&entry.event);
             turn.observe(&entry.event, &mut reason);
         }
@@ -78,6 +82,7 @@ impl Session {
         let jobs = agent.jobs();
         let boundary = agent.boundary();
         let cwd = agent.cwd().to_path_buf();
+        let blobs = agent.blobs().clone();
         let session = Self {
             generation,
             agent: Arc::new(Mutex::new(agent)),
@@ -86,6 +91,7 @@ impl Session {
             catalog,
             boundary,
             cwd,
+            blobs,
             transcript,
             announced: BTreeSet::new(),
             turn,
@@ -195,14 +201,14 @@ impl Session {
 
     /// Replay replaces the client's view, including its known tool calls.
     fn replay(&mut self) -> Vec<Value> {
-        let updates = self.transcript.updates(true, &|name| self.catalog.kind_of(name));
+        let updates = self.transcript.updates(true, &|name| self.catalog.kind_of(name), &self.blobs);
         self.announced = updates.iter().filter_map(|u| u["toolCallId"].as_str().map(str::to_string)).collect();
         updates
     }
 
     /// A call created by replay already has a client row when execution starts.
     fn update(&mut self, event: &Event) -> Option<Value> {
-        let mut update = map::update(event, &|name| self.catalog.kind_of(name))?;
+        let mut update = map::update(event, &|name| self.catalog.kind_of(name), &self.blobs)?;
         if let Event::ToolStart { id, .. } = event
             && !self.announced.insert(id.clone())
         {
@@ -212,8 +218,16 @@ impl Session {
     }
 
     /// Check idempotency across queued, running and recorded prompts; queue
-    /// only new (or unkeyed) prompts.
-    pub fn enqueue_prompt(&mut self, id: Value, attachment: u64, text: String, key: Option<String>) -> Enqueue {
+    /// only new (or unkeyed) prompts. `images` are the pictures the client sent
+    /// with the prompt (issue #490); a resend waits on the first prompt's.
+    pub fn enqueue_prompt(
+        &mut self,
+        id: Value,
+        attachment: u64,
+        text: String,
+        images: Vec<(String, Vec<u8>)>,
+        key: Option<String>,
+    ) -> Enqueue {
         if let Some(k) = &key {
             let waiter = (id.clone(), attachment);
             if let Some(p) = self.prompts.iter_mut().find(|p| p.key.as_deref() == Some(k.as_str())) {
@@ -230,7 +244,15 @@ impl Session {
                 Seen::Answer(outcome) => return Enqueue::Answer(outcome),
             }
         }
-        self.prompts.push_back(Prompt { generation: self.generation, id, attachment, text, key, waiters: vec![] });
+        self.prompts.push_back(Prompt {
+            generation: self.generation,
+            id,
+            attachment,
+            text,
+            images,
+            key,
+            waiters: vec![],
+        });
         Enqueue::Queued
     }
 
@@ -255,7 +277,7 @@ impl Session {
         // Recovered is also sent from Agent's pre-turn backlog. It was already
         // seeded from the journal at registration.
         if !matches!(event, Event::Recovered { .. }) {
-            self.transcript.observe(event, &|name| self.catalog.kind_of(name));
+            self.transcript.observe(event, &|name| self.catalog.kind_of(name), &self.blobs);
             self.keys.observe(event);
         }
         if self.attached != attachment {

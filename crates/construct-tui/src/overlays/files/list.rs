@@ -141,6 +141,7 @@ mod tests {
             kind: construct_core::tools::OutputKind::Plain,
             data,
             code: None,
+            images: vec![],
         }
     }
 

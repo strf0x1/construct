@@ -4,8 +4,55 @@
 //! is dropped. Text blocks and embedded resources' text pass through, links
 //! and binary blocks become one line naming what they were, and
 //! `structuredContent` stands in when there is no content to show.
+//!
+//! The images in a result come out beside the text ([`images`]): the adapter
+//! attaches them to the model the same way `read` does (ADR 0085, issue
+//! #490), and the placeholder line `render` leaves for them is what the
+//! model connects the attachment to.
 
+use crate::base64;
 use serde_json::Value;
+use std::path::Path;
+
+/// One image a `tools/call` result carries, decoded.
+pub struct RawImage {
+    /// The mime the server claims; the adapter sniffs the bytes to be sure.
+    pub mime: String,
+    pub bytes: Vec<u8>,
+    /// What to call it on the wire: a resource's file name, or none for a
+    /// bare image block.
+    pub name: Option<String>,
+}
+
+/// The images in a `tools/call` result: `image` blocks, and `resource`
+/// blocks whose blob is an image. A block whose data is not base64 is
+/// skipped — `render` still names it, so the model is never told of a
+/// picture that cannot arrive.
+pub fn images(res: &Value) -> Vec<RawImage> {
+    let mut out = vec![];
+    for b in res["content"].as_array().into_iter().flatten() {
+        match b["type"].as_str() {
+            Some("image") => {
+                if let Some(bytes) = base64::decode(b["data"].as_str().unwrap_or_default()) {
+                    out.push(RawImage { mime: b["mimeType"].as_str().unwrap_or_default().into(), bytes, name: None });
+                }
+            }
+            Some("resource") => {
+                let r = &b["resource"];
+                if r["mimeType"].as_str().unwrap_or_default().starts_with("image/")
+                    && let Some(bytes) = base64::decode(r["blob"].as_str().unwrap_or_default())
+                {
+                    let name = r["uri"]
+                        .as_str()
+                        .and_then(|u| Path::new(u).file_name().map(|n| n.to_string_lossy().into_owned()));
+                    out.push(RawImage { mime: r["mimeType"].as_str().unwrap_or_default().into(), bytes, name });
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
 
 pub fn render(res: &Value) -> String {
     let blocks: Vec<String> = res["content"].as_array().map(|c| c.iter().map(block).collect()).unwrap_or_default();

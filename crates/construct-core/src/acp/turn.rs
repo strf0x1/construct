@@ -16,6 +16,9 @@ pub(super) struct Prompt {
     pub id: Value,
     pub attachment: u64,
     pub text: String,
+    /// The pictures the client sent with the prompt, decoded (issue #490), as
+    /// `(mime, bytes)`. They ride the user message like a tool result's do.
+    pub images: Vec<(String, Vec<u8>)>,
     /// The client's idempotency key, and resends of it waiting on this prompt.
     pub key: Option<String>,
     pub waiters: Vec<Waiter>,
@@ -34,17 +37,18 @@ pub(super) enum Command {
 pub(super) async fn run(
     agent: Arc<Mutex<Agent>>,
     session: String,
-    prompt: Prompt,
+    mut prompt: Prompt,
     commands: mpsc::UnboundedSender<Command>,
 ) {
     let (tx, rx) = mpsc::unbounded_channel::<Event>();
     let (questions, asks) = mpsc::unbounded_channel::<AskMsg>();
     let generation = prompt.generation;
+    let images = std::mem::take(&mut prompt.images);
     let forward = forward_stream(rx, asks, session.clone(), generation, commands.clone());
     let turn = async {
         let mut agent = agent.lock().await;
         agent.set_permission_ask(Arc::new(ClientAsk::new(questions)));
-        let result = agent.turn_keyed(&prompt.text, prompt.key.clone(), &tx).await;
+        let result = agent.turn_keyed(&prompt.text, images, prompt.key.clone(), &tx).await;
         drop(tx);
         result
     };

@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 mod conn;
-mod content;
+pub(crate) mod content;
 mod manager;
 pub use manager::Manager;
 
@@ -68,10 +68,12 @@ pub struct RemoteTool {
     pub output: Option<Value>,
 }
 
-/// What one `tools/call` gave: its text, and its `structuredContent`.
+/// What one `tools/call` gave: its text, its `structuredContent`, and the
+/// images it carried, decoded (issue #490).
 pub struct Called {
     pub text: String,
     pub structured: Option<Value>,
+    pub images: Vec<content::RawImage>,
 }
 
 /// What one configured MCP server is doing, as the ambient rail shows it.
