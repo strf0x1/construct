@@ -108,6 +108,29 @@ impl Conn {
             _ => e,
         }
     }
+
+    /// Close this connection the way an end of run should: release stdin so
+    /// the server drains what is still buffered - a `notifications/cancelled`
+    /// for a call that timed out, say - reads EOF after it, and exits; then
+    /// wait for the process. Without this a run can exit first and the sandbox
+    /// helper sweep the server before it has read the notification.
+    pub async fn shutdown(mut self) {
+        let mut child = match self.child.take() {
+            Some(c) => c,
+            None => return,
+        };
+        // Consuming `self` releases this Conn's stdin reference; once that is
+        // the last one the pipe's write end closes. `Conn::drop` is a no-op
+        // here because the child was already taken.
+        drop(self);
+        if tokio::time::timeout(GRACE, child.wait()).await.is_err() {
+            if let Some(pid) = child.id() {
+                // SAFETY: a plain kill(2) on our own unreaped child.
+                unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+            }
+            let _ = child.wait().await;
+        }
+    }
 }
 
 impl Drop for Conn {

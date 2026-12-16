@@ -172,6 +172,25 @@ impl Manager {
         }
     }
 
+    /// Close every live server the way an end of run should: each connection's
+    /// stdin closes so the server drains what is buffered - a
+    /// `notifications/cancelled` for a call that timed out, say - reads EOF and
+    /// exits, and the process is waited for. A run that exits without this lets
+    /// the sandbox helper sweep a server before it has read the notification.
+    pub async fn shutdown(&self) {
+        let slots: Vec<Slot> = self.inner().entries.values().map(|e| e.slot.clone()).collect();
+        for slot in slots {
+            let conn = slot.lock().await.take();
+            let Some(conn) = conn else { continue };
+            match Arc::try_unwrap(conn) {
+                Ok(conn) => conn.shutdown().await,
+                // An in-flight call still holds the connection; the last
+                // owner's Drop cleans it up, so there is nothing to wait for.
+                Err(arc) => drop(arc),
+            }
+        }
+    }
+
     pub async fn call(&self, server: &str, tool: &str, args: Value) -> Result<Called, String> {
         let conn = self.conn(server).await.map_err(|e| format!("{e:#}"))?;
         let timeout = self.server(server).map_or(300, |s| s.timeout.max(1));
