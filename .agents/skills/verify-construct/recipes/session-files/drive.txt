@@ -1,0 +1,48 @@
+wait "ask construct" 5000
+type write the session notes and helper
+key enter
+wait "Done." 8000
+gone "esc to interrupt" 3000
+settle 250 3000
+type /files
+key enter
+wait "filter files by path" 3000
+expect "lib.rs"
+expect "notes.md"
+expect "created"
+image {evidence}/picker.png
+type notes
+wait "1/2" 3000
+image {evidence}/filtered.png
+key enter
+wait "Session notes" 3000
+expect "A quick summary of the work."
+expect "first item"
+expect "alpha"
+expect "pub fn hello"
+gone "# Session notes" 2000
+image {evidence}/markdown.png
+key esc
+wait "notes.md" 3000
+key ctrl-u
+type lib
+wait "1/2" 3000
+key enter
+wait "pub fn add" 3000
+expect "1 │ use std::fmt;"
+expect "2 │"
+expect "pub fn add"
+expect-style "pub" fg=#bb9af7 bg=#24283b
+expect-style "// add two numbers" fg=#969ec0
+image {evidence}/code.png
+key ctrl-e
+wait "edited by external editor" 5000
+expect "pub fn add"
+image {evidence}/editor-return.png
+snap --style after-editor
+key esc
+wait "lib.rs" 3000
+key esc
+gone "files session" 3000
+type /quit
+key enter

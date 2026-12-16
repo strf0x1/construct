@@ -106,11 +106,7 @@ impl Agent {
         let client = llm::Client::new(&ep, ep.require(ep.key())?)?;
         let memory = crate::memory::Store::new(&paths, &cfg.memory).with_project(&paths, &cwd);
         let (cancel_tx, cancel_rx) = watch::channel(false);
-        let mcp = if cfg.mcp.is_empty() {
-            None
-        } else {
-            Some(Arc::new(crate::mcp::Manager::new(cfg.mcp.clone(), &cfg.sandbox, &cwd, &paths)))
-        };
+        let mcp = Arc::new(crate::mcp::Manager::new(cfg.mcp.clone(), &cfg.sandbox, &cwd, &paths));
         let redactor = Arc::new(crate::guard::Redactor::for_workspace(cwd.clone()));
         let jobs = crate::jobs::Jobs::new_with_redactor(&cfg.jobs, Some(redactor.clone()));
         let wakes = crate::wake::Inbox::default();
@@ -128,7 +124,9 @@ impl Agent {
             control: crate::config::deck::control_url(),
         };
         let kit = crate::project::dir_for(&paths, &cwd);
-        let catalog = Arc::new(Catalog::build_session(&cfg.tools, mcp.clone(), &deck, &jobs, sources, Some(&kit))?);
+        let catalog =
+            Arc::new(Catalog::build_session(&cfg.tools, Some(mcp.clone()), &deck, &jobs, sources, Some(&kit))?);
+        let mcp_reload = mcp::McpReload::new(&cfg, &paths);
         let manifest = Manifest::new(&cfg, catalog.names());
         let cwd_s = cwd.display().to_string();
         let mut unsent = vec![];
@@ -261,6 +259,8 @@ impl Agent {
             boundary,
             ctx,
             catalog,
+            mcp,
+            mcp_reload,
             manifest,
             context,
             groups,

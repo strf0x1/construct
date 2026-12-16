@@ -8,7 +8,7 @@
 //! explicit `rows A–B/N · ↑/↓ to scroll` overflow indicator instead of ever
 //! truncating command arguments with unscrollable `...`.
 
-use crate::markdown::wrap;
+use crate::text::wrap;
 use crate::theme;
 use construct_core::permission::SudoAsk;
 use ratatui::Frame;

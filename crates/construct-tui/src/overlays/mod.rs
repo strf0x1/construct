@@ -2,13 +2,14 @@
 //! owns its own state, key handling and rendering, and reports decisions back
 //! to `app` through small action enums without depending on `app`.
 
-use crate::markdown::wrap;
+use crate::text::wrap;
 use crate::theme;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthStr;
 
 pub(crate) mod ask;
+pub(crate) mod files;
 pub(crate) mod inspector;
 pub(crate) mod peers;
 pub(crate) mod picker;

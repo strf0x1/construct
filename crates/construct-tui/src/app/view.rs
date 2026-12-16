@@ -122,7 +122,12 @@ impl App {
                 motion.rule(f.buffer_mut(), Rect::new(0, low + 1, width, 1)); // last: a dissolving panel lies over all
             }
             let cy = cursor.0.saturating_sub(input_scroll).min(input_h - 1);
-            if self.picker.is_none() && self.browser.is_none() && self.inspector.is_none() && self.setup.is_none() {
+            if self.picker.is_none()
+                && self.browser.is_none()
+                && self.files.is_none()
+                && self.inspector.is_none()
+                && self.setup.is_none()
+            {
                 f.set_cursor_position(Position::new(cursor.1.min(width - 1), low + 2 + cy));
             }
             let modal_area = Rect::new(0, 0, width, area.height.saturating_sub(1));
@@ -130,6 +135,9 @@ impl App {
                 p.render(f, modal_area);
             }
             if let Some(p) = self.browser.as_mut() {
+                p.render(f, modal_area);
+            }
+            if let Some(p) = self.files.as_mut() {
                 p.render(f, modal_area);
             }
             if let Some(s) = self.setup.as_mut() {

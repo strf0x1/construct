@@ -1,14 +1,12 @@
 //! Moves that pick a whole logo up. `drop`: it falls in from above, lands
 //! with a bounce and a white flash along its base, and kicks dust out
-//! sideways. `slice_away`: an exit, played over what replaced the splash — a
-//! blade streaks up through the logo on a `╱`, the cut glows, the halves
-//! slide apart and flicker out like a dying tube while the rest of the
-//! splash drops away. Both move whole cells, so they work on any logo, and
+//! sideways. `slice`: a blade streaks up through the logo on a `╱`, the cut
+//! glows, the halves slide apart and flicker out like a dying tube, and the
+//! logo stays gone. Both move whole cells, so they work on any logo, and
 //! never paint over a cell something else drew.
 
-use super::Inset;
 use super::pixels::{Rng, braille, braille_bit, braille_decode};
-use crate::motion::splash::Kept;
+use super::{Cut, Inset};
 use crate::motion::{WHITE, own};
 use crate::theme::{CYAN, DIM, FAINT, lerp};
 use ratatui::buffer::{Buffer, Cell};
@@ -105,70 +103,80 @@ fn scatter(x: u16, y: u16) -> f32 {
     (h >> 8) as f32 / (1u32 << 24) as f32
 }
 
-/// The exit: the kept splash, sliced. Played over the rect it was kept from.
-pub(super) fn slice_away(kept: Kept) -> Effect {
+/// The blade: a `╱` streaks up through the logo and the cut glows, then the
+/// halves slide apart along it and flicker out like a dying tube. On its
+/// first frame it copies the title and marks it `cut`, so the splash stops
+/// drawing it; from then on it plays that copy over blank cells, and when it
+/// runs out the logo is gone. Played over the title's halo.
+pub(super) fn slice(ms: u32, title: Inset, seed: u64, cut: Cut) -> Effect {
     const CUT: f32 = 0.16; // the blade's streak
     const HOLD: f32 = 0.24; // the cut glows before the halves part
-    let rng = Rng::new(kept.seed);
-    fx::effect_fn_buf((kept, rng), (1000, Interpolation::Linear), |(kept, rng), ctx, buf| {
+    let state = (None::<(usize, Vec<Cell>)>, Rng::new(seed), cut);
+    fx::effect_fn_buf(state, (ms, Interpolation::Linear), move |(copy, rng, cut), ctx, buf| {
         let (a, t) = (ctx.area, ctx.timer.alpha());
-        let (w, title) = (kept.width.max(1), kept.title);
+        let logo = title.rect(a);
+        if logo.is_empty() {
+            return;
+        }
+        let (w, cells) = copy.get_or_insert_with(|| {
+            cut.set();
+            (logo.width.max(1) as usize, logo.positions().map(|p| buf[p].clone()).collect())
+        });
+        // the splash drew it this frame if it had not yet seen the cut
+        for p in logo.positions() {
+            buf[p].set_symbol(" ");
+        }
         if t >= 1.0 {
             return;
         }
         // the cut runs bottom left to top right, one cell across per row up
-        let mid = (title.x as f32 + title.width as f32 / 2.0, title.y as f32 + title.height as f32 / 2.0);
+        let mid = (logo.x as f32 + logo.width as f32 / 2.0, logo.y as f32 + logo.height as f32 / 2.0);
         let cut_x = |y: f32| mid.0 + (mid.1 - y - 0.5);
+        let reach = (t / CUT).min(1.0);
         let u = ((t - HOLD) / (1.0 - HOLD)).max(0.0);
         let e = 1.0 - (1.0 - u).powi(3);
+        // mostly sideways, a row of drift: the halves part, they don't fall
         let (sx, sy) = ((e * 12.0).round() as i32, (e * 1.2).round() as i32);
         let mut frame = rng.clone();
         rng.next(); // the flicker changes every frame
         let lit = [frame.next() > u * u * 0.9, frame.next() > u * u * 0.9];
-        for (i, c) in kept.cells.iter().enumerate() {
-            let (x, y) = ((i % w as usize) as u16, (i / w as usize) as u16);
-            let at = (a.x as i32 + x as i32, a.y as i32 + y as i32);
-            if !title.contains((x, y).into()) {
-                // the rest of the splash drops away, cell by cell
-                let k = scatter(x, y);
-                if k > (t - 0.2) / 0.45 {
-                    put(buf, a, at, c, lerp(own(c.fg), FAINT, ((t - 0.2) / 0.45).clamp(0.0, 0.7)));
-                }
-                continue;
-            }
-            let near = (x as f32 + 0.5 - cut_x(y as f32)).abs();
+        for (i, c) in cells.iter().enumerate() {
+            let (x, y) = ((i % *w) as u16, (i / *w) as u16);
+            let (ax, ay) = (logo.x + x, logo.y + y);
+            let near = (ax as f32 + 0.5 - cut_x(ay as f32)).abs();
             if t < HOLD {
-                let reached = (y as f32) >= title.bottom() as f32 - (t / CUT).min(1.0) * title.height as f32;
+                let reached = ay as f32 >= a.bottom() as f32 - reach * a.height as f32;
                 let k = if near < 1.6 && reached { 1.0 - near / 1.6 } else { 0.0 };
-                put(buf, a, at, c, lerp(own(c.fg), WHITE, k));
+                put(buf, a, (ax as i32, ay as i32), c, lerp(own(c.fg), WHITE, k));
                 continue;
             }
-            let left = (x as f32 + 0.5) < cut_x(y as f32);
+            let left = (ax as f32 + 0.5) < cut_x(ay as f32);
             if !lit[usize::from(left)] || scatter(x, y) < u.powf(1.6) {
                 continue;
             }
             let (dx, dy) = if left { (-sx, sy) } else { (sx, -sy) };
             let base = lerp(own(c.fg), FAINT, u * 0.75);
             let fg = if near < 1.6 { lerp(base, CYAN, (1.0 - u * 2.0).max(0.0)) } else { base };
-            put(buf, a, (at.0 + dx, at.1 + dy), c, fg);
+            put(buf, a, (ax as i32 + dx, ay as i32 + dy), c, fg);
         }
         if t < HOLD {
-            blade(buf, a, (t / CUT).min(1.0), if t < CUT { 1.0 } else { 1.0 - (t - CUT) / (HOLD - CUT) }, cut_x);
+            blade(buf, a, reach, if t < CUT { 1.0 } else { 1.0 - (t - CUT) / (HOLD - CUT) }, cut_x);
         }
     })
 }
 
 /// The blade's `╱` streak across the whole area, drawn up to `reach` (0 → 1
-/// from the bottom), at brightness `glow`, on blank cells only.
+/// from the bottom), at brightness `glow`, on blank cells only. `cut_x`
+/// gives the cut's column at a row, both on screen.
 fn blade(buf: &mut Buffer, a: Rect, reach: f32, glow: f32, cut_x: impl Fn(f32) -> f32) {
-    for row in 0..a.height {
-        let since = reach * a.height as f32 - (a.height - row) as f32;
-        let x = cut_x(row as f32).floor();
-        if since < 0.0 || x < 0.0 || x >= a.width as f32 {
+    for y in a.y..a.bottom() {
+        let since = reach * a.height as f32 - (a.bottom() - y) as f32;
+        let x = cut_x(y as f32).floor();
+        if since < 0.0 || x < a.x as f32 || x >= a.right() as f32 {
             continue;
         }
         let fade = (1.0 - since / 4.0).max(0.25).min(glow.max(0.0));
-        if let Some(cell) = buf.cell_mut((a.x + x as u16, a.y + row)).filter(|c| c.symbol().trim().is_empty()) {
+        if let Some(cell) = buf.cell_mut((x as u16, y)).filter(|c| c.symbol().trim().is_empty()) {
             cell.set_symbol("╱").set_fg(lerp(FAINT, WHITE, fade));
         }
     }

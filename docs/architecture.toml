@@ -530,7 +530,7 @@ may_use = []
 may_use = ["motion", "theme"]
 
 [crates.construct-tui.modules.markdown]
-may_use = ["table", "text", "theme"]
+may_use = ["syntax", "table", "text", "theme"]
 
 [crates.construct-tui.modules.motion]
 may_use = ["theme", "turn"]
@@ -538,14 +538,22 @@ may_use = ["theme", "turn"]
 # Modal overlays (permission prompt, model picker, session browser) and peers (#365, ADR 0074).
 # Peers reach the hub only through the `PeerHub` the binary hands it.
 [crates.construct-tui.modules.overlays]
-may_use = ["markdown", "motion", "text", "theme", "transcript"]
+may_use = ["markdown", "motion", "syntax", "text", "theme", "transcript"]
 
 # Inline pictures through kitty Unicode placeholders: env detection, protocol bytes, and the shield that keeps motion off their cells.
 [crates.construct-tui.modules.picture]
 may_use = []
 
+# Shared read-only colorization for diffs, markdown fences and the file viewer.
+[crates.construct-tui.modules.syntax]
+may_use = ["theme"]
+
 [crates.construct-tui.modules.table]
 may_use = ["text", "theme"]
+
+# Terminal ownership and the editor handoff (leave/restore raw mode and the alternate screen).
+[crates.construct-tui.modules.terminal]
+may_use = ["app"]
 
 [crates.construct-tui.modules.text]
 may_use = []
@@ -554,7 +562,7 @@ may_use = []
 may_use = []
 
 [crates.construct-tui.modules.transcript]
-may_use = ["boxed", "help", "markdown", "motion", "picture", "text", "theme"]
+may_use = ["boxed", "help", "markdown", "motion", "picture", "syntax", "text", "theme"]
 
 [crates.construct-tui.modules.turn]
 may_use = []

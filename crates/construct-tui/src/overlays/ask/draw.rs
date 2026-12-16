@@ -15,8 +15,8 @@
 //! compact legend — however long the command is (#515).
 
 use super::{Choice, Prompt};
-use crate::markdown::wrap;
 use crate::overlays::choice_bar;
+use crate::text::wrap;
 use crate::theme;
 use construct_core::permission::{Access, Request};
 use ratatui::Frame;

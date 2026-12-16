@@ -1,14 +1,15 @@
 //! One `[mcp.<name>]` entry: how a stdio server is spawned inside the
 //! sandbox, what it may reach, and the secrets it alone receives.
 
-use anyhow::{Result, ensure};
+use crate::home::Paths;
+use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// An MCP server runs inside the sandbox like a shell command: the workspace
 /// policy plus what its entry adds, a credential-free environment plus the
 /// secrets it names.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct McpServer {
     pub command: String,
@@ -45,6 +46,28 @@ impl Default for McpServer {
             timeout: 300,
         }
     }
+}
+
+/// The `[mcp]` table as it is on disk now, through the same baked, stamped
+/// and file layers as `Config::load` (#143).
+pub(super) fn load(paths: &Paths) -> Result<BTreeMap<String, McpServer>> {
+    #[derive(Deserialize, Default)]
+    #[serde(default)]
+    struct McpLayer {
+        mcp: BTreeMap<String, McpServer>,
+    }
+    let path = paths.config();
+    let stamped = super::stamp::current()?;
+    let mut merged = super::baked::load(&path, stamped.map(|s| &s.config))?;
+    let mcp = merged.table.remove("mcp").unwrap_or_else(|| toml::Value::Table(toml::Table::new()));
+    let mut table = toml::Table::new();
+    table.insert("mcp".into(), mcp);
+    let layer: McpLayer =
+        toml::Value::Table(table).try_into().with_context(|| format!("in the [mcp] config ({})", path.display()))?;
+    for name in layer.mcp.keys() {
+        check_server_name(name).with_context(|| format!("in {}", path.display()))?;
+    }
+    Ok(layer.mcp)
 }
 
 /// A server name must survive inside a function name and split back out of

@@ -3,15 +3,16 @@
 //! mark on a narrow terminal) centered optically in the viewport over a
 //! subtle divider rule, the session's model and endpoint underneath, and key
 //! hints. It records where its parts landed for `motion::splash`, and on its
-//! first frame hands motion the drawn logo's intro and exit; with motion
-//! off the static art shows at once (classic still shimmers in). The
+//! first frame hands motion the drawn logo's intro; with motion off the
+//! static art shows at once (classic still shimmers in). Once an intro cuts
+//! its logo away (`logo::Cut`) the title's rows stay, blank. The
 //! tagline claims "learns as it goes" until `learned` has counted something
 //! learned, then shows that instead, turning into it once the claim is in.
 
 mod learned;
 
 use super::App;
-use crate::logo::{self, CLAIM, LOGOS, Stage};
+use crate::logo::{self, CLAIM, Cut, LOGOS, Stage};
 use crate::motion::Place;
 use crate::motion::splash::{EMBLEM, HALO, HINTS, MARK, PARTS, ROWS, RULE, SKY, TAGLINE, TITLE, WORD};
 use crate::theme;
@@ -41,13 +42,15 @@ const HALO_Y: usize = 3;
 const HOLD_MS: u32 = 650;
 
 /// The splash's logo for this launch, the seed its motion uses, which
-/// logo's art was drawn (and its intro queued for), once one was, and what
-/// the tagline needs: what was learned (once counted), when the intro began
-/// and when its tagline was in, and whether the turn has been queued.
+/// logo's art was drawn (and its intro queued for), once one was, whether
+/// that intro has cut it away, and what the tagline needs: what was learned
+/// (once counted), when the intro began and when its tagline was in, and
+/// whether the turn has been queued.
 pub(super) struct Splash {
     logo: usize,
     seed: u64,
     drawn: Option<usize>,
+    cut: Cut,
     learned: Option<Learned>,
     counting: Option<Receiver<Learned>>,
     intro: Option<(Instant, u32)>,
@@ -57,7 +60,7 @@ pub(super) struct Splash {
 impl Splash {
     pub(super) fn pick() -> Self {
         let (logo, seed) = (logo::pick(), logo::seed());
-        Self { logo, seed, drawn: None, learned: None, counting: None, intro: None, turned: false }
+        Self { logo, seed, drawn: None, cut: Cut::default(), learned: None, counting: None, intro: None, turned: false }
     }
 
     /// What was learned, once counted; polled each splash frame.
@@ -136,7 +139,12 @@ impl App {
             }
         }
         let shimmer = logo::is_classic(drawn) && phase < 1.6 && !self.motion.on();
+        let gone = self.splash.drawn == Some(drawn) && self.splash.cut.is_set();
         for row in art.rows {
+            if gone {
+                lines.push(Line::default());
+                continue;
+            }
             let mut t = vec![Span::raw(" ".repeat(logo_pad))];
             if shimmer {
                 let text: String = row.spans.iter().map(|s| s.content.as_ref()).collect();
@@ -219,18 +227,22 @@ impl App {
         self.motion.splash_turn(logo::turn(claim_x as u16, wait, self.splash.seed));
     }
 
-    /// The first splash frame queues the drawn logo's intro and arms its
-    /// exit. If later frames draw another logo (the terminal shrank under
-    /// a wide one), its effects no longer fit what is drawn: drop them.
+    /// The first splash frame queues the drawn logo's intro. If later
+    /// frames draw another logo (the terminal shrank under a wide one), its
+    /// effects no longer fit what is drawn: drop them, and show whichever
+    /// logo is drawn now even if the intro had cut its own away.
     fn splash_motion(&mut self, drawn: usize, places: &[Place]) {
         match self.splash.drawn {
             Some(d) if d == drawn => {}
-            Some(_) => self.motion.splash_drop(),
+            Some(_) => {
+                self.motion.splash_drop();
+                self.splash.cut = Cut::default();
+            }
             None if self.motion.on() => {
                 if let Some(l) = LOGOS.get(drawn) {
-                    let fx = (l.intro)(&Stage { places, seed: self.splash.seed });
+                    let fx = (l.intro)(&Stage { places, seed: self.splash.seed, cut: &self.splash.cut });
                     self.splash.intro = Some((Instant::now(), logo::settled(&fx)));
-                    self.motion.splash_intro(fx, l.exit, self.splash.seed);
+                    self.motion.splash_intro(fx);
                 }
             }
             None => {}

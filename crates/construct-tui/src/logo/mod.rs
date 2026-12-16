@@ -1,7 +1,7 @@
 //! The splash's logos, one file each: its static art (what the splash draws,
-//! and all `CONSTRUCT_MOTION=off` shows) and the intro that plays over it,
-//! plus, for a logo that has one, the exit played as the first turn replaces
-//! the splash. A launch picks one at random, so the splash rotates;
+//! and all `CONSTRUCT_MOTION=off` shows) and the intro that plays over it.
+//! An intro may cut its logo away (`Cut`), and the splash then leaves the
+//! title's rows blank. A launch picks one at random, so the splash rotates;
 //! `CONSTRUCT_SPLASH=<name>` pins one. The design choice: a logo is data in
 //! `LOGOS`, and motion only plays the effects it is handed, so adding a logo
 //! is a new file and one line here. Art too wide for the terminal falls
@@ -19,11 +19,12 @@ mod pixels;
 mod turn;
 
 use crate::motion::Place;
-use crate::motion::splash::Exit;
 use crate::theme;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
+use std::cell::Cell;
+use std::rc::Rc;
 use tachyonfx::Effect;
 
 pub(crate) use turn::{settled, turn};
@@ -33,12 +34,11 @@ pub(crate) use turn::{settled, turn};
 pub(crate) const CLAIM: &str = "lean · fast · learns as it goes";
 
 /// A logo: its name (what `CONSTRUCT_SPLASH` takes), its art for a content
-/// width (`None` when it does not fit), its intro, and its exit if any.
+/// width (`None` when it does not fit), and its intro.
 pub(crate) struct Logo {
     pub(crate) name: &'static str,
     pub(crate) art: fn(u16) -> Option<Art>,
     pub(crate) intro: fn(&Stage) -> Vec<(usize, Effect)>,
-    pub(crate) exit: Option<Exit>,
 }
 
 /// Every logo a launch may show. `classic` is first: the fallback.
@@ -53,11 +53,31 @@ pub(crate) struct Art {
     pub(crate) subs: Vec<(usize, Rect)>,
 }
 
-/// Where the splash's parts landed (indexed by `splash::TITLE` …), and the
-/// launch's seed, for intros that need either.
+/// Where the splash's parts landed (indexed by `splash::TITLE` …), the
+/// launch's seed, and the splash's `Cut`, for intros that need any of them.
 pub(crate) struct Stage<'a> {
     pub(crate) places: &'a [Place],
     pub(crate) seed: u64,
+    pub(crate) cut: &'a Cut,
+}
+
+/// Whether an intro has cut the logo away. The effect that takes the title
+/// sets it on its first frame, having copied the title to play on; the
+/// splash reads it each frame and from then on draws the title's rows
+/// blank, so the logo stays gone without an effect running forever. A flag
+/// the effect sets, not a time, because motion's clock lags the wall clock
+/// after a stall.
+#[derive(Clone, Default)]
+pub(crate) struct Cut(Rc<Cell<bool>>);
+
+impl Cut {
+    pub(crate) fn set(&self) {
+        self.0.set(true);
+    }
+
+    pub(crate) fn is_set(&self) -> bool {
+        self.0.get()
+    }
 }
 
 impl Stage<'_> {
@@ -164,7 +184,7 @@ mod tests {
         }
     }
 
-    use crate::motion::splash::{EMBLEM, HALO, HINTS, Kept, MARK, PARTS, ROWS, RULE, SKY, TAGLINE, TITLE, WORD};
+    use crate::motion::splash::{EMBLEM, HALO, HINTS, MARK, PARTS, ROWS, RULE, SKY, TAGLINE, TITLE, WORD};
     use ratatui::buffer::Buffer;
     use tachyonfx::{Duration, EffectRenderer};
 
@@ -210,12 +230,26 @@ mod tests {
         (b, p)
     }
 
-    /// Play effects over a fresh copy of `still` every frame, 16 ms apart,
-    /// for `ms`; the last frame drawn.
-    fn play(still: &Buffer, places: &[Place], fx: &mut [(usize, Effect)], ms: u32) -> Buffer {
+    /// `still` with the title's rows blank, as the splash draws it once
+    /// an intro has cut the logo away.
+    fn without_title(still: &Buffer, places: &[Place]) -> Buffer {
+        let mut b = still.clone();
+        let t = places[TITLE];
+        for y in t.start as u16..(t.start + t.len) as u16 {
+            for x in 0..b.area.width {
+                b[(x, y)] = ratatui::buffer::Cell::default();
+            }
+        }
+        b
+    }
+
+    /// Play effects over a fresh frame every 16 ms, for `ms`, as the app
+    /// draws it: `still`, or `still` without its title once `cut` is set.
+    /// The last frame drawn.
+    fn play(still: &Buffer, places: &[Place], fx: &mut [(usize, Effect)], cut: &Cut, ms: u32) -> Buffer {
         let mut b = still.clone();
         for _ in 0..ms / 16 {
-            b = still.clone();
+            b = if cut.is_set() { without_title(still, places) } else { still.clone() };
             for (k, e) in fx.iter_mut() {
                 let p = places[*k];
                 let r = Rect::new(p.left, p.start as u16, p.width + 2, p.len as u16).intersection(b.area);
@@ -228,19 +262,21 @@ mod tests {
     }
 
     #[test]
-    fn every_intro_moves_then_settles_on_its_art() {
+    fn every_intro_moves_then_settles_on_its_art_or_cuts_it_away() {
         for l in &LOGOS {
             let art = (l.art)(100).unwrap_or_else(narrow);
             let (still, places) = stage_for(&art);
-            let stage = Stage { places: &places, seed: 42 };
-            let mut fx = (l.intro)(&stage);
-            let early = play(&still, &places, &mut fx, 160);
+            let cut = Cut::default();
+            let mut fx = (l.intro)(&Stage { places: &places, seed: 42, cut: &cut });
+            let early = play(&still, &places, &mut fx, &cut, 160);
             assert_ne!(early, still, "{}: something moves early on", l.name);
             let shaded = early.content.iter().any(|c| ["░", "▒", "▓"].contains(&c.symbol()));
             assert!(!shaded, "{}: no shaded blocks", l.name);
-            let settled = play(&still, &places, &mut fx, 4000);
+            let settled = play(&still, &places, &mut fx, &cut, 4000);
             assert!(fx.iter().all(|(_, e)| !e.running()), "{}: the intro runs out", l.name);
-            assert_eq!(settled, still, "{}: settles on its art", l.name);
+            assert_eq!(cut.is_set(), l.name == "keystone", "{}: only keystone cuts its logo away", l.name);
+            let rest = if cut.is_set() { without_title(&still, &places) } else { still };
+            assert_eq!(settled, rest, "{}: settles on its art, or on the splash without it", l.name);
         }
     }
 
@@ -248,7 +284,7 @@ mod tests {
     fn every_intro_says_when_its_tagline_is_in_so_the_turn_waits_for_it() {
         for l in &LOGOS {
             let (_, places) = stage_for(&(l.art)(100).unwrap_or_else(narrow));
-            let ms = settled(&(l.intro)(&Stage { places: &places, seed: 1 }));
+            let ms = settled(&(l.intro)(&Stage { places: &places, seed: 1, cut: &Cut::default() }));
             assert!((500..3500).contains(&ms), "{}: tagline in at {ms} ms", l.name);
         }
     }
@@ -261,9 +297,10 @@ mod tests {
         let art = (k.art)(100).unwrap_or_else(narrow);
         let (still, places) = stage_at(&art, 8);
         let (moved, moved_places) = stage_at(&art, 7);
-        let mut fx = (k.intro)(&Stage { places: &places, seed: 5 });
-        play(&still, &places, &mut fx, 304);
-        let landed = play(&moved, &moved_places, &mut fx, 288); // down from the bounce, dust still out
+        let cut = Cut::default();
+        let mut fx = (k.intro)(&Stage { places: &places, seed: 5, cut: &cut });
+        play(&still, &places, &mut fx, &cut, 304);
+        let landed = play(&moved, &moved_places, &mut fx, &cut, 288); // down from the bounce, dust still out
         let row = |b: &Buffer, y: u16| (0..100).map(|x| b[(x, y)].symbol().to_string()).collect::<String>();
         assert_eq!(row(&landed, 7), row(&moved, 7), "the logo lands on its new rows, whole");
         assert!(
@@ -271,28 +308,45 @@ mod tests {
             "dust under it: {:?}",
             row(&landed, 10)
         );
-        assert_eq!(play(&moved, &moved_places, &mut fx, 4000), moved, "it settles on the moved splash");
+        let after = play(&moved, &moved_places, &mut fx, &cut, 4000);
+        assert_eq!(after, without_title(&moved, &moved_places), "the cut follows it too");
     }
 
     #[test]
-    fn keystone_leaves_by_the_blade_over_blank_cells_only() {
+    fn keystone_lands_then_the_blade_cuts_it_and_the_halves_part_over_blank_cells_only() {
         let k = &LOGOS[1];
-        let exit = k.exit.unwrap_or_else(|| panic!("keystone has an exit"));
         let art = (k.art)(100).unwrap_or_else(narrow);
         let (still, places) = stage_for(&art);
+        let cut = Cut::default();
+        let mut fx = (k.intro)(&Stage { places: &places, seed: 3, cut: &cut });
         let t = places[TITLE];
-        let kept: Vec<_> = still.content.clone();
-        let title = Rect::new(t.left, t.start as u16, t.width, t.len as u16);
-        let mut fx = [(0usize, exit(Kept { cells: kept, width: 100, title, seed: 3 }))];
-        let mut over = Buffer::empty(still.area);
-        over.set_string(0, 28, "› hi", Style::new());
-        let whole = [Place { left: 0, start: 0, len: 30, width: 98 }];
-        let cut = play(&over, &whole, &mut fx, 96);
-        assert!((0..30).any(|y| (0..100).any(|x| cut[(x, y)].symbol() == "╱")), "the blade streaks through");
-        let apart = play(&over, &whole, &mut fx, 400);
-        assert_eq!(apart[(0, 28)].symbol(), "›", "what replaced the splash shows through");
-        assert_ne!(apart, over, "the halves are still going");
-        let gone = play(&over, &whole, &mut fx, 700);
-        assert_eq!(gone, over, "nothing is left");
+        let rows = |b: &Buffer| -> Vec<String> {
+            (0..30u16).map(|y| (0..100).map(|x| b[(x, y)].symbol().to_string()).collect()).collect()
+        };
+        let title_row = rows(&still)[t.start].clone();
+        // what the splash drew around the logo keeps its glyphs: the blade
+        // and the halves only take blank cells
+        let kept = |b: &Buffer| {
+            let ink = |x: u16, y: u16| !still[(x, y)].symbol().trim().is_empty();
+            let title = |y: u16| (t.start..t.start + t.len).contains(&(y as usize));
+            (0..30u16).all(|y| title(y) || (0..100).all(|x| !ink(x, y) || b[(x, y)] == still[(x, y)]))
+        };
+
+        let whole = play(&still, &places, &mut fx, &cut, 2000);
+        assert!(!cut.is_set(), "the logo holds a beat before the blade");
+        assert_eq!(rows(&whole)[t.start], title_row, "landed whole");
+
+        let blade = play(&still, &places, &mut fx, &cut, 160);
+        assert!(cut.is_set(), "the blade takes the logo");
+        assert!(rows(&blade).iter().any(|r| r.contains('╱')), "the blade streaks through");
+        assert!(kept(&blade), "the blade never draws over the rest of the splash");
+
+        let apart = play(&still, &places, &mut fx, &cut, 400);
+        assert_ne!(rows(&apart)[t.start], title_row, "the halves have parted");
+        assert!(rows(&apart).iter().any(|r| r.contains(['▀', '▄', '█'])), "the halves are still going");
+        assert!(kept(&apart), "the halves never draw over the rest of the splash");
+
+        let gone = play(&still, &places, &mut fx, &cut, 1000);
+        assert_eq!(gone, without_title(&still, &places), "nothing of it is left");
     }
 }

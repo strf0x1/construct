@@ -47,6 +47,8 @@ Each `[mcp.<name>]` entry is one stdio server, spawned under the sandbox like a 
 
 A server's tools get the wire name `mcp__<server>__<tool>` and are not in the catalog until the server starts, which happens the first time the group is enabled. A server name is 1 to 32 letters, digits, `-` or single `_`.
 
+Adding, editing or removing an `[mcp.<name>]` entry in `config.toml` while a session is running is picked up at the next turn's start, without restarting construct. A newly added or edited server asks through the permission panel (`mcp.add` or `mcp.reload`, showing its full entry) before construct starts it to validate its handshake and tool list; a denied ask, a broken config edit or a server that fails to start keeps the last-known-good server and tools live and records an `mcp` / `reload_failed` note. Removing an entry drops its tools and group without asking. Headless runs deny the approval, as with other operations.
+
 ## Tool scripts
 
 The operator can add a tool with a JavaScript file at `$CONSTRUCT_HOME/scripts/tools/<name>.js`; the file name is the tool's name.

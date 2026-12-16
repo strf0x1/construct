@@ -6,7 +6,15 @@ strip() { sed 's/⟦[^⟧]*⟧//g'; }
 # rows under the bash header (spinning or finished) down to the activity line above the rule
 body() { sec "$1" | strip | awk '/bash for w/{h=NR} /^(─|━)(─|━)(─|━)/{r=NR} END{print (h && r) ? r-h-2 : -1}'; }
 grep 'tool_end' "$EVIDENCE/journal.txt" | grep -q 'theta-out' || { echo "no tool_end with the command's output in the journal"; exit 1; }
-sec busy | grep -q '⟦fg=#ebeeff⟧━' || { echo "no comet head on the rule while the tool ran"; exit 1; }
+# the comet laps the rule and its head spends part of each lap past the
+# right end, so look for it across the snaps taken while the tool runs
+comet=""
+for s in busy busy-2 busy-3; do
+  if sec "$s" | strip | grep -q '✓ bash'; then break; fi
+  sec "$s" | grep -q '⟦fg=#ebeeff⟧━' && { comet="$s"; break; }
+done
+[ -n "$comet" ] || { echo "no comet head on the rule while the tool ran"; exit 1; }
+echo "caught the comet's head in $comet"
 
 # Live streaming tail: visible while running, with multiple lines and brighter newest line
 live_rows=$(body busy)

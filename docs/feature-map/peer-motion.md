@@ -3,8 +3,8 @@ id: peer-motion
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/motion/peers, crates/construct-tui/src/motion/mod.rs, crates/construct-tui/src/motion/shaders.rs, crates/construct-tui/src/overlays/peers, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/theme.rs]
-verified_at: 7c689776
-verified_deps: e82bcc775f0d231d
+verified_at: 2f6fd2be8177dc77a2b74944a650c6cb0b3e62f0
+verified_deps: 615b2e46411d6f58
 ---
 # Motion: peers tile, popup and attach view
 

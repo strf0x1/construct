@@ -14,7 +14,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 use tachyonfx::{Effect, Interpolation, fx};
 
-pub(super) const LOGO: Logo = Logo { name: "assembly", art, intro, exit: None };
+pub(super) const LOGO: Logo = Logo { name: "assembly", art, intro };
 
 fn art(width: u16) -> Option<Art> {
     let rows = to_braille(&font::wordmark().scale2x());

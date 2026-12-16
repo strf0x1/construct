@@ -13,6 +13,7 @@ impl App {
         // Preserve everything the user has already typed or opened there.
         let first = !self.ready;
         let initial_picker = if first { self.picker.take() } else { None };
+        let initial_files = if first { self.files.take() } else { None };
         self.turn.restored(first);
         self.learning = None;
         self.toast = None;
@@ -27,6 +28,12 @@ impl App {
         self.ready = true;
         self.picker = None;
         self.inspector = None;
+        self.files = None;
+        self.pending_editor = None;
+        self.recent_files.clear();
+        for entry in &ready.entries {
+            self.recent_files.observe(&entry.event, &self.cwd);
+        }
         self.effort = construct_core::journal::saved_effort(&ready.entries);
         self.permission_mode = self.cfg.permissions.mode;
         let (history, jobs_running) = self.transcript.replay(&ready.entries, self.catalog.as_deref(), first);
@@ -37,6 +44,7 @@ impl App {
             if let Some(p) = self.picker.as_mut() {
                 p.refresh(&self.cfg);
             }
+            self.files = initial_files;
         }
         self.totals = ready.spent;
         self.context_pct = self.context_pct_now();
