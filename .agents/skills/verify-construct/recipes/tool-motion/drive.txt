@@ -10,6 +10,10 @@ key enter
 wait "zeta-out" 8000
 snap --style busy
 image {evidence}/live.png
+sleep 120
+snap --style busy-2
+sleep 120
+snap --style busy-3
 wait "✓ bash" 8000
 snap --style settle-1
 image {evidence}/settle.png

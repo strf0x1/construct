@@ -10,6 +10,7 @@ mod groups;
 mod learn;
 mod limits;
 mod loop_guard;
+mod mcp;
 mod nudge;
 mod pictures;
 mod prefix;
@@ -52,6 +53,8 @@ pub struct Agent {
     boundary: Option<Arc<dyn crate::tools::boundary::BoundaryHost>>,
     ctx: Arc<Ctx>,
     catalog: Arc<Catalog>,
+    mcp: Arc<crate::mcp::Manager>,
+    mcp_reload: mcp::McpReload,
     manifest: Manifest,
     context: Box<dyn crate::context::Context>,
     groups: BTreeSet<Group>,
@@ -125,6 +128,7 @@ impl Agent {
         if self.learn.user_turns() == 0 {
             self.journal.emit(Event::Manifest(self.manifest.clone()), tx);
         }
+        self.reload_mcp(tx).await;
         if let Some(user) = user {
             self.activate_recovered();
             self.begin_user_turn(user, tx).await;

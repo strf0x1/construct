@@ -717,3 +717,37 @@ until now.
   tool time), `[script.tools]` (32 MB, 5 s, 64 KB, 32 calls),
   `[script.codemode]` (64 MB, 10 s, 256 KB, 64 calls, 8 at once). Every field
   validates at config load: ceilings at least 1, durations positive.
+
+## Amendment: permission-gated MCP hot reload (#143)
+
+The shared rule in §5 for MCP servers: adding, editing or removing an
+`[mcp.<name>]` entry in `config.toml` takes effect at the next turn's start
+without restarting the session, and nothing changes mid-step.
+
+- **Read at the boundary, against the layered config.** `Agent::reload_mcp`
+  re-reads the `[mcp]` table through `Config::load_mcp` (baked, stamped and
+  file layers) when the config file's bytes changed and compares it with the
+  last table the session acted on. An unchanged file costs a read and no
+  parse. A config file that no longer parses keeps every previous server and
+  journals one `Event::Note` (`mcp` / `reload_failed`) per broken text.
+- **A person approves every added or changed server.** `Perms::operation`
+  asks `mcp.add` (new) or `mcp.reload` (edited), scoped to the server name,
+  showing the complete frozen `[mcp.<name>]` entry in its detail; `[permissions]`
+  `op:` rules apply and `Always`/`Session`/`Once`/`Deny` follow the existing
+  operation policy. A denied or interrupted ask leaves the previous config
+  live, and the same rejected entry is not asked again until the table
+  changes. A headless run has nobody to ask and refuses. Servers already in
+  the config at startup remain operator configuration and load lazily as
+  before.
+- **Validated by starting before the swap.** An approved added or edited
+  server is started and handshaken (initialize, version check, `tools/list`)
+  before it is installed; only then are its tools added to the catalog (an
+  edit replaces the old tools under the catalog lock). If it fails to start,
+  an edit keeps the previous config, connection and tools, a new server stays
+  failed with no tools, and the session journals one note; the rail's MCP row
+  carries the failure status. A later fix asks and validates again, and its
+  tools become callable on the following step.
+- **Removal takes capability away without asking.** A server missing from the
+  new table is dropped from the manager, its tools leave the catalog, and its
+  group leaves the session. Removal is not undoable by the model and needs no
+  permission question.

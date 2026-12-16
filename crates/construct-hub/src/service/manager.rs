@@ -121,6 +121,9 @@ fn unit(binary: &str, home: &str) -> String {
     )
 }
 
+/// launchd starts jobs without a terminal type. The macOS Tailscale GUI CLI
+/// exits 0 with plain text instead of JSON when `TERM` is unset, which would
+/// leave a managed `--listen tailscale` hub stuck waiting for its provider.
 fn plist(label: &str, binary: &str, home: &str, user: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -132,6 +135,7 @@ fn plist(label: &str, binary: &str, home: &str, user: &str) -> String {
 <key>EnvironmentVariables</key><dict>
 <key>CONSTRUCT_HOME</key><string>{home}</string>
 <key>HOME</key><string>{user}</string>
+<key>TERM</key><string>xterm-256color</string>
 </dict>
 <key>RunAtLoad</key><true/>
 <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
@@ -154,6 +158,7 @@ mod tests {
     fn jobs_preserve_paths_and_restart_failures() {
         let job = plist("test", "/a & b", "/c <d>", "/user");
         assert!(job.contains("/a &amp; b") && job.contains("/c &lt;d&gt;/hub.log"));
+        assert!(job.contains("<key>TERM</key><string>xterm-256color</string>"), "{job}");
         assert!(job.contains("SuccessfulExit</key><false/>"));
         let job = unit("/a %b", "/c $d");
         assert!(job.contains("ExecStart=\"/a %%b\" hub --managed"));
