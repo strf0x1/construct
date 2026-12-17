@@ -23,8 +23,9 @@ use tokio::sync::mpsc;
 pub enum Event {
     /// The hub holds the join for a human; the same code shows at the hub.
     Waiting { code: String },
-    /// This key is pinned for the peer id.
-    Joined,
+    /// This key is pinned for the peer id; `secret` says the hub speaks the
+    /// `secret` channel (#519).
+    Joined { secret: bool },
     /// One ACP line from the hub, for the local agent (only once joined).
     Acp(String),
     /// A model response frame from the hub, for the gateway (only once joined).
@@ -34,6 +35,8 @@ pub enum Event {
     /// A request about this peer's wake scripts (only once joined, #421);
     /// its answer goes on `Outbox::script` with the same id.
     Script { id: u64, op: crate::script::Op },
+    /// A `sudo` secret-prompt answer from the hub (only once joined, #519).
+    Secret(crate::secret::Msg),
 }
 
 /// What the peer sends the hub once joined: its agent's ACP lines, the
@@ -43,6 +46,7 @@ pub struct Outbox {
     pub acp: mpsc::UnboundedReceiver<String>,
     pub llm: mpsc::UnboundedReceiver<Frame>,
     pub script: mpsc::UnboundedReceiver<crate::script::Msg>,
+    pub secret: mpsc::UnboundedReceiver<crate::secret::Msg>,
 }
 
 /// How the link ended.
@@ -109,6 +113,12 @@ pub async fn run(
                 }
                 continue;
             }
+            Some(msg) = out.secret.recv(), if joined => {
+                if let Err(e) = link.send(&msg.encode()?).await {
+                    return Ok(Outcome::Lost(e.to_string()));
+                }
+                continue;
+            }
         };
         let env = match got {
             Ok(env) => env,
@@ -140,22 +150,30 @@ pub async fn run(
                 }
                 continue;
             }
+            Channel::Secret if joined => {
+                // A secret answer, or garbage: the caller matches the id.
+                if let Ok(msg) = crate::secret::Msg::decode(&env) {
+                    on(Event::Secret(msg));
+                }
+                continue;
+            }
             // Nothing but control before the hub accepts.
-            Channel::Acp | Channel::Llm | Channel::Wake | Channel::Script => continue,
+            Channel::Acp | Channel::Llm | Channel::Wake | Channel::Script | Channel::Secret => continue,
         }
         match env.decode_control()? {
             Control::Pending => {
                 held = true;
                 on(Event::Waiting { code: link.handshake_hash().sas_code() });
             }
-            Control::JoinAck { accepted: true, .. } => {
+            Control::JoinAck { accepted: true, secret, .. } => {
                 joined = true;
                 while out.acp.try_recv().is_ok() {}
                 while out.llm.try_recv().is_ok() {}
                 while out.script.try_recv().is_ok() {}
-                on(Event::Joined);
+                while out.secret.try_recv().is_ok() {}
+                on(Event::Joined { secret });
             }
-            Control::JoinAck { accepted: false, reason } => {
+            Control::JoinAck { accepted: false, reason, .. } => {
                 let _ = link.close(None).await;
                 return Ok(Outcome::Denied(reason.unwrap_or_else(|| "denied at the hub".into())));
             }

@@ -14,9 +14,10 @@ use crate::held::Held;
 use crate::proxy::{LlmUsage, Upstream};
 use crate::registry::{Peer, Registry, State};
 use crate::remote::Remote;
-use crate::status::{PeerStatus, Status};
+use crate::status::{PeerStatus, PeerSudo, Status};
 use construct_core::config::Llm;
 use construct_core::hub_state::{Connectivity, HubView};
+use construct_core::permission::SudoAsk;
 use construct_peer::PublicKey;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -56,6 +57,15 @@ pub(crate) struct Shared {
     pub(crate) activity_saved: HashMap<String, u64>,
     /// The last classified hub view, including the last transition (#529).
     pub(crate) view: HubView,
+    /// Peer-side `sudo` prompts waiting for a human, metadata only (#519).
+    pub(crate) secrets: HashMap<String, PendingSecret>,
+}
+
+/// A pending peer-side `sudo` prompt. The password never lives here.
+pub(crate) struct PendingSecret {
+    pub(crate) conn: u64,
+    pub(crate) request: u64,
+    pub(crate) ask: SudoAsk,
 }
 
 /// One live link.
@@ -89,6 +99,8 @@ pub(crate) enum ToLink {
     /// A wake script request for the `script` channel, and where its
     /// answer goes (#421).
     Script(construct_peer::script::Op, tokio::sync::oneshot::Sender<construct_peer::script::Reply>),
+    /// A one-shot secret answer for the `secret` channel (#519).
+    Secret(construct_peer::secret::Msg),
 }
 
 /// What became of a webhook handed to [`Shared::relay`].
@@ -162,6 +174,7 @@ impl Shared {
                     expires: waiting.map(|w| w.until),
                     working: remote.is_some_and(Remote::working),
                     questions: remote.map(Remote::questions).unwrap_or_default(),
+                    sudo: self.secrets.get(&p.id).map(|s| PeerSudo { request: s.request, ask: s.ask.clone() }),
                     lanes: remote.map(Remote::lanes).unwrap_or_default(),
                     budget: self.meters.view(&p.id, self.upstream.cfg().hub.budget_for(&p.id), now()),
                     held: self.held.len(&p.id, now()),

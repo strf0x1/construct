@@ -5,7 +5,8 @@
 //! The design choice: it is spawned after the first frame and talks to the
 //! UI only through a channel, so a slow or missing hub never holds a draw.
 
-use super::types::{Act, Msg, PeerHub, PeerRow, Watched};
+use super::types::{Act, Msg, PeerHub, PeerRow, SecretAct, Watched};
+use construct_core::permission::SecretReply;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
@@ -18,6 +19,7 @@ const FAST: Duration = Duration::from_millis(200);
 pub(super) async fn run(
     hub: Arc<dyn PeerHub>,
     mut acts: mpsc::UnboundedReceiver<Act>,
+    mut secrets: mpsc::UnboundedReceiver<SecretAct>,
     mut attached: watch::Receiver<Watched>,
     tx: mpsc::UnboundedSender<Msg>,
 ) {
@@ -28,15 +30,27 @@ pub(super) async fn run(
         tokio::select! {
             () = tokio::time::sleep(wait) => {}
             Ok(()) = attached.changed() => {}
-            act = acts.recv() => {
-                let Some(act) = act else { return };
-                let is_model = matches!(act, Act::Model { .. });
-                let said = said(&act);
-                let res = hub.act(act).await.map(|()| said);
-                if tx.send(Msg::Done { show_focused: is_model || res.is_err(), res }).is_err() {
-                    return;
-                }
-            }
+             act = acts.recv() => {
+                 let Some(act) = act else { return };
+                 let is_model = matches!(act, Act::Model { .. });
+                 let said = said(&act);
+                 let res = hub.act(act).await.map(|()| said);
+                 if tx.send(Msg::Done { show_focused: is_model || res.is_err(), res }).is_err() {
+                     return;
+                 }
+             }
+             Some(act) = secrets.recv() => {
+                 let said = match &act.input {
+                     SecretReply::Secret(_) => format!("{}: sudo password sent", act.id),
+                     SecretReply::Denied => format!("{}: sudo denied", act.id),
+                     SecretReply::Cancelled => format!("{}: sudo cancelled", act.id),
+                     SecretReply::Unsupported => format!("{}: sudo unavailable", act.id),
+                 };
+                 let res = hub.secret(&act.id, act.request, act.input).await.map(|()| said);
+                 if tx.send(Msg::Done { show_focused: res.is_err(), res }).is_err() {
+                     return;
+                 }
+             }
         }
         let (view, rows) = hub.snapshot().await;
         let reachable = view.state.control_reachable();

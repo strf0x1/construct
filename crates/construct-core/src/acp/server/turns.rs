@@ -57,7 +57,7 @@ impl Server {
         let Some((agent, prompt)) = self.sessions.get_mut(sid).and_then(Session::start_next_prompt) else {
             return false;
         };
-        turns.spawn(turn::run(agent, sid.to_string(), prompt, self.commands.clone()));
+        turns.spawn(turn::run(agent, sid.to_string(), prompt, self.commands.clone(), self.secret.clone()));
         self.turn_notice(sid);
         true
     }

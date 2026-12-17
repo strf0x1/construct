@@ -46,6 +46,7 @@ fn content(item: &Item, w: usize, now: u64) -> Vec<Line<'static>> {
                 )));
             }
         }
+        Item::Sudo(_) => {}
         Item::Ask(p, n) => {
             let intro = format!("{} asks, about its own machine ({}):", p.id, from(p));
             out.extend(wrap(vec![Span::styled(intro, theme::dim())], w, vec![], vec![]));
@@ -123,6 +124,7 @@ pub(super) struct View<'a> {
     pub(super) selected: usize,
     pub(super) scroll: usize,
     pub(super) scroll_limit: &'a Cell<usize>,
+    pub(super) secret_len: usize,
 }
 
 pub(super) fn render_item(
@@ -134,6 +136,21 @@ pub(super) fn render_item(
     phase: f32,
     now: u64,
 ) -> Rect {
+    if let Item::Sudo(p) = item
+        && let Some(sudo) = &p.sudo
+    {
+        return crate::overlays::ask::sudo::render_peer(
+            f,
+            area,
+            &p.id,
+            &sudo.ask,
+            view.secret_len,
+            view.scroll,
+            view.scroll_limit,
+            phase,
+            ready,
+        );
+    }
     let width = area.width.saturating_sub(4).min(76);
     let inner_w = width.saturating_sub(4) as usize;
     let (lines, limit) = layout(item, view.selected, view.scroll, inner_w, area.height.saturating_sub(2) as usize, now);
@@ -144,6 +161,7 @@ pub(super) fn render_item(
     let (what, id) = match item {
         Item::Join(p) => ("JOIN", &p.id),
         Item::Ask(p, _) => ("PEER", &p.id),
+        Item::Sudo(p) => ("SUDO", &p.id),
     };
     let badge =
         Span::styled(format!(" ⇄ {what} · {id} "), Style::new().fg(BADGE_FG).bg(edge).add_modifier(Modifier::BOLD));

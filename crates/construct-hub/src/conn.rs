@@ -14,9 +14,10 @@
 //! and aborted when the link ends. Wake script requests (#421) go out on the
 //! `script` channel with an id this link picks, and the peer's reply finds
 //! its waiting control client by that id; a link that ends drops the ones
-//! still waiting, which then read as unanswered. The design choice: a decision or an ACP line reaches
-//! the link through its own channel, so the control socket never touches a
-//! socket it does not own.
+//! still waiting, which then read as unanswered. A decision reaches the link
+//! through its own channel, never the control socket's stream.
+
+mod secret_chan;
 
 use crate::admit::{APPROVAL_TTL_SECS, Admission, Offer};
 use crate::proxy::Calls;
@@ -92,7 +93,7 @@ pub(crate) async fn run(
         }
         Admission::Pinned => {
             link.pin();
-            if send(&mut link, &Control::JoinAck { accepted: true, reason: None }).await {
+            if send(&mut link, &Control::JoinAck { accepted: true, reason: None, secret: true }).await {
                 eprintln!("construct hub: {id} connected from {remote} (pinned)");
                 attach(&hub, &id, cwd.clone());
             }
@@ -106,12 +107,13 @@ pub(crate) async fn run(
         }
     }
 
-    follow(&mut link, &hub, &id, cwd, rx, stop).await;
+    follow(&mut link, &hub, &id, cwd, rx, stop, conn).await;
 
     let mut s = lock(&hub);
     // A newer link for this id may already have attached; leave it be.
     if s.online.get(&id).is_some_and(|c| c.id == conn) {
         s.online.remove(&id);
+        secret_chan::forget(&mut s, &id, conn);
         let _ = s.drive(&id, |r| {
             r.detach();
             Ok(vec![])
@@ -140,6 +142,7 @@ async fn follow<S: FrameStream>(
     cwd: Option<String>,
     mut rx: mpsc::UnboundedReceiver<ToLink>,
     mut stop: watch::Receiver<bool>,
+    conn: u64,
 ) {
     let mut ka = KeepAliveState::new();
     // Dropped when this returns: every model call still running is aborted.
@@ -177,6 +180,11 @@ async fn follow<S: FrameStream>(
                             let line = String::from_utf8_lossy(&env.bytes);
                             // Refused (no-op) for a join still waiting for a human.
                             let _ = lock(hub).drive(id, |r| Ok(r.receive(&line)));
+                        }
+                        Channel::Secret => {
+                            if !secret_chan::receive(link, hub, id, conn, &env).await {
+                                return;
+                            }
                         }
                         _ => match llm::Frame::decode(&env) {
                             Ok(llm::Frame { msg: llm::Msg::Request { id: call }, bytes }) => {
@@ -236,15 +244,20 @@ async fn follow<S: FrameStream>(
                     }
                     scripts.insert(next_script, tx);
                 }
+                Some(ToLink::Secret(msg)) => {
+                    if !secret_chan::send(link, msg).await {
+                        return;
+                    }
+                },
                 Some(ToLink::Approved) => {
                     expiry = None;
                     link.pin();
-                    send(link, &Control::JoinAck { accepted: true, reason: None }).await;
+                    send(link, &Control::JoinAck { accepted: true, reason: None, secret: true }).await;
                     eprintln!("construct hub: {id} approved and pinned");
                     attach(hub, id, cwd.clone());
                 }
                 Some(ToLink::Denied(reason)) => {
-                    send(link, &Control::JoinAck { accepted: false, reason: Some(reason) }).await;
+                    send(link, &Control::JoinAck { accepted: false, reason: Some(reason), secret: false }).await;
                     let _ = link.close(None).await;
                     eprintln!("construct hub: {id} denied");
                     return;
@@ -264,7 +277,7 @@ async fn follow<S: FrameStream>(
             () = tokio::time::sleep_until(expiry.unwrap_or_else(tokio::time::Instant::now)), if expiry.is_some() => {
                 let still = lock(hub).online.get_mut(id).and_then(|c| c.waiting.take()).is_some();
                 if still {
-                    send(link, &Control::JoinAck { accepted: false, reason: Some("nobody approved the join in time".into()) }).await;
+                    send(link, &Control::JoinAck { accepted: false, reason: Some("nobody approved the join in time".into()), secret: false }).await;
                     let _ = link.close(None).await;
                     eprintln!("construct hub: {id}'s join expired");
                     return;

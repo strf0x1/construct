@@ -100,7 +100,9 @@ panel (`overlays/ask/sudo.rs`) without clearing the transcript above it:
 - Every `sudo` invocation costs an explicit password entry (`-k`) by design;
   convenience caching is intentionally ruled out in v1.
 - Remote peer / ACP `sudo` remains refused until a dedicated secret-input
-  extension is specified in `strf0x1/sprawlcommons-acp`.
+  extension is specified in `strf0x1/sprawlcommons-acp`; peer sessions are
+  covered by ADR 0096's dedicated construct-to-construct secret channel,
+  leaving `construct acp`/Deck without a secret path.
 
 ## Evidence
 

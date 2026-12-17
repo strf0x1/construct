@@ -11,7 +11,7 @@
 //! offline, because the SAS code a human compares lives only in an open link.
 
 use crate::admit::Live;
-use crate::control::{Reply, Request, Response};
+use crate::control::{Reply, Request, Response, SecretAnswer};
 use crate::invite::{self, InviteReply};
 use crate::model;
 use crate::remote::Remote;
@@ -19,6 +19,7 @@ use crate::state::{Shared, ToLink, now};
 use crate::view::FeedCursor;
 use anyhow::{Context, Result, bail};
 use construct_peer::script::{self, Op};
+use construct_peer::secret;
 use std::time::Duration;
 use tokio::sync::{oneshot, watch};
 
@@ -59,6 +60,7 @@ impl Shared {
                 let s = session.clone();
                 self.acp_in(&id, session, None, |r| r.answer(&option, question, title.as_deref(), s.as_deref()))
             }
+            Request::SecretAnswer { id, request, answer } => self.secret_answer(&id, request, answer),
             Request::Session { id, session, feed } => self.acp_in(&id, session, feed, |_| Ok(vec![])),
             Request::Pair { secs } => {
                 self.pairing_until = (secs > 0).then(|| now().saturating_add(secs));
@@ -103,6 +105,31 @@ impl Shared {
                 Err(_) => Response::error(format!("{id} did not answer within {}s", SCRIPT_WAIT.as_secs())),
             }
         }))
+    }
+
+    /// Validate a pending sudo prompt and forward its one-shot answer to the
+    /// peer's link. The password is never stored or included in an error.
+    fn secret_answer(&mut self, id: &str, request: u64, answer: SecretAnswer) -> Response {
+        let Some(pending) = self.secrets.get(id).filter(|p| p.request == request) else {
+            return Response::error(format!("no sudo prompt {request} is waiting on {id}"));
+        };
+        let conn = pending.conn;
+        let Some(link) = self.online.get(id).filter(|c| c.id == conn && c.waiting.is_none()) else {
+            self.secrets.remove(id);
+            return Response::error(format!("{id} is no longer connected; the sudo prompt was discarded"));
+        };
+        let reply = match answer {
+            SecretAnswer::Secret { password } => secret::Reply::Secret { password },
+            SecretAnswer::Deny => secret::Reply::Denied,
+            SecretAnswer::Cancel => secret::Reply::Cancelled,
+        };
+        let msg = secret::Msg::Answer { id: request, reply };
+        if link.tx.send(ToLink::Secret(msg)).is_err() {
+            self.secrets.remove(id);
+            return Response::error(format!("the link to {id} ended before the sudo prompt was answered"));
+        }
+        self.secrets.remove(id);
+        Response::ok()
     }
 
     /// Step `id` with `f` and answer with the view of `session` (a wake

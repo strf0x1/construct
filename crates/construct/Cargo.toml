@@ -48,7 +48,7 @@ deck = ["dep:construct-deck"]
 # `construct peer` (construct-peer's dial side, #368, #361): in stamped peer
 # builds (`bare` + `peer`) and in `full`, so a host binary stamped for its
 # own platform (#363) can still dial; independent of `hub` (#360).
-peer = ["dep:construct-peer"]
+peer = ["dep:construct-peer", "dep:async-trait"]
 # Wake scripts (construct-script, #417, ADR 0079): JS filters in
 # `$CONSTRUCT_HOME/scripts/wakes/` on a confined QuickJS runtime. QuickJS is C,
 # so `lean` and bare peers leave it out; add it with `--features lean,script`.
@@ -92,3 +92,4 @@ tokio = { workspace = true, features = ["rt-multi-thread"] }
 toml.workspace = true
 toml_edit.workspace = true
 serde_json.workspace = true
+zeroize.workspace = true

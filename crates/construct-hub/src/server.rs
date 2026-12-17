@@ -118,6 +118,7 @@ async fn run(opts: Options, job: Option<Installation>, ready: impl FnOnce(&Statu
         llm_mode: HashMap::new(),
         activity_saved: HashMap::new(),
         view: crate::status::HubView::default(),
+        secrets: HashMap::new(),
     }));
     {
         let mut state = hub_lock(&hub);
