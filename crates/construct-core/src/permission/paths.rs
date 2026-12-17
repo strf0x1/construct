@@ -22,7 +22,8 @@ const WRITING: &[&str] = &[
 /// A line that says a place can't be written without an EACCES in it: brew's
 /// "The following directories are not writable by your user:" (the paths on
 /// the lines after it) and pip's "… is not writable by the current user".
-const NOT_WRITABLE: &str = "not writable";
+/// Matched against the lowercased line.
+pub const NOT_WRITABLE: &str = "not writable";
 
 /// More refused paths than this are asked about as the folder holding them
 /// all (brew lists about 35 under its prefix), if that folder is grantable.

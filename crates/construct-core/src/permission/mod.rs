@@ -25,7 +25,7 @@ mod sudo;
 
 pub use grants::protected;
 pub use named::{Outside, PolicyTools, outside};
-pub use paths::blocked_in;
+pub use paths::{NOT_WRITABLE, blocked_in};
 pub use perms::{Perms, ShellReadSplit};
 pub use persist::add_wake;
 pub use risk::{Bucket, Risk};
@@ -71,6 +71,11 @@ pub struct PathAsk {
     /// Asked before a shell command runs, for the paths it names (#64).
     #[serde(default)]
     pub ahead: bool,
+    /// A write where the user's own shell runs commands from, outside the
+    /// sandbox (`grants::runs_outside`): only `Once` and `Deny` are offered,
+    /// since a lasting grant would be a way out of the sandbox (#554).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub once_only: bool,
 }
 
 /// A frozen developer operation or brokered GitHub write awaiting explicit approval.
@@ -180,13 +185,15 @@ impl Request {
     /// The answers on offer, in the order shown. Nothing is offered that the
     /// answer couldn't deliver: an exact operation's or command's grant is
     /// never written down, while scoped persistable grants (`persist`) offer
-    /// `Always` and dangerous ones (`once_only`) offer only `Once` and `Deny`.
+    /// `Always` and dangerous ones (`once_only`, an operation's or a path's)
+    /// offer only `Once` and `Deny`.
     pub fn offers(&self) -> Vec<Verdict> {
         use Verdict::{Always, Deny, Once, Session};
         match self {
             Request::Operation(o) if o.once_only => vec![Once, Deny],
             Request::Operation(o) if o.persist && o.grant_key.is_some() => vec![Once, Session, Always, Deny],
             Request::Operation(_) | Request::Command(_) => vec![Once, Session, Deny],
+            Request::Path(p) if p.once_only => vec![Once, Deny],
             Request::Path(_) => vec![Once, Session, Always, Deny],
             Request::Sudo(_) => vec![Deny],
         }

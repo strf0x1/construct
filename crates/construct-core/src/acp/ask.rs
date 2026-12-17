@@ -181,6 +181,7 @@ mod tests {
             detail: String::new(),
             rerun: false,
             ahead: false,
+            once_only: false,
         })
     }
 
@@ -195,6 +196,10 @@ mod tests {
             ids(&path(Some("/elsewhere"))),
             ["once", "session", "folder-session", "always", "folder-always", "deny"]
         );
+        // A write where the user's shell finds its commands: once or deny (#554).
+        let Request::Path(mut once) = path(Some("/elsewhere")) else { unreachable!() };
+        once.once_only = true;
+        assert_eq!(ids(&Request::Path(once)), ["once", "deny"]);
         let p = params("s1", 4, &path(None));
         assert_eq!(p["toolCall"]["toolCallId"], "ask-4");
         assert_eq!(p["toolCall"]["title"], "read access to /elsewhere/a.txt for read");

@@ -172,6 +172,7 @@ impl Perms {
             detail: String::new(),
             rerun: false,
             ahead: false,
+            once_only: false,
         };
         let asked = self.ask_paths(req, source.clone(), reason.clone(), cancel).await;
         if let Some(ctx) = shadow_ctx {
@@ -273,6 +274,7 @@ impl Perms {
             detail: command.to_string(),
             rerun: !ahead,
             ahead,
+            once_only: false,
         };
         let (verdict, roots) = self.ask_paths(req, None, None, cancel).await?;
         verdict.allows().then_some(roots)

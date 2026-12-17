@@ -699,3 +699,96 @@ fn a_bare_command_symlinked_outside_names_its_target() {
     assert!(!got[0].contains("tool-ran"), "the sandbox kept it from running: {}", got[0]);
     assert!(got[0].contains(&format!("{} is outside the sandbox", real.display())), "{}", got[0]);
 }
+
+/// A fake `brew` in `prefix/bin`: it writes under the prefix, and when it
+/// can't, says what brew says, ownership advice and all.
+fn fake_brew(prefix: &Path) {
+    let script = "#!/bin/sh\nprefix=$(cd \"$(dirname \"$0\")/..\" && pwd -P)\n\
+                  if mkdir -p \"$prefix/Cellar/$2\" 2>/dev/null && touch \"$prefix/Cellar/$2/INSTALL_RECEIPT\" 2>/dev/null; then\n\
+                  echo \"==> Pouring $2\"; exit 0; fi\n\
+                  echo 'Error: The following directories are not writable by your user:'\n\
+                  echo \"$prefix/Cellar\"\necho\n\
+                  echo 'You should change the ownership of these directories to your user.'\n\
+                  echo \"  sudo chown -R $(whoami) $prefix/Cellar\"\nexit 1\n";
+    make(&prefix.join("bin/brew"), script);
+    std::fs::set_permissions(prefix.join("bin/brew"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    std::fs::create_dir_all(prefix.join("Cellar")).unwrap();
+}
+
+/// `PATH` with `prefix/bin` first, as Homebrew's shell setup leaves it.
+fn brew_path(prefix: &Path) -> String {
+    format!("{}:{}", prefix.join("bin").display(), std::env::var("PATH").unwrap())
+}
+
+/// #554: brew blames file ownership and suggests `chown`; the model is told
+/// the sandbox refused the write, in a note that names no such command.
+#[test]
+fn brew_refused_by_the_sandbox_is_not_an_ownership_problem() {
+    let prefix = outside_path("perm-brew-hint", "homebrew");
+    let env = Env::new("perm-brew-hint", json!({ "steps": [shell("brew install pipx".into()), { "text": "ok" }] }));
+    fake_brew(&prefix);
+    env.config(&format!("[sandbox]\nallow_read = [\"{}\"]\n", prefix.display()));
+    let out = env.run_with(&[("PATH", &brew_path(&prefix))], &["run", "--json", "--no-learn", "install pipx"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let got = results(&env);
+    let (said, note) = got[0].split_once("[exit 1]").unwrap_or_else(|| panic!("{}", got[0]));
+    assert!(said.contains("not writable by your user"), "brew's own output is kept: {said}");
+    assert!(note.contains("not file ownership"), "{note}");
+    assert!(!note.contains("chown"), "the note names no chown: {note}");
+    assert!(!prefix.join("Cellar/pipx").exists());
+}
+
+/// #554: a write where the user's shell finds its programs (a prefix whose
+/// `bin` is on `PATH`) is offered once only: a session grant would let every
+/// later command plant a program the user runs outside the sandbox.
+#[test]
+fn a_write_under_a_path_directory_is_offered_once_only() {
+    let prefix = outside_path("perm-brew-once", "homebrew");
+    let env = Env::new(
+        "perm-brew-once",
+        json!({ "steps": [shell("brew install pipx".into()), shell("brew install jq".into()), { "text": "all done" }] }),
+    );
+    fake_brew(&prefix);
+    env.config(&format!("[sandbox]\nallow_read = [\"{}\"]\n", prefix.display()));
+    let mut d = tui(&env, &[("PATH", &brew_path(&prefix))]);
+    play(
+        &mut d,
+        &format!(
+            r#"
+wait "ask construct" {}
+type install pipx
+key enter
+wait "PERMISSION" {}
+expect "once only: your shell runs programs"
+expect "[y] once"
+gone "[s] session" 300
+gone "[a] always" 300
+sleep 600
+type s
+sleep 300
+expect "PERMISSION"
+type y
+wait "allowed once" {}
+wait "PERMISSION" {}
+sleep 600
+type n
+wait "all done" {}
+"#,
+            budget(3000),
+            budget(8000),
+            budget(5000),
+            budget(8000),
+            budget(5000)
+        ),
+    );
+    quit(&mut d);
+    let got = results(&env);
+    assert!(got[0].contains("Pouring pipx"), "approved once, the rerun installed: {}", got[0]);
+    assert!(prefix.join("Cellar/pipx/INSTALL_RECEIPT").exists());
+    assert!(!prefix.join("Cellar/jq").exists(), "once did not carry over to the next install");
+    let decisions: Vec<String> =
+        access_rows(&env).iter().map(|r| r["decision"].as_str().unwrap().to_string()).collect();
+    assert_eq!(decisions, ["once", "deny"]);
+    let config = std::fs::read_to_string(env.home.join("config.toml")).unwrap_or_default();
+    assert!(!config.contains("allow_write"), "{config}");
+}

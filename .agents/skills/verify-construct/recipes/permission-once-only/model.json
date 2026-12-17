@@ -1,0 +1,3 @@
+{"steps":[
+{"call":"shell","args":{"command":"brew install pipx"}},
+{"text":"all done"}]}
