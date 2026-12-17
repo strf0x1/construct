@@ -104,6 +104,7 @@ impl PeerHub for Socket {
             Act::Deny(id) => Request::Deny { id },
             Act::Prompt { id, session, text } => Request::Prompt { id, text, session },
             Act::Cancel { id, session } => Request::Cancel { id, session, by: Some("user".into()) },
+            Act::New { id } => Request::New { id },
             Act::Model { id, model } => Request::Model { id, model },
             Act::Answer { id, question, title, option } => {
                 Request::Answer { id, option, question: Some(question), title: Some(title), session: None }

@@ -30,27 +30,29 @@ pub(super) async fn run(
         tokio::select! {
             () = tokio::time::sleep(wait) => {}
             Ok(()) = attached.changed() => {}
-             act = acts.recv() => {
-                 let Some(act) = act else { return };
-                 let is_model = matches!(act, Act::Model { .. });
-                 let said = said(&act);
-                 let res = hub.act(act).await.map(|()| said);
-                 if tx.send(Msg::Done { show_focused: is_model || res.is_err(), res }).is_err() {
-                     return;
-                 }
-             }
-             Some(act) = secrets.recv() => {
-                 let said = match &act.input {
-                     SecretReply::Secret(_) => format!("{}: sudo password sent", act.id),
-                     SecretReply::Denied => format!("{}: sudo denied", act.id),
-                     SecretReply::Cancelled => format!("{}: sudo cancelled", act.id),
-                     SecretReply::Unsupported => format!("{}: sudo unavailable", act.id),
-                 };
-                 let res = hub.secret(&act.id, act.request, act.input).await.map(|()| said);
-                 if tx.send(Msg::Done { show_focused: res.is_err(), res }).is_err() {
-                     return;
-                 }
-             }
+            act = acts.recv() => {
+                let Some(act) = act else { return };
+                // A model switch or a fresh session changes what the focused
+                // view shows: mirror the confirmation into it (#514, #540).
+                let show_focused = matches!(act, Act::Model { .. } | Act::New { .. });
+                let said = said(&act);
+                let res = hub.act(act).await.map(|()| said);
+                if tx.send(Msg::Done { show_focused: show_focused || res.is_err(), res }).is_err() {
+                    return;
+                }
+            }
+            Some(act) = secrets.recv() => {
+                let said = match &act.input {
+                    SecretReply::Secret(_) => format!("{}: sudo password sent", act.id),
+                    SecretReply::Denied => format!("{}: sudo denied", act.id),
+                    SecretReply::Cancelled => format!("{}: sudo cancelled", act.id),
+                    SecretReply::Unsupported => format!("{}: sudo unavailable", act.id),
+                };
+                let res = hub.secret(&act.id, act.request, act.input).await.map(|()| said);
+                if tx.send(Msg::Done { show_focused: res.is_err(), res }).is_err() {
+                    return;
+                }
+            }
         }
         let (view, rows) = hub.snapshot().await;
         let reachable = view.state.control_reachable();
@@ -105,6 +107,7 @@ fn said(act: &Act) -> String {
         Act::Prompt { id, session: None, text } => one_line(&format!("sent to {id}: {text}")),
         Act::Cancel { id, session: Some(s) } => format!("cancelled {id} ({s})"),
         Act::Cancel { id, session: None } => format!("cancelled {id}"),
+        Act::New { id } => format!("{id} starts a fresh session"),
         Act::Model { id, model: Some(m) } => format!("{id}'s model calls now go to {m} (hub override)"),
         Act::Model { id, model: None } => format!("{id} uses the model it asks for"),
         Act::Answer { id, title, option, .. } => one_line(&format!("{id}: answered {option:?} to {title}")),

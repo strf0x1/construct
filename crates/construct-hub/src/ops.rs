@@ -52,6 +52,7 @@ impl Shared {
             Request::Cancel { id, session, by } => {
                 self.acp_in(&id, session.clone(), None, |r| r.cancel(session.as_deref(), by))
             }
+            Request::New { id } => self.acp_in(&id, None, None, |r| r.restart()),
             Request::Model { id, model } => match self.set_model(&id, model) {
                 Ok(()) => Response::status(self.status()),
                 Err(e) => Response::error(e),

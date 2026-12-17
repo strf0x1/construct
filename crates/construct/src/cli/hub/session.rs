@@ -39,6 +39,12 @@ pub(super) async fn cancel(files: &Files, id: String, lane: Option<String>) -> R
     Ok(())
 }
 
+pub(super) async fn restart(files: &Files, id: String) -> Result<()> {
+    session(files, Request::New { id: id.clone() }).await?;
+    println!("hub: {id} starts a fresh session");
+    Ok(())
+}
+
 pub(super) async fn show(files: &Files, id: String, lane: Option<String>, json: bool) -> Result<()> {
     let view = session(files, Request::Session { id, session: lane, feed: None }).await?;
     if json {

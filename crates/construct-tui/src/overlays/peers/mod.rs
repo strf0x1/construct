@@ -158,6 +158,18 @@ impl Peers {
         Some((theme::YELLOW, format!("cancelling {} · press esc again to return to local", a.id())))
     }
 
+    /// Start a fresh session on the focused peer, closing the one it runs
+    /// now (#540); its interactive session, whatever lane the view watches.
+    /// The confirmation arrives as the act's `Msg::Done`.
+    pub(crate) fn new_focused(&self) -> Option<(Color, String)> {
+        let a = self.attach.as_ref()?;
+        if let Some(warn) = self.unavailable() {
+            return Some(warn);
+        }
+        self.send(Act::New { id: a.id().to_string() });
+        None
+    }
+
     /// Append a local UI item (notice or listing) to the focused peer view.
     pub(crate) fn push_focused(&mut self, item: Item) {
         if let Some(a) = self.attach.as_mut() {

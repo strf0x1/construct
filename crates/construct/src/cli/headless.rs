@@ -113,6 +113,10 @@ pub(super) async fn run(
     if interrupted || agent.jobs().running() > 0 {
         agent.stop_jobs().await;
     }
+    // The turn is over: close the MCP servers so they drain a pending
+    // notification and exit before this process does (the sandbox helper would
+    // otherwise sweep one that has not read it yet).
+    agent.stop_mcp().await;
     drop(tx);
     let failed = printer.await.unwrap_or(true);
     if learn {

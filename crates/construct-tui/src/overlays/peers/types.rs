@@ -141,6 +141,10 @@ pub enum Act {
         id: String,
         session: Option<String>,
     },
+    /// Start a fresh session on `id`, closing the one it runs now (#540).
+    New {
+        id: String,
+    },
     /// Use `model` for a peer's model calls; `None` clears the override.
     Model {
         id: String,
