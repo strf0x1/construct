@@ -157,7 +157,7 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
         if e.code != "exit" || asks == MAX_ASKS || stopped {
             break r;
         }
-        let Some((access, paths)) = blocked_in(&policy, &e.message) else { break r };
+        let Some((access, paths)) = blocked_in(&policy, command, &e.message) else { break r };
         let paths: Vec<_> = paths.into_iter().filter(|p| !declined.contains(p)).collect();
         if paths.is_empty() {
             break r;
@@ -168,6 +168,14 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
             Access::Write => policy.widened(&[], &extra),
         };
         asks += 1;
+    };
+    // Whatever the exit code, name what the output shows was refused, and
+    // count it as a block: `| head` turns a denial into exit 0 (#553). Exit 0
+    // is never asked about and run again, since it may have changed things;
+    // the next call that names the path is asked about ahead.
+    let named = match blocked_in(&policy, command, r.as_ref().map_or_else(|e| e.message.as_str(), String::as_str)) {
+        Some((access, paths)) => named.with_found(access, paths),
+        None => named,
     };
     match r {
         Ok(out) => {

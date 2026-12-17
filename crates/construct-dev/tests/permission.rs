@@ -546,3 +546,156 @@ fn hidden_sandbox_denials_still_reach_the_model_and_a_hunt_is_stopped() {
     assert_eq!(boxed.iter().map(|b| b["stop"] == true).collect::<Vec<_>>(), [false, false, true, true]);
     assert_eq!(boxed[3]["refused"], true);
 }
+
+fn shell(cmd: String) -> Value {
+    json!({ "call": "shell", "args": { "command": cmd } })
+}
+
+/// `bash` results' sandbox data in the journal, in order.
+fn sandbox_data(env: &Env) -> Vec<Value> {
+    env.journal()
+        .into_iter()
+        .filter(|r| r.ty == "tool_end" && r.payload["name"] == "bash")
+        .filter_map(|r| r.payload["data"].get("sandbox").cloned())
+        .collect()
+}
+
+/// #553: `| head` turns the sandbox's denial into exit 0, so there is
+/// nothing to ask about and run again, but the model is still told which
+/// path was refused, and the call counts as a block.
+#[test]
+fn a_denial_a_pipe_hides_still_names_the_path() {
+    let file = outside_path("perm-shell-piped", "e.txt");
+    let cmd = format!("{} 2>&1 | head -5", hidden_cat(&file));
+    let env = Env::new("perm-shell-piped", json!({ "steps": [shell(cmd), { "text": "ok" }] }));
+    make(&file, "echo\n");
+    let out = env.run(&["run", "--json", "--no-learn", "cat it"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let real = file.canonicalize().unwrap();
+    let got = results(&env);
+    assert!(got[0].contains(&format!("{} is outside the sandbox", real.display())), "{}", got[0]);
+    let boxed = sandbox_data(&env);
+    assert_eq!(boxed.len(), 1, "{boxed:?}");
+    assert_eq!(boxed[0]["outside"][0].as_str(), Some(real.to_str().unwrap()));
+    assert_eq!(boxed[0]["blocked_this_turn"], 1);
+}
+
+/// #553: a write refused on a path the policy can read says nothing about
+/// writing ("bash: /x/new.txt: Permission denied"), yet reading can't be what
+/// failed, so the user is asked to let the command write there: in the
+/// folder, since the file isn't there yet. The shell reporting it is not asked about.
+#[test]
+fn a_write_refused_on_a_readable_path_asks_to_write() {
+    let dir = outside_path("perm-shell-readonly", "shelf");
+    let target = dir.join("new.txt");
+    let cmd = format!("echo hi > {}", target.display());
+    let env = Env::new("perm-shell-readonly", json!({ "steps": [shell(cmd), { "text": "all done" }] }));
+    make(&dir.join("keep.txt"), "k\n");
+    env.config(&format!("[sandbox]\nallow_read = [\"{}\"]\n", dir.display()));
+    let mut d = tui(&env, &[]);
+    play(
+        &mut d,
+        &format!(
+            r#"
+wait "ask construct" {}
+type write it
+key enter
+wait "PERMISSION" {}
+expect "It tried to write to"
+expect "shelf"
+sleep 600
+type y
+wait "all done" {}
+"#,
+            budget(3000),
+            budget(8000),
+            budget(5000)
+        ),
+    );
+    quit(&mut d);
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "hi\n", "the rerun wrote it");
+    let rows = access_rows(&env);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!((rows[0]["access"].as_str(), rows[0]["decision"].as_str()), (Some("write"), Some("once")));
+    assert_eq!(rows[0]["paths"], json!([dir.canonicalize().unwrap()]));
+}
+
+/// #553: past the stop-after breaker (#64), a path the user already said yes
+/// to, even once, is still asked about; a path never approved is still
+/// refused without running.
+#[test]
+fn past_the_stop_a_path_approved_earlier_still_prompts() {
+    let dir = outside_path("perm-shell-breaker", "sibling");
+    let never = outside_path("perm-shell-breaker", "elsewhere");
+    let env = Env::new("perm-shell-breaker", json!({ "steps": [] }));
+    let steps = json!({ "steps": [
+        shell(format!("ls {}", dir.display())),
+        // Three blocks that never offer a prompt: `/` twice, then construct's home.
+        shell("find / -maxdepth 1 -name nothing-here 2>/dev/null".into()),
+        shell("find / -maxdepth 1 -name nothing-else 2>/dev/null".into()),
+        shell(format!("ls -la {} 2>/dev/null", env.home.display())),
+        shell(format!("ls {}", dir.display())),
+        shell(format!("touch ran-anyway; ls {}", never.display())),
+        { "text": "all done" }
+    ]});
+    let env = Env::new("perm-shell-breaker", steps);
+    make(&dir.join("other.txt"), "more\n");
+    make(&never.join("x.txt"), "x\n");
+    let mut d = tui(&env, &[]);
+    play(
+        &mut d,
+        &format!(
+            r#"
+wait "ask construct" {}
+type list the sibling
+key enter
+wait "PERMISSION" {}
+sleep 600
+type y
+wait "allowed once" {}
+wait "PERMISSION" {}
+expect "Allow and run the command"
+sleep 600
+type y
+wait "all done" {}
+"#,
+            budget(3000),
+            budget(8000),
+            budget(5000),
+            budget(8000),
+            budget(5000)
+        ),
+    );
+    quit(&mut d);
+    let got = results(&env);
+    assert!(got[0].contains("other.txt"), "{}", got[0]);
+    assert!(got[3].contains("3 shell calls this turn were blocked"), "{}", got[3]);
+    assert!(got[4].contains("other.txt") && !got[4].contains("not run"), "approved, so asked again: {}", got[4]);
+    assert!(got[5].contains("not run") && got[5].contains("ask the user"), "never approved: {}", got[5]);
+    assert!(!env.work.join("ran-anyway").exists(), "a refused command must not run");
+    let decisions: Vec<String> =
+        access_rows(&env).iter().map(|r| r["decision"].as_str().unwrap().to_string()).collect();
+    assert_eq!(decisions, ["once", "once"]);
+}
+
+/// #553: a bare command whose `PATH` entry is a symlink to somewhere outside
+/// the sandbox fails as "command not found" (macOS) or "Permission denied" on
+/// the link (Linux); either way the model is told the target is outside.
+#[test]
+fn a_bare_command_symlinked_outside_names_its_target() {
+    let target = outside_path("perm-shell-symlink", "app/tool553");
+    let env =
+        Env::new("perm-shell-symlink", json!({ "steps": [shell("tool553 2>&1 | head -3".into()), { "text": "ok" }] }));
+    make(&target, "#!/bin/sh\necho tool-ran\n");
+    std::fs::set_permissions(&target, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let bin = env.work.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::os::unix::fs::symlink(&target, bin.join("tool553")).unwrap();
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let out = env.run_with(&[("PATH", &path)], &["run", "--json", "--no-learn", "run the tool"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let got = results(&env);
+    let real = target.canonicalize().unwrap();
+    assert!(!got[0].contains("tool-ran"), "the sandbox kept it from running: {}", got[0]);
+    assert!(got[0].contains(&format!("{} is outside the sandbox", real.display())), "{}", got[0]);
+}
