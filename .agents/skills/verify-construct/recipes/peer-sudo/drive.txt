@@ -1,0 +1,32 @@
+# A peer runs a host sudo; the hub's TUI shows a masked prompt for that peer.
+resize 140 36
+wait "ask construct" 5000
+wait "old-pc pending" 8000
+wait "wants to join this hub" 3000
+sleep 600
+type a
+wait "approved: its key is pinned" 4000
+wait "old-pc online" 5000
+type /peer old-pc run the privileged command
+key enter
+wait "SUDO · old-pc" 15000
+expect "asks to authenticate sudo on its own machine"
+expect "Password:"
+snap --style sudo-peer
+image {evidence}/sudo-peer.png
+sleep 600
+type bad1
+sleep 150
+expect "Password: ••••"
+key enter
+wait "Incorrect password — try again" 8000
+sleep 600
+snap --style sudo-retry
+image {evidence}/sudo-retry.png
+type pw42
+sleep 150
+expect "Password: ••••"
+key enter
+wait "sudo password sent" 8000
+gone "SUDO · old-pc" 3000
+snap after

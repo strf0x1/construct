@@ -49,6 +49,8 @@ pub enum Channel {
     /// Wake scripts the operator pushes, lists or removes from the hub, and
     /// the peer's answers (#421).
     Script = 5,
+    /// `sudo` secret prompts and the human's answers (#519).
+    Secret = 6,
 }
 
 impl Channel {
@@ -60,6 +62,7 @@ impl Channel {
             3 => Ok(Self::Llm),
             4 => Ok(Self::Wake),
             5 => Ok(Self::Script),
+            6 => Ok(Self::Secret),
             other => Err(WireError::Protocol(format!("unknown channel tag {other}"))),
         }
     }
@@ -130,6 +133,10 @@ pub enum Control {
         accepted: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
+        /// The hub speaks `Channel::Secret` (#519); an older hub omits it and
+        /// the peer keeps `sudo` refused instead of sending an unknown channel.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        secret: bool,
     },
     /// The hub revoked this peer's key: the peer deletes it and stops.
     Revoke {

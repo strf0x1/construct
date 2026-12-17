@@ -7,10 +7,12 @@ mod attach;
 mod command;
 mod draw;
 mod hub;
+mod input;
 mod lanes;
 mod panel;
 mod poll;
 mod sanitize;
+mod secret;
 mod switcher;
 mod tile;
 mod types;
@@ -21,7 +23,7 @@ use attach::{Attach, AttachDrawn, AttachKey, View as AttachView};
 use construct_core::hub_state::{HubState, HubView, hub_reason};
 use construct_core::tools::Catalog;
 use crossterm::event::KeyEvent;
-use panel::{Popup, PopupDrawn, PopupKey};
+use panel::{Popup, PopupDrawn};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
@@ -31,7 +33,7 @@ use std::sync::Arc;
 use switcher::{SwitchPick, Switcher};
 pub(crate) use tile::TileRow;
 use tokio::sync::{mpsc, watch};
-use types::Watched;
+use types::{SecretAct, Watched};
 
 pub(crate) use tile::Tile;
 pub(crate) use types::now;
@@ -55,6 +57,8 @@ pub(crate) struct Peers {
     hub_seen: bool,
     hub_key: Option<(HubState, Option<String>)>,
     acts: Option<mpsc::UnboundedSender<Act>>,
+    /// One-shot `sudo` answers, kept off the transcript-notice path.
+    secrets: Option<mpsc::UnboundedSender<SecretAct>>,
     /// The peer, and the lane (`None`: interactive), the focused view shows.
     watching: Option<watch::Sender<Watched>>,
     attach: Option<Attach>,
@@ -68,9 +72,10 @@ impl Peers {
     /// Poll `hub` from now on; messages arrive on `tx`.
     pub(crate) fn start(&mut self, hub: Arc<dyn PeerHub>, tx: mpsc::UnboundedSender<Msg>) {
         let (acts, rx) = mpsc::unbounded_channel();
+        let (secrets, secret_rx) = mpsc::unbounded_channel();
         let (watching, attached) = watch::channel(None);
-        tokio::spawn(poll::run(hub, rx, attached, tx));
-        (self.acts, self.watching) = (Some(acts), Some(watching));
+        tokio::spawn(poll::run(hub, rx, secret_rx, attached, tx));
+        (self.acts, self.secrets, self.watching) = (Some(acts), Some(secrets), Some(watching));
     }
 
     /// The popup is up or a focused peer is working (drives frame animation).
@@ -199,18 +204,6 @@ impl Peers {
                 }
                 None
             }
-        }
-    }
-
-    /// Handle a key for the peer join/permission popup; true when consumed.
-    pub(crate) fn popup_key(&mut self, k: KeyEvent) -> bool {
-        match self.popup.key(&self.rows, k) {
-            PopupKey::Consumed => true,
-            PopupKey::Send(act) => {
-                self.send(act);
-                true
-            }
-            PopupKey::Inactive => false,
         }
     }
 

@@ -133,6 +133,14 @@ pub struct SudoAsk {
     pub notice: Option<String>,
 }
 
+/// A pending peer-side `sudo` prompt: the peer's opaque request id and the
+/// non-secret `SudoAsk` metadata (#519).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SudoPrompt {
+    pub request: u64,
+    pub ask: SudoAsk,
+}
+
 /// Reply to an interactive secret-input prompt (`Request::Sudo`).
 ///
 /// Never implements `Serialize` and never prints its value in `Debug`; password
@@ -255,6 +263,18 @@ pub trait Ask: Send + Sync {
     fn supports_secret(&self) -> bool {
         false
     }
+}
+
+/// A non-ACP transport that can put a `sudo` secret prompt to the human
+/// (peer links, #519). The ACP `session/request_permission` path never
+/// carries passwords.
+#[async_trait::async_trait]
+pub trait SecretPrompt: Send + Sync {
+    /// Ask for one `sudo` invocation; secrets never cross this trait's
+    /// serialized forms or logs.
+    async fn ask_sudo(&self, req: SudoAsk) -> SecretReply;
+    /// True when the transport is currently able to reach the human.
+    fn available(&self) -> bool;
 }
 
 /// Headless: the answer is no, as it was before there was a question.

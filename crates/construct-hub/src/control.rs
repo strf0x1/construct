@@ -96,6 +96,10 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         feed: Option<FeedCursor>,
     },
+    /// Answer `id`'s pending `sudo` secret prompt `request` (#519). The
+    /// password rides only this local `0600` control socket; the hub forwards
+    /// it once to the peer's `secret` channel and never stores or echoes it.
+    SecretAnswer { id: String, request: u64, answer: SecretAnswer },
     /// Answer `id`'s open permission question `question` (1-based; may be
     /// left out when only one is open) with option `option`.
     Answer {
@@ -119,6 +123,26 @@ pub enum Request {
     ScriptList { id: String },
     /// Delete connected peer `id`'s wake script `name`.
     ScriptRemove { id: String, name: String },
+}
+
+/// What a human answered a peer's `sudo` secret prompt with (`Debug` never
+/// prints the password).
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SecretAnswer {
+    Secret { password: String },
+    Deny,
+    Cancel,
+}
+
+impl std::fmt::Debug for SecretAnswer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Secret { .. } => f.write_str("Secret(<redacted>)"),
+            Self::Deny => f.write_str("Deny"),
+            Self::Cancel => f.write_str("Cancel"),
+        }
+    }
 }
 
 /// The answer to one request.
@@ -269,5 +293,19 @@ where
                 }
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn secret_answer_debug_redacts_the_password() {
+        let a = SecretAnswer::Secret { password: "pw42".into() };
+        let req = Request::SecretAnswer { id: "pi".into(), request: 1, answer: a.clone() };
+        let shown = format!("{a:?} {req:?}");
+        assert!(!shown.contains("pw42"), "{shown}");
+        assert!(shown.contains("Secret(<redacted>)"), "{shown}");
     }
 }

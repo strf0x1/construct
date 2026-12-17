@@ -9,7 +9,7 @@
 
 mod draw;
 mod queue;
-mod sudo;
+pub(crate) mod sudo;
 
 pub(crate) use queue::{AskOutcome, PromptQueue};
 

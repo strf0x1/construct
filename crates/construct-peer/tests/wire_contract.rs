@@ -203,8 +203,9 @@ async fn tampered_transport_frame_fails_aead() {
 async fn envelopes_larger_than_64kib_round_trip_on_all_channels() {
     let (mut client, mut server, _hello) = establish_pair(true).await;
 
-    for (i, channel) in
-        [Channel::Acp, Channel::Control, Channel::Llm, Channel::Wake, Channel::Script].into_iter().enumerate()
+    for (i, channel) in [Channel::Acp, Channel::Control, Channel::Llm, Channel::Wake, Channel::Script, Channel::Secret]
+        .into_iter()
+        .enumerate()
     {
         // 192 KiB spans 3+ Noise 65,535-byte frames.
         let len = 192 * 1024 + i * 137;

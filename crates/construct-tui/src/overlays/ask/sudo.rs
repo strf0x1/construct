@@ -19,6 +19,9 @@ use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph};
 use std::cell::Cell;
 use unicode_width::UnicodeWidthStr;
 
+mod peer;
+pub(crate) use peer::render as render_peer;
+
 const BADGE_FG: Color = Color::Rgb(26, 27, 38);
 
 /// True for invisible, zero-width, bidi-override, or tag Unicode characters
@@ -45,7 +48,7 @@ fn is_hidden_or_bidi(c: char) -> bool {
 
 /// Escape ANSI/control sequences, `\r`, `\n`, `\t`, and hidden/bidi Unicode
 /// characters so a command argument cannot overwrite or disguise itself.
-pub(super) fn sanitize_text(text: &str) -> String {
+pub(crate) fn sanitize_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         if c.is_control() {
@@ -155,6 +158,8 @@ fn password_line(secret_len: usize, w: usize) -> Line<'static> {
     Line::from(spans)
 }
 
+const LOCAL_INTRO: &str = "Host sudo outside the sandbox (-k; password is never stored):";
+
 pub(super) fn lay_out(
     s: &SudoAsk,
     secret_len: usize,
@@ -163,13 +168,20 @@ pub(super) fn lay_out(
     w: usize,
     max_inner: usize,
 ) -> Vec<Line<'static>> {
+    lay_out_with(s, secret_len, scroll, scroll_limit, w, max_inner, LOCAL_INTRO)
+}
+
+pub(super) fn lay_out_with(
+    s: &SudoAsk,
+    secret_len: usize,
+    scroll: usize,
+    scroll_limit: &Cell<usize>,
+    w: usize,
+    max_inner: usize,
+    intro: &str,
+) -> Vec<Line<'static>> {
     let mut header = vec![Line::default()];
-    header.extend(wrapped(
-        "Host sudo outside the sandbox (-k; password is never stored):",
-        theme::dim(),
-        w,
-        Span::raw(""),
-    ));
+    header.extend(wrapped(intro, theme::dim(), w, Span::raw("")));
     if let Some(notice) = &s.notice {
         let msg = format!("{} (attempt {}/{})", sanitize_text(notice), s.attempt, s.max_attempts);
         header.extend(wrapped(

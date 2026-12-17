@@ -25,7 +25,8 @@
 //! #389) and `account` (the user a system install runs as). For webhooks the
 //! hub verified (#420): `wake` (one relayed event on the `wake` channel).
 //! For wake scripts the operator pushes (#421): `script` (request and reply
-//! on the `script` channel).
+//! on the `script` channel). For peer-side `sudo` authentication (#519):
+//! `secret` (a prompt and a one-shot answer on the `secret` channel).
 
 pub mod account;
 pub mod chunk;
@@ -44,6 +45,7 @@ pub mod launchd;
 pub mod llm;
 pub mod noise;
 pub mod script;
+pub mod secret;
 pub mod service;
 pub mod wake;
 pub mod ws;

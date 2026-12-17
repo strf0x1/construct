@@ -13,7 +13,9 @@ use crate::hub::command;
 use crate::peer_acp::{free_port, hub_on, ok, peer_log, wait_log};
 use construct_dev::drive;
 use serde_json::{Value, json};
+use std::os::unix::fs::PermissionsExt;
 use std::process::Stdio;
+use std::time::{Duration, Instant};
 
 fn play(d: &mut drive::Driver, script: &str) -> String {
     let mut log = Vec::new();
@@ -215,6 +217,143 @@ fn ctrl_g_switches_to_focused_peer_mode_with_direct_prompt_and_tool_expand() {
     assert_eq!(ends.len(), 1, "{ends:?}");
     assert_eq!(ends[0]["ok"], true);
     assert!(ends[0]["output"].as_str().unwrap_or_default().contains("hello from peer file"));
+
+    d.send(b"/quit\r").unwrap();
+    let _ = peer.kill();
+    let _ = peer.wait();
+    let _ = command(&env, &["hub", "stop"]).output();
+    let _ = hub.wait();
+}
+
+/// A fake host `sudo` outside the workspace, matching the one sudo_broker uses.
+fn install_fake_sudo(env: &Env, expected_password: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    let dir = env.dir.join("host-bin");
+    std::fs::create_dir_all(&dir).unwrap();
+    let log = dir.join("sudo.log");
+    let bin = dir.join("sudo");
+    let script = format!(
+        r#"#!/bin/sh
+has_s=no
+has_k=no
+prompt=""
+target_user="root"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -S) has_s=yes; shift ;;
+        -k) has_k=yes; shift ;;
+        -p) prompt="$2"; shift 2 ;;
+        -u) target_user="$2"; shift 2 ;;
+        -g) shift 2 ;;
+        -H|-E|-P) shift ;;
+        --) shift; break ;;
+        *) break ;;
+    esac
+done
+printf '%s' "$prompt" >&2
+IFS= read -r pw
+if [ "$pw" != '{expected_password}' ]; then
+    printf 'AUTH=fail HAS_S=%s HAS_K=%s USER=%s\n' "$has_s" "$has_k" "$target_user" >> '{log}'
+    printf 'Sorry, try again.\n%ssudo: 1 incorrect password attempt\n' "$prompt" >&2
+    exit 1
+fi
+printf 'AUTH=ok HAS_S=%s HAS_K=%s USER=%s\n' "$has_s" "$has_k" "$target_user" >> '{log}'
+printf 'sudo-verified user=%s echoed=%s\n' "$target_user" "$pw"
+"#,
+        log = log.display()
+    );
+    std::fs::write(&bin, script).unwrap();
+    std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    (bin, log)
+}
+
+#[test]
+fn a_peer_sudo_prompt_gets_a_masked_password_and_retries_without_leaking_it() {
+    let pw = "pw42";
+    let env = Env::new(
+        "peer-sudo",
+        json!({ "steps": [
+            { "call": "bash", "args": { "command": "sudo ok" } },
+            { "text": "peer sudo done" }
+        ] }),
+    );
+    env.config("[learn]\nenabled = false\n[github]\nmode = \"off\"\n");
+    let (sudo_bin, sudo_log) = install_fake_sudo(&env, pw);
+    let mut hub = hub_on(&env, free_port());
+    ok(&env, &["hub", "pair", "--for", "10m"]);
+    let url = ok(&env, &["hub", "status", "--json"]);
+    let status: Value = serde_json::from_str(&url).unwrap();
+    let log = std::fs::File::create(peer_log(&env)).unwrap();
+    let mut peer = command(&env, &["peer", "--id", "old-pc"])
+        .args(["--url", status["listen"].as_str().unwrap(), "--hub-key", status["key"].as_str().unwrap()])
+        .env("CONSTRUCT_SUDO_BIN", &sudo_bin)
+        .stdout(Stdio::null())
+        .stderr(log)
+        .spawn()
+        .unwrap();
+    wait_log(&env, "waiting for approval", 1);
+    let printed = std::fs::read_to_string(peer_log(&env)).unwrap();
+    let code = printed.split("code ").nth(1).and_then(|r| r.split_whitespace().next()).unwrap().to_string();
+
+    let mut d = drive::Driver::spawn(
+        &[construct().display().to_string()],
+        &env.env(),
+        Some(env.work.to_str().unwrap()),
+        120,
+        36,
+    )
+    .unwrap();
+    let screen = play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" 5000\n\
+             wait \"old-pc pending {code}\" 8000\n\
+             wait \"wants to join this hub\" 3000\nsleep 600\ntype a\n\
+             wait \"approved: its key is pinned\" 5000\nwait \"old-pc online\" 5000\n\
+             type /peer old-pc run the privileged command\nkey enter\n\
+             wait \"SUDO · old-pc\" 15000\n\
+             expect \"asks to authenticate sudo on its own machine\"\n\
+             sleep 600\n\
+             type bad1\nsleep 150\n\
+             expect \"Password: ••••\"\nkey enter\n\
+             wait \"Incorrect password — try again\" 8000\nsleep 600\n\
+             type {pw}\nsleep 150\nkey enter\n\
+             wait \"sudo password sent\" 8000\n\
+             gone \"SUDO · old-pc\" 3000\n",
+            pw = pw,
+            code = code,
+        ),
+    );
+    // The raw password never paints on the screen.
+    assert!(!screen.contains(pw), "the password was displayed:\n{screen}");
+
+    // The fake sudo retried and authenticated with -S -k, and the peer's
+    // journal records a password-free sudo operation row.
+    let deadline = Instant::now() + Duration::from_millis(budget(15_000));
+    loop {
+        let log = std::fs::read_to_string(&sudo_log).unwrap_or_default();
+        if log.contains("AUTH=ok") || Instant::now() > deadline {
+            assert!(log.contains("AUTH=ok"), "fake sudo never authenticated:\n{log}");
+            assert!(log.contains("AUTH=fail"), "wrong password was not retried:\n{log}");
+            assert!(log.contains("HAS_S=yes") && log.contains("HAS_K=yes"), "{log}");
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let journal = env.journal();
+    let rows: Vec<_> = journal.iter().filter(|r| r.ty == "operation").map(|r| &r.payload).collect();
+    assert!(rows.iter().any(|p| p["operation"] == "sudo" && p["decision"] == "once"), "{rows:?}");
+    let journal_text = format!("{journal:?}");
+    assert!(!journal_text.contains(pw), "the password reached the peer journal");
+    let peer_text = std::fs::read_to_string(peer_log(&env)).unwrap_or_default();
+    assert!(!peer_text.contains(pw), "the password reached the peer log");
+    // The model saw the scrubbed result, not the password.
+    let status = ok(&env, &["hub", "status", "--json"]);
+    let session = ok(&env, &["hub", "session", "old-pc", "--json"]);
+    assert!(!status.contains(pw) && !session.contains(pw), "the password reached hub status/session");
+    let requests = env.requests();
+    let last = requests.last().cloned().unwrap_or_default();
+    let last = serde_json::to_string(&last).unwrap_or_default();
+    assert!(last.contains("sudo-verified") || last.contains("REDACTED"), "model did not see the tool result: {last}");
 
     d.send(b"/quit\r").unwrap();
     let _ = peer.kill();
