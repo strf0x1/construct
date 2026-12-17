@@ -50,24 +50,22 @@ pub fn protected(p: &Path) -> bool {
 }
 
 /// The folder holding `path`, if approving that folder instead of the one
-/// path is reasonable: it isn't `$HOME` or above it, and holds nothing
-/// protected. A path that is itself a folder has none.
+/// path is reasonable (`grantable`). A path that is itself a folder has none.
 pub fn folder_for(path: &Path) -> Option<PathBuf> {
     if path.is_dir() {
         return None;
     }
     let parent = path.parent()?;
-    if parent.components().count() < 3 {
-        return None;
-    }
+    grantable(parent).then(|| parent.to_path_buf())
+}
+
+/// Whether approving all of `dir` is reasonable: it is two levels below `/`
+/// or deeper, isn't `$HOME` or above it, and holds nothing protected.
+pub fn grantable(dir: &Path) -> bool {
     let home = std::env::var_os("HOME").map(|h| Policy::real(Path::new(&h)));
-    if home.is_some_and(|h| h.starts_with(parent)) {
-        return None;
-    }
-    if protected_roots().iter().any(|r| r.starts_with(parent)) {
-        return None;
-    }
-    Some(parent.to_path_buf())
+    dir.components().count() >= 3
+        && !home.is_some_and(|h| h.starts_with(dir))
+        && !protected_roots().iter().any(|r| r.starts_with(dir))
 }
 
 /// Paths the session has approved, as roots the sandbox policy takes.

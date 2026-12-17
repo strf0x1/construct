@@ -54,6 +54,9 @@ pub struct Perms {
     base: Policy,
     ask: Mutex<Arc<dyn Ask>>,
     grants: Mutex<Roots>,
+    /// Every path the user said yes to this session, even for one call: the
+    /// shell's stop-after breaker still asks about these (#553).
+    approved: Mutex<Vec<PathBuf>>,
     /// The user said no to shell commands without a sandbox (ADR 0087).
     declined_unsandboxed: Mutex<bool>,
     /// Weak: a sender kept here would hold the event stream open, and the
@@ -97,6 +100,7 @@ impl Perms {
             base,
             ask: Mutex::new(Arc::new(NoAsk)),
             grants: Mutex::new(Roots::default()),
+            approved: Mutex::new(Vec::new()),
             declined_unsandboxed: Mutex::new(false),
             sink: Mutex::new(None),
             tools: super::PolicyTools::default(),
@@ -201,6 +205,13 @@ impl Perms {
         self.base.widened(&r.read, &r.write)
     }
 
+    /// Whether the user has said yes, at least once this session, to a place
+    /// holding each of `paths`.
+    pub fn approved_all(&self, paths: &[PathBuf]) -> bool {
+        let approved = self.approved.lock().unwrap_or_else(|e| e.into_inner());
+        paths.iter().all(|p| approved.iter().any(|a| p.starts_with(a)))
+    }
+
     /// The roots a decision grants: the folder only if the request's own
     /// folder is one `folder_for` would offer for that path (a request is not
     /// taken at its word).
@@ -249,6 +260,9 @@ impl Perms {
         }
         let d = raced(ask.ask(Request::Path(req.clone())), cancel).await;
         let roots = Self::granted(&req, d);
+        if d.verdict.allows() {
+            self.approved.lock().unwrap_or_else(|e| e.into_inner()).extend(roots.iter().cloned());
+        }
         if let Some(error) = self.apply(&req, d, &roots) {
             self.record(Event::Error { message: error });
         }
@@ -321,6 +335,9 @@ mod tests {
         assert!(perms.path("read", Access::Read, &file, no_cancel()).await.is_ok());
         assert!(perms.path("read", Access::Read, &file, no_cancel()).await.is_ok());
         assert_eq!(ask.asked().len(), 2, "the third check needed no question");
+        // Even the once is remembered as something the user said yes to.
+        assert!(perms.approved_all(std::slice::from_ref(&file)));
+        assert!(!perms.approved_all(&[file.with_file_name("g.txt")]));
         // Read does not grant write.
         assert!(perms.path("write", Access::Write, &file, no_cancel()).await.is_err());
     }

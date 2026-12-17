@@ -1,0 +1,20 @@
+# #553: past the stop-after breaker (three blocked calls in a turn), a path
+# the user approved once earlier in the turn is asked about again, not refused.
+wait "ask construct" 5000
+type list the sibling
+key enter
+wait "PERMISSION" 8000
+# keys are ignored for 450 ms after the prompt appears
+sleep 600
+type y
+wait "allowed once" 5000
+wait "PERMISSION" 10000
+expect "wants to read paths outside the sandbox"
+expect "Allow and run the command"
+sleep 600
+snap prompt-after-stop
+image {evidence}/prompt-after-stop.png
+type y
+wait "all done" 8000
+gone "PERMISSION" 500
+snap after
