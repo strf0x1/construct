@@ -7,6 +7,7 @@ mod attach;
 mod command;
 mod draw;
 mod hub;
+mod input;
 mod lanes;
 mod panel;
 mod poll;
@@ -22,7 +23,7 @@ use attach::{Attach, AttachDrawn, AttachKey, View as AttachView};
 use construct_core::hub_state::{HubState, HubView, hub_reason};
 use construct_core::tools::Catalog;
 use crossterm::event::KeyEvent;
-use panel::{Popup, PopupDrawn, PopupKey};
+use panel::{Popup, PopupDrawn};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
@@ -203,22 +204,6 @@ impl Peers {
                 }
                 None
             }
-        }
-    }
-
-    /// Handle a key for the peer join/permission popup; true when consumed.
-    pub(crate) fn popup_key(&mut self, k: KeyEvent) -> bool {
-        match self.popup.key(&self.rows, k) {
-            PopupKey::Consumed => true,
-            PopupKey::Send(act) => {
-                self.send(act);
-                true
-            }
-            PopupKey::SendSecret { id, request, input } => {
-                self.submit_secret(id, request, input);
-                true
-            }
-            PopupKey::Inactive => false,
         }
     }
 
