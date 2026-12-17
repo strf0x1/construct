@@ -1,7 +1,7 @@
 # 0080 — Code mode on the shared script bridge
 
-Status: proposed. 2026-11-28. Implements the first part of #267 on the
-runtime ADR 0079 set up (#417). Builds on ADR 0056, 0064 and 0079.
+Status: accepted. 2026-12-16 (proposed 2026-11-28). Implements #267 on
+the runtime ADR 0079 set up (#417). Builds on ADR 0056, 0064 and 0079.
 
 ## Context
 
@@ -118,6 +118,18 @@ limits, and the journal.
    switched on from its journaled calls. Tools a program cannot reach
    (tool scripts, the `script` tool, a strategy's own tools) stay direct.
 
+9. **Typed returns (#267, part 5).** A tool may declare the JSON schema of
+   what a program gets (`Tool::returns`) and set it on `Output::value`, or
+   on `ToolError::value` for a failure a program still gets as a value (a
+   command that ran and exited non-zero). Code mode and tool scripts get the
+   value where declared, else the text; direct calls and journal rows keep
+   the text. Under `only`, a signature returns `Promise<T>` for a tool that
+   declares one; `on` lists core's typed tools in codemode's description; an
+   MCP tool forwards its server's `outputSchema` and gives
+   `structuredContent`. Core declares bash `{ output, exit?, job? }`, grep
+   `{ matches, total, files }`, glob `{ paths, total }`, write `{ path,
+   created, lines }` and edit `{ path, diff }`; read stays text.
+
 ## Consequences
 
 - One place to fix or harden a program's reach: a limit, cancel path or
@@ -131,8 +143,20 @@ limits, and the journal.
   --arm on:'codemode={mode="on"}'`. The manifest's `tools` list tells them
   apart. A build without `script` (`lean`, bare peers) ignores `mode = "on"`,
   so check `tools` before trusting an arm run on one.
-- Revisit the default after a fan-out task family and a frontier-model run
-  (#267's open questions).
+- **Default after measurement.** Off stays off. In the tier-2 run below,
+  `on` chose codemode in 1 of 21 runs; `only` forced it in all 21. Every
+  off→on and off→only `bench.py compare` pooled verdict is `same` for
+  requests, prompt tokens, completion tokens, wall, cost and agent requests,
+  and `worse` for first request tokens (deltas +412/+453/+574/+671/+695/+916
+  across the six comparisons); every per-task verdict is `inconclusive`
+  (n=1). On Opus `only`, 3 of 4 fan-out search tasks saved requests and
+  prompt tokens (e.g. search-count 5→3 requests, 21,312→13,406 prompt);
+  edit tasks regressed on `only` for DeepSeek (compact-conventions 10→21
+  requests, 106,479→220,731 prompt; ext-py-cache-grow 8→70, 153,270→987,036),
+  Kimi (ext-py-cache-grow 7→10, 165,563→214,603; ext-ts-base-prefix 11→14)
+  and Opus (compact-conventions 8→15, 97,136→182,484). Revisit if
+  model-tuned prompts make optional mode chosen and a multi-round fan-out
+  suite can judge it.
 
 ## Evidence
 
@@ -164,5 +188,49 @@ limits, and the journal.
   description), `only_mode_shows_codemode_alone_and_refuses_a_direct_call`
   (`Promise<string>` for `read`, an object for `grep`) and
   `an_mcp_tools_structured_content_reaches_a_program_as_its_value`.
-- No tier-2 run of this implementation yet: the arms are
+- Implementation PRs: #434 (decision 1), #437 (decision 8), #441
+  (decision 3), #443 (decision 7), #444 (decision 9). The arms are
   `--arm on:'codemode={mode="on"}' --arm only:'codemode={mode="only"}'`.
+- Implementation tricks from the research: typed returns (decision 9) landed
+  in #444; `Promise.allSettled` guidance is in `tool/code.rs::usage`; the
+  capped answer keeps head/tail and writes the whole answer to a file the
+  model can read (decision 5). Raw-text code input stays out: the
+  OpenAI-compatible dialect's tool arguments are JSON, not freeform input.
+  Model-tuned prompts were not added; optional mode was chosen once in 21 runs.
+- **Tier-2 A/B, 2026-12-16 (commit b24dff47).** Three arms (`off`, `on`,
+  `only`) over 7 tasks × 1 round: four search tasks (`search-callers`,
+  `search-count`, `search-hard-unused`, `search-hard-rename`) and three edit
+  tasks (`compact-conventions`, `ext-py-cache-grow`, `ext-ts-base-prefix`).
+  Result files `bench/results/task-20261216-130336.json` (Kimi K3.1 Pro),
+  `task-20261216-131358.json` (DeepSeek V4.1 Flash 1214) and
+  `task-20261216-132612.json` (Opus 5.5). Manifests record binary `git_sha`
+  `b24dff4713945593a1c8ba3038bce3f3b099edb5`, `git_dirty` false, features
+  including `script` and dialect `openrouter` (`dev_dirty` true in the
+  `construct-dev` proxy manifest). Medians across the seven tasks:
+
+| model | arm | success | requests | prompt tokens | completion tokens | wall s | cost USD | first request tokens | cache hit |
+|---|---|---|---|---|---|---|---|---|---|
+| `moonshotai/kimi-k3.1-pro` | off | 100% | 7 | 50,910 | 3,846 | 22.36 | 0.062907 | 2,220 | 65.0% |
+| `moonshotai/kimi-k3.1-pro` | on | 100% | 7 | 49,901 | 3,092 | 25.30 | 0.038573 | 2,891 | 69.6% |
+| `moonshotai/kimi-k3.1-pro` | only | 100% | 8 | 57,534 | 3,188 | 29.97 | 0.058274 | 2,794 | 69.4% |
+| `deepseek/deepseek-v4.1-flash-1214` | off | 100% | 5 | 21,929 | 895 | 8.50 | 0.000836 | 2,613 | 67.4% |
+| `deepseek/deepseek-v4.1-flash-1214` | on | 100% | 6 | 32,279 | 1,113 | 9.00 | 0.001231 | 3,308 | 67.0% |
+| `deepseek/deepseek-v4.1-flash-1214` | only | 100% | 10 | 56,091 | 1,846 | 17.34 | 0.001071 | 3,025 | 80.9% |
+| `anthropic/claude-opus-5.5` | off | 100% | 5 | 22,398 | 1,037 | 13.46 | 0.054055 | 3,686 | 76.3% |
+| `anthropic/claude-opus-5.5` | on | 100% | 4 | 25,070 | 1,255 | 18.02 | 0.065292 | 4,602 | 73.6% |
+| `anthropic/claude-opus-5.5` | only | 100% | 4 | 23,720 | 1,481 | 16.37 | 0.070007 | 4,139 | 67.0% |
+
+  `bench.py compare` files: Kimi off→on `compare-20261216-131604-1.json`,
+  off→only `compare-20261216-131604-3.json`; DeepSeek off→on
+  `compare-20261216-131604.json`, off→only `compare-20261216-131604-2.json`;
+  Opus off→on `compare-20261216-132645.json`, off→only
+  `compare-20261216-132646.json`. All six mark
+  `first_request.prompt_tokens` `worse`; `agent_requests`,
+  `completion_tokens`, `cost_usd`, `prompt_tokens`, `requests` and `wall_s`
+  `same`; every per-task metric `inconclusive` (n=1).
+- Journals under `bench/results/journals/task-20261216-130336/`,
+  `task-20261216-131358/` and `task-20261216-132612/`: `on` chose codemode
+  in 1 of 21 runs (Kimi 1/7: 1 call, 17 child rows, 1 program with ≥5 calls;
+  DeepSeek 0/7; Opus 0/7); `only` forced it in all 21 runs (Kimi 51 calls,
+  173 child rows, 11 programs with ≥5 calls; DeepSeek 126/210/9; Opus
+  34/56/1).
