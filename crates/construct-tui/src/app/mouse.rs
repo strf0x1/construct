@@ -15,6 +15,8 @@ pub(crate) const OFF: &[u8] = b"\x1b[?1006l\x1b[?1000l";
 #[derive(Default)]
 pub(super) struct Mouse {
     targets: Vec<(Rect, Option<usize>)>,
+    /// The composer viewport while it holds rows the wheel can scroll.
+    composer: Option<Rect>,
 }
 
 impl App {
@@ -25,10 +27,12 @@ impl App {
         start: usize,
         main_h: u16,
         activity: &Line<'_>,
+        composer: Option<Rect>,
     ) -> Result<()> {
-        let targets = &mut self.mouse.targets;
-        let was_on = !targets.is_empty();
-        targets.clear();
+        let mouse = &mut self.mouse;
+        let was_on = !mouse.targets.is_empty() || mouse.composer.is_some();
+        mouse.targets.clear();
+        mouse.composer = None;
         if self.browser.is_none()
             && self.picker.is_none()
             && self.files.is_none()
@@ -43,15 +47,17 @@ impl App {
                 if let Some(offset) = row.checked_sub(start)
                     && let Some(line) = visible.get(offset)
                 {
-                    targets
+                    mouse
+                        .targets
                         .push((Rect::new(2, pad + offset as u16, (line.width() as u16).saturating_sub(2), 1), Some(i)));
                 }
             }
             if !self.turn.busy() && activity.width() > 2 {
-                targets.push((Rect::new(2, main_h, activity.width() as u16 - 2, 1), None));
+                mouse.targets.push((Rect::new(2, main_h, activity.width() as u16 - 2, 1), None));
             }
+            mouse.composer = composer;
         }
-        let on = !targets.is_empty();
+        let on = !mouse.targets.is_empty() || mouse.composer.is_some();
         if was_on != on {
             out.write_all(if on { ON } else { OFF })?;
         }
@@ -59,14 +65,26 @@ impl App {
     }
 
     pub(crate) fn handle_mouse(&mut self, event: MouseEvent) -> bool {
-        if self.mouse.targets.is_empty() {
+        if self.mouse.targets.is_empty() && self.mouse.composer.is_none() {
             return false;
         }
+        let pos = Position::new(event.column, event.row);
         match event.kind {
-            MouseEventKind::ScrollUp => self.transcript.scroll_by(Scroll::Up(3)),
-            MouseEventKind::ScrollDown => self.transcript.scroll_by(Scroll::Down(3)),
+            MouseEventKind::ScrollUp => {
+                if self.mouse.composer.is_some_and(|rect| rect.contains(pos)) {
+                    self.composer.scroll_view(-3);
+                } else {
+                    self.transcript.scroll_by(Scroll::Up(3));
+                }
+            }
+            MouseEventKind::ScrollDown => {
+                if self.mouse.composer.is_some_and(|rect| rect.contains(pos)) {
+                    self.composer.scroll_view(3);
+                } else {
+                    self.transcript.scroll_by(Scroll::Down(3));
+                }
+            }
             MouseEventKind::Down(MouseButton::Left) => {
-                let pos = Position::new(event.column, event.row);
                 let Some((_, index)) = self.mouse.targets.iter().find(|(rect, _)| rect.contains(pos)) else {
                     return false;
                 };

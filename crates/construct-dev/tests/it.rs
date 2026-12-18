@@ -28,6 +28,8 @@ mod catalog;
 mod code_mode;
 #[path = "compaction.rs"]
 mod compaction;
+#[path = "composer.rs"]
+mod composer;
 #[path = "config_edit.rs"]
 mod config_edit;
 #[path = "crash_sweep.rs"]

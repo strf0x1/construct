@@ -1,6 +1,7 @@
-//! The input line as drawn: the text (or its placeholder) wrapped under the
-//! `› ` prompt, and where the cursor lands in it. Columns are counted as
-//! drawn, so a pasted tab takes no column.
+//! The input as drawn and its viewport: the text (or its placeholder)
+//! wrapped under the `› ` prompt, where the cursor lands in it, and which
+//! wrapped rows a bounded composer shows as it follows or scrolls (#551).
+//! Columns are counted as drawn, so a pasted tab takes no column.
 
 use super::Composer;
 use crate::theme;
@@ -9,6 +10,45 @@ use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthStr;
 
 impl Composer {
+    pub(super) fn follow_input(&mut self) {
+        self.view_pinned = false;
+    }
+
+    /// The first wrapped row to draw for a viewport `height` rows tall holding
+    /// `total` rows with the cursor on `cursor`. It follows the cursor until
+    /// the wheel pins it elsewhere; then it keeps that row, clamped to the
+    /// content (#551).
+    pub(crate) fn view_top(&mut self, total: usize, cursor: usize, height: usize) -> usize {
+        let height = height.max(1);
+        self.view_total = total;
+        self.view_height = height;
+        let max_top = total.saturating_sub(height);
+        self.view_top = self.view_top.min(max_top);
+        if !self.view_pinned {
+            if total <= height {
+                self.view_top = 0;
+            } else if cursor < self.view_top {
+                self.view_top = cursor;
+            } else if cursor >= self.view_top + height {
+                self.view_top = cursor + 1 - height;
+            }
+            self.view_top = self.view_top.min(max_top);
+        }
+        self.view_top
+    }
+
+    /// Scroll the input viewport `delta` rows with the wheel; false when all
+    /// rows already fit.
+    pub(crate) fn scroll_view(&mut self, delta: i32) -> bool {
+        if self.view_total <= self.view_height {
+            return false;
+        }
+        let max_top = self.view_total - self.view_height;
+        self.view_pinned = true;
+        self.view_top = (self.view_top as i32 + delta).clamp(0, max_top as i32) as usize;
+        true
+    }
+
     pub(crate) fn lines(
         &self,
         width: usize,
@@ -24,7 +64,7 @@ impl Composer {
             }
         };
         let prompt_w = sigil.width();
-        let avail = width.saturating_sub(prompt_w + 1).max(4);
+        let avail = width.saturating_sub(prompt_w + 1).max(1);
         let mut lines: Vec<Line<'static>> = vec![];
         // A clipboard image waiting to ride the prompt (issue #490): one
         // indicator line above the input, so the user sees it is attached
