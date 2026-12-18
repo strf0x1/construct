@@ -1,0 +1,30 @@
+# An inert edit applies with one notice line; a grant asks once with the diff
+# and the secret it would send, in bold.
+wait "ask construct" 5000
+type switch the model
+key enter
+wait "model set" 8000
+expect "config: model → \"second-model\" (next session)"
+snap --style notice
+expect-style "config: model" fg=#7aa2f7
+image {evidence}/notice.png
+type move the provider
+key enter
+wait "PERMISSION" 8000
+# keys are ignored for 450 ms after the prompt appears
+sleep 600
+snap --style prompt
+expect "config.edit"
+expect "sends WORK_KEY to https://elsewhere.example/v1"
+expect-style "! sends" fg=#e0af68 !bold
+expect-style "WORK_KEY" fg=#e0af68 bold underline
+expect-style "- base_url" fg=#f7768e
+expect-style "+ base_url" fg=#9ece6a
+expect "Write these settings to config.toml"
+expect "[y] once"
+gone "[s] session"
+image {evidence}/prompt.png
+type y
+wait "provider moved" 8000
+gone "PERMISSION" 500
+snap after

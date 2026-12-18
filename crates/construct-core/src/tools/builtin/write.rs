@@ -44,6 +44,10 @@ impl Tool for Write {
         ))
     }
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
+        if arg(&a, "path").is_some_and(|p| ctx.is_config(&ctx.resolve_path(p))) {
+            let content = arg(&a, "content").ok_or("content is required")?;
+            return super::config_file::settled(ctx.write_config(content).await?);
+        }
         let policy = ctx.can_write(Self::NAME, &a, "path").await?;
         run(ctx, &policy, &a)
     }

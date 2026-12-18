@@ -63,6 +63,8 @@ pub struct Perms {
     /// printer at the other end waits for every sender to be gone.
     sink: Mutex<Option<(Arc<Writer>, WeakUnboundedSender<Event>)>>,
     tools: super::PolicyTools,
+    /// MCP entries the user approved in a `config.toml` edit (#555).
+    pub(super) approved_mcp: Mutex<std::collections::BTreeMap<String, crate::config::McpServer>>,
 }
 
 /// `fut`, unless the turn is cancelled first.
@@ -104,6 +106,7 @@ impl Perms {
             declined_unsandboxed: Mutex::new(false),
             sink: Mutex::new(None),
             tools: super::PolicyTools::default(),
+            approved_mcp: Mutex::default(),
         }
     }
 
@@ -187,7 +190,7 @@ impl Perms {
         self.ask.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
-    fn grants(&self) -> std::sync::MutexGuard<'_, Roots> {
+    pub(super) fn grants(&self) -> std::sync::MutexGuard<'_, Roots> {
         self.grants.lock().unwrap_or_else(|e| e.into_inner())
     }
 

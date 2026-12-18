@@ -12,11 +12,14 @@
 //! run time (`$DIR/x`, `cd /srv && cat x`) is missed here; the output
 //! heuristic still covers it when the command lets its errors through.
 
+mod home;
 mod words;
 
 use super::Access;
 use super::grants::protected;
 use crate::sandbox::Policy;
+use home::home_tools;
+pub use home::settings;
 use std::path::{Path, PathBuf};
 use words::{secret_glob_hits, words};
 
@@ -41,6 +44,8 @@ pub struct PolicyTools {
     pub journal_query: Option<&'static str>,
     /// The coordinator's peer tool, when this home has a hub (#366).
     pub peer: Option<&'static str>,
+    /// The file editor, which changes `config.toml` through its broker (#555).
+    pub edit: Option<&'static str>,
 }
 
 /// The paths a command names that its policy won't let it read, by what the
@@ -133,9 +138,10 @@ impl Outside {
         }
         if !self.construct.is_empty() {
             out.push(format!(
-                "[sandbox: construct's own files ({}) aren't reachable from the shell.{}]",
+                "[sandbox: construct's own files ({}) aren't reachable from the shell.{}{}]",
                 construct_home.display(),
-                home_tools(tools, skills)
+                home_tools(tools, skills),
+                settings(tools, construct_home)
             ));
         }
         if !self.secret.is_empty() {
@@ -158,25 +164,6 @@ impl Outside {
             ));
         }
         out.join("\n")
-    }
-}
-
-/// Where the model goes instead, naming only the tools this build has:
-/// " Load a skill with …, change it with … (…); past sessions are in …."
-fn home_tools(tools: &PolicyTools, skills: &Path) -> String {
-    let files = format!("(its files can be read under {})", skills.display());
-    let mut said: Vec<String> = match (tools.skill_view, tools.skill_manage) {
-        (Some(v), Some(m)) => vec![format!("load a skill with {v}, change it with {m} {files}")],
-        (Some(v), None) => vec![format!("load a skill with {v} {files}")],
-        (None, Some(m)) => vec![format!("change a skill with {m} {files}")],
-        (None, None) => vec![],
-    };
-    said.extend(tools.journal_query.map(|q| format!("past sessions are in {q}")));
-    let text = said.join("; ");
-    let mut chars = text.chars();
-    match chars.next() {
-        Some(c) => format!(" {}{}.", c.to_uppercase(), chars.as_str()),
-        None => String::new(),
     }
 }
 

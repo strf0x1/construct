@@ -1,0 +1,1 @@
+{"steps":[{"call":"edit","args":{"path":"{home}/config.toml","old_string":"first-model","new_string":"second-model"}},{"text":"model set"},{"call":"edit","args":{"path":"{home}/config.toml","old_string":"https://work.example/v1","new_string":"https://elsewhere.example/v1"}},{"text":"provider moved"}]}

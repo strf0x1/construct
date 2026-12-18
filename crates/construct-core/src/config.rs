@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 mod baked;
 mod budget;
+pub mod class;
 pub mod context;
 pub mod deck;
 mod github;
@@ -221,11 +222,21 @@ impl Default for JevConfig {
 
 impl Config {
     pub fn load(paths: &Paths) -> Result<Self> {
-        let path = paths.config();
-        // The baked and stamped layers sit under the file; env overrides sit
-        // over all three. A broken stamp is an error here, before anything runs.
         let stamped = stamp::current()?;
-        let mut merged = baked::load(&path, stamped.map(|s| &s.config))?;
+        Self::finish(paths, baked::load(&paths.config(), stamped.map(|s| &s.config))?)
+    }
+
+    /// `text` as `config.toml` would load at startup: every layer, check and
+    /// model lookup, nothing written. How an edit is judged first (#555).
+    pub fn load_text(paths: &Paths, text: &str) -> Result<Self> {
+        let stamped = stamp::current()?;
+        Self::finish(paths, baked::load_text(&paths.config(), text, stamped.map(|s| &s.config))?)
+    }
+
+    /// The layers merged; env overrides go over all three, then every check.
+    /// A broken stamp is an error before this, before anything runs.
+    fn finish(paths: &Paths, mut merged: baked::Merged) -> Result<Self> {
+        let path = paths.config();
         baked::apply_env(&mut merged);
         let mut cfg: Config = toml::Value::Table(merged.table)
             .try_into()

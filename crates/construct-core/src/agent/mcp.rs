@@ -1,7 +1,8 @@
 //! Hot-reloading `[mcp.<name>]` entries at a turn's start (#143, ADR 0079).
 //! A session reads the same layered config as startup, compares the MCP table
 //! with what it last acted on, asks `Perms` before a newly added or changed
-//! server may run, and validates it by starting it before swapping its tools
+//! server may run (unless the user just approved it in an edit of the file),
+//! and validates it by starting it before swapping its tools
 //! into the catalog. A parse or start failure keeps the last-known-good
 //! server and journals an `Event::Note`; nothing changes mid-turn.
 
@@ -108,7 +109,8 @@ impl Agent {
                 }),
                 ..Default::default()
             };
-            if !self.perms.operation(ask, self.ctx.cancel_signal()).await {
+            // An entry the user just approved in a config.toml edit is not asked again (#555).
+            if !self.perms.take_approved_mcp(name, cfg) && !self.perms.operation(ask, self.ctx.cancel_signal()).await {
                 continue;
             }
             let policy = crate::sandbox::Policy::for_mcp(&self.cfg.sandbox, cfg, self.ctx.cwd(), &self.paths);

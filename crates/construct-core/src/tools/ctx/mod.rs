@@ -9,6 +9,7 @@
 //! gateway) live on their own tools and on `Agent` instead of bloating `Ctx`.
 
 mod access;
+mod config;
 mod display;
 mod knowledge;
 
@@ -47,6 +48,8 @@ pub struct Ctx {
     /// Session-scoped GitHub CLI broker policy (`github`, #496).
     github: Arc<crate::github::Session>,
     read_files: Mutex<HashSet<PathBuf>>,
+    /// `config.toml` as the model last read it, so a write is judged against it (#555).
+    config_seen: Mutex<Option<String>>,
     /// Shell calls the sandbox blocked this turn (`shell::STOP_AFTER`).
     shell_blocked: AtomicUsize,
     /// What one result may hold now: `OUTPUT_MAX`, or less on a small
@@ -94,6 +97,7 @@ impl Ctx {
             perms,
             github: Arc::new(crate::github::Session::off()),
             read_files: Mutex::new(HashSet::new()),
+            config_seen: Mutex::new(None),
             shell_blocked: Default::default(),
             output_max: OUTPUT_MAX.into(),
             redactor,

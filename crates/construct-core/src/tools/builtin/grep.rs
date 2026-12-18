@@ -84,7 +84,8 @@ impl Tool for Grep {
         ))
     }
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
-        let policy = ctx.can_read(&self.name, &a, "path").await?;
+        let config = arg(&a, "path").is_some_and(|p| ctx.is_config(&ctx.resolve_path(p)));
+        let policy = if config { ctx.policy() } else { ctx.can_read(&self.name, &a, "path").await? };
         blocking_value(ctx, || run(ctx, &policy, &a))
     }
 }
@@ -104,7 +105,12 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<(String, Value), ToolErr
         }
         None => None,
     };
-    let found = if open::metadata(policy, &root).is_ok_and(|m| m.is_file()) {
+    let found = if ctx.is_config(&root) {
+        // construct's config: the view the model reads, secrets hidden (#555).
+        let mut found = Found::default();
+        found.add(&root, search_text(ctx, &matcher, &root, &ctx.config_view(false)?));
+        found
+    } else if open::metadata(policy, &root).is_ok_and(|m| m.is_file()) {
         let mut found = Found::default();
         found.add(&root, search_file(ctx, &mut searcher(), &matcher, policy, &root));
         found
@@ -159,23 +165,32 @@ impl Hit {
 }
 
 fn search_file(ctx: &Ctx, searcher: &mut Searcher, matcher: &RegexMatcher, policy: &Policy, path: &Path) -> Hits {
-    let mut hits = Hits { count: 0, lines: Vec::new() };
     // Opened through the policy, so a file swapped for a link to outside is not read.
-    let Ok(file) = open::open_read(policy, path) else { return hits };
+    let Ok(file) = open::open_read(policy, path) else { return Hits { count: 0, lines: Vec::new() } };
+    collect(ctx, path, |sink| drop(searcher.search_file(matcher, &file, sink)))
+}
+
+/// `search_file` over text already in hand (construct's config, #555).
+fn search_text(ctx: &Ctx, matcher: &RegexMatcher, path: &Path, text: &str) -> Hits {
+    collect(ctx, path, |sink| drop(searcher().search_slice(matcher, text.as_bytes(), sink)))
+}
+
+type Sink<'a> = UTF8<&'a mut dyn FnMut(u64, &str) -> Result<bool, std::io::Error>>;
+
+/// The hits `search` reports to the sink it is given, as `path`'s.
+fn collect(ctx: &Ctx, path: &Path, search: impl FnOnce(Sink<'_>)) -> Hits {
+    let mut hits = Hits { count: 0, lines: Vec::new() };
     let shown = display(ctx.cwd(), path);
-    let _ = searcher.search_file(
-        matcher,
-        &file,
-        UTF8(|ln, line| {
-            hits.count += 1;
-            if hits.lines.len() < GREP_MAX {
-                let raw = line.trim_end();
-                let text = crate::text::truncate(raw, 300);
-                hits.lines.push(Hit { path: shown.clone(), line: ln, text, orig_len: raw.len() });
-            }
-            Ok(true)
-        }),
-    );
+    let mut on = |ln: u64, line: &str| {
+        hits.count += 1;
+        if hits.lines.len() < GREP_MAX {
+            let raw = line.trim_end();
+            let text = crate::text::truncate(raw, 300);
+            hits.lines.push(Hit { path: shown.clone(), line: ln, text, orig_len: raw.len() });
+        }
+        Ok(true)
+    };
+    search(UTF8(&mut on));
     hits
 }
 
