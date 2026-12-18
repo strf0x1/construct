@@ -24,6 +24,15 @@ pub(crate) struct Composer {
     /// Images the user attached from the clipboard, as `(mime, bytes)`, riding
     /// the next prompt (issue #490). They are taken when the prompt is sent.
     images: Vec<(String, Vec<u8>)>,
+    /// The first wrapped input row shown in the composer viewport (#551).
+    view_top: usize,
+    /// True after the wheel scrolled the input view away from the cursor; an
+    /// edit clears it so the viewport follows the cursor again.
+    view_pinned: bool,
+    /// The wrapped-row count and viewport height from the last layout, for
+    /// wheel scrolling.
+    view_total: usize,
+    view_height: usize,
 }
 
 impl Composer {
@@ -35,20 +44,25 @@ impl Composer {
         self.input.clear();
         self.cursor = 0;
         self.images.clear();
+        self.follow_input();
+        self.view_top = 0;
     }
 
     pub(crate) fn insert(&mut self, s: &str) {
         self.input.insert_str(self.cursor, s);
         self.cursor += s.len();
+        self.follow_input();
     }
 
     /// Attach a clipboard image to the next prompt (issue #490).
     pub(crate) fn attach_image(&mut self, mime: String, bytes: Vec<u8>) {
         self.images.push((mime, bytes));
+        self.follow_input();
     }
 
     /// The attached images, and leave none behind: the prompt carries them.
     pub(crate) fn take_images(&mut self) -> Vec<(String, Vec<u8>)> {
+        self.follow_input();
         std::mem::take(&mut self.images)
     }
 
@@ -68,6 +82,8 @@ impl Composer {
             self.cursor = 0;
             self.history = restored;
             self.hist_pos = None;
+            self.follow_input();
+            self.view_top = 0;
         }
         self.palette = None;
     }
@@ -138,6 +154,7 @@ impl Composer {
                 let run = k.code == KeyCode::Enter && (!item.takes_input() || done);
                 self.input = text;
                 self.cursor = self.input.len();
+                self.follow_input();
                 if is_arg {
                     // Complete means done narrowing: close until the input changes.
                     self.palette_off = Some(self.input.clone());
@@ -152,6 +169,7 @@ impl Composer {
 
     /// Apply a line-editing key; returns `Some(trimmed)` when Enter submits text.
     pub(crate) fn edit_key(&mut self, k: KeyEvent) -> Option<String> {
+        self.follow_input();
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         let alt = k.modifiers.contains(KeyModifiers::ALT);
         let shift = k.modifiers.contains(KeyModifiers::SHIFT);
@@ -320,6 +338,35 @@ mod tests {
         let mut c = Composer::default();
         c.insert("\tx");
         assert_eq!(c.lines(40, false, None).1, (0, 3));
+    }
+
+    #[test]
+    fn the_input_viewport_follows_the_cursor_and_the_wheel_pins_it() {
+        let mut c = Composer::default();
+        assert_eq!(c.view_top(20, 19, 3), 17);
+        assert!(c.scroll_view(-10));
+        assert_eq!(c.view_top(20, 19, 3), 7);
+        assert!(c.scroll_view(100));
+        assert_eq!(c.view_top(20, 19, 3), 17);
+        assert!(c.scroll_view(-100));
+        assert_eq!(c.view_top(20, 19, 3), 0);
+        c.insert("x");
+        assert_eq!(c.view_top(20, 19, 3), 17, "an edit follows the cursor again");
+        assert_eq!(c.view_top(2, 1, 3), 0);
+        assert!(!c.scroll_view(-1), "nothing to scroll when every row fits");
+    }
+
+    #[test]
+    fn restoring_history_keeps_a_kept_drafts_view() {
+        let mut c = Composer::default();
+        c.insert("one\ntwo\nthree\nfour\nfive");
+        assert_eq!(c.view_top(5, 4, 2), 3);
+        assert!(c.scroll_view(-2));
+        assert_eq!(c.view_top(5, 4, 2), 1);
+        c.replace_history(vec!["older".into()], true);
+        assert_eq!(c.view_top(5, 4, 2), 1, "a preserved draft keeps its scrolled view");
+        c.replace_history(vec![], false);
+        assert_eq!(c.view_top(1, 0, 2), 0, "a cleared draft starts at the top");
     }
 
     #[test]
