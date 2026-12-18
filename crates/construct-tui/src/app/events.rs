@@ -83,6 +83,11 @@ impl App {
             Event::ToolPending { name } => self.turn.set_phase(Phase::Tool(format!("preparing {name}"))),
             Event::ToolStart { name, .. } => self.turn.set_phase(Phase::Tool(name)),
             Event::ToolEnd { name, data, .. } => {
+                // One line for what an edit of config.toml applied without asking (#555).
+                let notice = data.as_ref().and_then(|d| d.get(construct_core::config_edit::NOTICE));
+                if let Some(notice) = notice.and_then(|v| v.as_str()) {
+                    self.transcript.push(Item::Notice(theme::ACCENT, notice.to_string()));
+                }
                 if name == ENABLE_TOOLS
                     && let Some(labels) = data.as_ref().and_then(|d| d.get("groups")).and_then(|v| v.as_array())
                 {

@@ -283,3 +283,16 @@ fn forward(d: Delta, tx: &Events) {
         Delta::Opened => Event::Opened,
     });
 }
+
+/// The tool names the system prompt uses, from those the sandbox's prose
+/// uses (`tools::policy_tools`).
+fn prompt_names(named: &crate::permission::PolicyTools) -> crate::prompt::ToolNames {
+    crate::prompt::ToolNames {
+        shell: named.shell,
+        grep: crate::tools::grep::Grep::NAME,
+        skill_view: named.skill_view,
+        skill_manage: named.skill_manage,
+        peer: named.peer,
+        edit: named.edit,
+    }
+}

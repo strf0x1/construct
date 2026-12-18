@@ -21,13 +21,16 @@ const OPEN_FOR_MS: u64 = 60_000;
 static FAILURES: AtomicU32 = AtomicU32::new(0);
 static OPEN_UNTIL: AtomicU64 = AtomicU64::new(0);
 
+/// The secret holding the TypeSafe key, which goes to `[jev] url`.
+pub const SECRET: &str = "TYPESAFE_API_KEY";
+
 /// The TypeSafe key, when Jev is to be asked at all: `[jev] mode = "off"`
 /// never asks, key or not.
 pub fn key(cfg: &JevConfig) -> Option<String> {
     if cfg.mode == "off" {
         return None;
     }
-    crate::secrets::optional("TYPESAFE_API_KEY")
+    crate::secrets::optional(SECRET)
 }
 
 pub async fn ask(

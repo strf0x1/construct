@@ -12,6 +12,7 @@ pub mod budget;
 pub mod clock;
 pub mod compact;
 pub mod config;
+pub mod config_edit;
 pub mod context;
 pub mod endpoint;
 pub mod event;

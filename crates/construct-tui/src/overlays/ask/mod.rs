@@ -7,6 +7,7 @@
 //! sender reports `is_closed`, and the UI removes the prompt: nothing has to
 //! tell the UI a question went stale.
 
+mod diff;
 mod draw;
 mod queue;
 pub(crate) mod sudo;

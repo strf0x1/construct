@@ -5,6 +5,7 @@
 //! core contract (`Ctx`, `Tool`, `ToolSource`, `Catalog`) cleanly layered and
 //! lets `Catalog` assemble them without any tool depending back on `Catalog`.
 
+mod config_file;
 pub mod edit;
 mod fs;
 pub mod glob;

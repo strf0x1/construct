@@ -61,6 +61,9 @@ impl Tool for Read {
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
         if let Some(raw) = arg(&a, "path").filter(|p| !p.trim().is_empty()) {
             let path = ctx.resolve_path(raw);
+            if ctx.is_config(&path) {
+                return super::config_file::read(ctx, &a);
+            }
             let policy = ctx.policy();
             if policy.is_dotenv_denied(&path) {
                 return blocking(ctx, || run_dotenv_keys(ctx, &policy, &path, &a));
@@ -101,7 +104,14 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<Output, ToolError> {
     if bytes.iter().take(8192).any(|&b| b == 0) {
         return Err(format!("{} looks binary ({} bytes); not shown", path.display(), bytes.len()).into());
     }
-    let text = String::from_utf8_lossy(&bytes);
+    let out = numbered(ctx, &String::from_utf8_lossy(&bytes), a);
+    ctx.mark_read(&path);
+    Ok(Output::plain(ctx.cap_output("out", &out)))
+}
+
+/// `text` with line numbers, from `offset` for `limit` lines, paged to the
+/// result cap.
+pub(super) fn numbered(ctx: &Ctx, text: &str, a: &Value) -> String {
     let offset = num(a, "offset").unwrap_or(1).max(1);
     let limit = num(a, "limit").unwrap_or(READ_LINES);
     let total = text.lines().count();
@@ -120,8 +130,7 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<Output, ToolError> {
     } else if shown_end < total {
         out.push_str(&format!("… {total} lines total; showing {offset}-{shown_end}. Use offset to read more.\n"));
     }
-    ctx.mark_read(&path);
-    Ok(Output::plain(ctx.cap_output("out", &out)))
+    out
 }
 
 pub(super) fn list_dir(policy: &Policy, path: &Path) -> Result<String, ToolError> {

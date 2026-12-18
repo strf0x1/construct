@@ -52,6 +52,14 @@ pub fn protected(p: &Path) -> bool {
     protected_roots().iter().any(|root| real.starts_with(root))
 }
 
+/// Whether granting `p` reaches a protected place or construct's home: `p`
+/// is one, is inside one, or holds one (`/`, `~`). A config edit never
+/// writes such a grant (#555).
+pub fn reaches_protected(p: &Path) -> bool {
+    let real = Policy::real(p);
+    protected_roots().iter().any(|root| real.starts_with(root) || root.starts_with(&real))
+}
+
 /// The folder holding `path`, if approving that folder instead of the one
 /// path is reasonable (`grantable`). A path that is itself a folder has none.
 pub fn folder_for(path: &Path) -> Option<PathBuf> {

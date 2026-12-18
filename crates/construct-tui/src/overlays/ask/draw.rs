@@ -49,6 +49,7 @@ impl Prompt {
             (Request::Path(_), Choice::Once) => "Allow once".into(),
             (Request::Path(_), Choice::Session) => "Allow for this session".into(),
             (Request::Path(_), Choice::Always) => "Always allow · saved to config.toml".into(),
+            (Request::Operation(o), Choice::Once) if o.diff => "Write these settings to config.toml".into(),
             (Request::Operation(_), Choice::Once) => "Allow this operation".into(),
             (Request::Operation(o), Choice::Session) if o.grant_key.is_some() => {
                 format!("Allow {} this session", o.scope)
@@ -125,6 +126,11 @@ impl Prompt {
                 let headline = o.headline.as_deref().unwrap_or("Uses host authentication outside the shell sandbox:");
                 out.extend(wrapped(headline, theme::dim(), w, Span::raw("")));
                 let title = format!("{} ({})", o.operation, o.scope);
+                if o.diff {
+                    out.extend(wrapped(&review_text(&title), strong, w, Span::raw("  ")));
+                    out.extend(super::diff::lines(&review_text(&o.detail), &o.secrets, w));
+                    return out;
+                }
                 let detail = review_text(&format!("{title}\n{}", o.detail));
                 for line in detail.lines() {
                     out.extend(wrapped(line, strong, w, Span::raw("  ")));
