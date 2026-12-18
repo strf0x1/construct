@@ -111,6 +111,15 @@ impl Prompt {
                         Style::new().fg(theme::YELLOW),
                     )));
                 }
+                if r.once_only {
+                    let mark = Span::styled("  ! ", Style::new().fg(theme::YELLOW));
+                    out.extend(wrapped(
+                        "once only: your shell runs programs from here outside the sandbox",
+                        Style::new().fg(theme::YELLOW),
+                        w,
+                        mark,
+                    ));
+                }
             }
             Request::Operation(o) => {
                 let headline = o.headline.as_deref().unwrap_or("Uses host authentication outside the shell sandbox:");
@@ -295,6 +304,7 @@ mod tests {
             detail: detail.into(),
             rerun: false,
             ahead: true,
+            once_only: false,
         }))
     }
 
@@ -390,6 +400,26 @@ mod tests {
     #[test]
     fn operation_review_escapes_terminal_controls() {
         assert_eq!(review_text("title\rhidden\x1b[2J\nbody\ttext"), "title\\rhidden\\u{1b}[2J\nbody\\ttext");
+    }
+
+    /// #554: a write where the shell finds its commands offers once or deny,
+    /// and says why.
+    #[test]
+    fn a_once_only_write_offers_once_and_says_why() {
+        let p = ask(Request::Path(PathAsk {
+            tool: "bash".into(),
+            access: Access::Write,
+            paths: vec!["/opt/homebrew/Cellar".into()],
+            folder: None,
+            detail: "brew install pipx".into(),
+            rerun: true,
+            ahead: false,
+            once_only: true,
+        }));
+        assert_eq!(p.choices(), vec![Choice::Once, Choice::Deny]);
+        let rows = text(&p.lay_out(80, 30));
+        assert!(rows.iter().any(|r| r.contains("once only: your shell runs programs")), "{rows:#?}");
+        assert!(!rows.iter().any(|r| r.contains("session") || r.contains("always")), "{rows:#?}");
     }
 
     #[test]

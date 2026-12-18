@@ -1,0 +1,25 @@
+# #554: a write under a prefix whose bin is on PATH offers only Once: a
+# lasting grant would let later commands plant programs the user's own shell
+# runs outside the sandbox.
+wait "ask construct" 5000
+type install pipx
+key enter
+wait "PERMISSION" 8000
+expect "It tried to write to"
+expect "once only: your shell runs programs"
+expect "[y] once"
+gone "[s] session" 300
+gone "[a] always" 300
+# keys are ignored for 450 ms after the prompt appears
+sleep 600
+snap --style prompt
+image {evidence}/prompt.png
+# s is not on offer: the panel stays
+type s
+sleep 300
+expect "PERMISSION"
+type y
+wait "allowed once" 5000
+wait "all done" 8000
+gone "PERMISSION" 500
+snap after
