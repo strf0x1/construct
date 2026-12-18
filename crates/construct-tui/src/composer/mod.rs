@@ -82,10 +82,10 @@ impl Composer {
             self.cursor = 0;
             self.history = restored;
             self.hist_pos = None;
+            self.follow_input();
+            self.view_top = 0;
         }
         self.palette = None;
-        self.follow_input();
-        self.view_top = 0;
     }
 
     /// Open, narrow or close the palette to match the input. The skill library
@@ -354,6 +354,19 @@ mod tests {
         assert_eq!(c.view_top(20, 19, 3), 17, "an edit follows the cursor again");
         assert_eq!(c.view_top(2, 1, 3), 0);
         assert!(!c.scroll_view(-1), "nothing to scroll when every row fits");
+    }
+
+    #[test]
+    fn restoring_history_keeps_a_kept_drafts_view() {
+        let mut c = Composer::default();
+        c.insert("one\ntwo\nthree\nfour\nfive");
+        assert_eq!(c.view_top(5, 4, 2), 3);
+        assert!(c.scroll_view(-2));
+        assert_eq!(c.view_top(5, 4, 2), 1);
+        c.replace_history(vec!["older".into()], true);
+        assert_eq!(c.view_top(5, 4, 2), 1, "a preserved draft keeps its scrolled view");
+        c.replace_history(vec![], false);
+        assert_eq!(c.view_top(1, 0, 2), 0, "a cleared draft starts at the top");
     }
 
     #[test]
