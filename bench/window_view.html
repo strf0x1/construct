@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>construct · the context window, request by request</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff;
+  --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --c-setup: #c2c2c2; --c-summary: #f2a600; --c-model: #00b894;
+  --c-file: #257de0; --c-output: #f47230; --c-stub: #6a4ce2;
+  --critical: #dc3c3d; --good: #006c10; --select: #191919;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --c-setup: #5c5c5c; --c-summary: #d28e05; --c-model: #00a888;
+    --c-file: #338ced; --c-output: #e76624; --c-stub: #9887ef;
+    --critical: #eb6263; --good: #53c556; --select: #efefef;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface-1: #191919;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+  --c-setup: #5c5c5c; --c-summary: #d28e05; --c-model: #00a888;
+  --c-file: #338ced; --c-output: #e76624; --c-stub: #9887ef;
+  --critical: #eb6263; --good: #53c556; --select: #efefef;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); }
+.viz-root { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text-primary);
+  background: var(--page); max-width: 1240px; margin: 0 auto; padding: 24px 24px 64px; }
+h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+h2 { font-size: 16px; margin: 0; font-weight: 600; }
+.sub { color: var(--text-secondary); margin: 0 0 16px; max-width: 900px; }
+.filters { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 0 0 16px; }
+.filters label { color: var(--text-secondary); display: flex; gap: 6px; align-items: center; }
+select { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px 8px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin: 0 0 16px; }
+.card-head { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+.stats { display: flex; gap: 20px; flex-wrap: wrap; color: var(--text-secondary); font-size: 13px; }
+.stats b { color: var(--text-primary); font-weight: 600; }
+.badge { font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); color: var(--text-secondary); }
+.badge.ok { color: var(--good); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 4px 0 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.key { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.reread-key { width: 10px; height: 10px; border-radius: 50%; background: var(--critical); display: inline-block; }
+svg { display: block; overflow: visible; }
+svg text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.bar:hover rect, .bar:focus rect { filter: brightness(1.12); }
+.bar:focus { outline: none; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th { text-align: left; color: var(--text-secondary); font-weight: 500; border-bottom: 1px solid var(--axis); padding: 4px 8px; position: sticky; top: 0; background: var(--surface-1); }
+td { border-bottom: 1px solid var(--grid); padding: 3px 8px; vertical-align: top; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.what { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; }
+tr.stub td { color: var(--text-secondary); }
+tr.new td.what::before { content: "new  "; color: var(--critical); font-family: system-ui, sans-serif; font-weight: 600; }
+.scroll { max-height: 460px; overflow: auto; border: 1px solid var(--grid); border-radius: 6px; }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.18);
+  max-width: 420px; display: none; z-index: 10; }
+#tip .row { display: flex; gap: 8px; align-items: center; }
+#tip .row b { font-variant-numeric: tabular-nums; min-width: 48px; text-align: right; }
+#tip .line { width: 12px; height: 2px; display: inline-block; }
+#tip .muted { color: var(--text-secondary); }
+.overview td, .overview th { padding: 4px 10px; }
+.hint { color: var(--text-secondary); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <h1>What the model saw</h1>
+  <p class="sub">Each bar is one request: the context window construct sent, stacked by what fills it.
+  The dashed lines are the compaction trigger (70% of the budget) and the target a cut aims for (50%).
+  A ✂ marks a cut; a red dot marks the model reading a file again because every earlier view of it had been cut.
+  Click a bar, or use ← →, to open that window message by message below; it opens on the fullest
+  window before the first cut, so → shows what the cut did.</p>
+  <div class="card"><h2>All tasks</h2><div class="hint" style="margin:4px 0 8px">Totals over every task in each run.</div><div id="overview"></div></div>
+  <div class="filters">
+    <label>Task <select id="task"></select></label>
+    <span class="hint" id="taskhint"></span>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div id="charts"></div>
+  <div class="card" id="detail"></div>
+  <div id="tip" role="tooltip"></div>
+</div>
+<script>
+const DATA = /*DATA*/null;
+// `#light` or `#dark` in the URL overrides the OS theme.
+if (["#light", "#dark"].includes(location.hash)) document.documentElement.dataset.theme = location.hash.slice(1);
+const CATS = DATA.categories;
+// Stack order, bottom to top; "setup" also holds the tool schemas and the task.
+const STACK = ["setup", "summary", "model", "file", "output", "stub"];
+const NAMES = { setup: "System prompt, tool schemas, task", summary: "Summary of older rounds",
+  model: "The model's own turns", file: "File views (read, cat, sed -n …)",
+  output: "Other tool output (tests, search, git …)", stub: "Stubs: results cut to save room" };
+const color = c => `var(--c-${c})`;
+const runs = Object.keys(DATA.runs);
+const tasks = [...new Set(runs.flatMap(r => Object.keys(DATA.runs[r])))].sort();
+const state = { task: tasks[0], run: runs[0], req: 0 };
+const fmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n);
+const el = (tag, attrs = {}, text) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
+const sv = (tag, attrs = {}) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+
+function catOf(i) { const c = CATS[i]; return c === "task" ? "setup" : c; }
+function breakdown(r) {
+  const b = Object.fromEntries(STACK.map(c => [c, 0]));
+  b.setup += r.schema;
+  for (const [ci, t] of r.segs) b[catOf(ci)] += t;
+  return b;
+}
+function stats(v) {
+  const reqs = v.requests;
+  return { requests: reqs.length, cuts: v.cuts.length,
+    elides: v.cuts.filter(c => !c.summarized).length, summaries: v.cuts.filter(c => c.summarized).length,
+    rereads: v.rereads.length, peak: Math.max(0, ...reqs.map(r => r.prompt)),
+    total: reqs.reduce((a, r) => a + r.prompt, 0) };
+}
+
+// ---- overview table
+function overview() {
+  const t = el("table", { class: "overview" });
+  const head = el("tr");
+  for (const h of ["Run", "Tasks", "Solved", "Requests", "Cuts", "of them summaries", "Re-reads after a cut", "Prompt tokens sent"]) head.append(el("th", {}, h));
+  t.append(head);
+  for (const r of runs) {
+    const vs = Object.values(DATA.runs[r]); const s = vs.map(stats);
+    const sum = k => s.reduce((a, x) => a + x[k], 0);
+    const tr = el("tr");
+    tr.append(el("td", {}, r), el("td", { class: "num" }, vs.length), el("td", { class: "num" }, vs.filter(v => v.solved).length),
+      el("td", { class: "num" }, sum("requests")), el("td", { class: "num" }, sum("cuts")), el("td", { class: "num" }, sum("summaries")),
+      el("td", { class: "num" }, sum("rereads")), el("td", { class: "num" }, fmt(sum("total"))));
+    t.append(tr);
+  }
+  document.getElementById("overview").replaceChildren(t);
+}
+
+function legend() {
+  const l = document.getElementById("legend");
+  l.replaceChildren(...[...STACK].reverse().map(c => { const s = el("span"); const k = el("span", { class: "key" }); k.style.background = color(c); s.append(k, document.createTextNode(NAMES[c])); return s; }));
+  const s = el("span"); s.append(el("span", { class: "reread-key" }), document.createTextNode("re-read of a file whose views were all cut")); l.append(s);
+  const c = el("span", {}, "✂ cut (elide or summarize)"); l.append(c);
+}
+
+// ---- tooltip
+const tip = document.getElementById("tip");
+function showTip(ev, build) {
+  tip.replaceChildren(); build(tip); tip.style.display = "block";
+  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  const y = ev.clientY + 14 + tip.offsetHeight > innerHeight ? ev.clientY - tip.offsetHeight - 10 : ev.clientY + 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.style.display = "none"; }
+function tipRow(box, value, label, c) {
+  const row = el("div", { class: "row" });
+  if (c) { const k = el("span", { class: "line" }); k.style.background = color(c); row.append(k); }
+  row.append(el("b", {}, value), el("span", { class: "muted" }, label)); box.append(row);
+}
+
+// ---- one run's chart for the selected task
+const YMAX = Math.ceil(Math.max(DATA.budget, ...runs.flatMap(r => Object.values(DATA.runs[r]).flatMap(v => v.requests.map(q => q.prompt)))) / 5000) * 5000;
+function chart(run) {
+  const v = DATA.runs[run][state.task];
+  const card = el("div", { class: "card" });
+  const head = el("div", { class: "card-head" });
+  head.append(el("h2", {}, run));
+  if (!v) { head.append(el("span", { class: "badge" }, "not run")); card.append(head); return card; }
+  head.append(el("span", { class: "badge" + (v.solved ? " ok" : "") }, v.solved ? "✓ solved" : "✗ not solved"));
+  const s = stats(v);
+  const st = el("div", { class: "stats" });
+  const stat = (n, l) => { const x = el("span"); x.append(el("b", {}, n), document.createTextNode(" " + l)); st.append(x); };
+  stat(s.requests, "requests"); stat(s.cuts, `cuts (${s.elides} elide, ${s.summaries} summarize)`);
+  stat(s.rereads, "re-reads after a cut"); stat(fmt(s.peak), "peak prompt"); stat(fmt(s.total), "prompt tokens in all");
+  head.append(st); card.append(head);
+
+  const W = card.clientWidth || document.getElementById("charts").clientWidth - 34;
+  const m = { l: 44, r: 128, t: 18, b: 26 };
+  const H = 260, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const n = Math.max(v.requests.length, 1), band = iw / n, bw = Math.max(Math.min(band - Math.max(band * 0.18, 1), 22), 1);
+  const y = t => m.t + ih - (t / YMAX) * ih;
+  const svg = sv("svg", { width: W, height: H, role: "img", "aria-label": `${run}: prompt tokens per request for ${state.task}` });
+  for (let t = 0; t <= YMAX; t += 10000) {
+    svg.append(sv("line", { x1: m.l, x2: m.l + iw, y1: y(t), y2: y(t), stroke: t ? "var(--grid)" : "var(--axis)" }));
+    const lab = sv("text", { x: m.l - 6, y: y(t) + 4, "text-anchor": "end" }); lab.textContent = fmt(t); svg.append(lab);
+  }
+  const refs = [[DATA.budget, `budget ${fmt(DATA.budget)}`], [DATA.budget * DATA.threshold, `cut fires ${Math.round(DATA.threshold * 100)}%`], [DATA.budget * DATA.target, `cut aims ${Math.round(DATA.target * 100)}%`]];
+  for (const [t, label] of refs) {
+    svg.append(sv("line", { x1: m.l, x2: m.l + iw, y1: y(t), y2: y(t), stroke: "var(--text-secondary)", "stroke-dasharray": "4 4", "stroke-width": 1 }));
+    const lab = sv("text", { x: m.l + iw + 6, y: y(t) + 4 }); lab.textContent = label; svg.append(lab);
+  }
+  v.requests.forEach((r, i) => {
+    const g = sv("g", { class: "bar", tabindex: 0, role: "button", "aria-label": `request ${i + 1}: ${r.prompt} tokens` });
+    const x = m.l + i * band + (band - bw) / 2; let acc = 0;
+    const b = breakdown(r);
+    for (const c of STACK) {
+      const t = b[c]; if (t <= 0) continue;
+      const y0 = y(acc), y1 = y(acc + t); acc += t;
+      const h = Math.max(y0 - y1 - (bw > 4 ? 1 : 0), 0.5);
+      g.append(sv("rect", { x, y: y1, width: bw, height: h, fill: color(c) }));
+    }
+    if (run === state.run && i === state.req) g.append(sv("rect", { x: x - 2, y: y(r.prompt) - 2, width: bw + 4, height: y(0) - y(r.prompt) + 4, fill: "none", stroke: "var(--select)", "stroke-width": 1.5, rx: 2 }));
+    g.append(sv("rect", { x: m.l + i * band, y: m.t, width: band, height: ih, fill: "transparent" }));
+    const pick = () => { state.run = run; state.req = i; render(); };
+    g.addEventListener("click", pick);
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    const tipFor = ev => showTip(ev, box => {
+      box.append(el("div", {}, `Request ${i + 1} of ${n}`));
+      tipRow(box, fmt(r.prompt), "tokens sent");
+      for (const c of [...STACK].reverse()) if (b[c] > 0) tipRow(box, fmt(b[c]), NAMES[c], c);
+      for (const c of v.cuts.filter(c => c.at === i)) box.append(el("div", { class: "muted" }, `✂ before this request: ${c.mode} (${c.reason}), ${fmt(c.before)} → ${fmt(c.after)}`));
+      for (const rr of v.rereads.filter(q => q.at === i)) box.append(el("div", { class: "muted" }, `↻ re-read ${rr.file}`));
+    });
+    g.addEventListener("pointermove", tipFor); g.addEventListener("pointerleave", hideTip);
+    g.addEventListener("focus", () => { const bb = g.getBoundingClientRect(); tipFor({ clientX: bb.right, clientY: bb.top }); });
+    g.addEventListener("blur", hideTip);
+    svg.append(g);
+  });
+  for (const c of v.cuts) {
+    const x = m.l + c.at * band;
+    svg.append(sv("line", { x1: x, x2: x, y1: m.t - 4, y2: m.t + ih, stroke: "var(--text-secondary)", "stroke-width": 1 }));
+    const lab = sv("text", { x, y: m.t - 6, "text-anchor": "middle" }); lab.textContent = c.summarized ? "✂ sum" : "✂"; svg.append(lab);
+  }
+  const per = {};
+  for (const rr of v.rereads) {
+    const r = v.requests[rr.at]; if (!r) continue;
+    const k = per[rr.at] = (per[rr.at] || 0) + 1;
+    svg.append(sv("circle", { cx: m.l + rr.at * band + band / 2, cy: y(r.prompt) - 6 - (k - 1) * 9, r: 3.5, fill: "var(--critical)", stroke: "var(--surface-1)", "stroke-width": 1.5 }));
+  }
+  const xl = sv("text", { x: m.l, y: H - 6 }); xl.textContent = "request 1"; svg.append(xl);
+  const xr = sv("text", { x: m.l + iw, y: H - 6, "text-anchor": "end" }); xr.textContent = `request ${n}`; svg.append(xr);
+  card.append(svg);
+  return card;
+}
+
+// ---- the selected request's window, message by message
+function detail() {
+  const box = document.getElementById("detail");
+  const v = DATA.runs[state.run][state.task];
+  box.replaceChildren();
+  if (!v || !v.requests.length) return;
+  state.req = Math.min(state.req, v.requests.length - 1);
+  const r = v.requests[state.req], prev = v.requests[state.req - 1];
+  const before = new Set(prev ? prev.segs.map(s => s[2] + ":" + catOf(s[0])) : []);
+  const head = el("div", { class: "card-head" });
+  head.append(el("h2", {}, `${state.run} · request ${state.req + 1} of ${v.requests.length}`),
+    el("span", { class: "hint" }, `${fmt(r.prompt)} tokens · ${r.segs.length} messages · oldest on the left`));
+  box.append(head);
+  const cut = v.cuts.filter(c => c.at === state.req);
+  for (const c of cut) box.append(el("div", { class: "hint" }, `✂ Just before this request: ${c.mode} (${c.reason}) took the window from ${fmt(c.before)} to ${fmt(c.after)} tokens, stubbing ${c.stubbed} result(s)${c.summarized ? " and summarizing the older rounds" : ""}.`));
+  const W = box.clientWidth - 34, H = 42, scale = W / YMAX;
+  const svg = sv("svg", { width: W, height: H + 16, role: "img", "aria-label": "the window as a strip of messages" });
+  svg.append(sv("rect", { x: 0, y: 0, width: DATA.budget * scale, height: H, fill: "none", stroke: "var(--axis)", "stroke-dasharray": "3 3" }));
+  let x = 0;
+  const strip = [[CATS.indexOf("setup"), r.schema, -1], ...r.segs];
+  for (const [ci, t, li] of strip) {
+    const w = t * scale, c = catOf(ci);
+    const seg = sv("rect", { x, y: 0, width: Math.max(w - (w > 3 ? 1 : 0), 0.6), height: H, fill: color(c) });
+    seg.addEventListener("pointermove", ev => showTip(ev, b => { tipRow(b, fmt(t), NAMES[c], c); b.append(el("div", { class: "muted" }, li < 0 ? "tool schemas" : v.labels[li])); }));
+    seg.addEventListener("pointerleave", hideTip);
+    svg.append(seg); x += w;
+  }
+  for (const [t, label] of [[DATA.budget * DATA.target, "50%"], [DATA.budget * DATA.threshold, "70%"], [DATA.budget, "budget"]]) {
+    svg.append(sv("line", { x1: t * scale, x2: t * scale, y1: -2, y2: H + 2, stroke: "var(--text-secondary)", "stroke-dasharray": "2 2" }));
+    const lab = sv("text", { x: t * scale, y: H + 13, "text-anchor": "middle" }); lab.textContent = label; svg.append(lab);
+  }
+  box.append(svg);
+  const table = el("table"); const hr = el("tr");
+  for (const h of ["#", "What it is", "Tokens", "Message"]) hr.append(el("th", {}, h));
+  table.append(hr);
+  r.segs.forEach(([ci, t, li], i) => {
+    const c = catOf(ci);
+    const tr = el("tr", { class: (c === "stub" ? "stub " : "") + (prev && !before.has(li + ":" + c) ? "new" : "") });
+    const kind = el("td"); const k = el("span", { class: "key" }); k.style.background = color(c); k.style.marginRight = "6px";
+    kind.append(k, document.createTextNode(CATS[ci] === "task" ? "task" : NAMES[c].split(" (")[0]));
+    tr.append(el("td", { class: "num" }, i + 1), kind, el("td", { class: "num" }, fmt(t)), el("td", { class: "what" }, v.labels[li]));
+    table.append(tr);
+  });
+  const scroll = el("div", { class: "scroll" }); scroll.append(table); box.append(scroll);
+}
+
+function render() {
+  const charts = document.getElementById("charts");
+  charts.replaceChildren(...runs.map(chart));
+  detail();
+}
+
+const sel = document.getElementById("task");
+for (const t of tasks) {
+  const marks = runs.map(r => { const v = DATA.runs[r][t]; return v ? (v.solved ? "✓" : "✗") : "–"; }).join("");
+  const cuts = runs.map(r => DATA.runs[r][t]?.cuts.length ?? "–").join("/");
+  sel.append(el("option", { value: t }, `${t}   ${marks}   cuts ${cuts}`));
+}
+// Open on the fullest window before the first cut: one → shows the cut.
+const opening = () => { const v = DATA.runs[state.run][state.task]; state.req = v?.cuts.length ? Math.max(v.cuts[0].at - 1, 0) : 0; };
+sel.addEventListener("change", () => { state.task = sel.value; opening(); render(); });
+document.getElementById("taskhint").textContent = runs.length > 1 ? `✓/✗ and cuts per run, in order: ${runs.join(", ")}` : "";
+addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT") return;
+  const v = DATA.runs[state.run][state.task]; if (!v) return;
+  if (e.key === "ArrowRight") { state.req = Math.min(state.req + 1, v.requests.length - 1); render(); }
+  if (e.key === "ArrowLeft") { state.req = Math.max(state.req - 1, 0); render(); }
+});
+let resize; addEventListener("resize", () => { clearTimeout(resize); resize = setTimeout(render, 100); });
+opening(); overview(); legend(); render();
+</script>
+</body>
+</html>
