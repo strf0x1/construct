@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 CHAT = "/v1/chat/completions"
-MAX_REQUEST_BYTES = 1 << 20
+MAX_REQUEST_BYTES = 4 << 20  # a full 128K-token history, JSON-escaped
 MAX_RESPONSE_BYTES = 8 << 20
 
 

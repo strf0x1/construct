@@ -179,9 +179,71 @@ Verified. Use them with the same runner, grading and `swebench_compare.py
   the hard tasks left after that, topped up with "15 min - 1 hour" tasks.
 
 Each file records its seed, sampler and the IDs it excludes, so neither
-overlaps the matched sample. The #236 runs used a 49,152-token context, which
-makes compaction fire far more often than it does at a model's real window.
-Pick a realistic `--context` unless that pressure is what you are measuring.
+overlaps the matched sample. The #236 runs passed `--context 49152`, which
+made compaction fire far more often than it does at a model's real window.
+`swebench_run.py` now defaults to a 131,072-token context, 8,192 output
+tokens and a 6M-token task cap (a request reserves its whole window against
+that cap). Pass `--context 49152 --tokens 1500000` only to reproduce #236.
+
+## SWE-bench Pro HARD-51 through Harbor
+
+[SWE-bench Pro V2](https://github.com/scaleapi/SWE-bench_Pro-os) ships its
+tasks as Harbor task directories, and HARD-51 is the 51 tasks at least two of
+five frontier model families fail. They span Go, TypeScript, JavaScript and
+Python. `bench/harbor_construct.py` runs Construct as a Harbor agent under
+the release's locked protocol:
+
+- The agent phase keeps each task's `no-network` policy.
+- Construct reaches the model through the same per-task budget guard and
+  recording proxy as the Verified runner. The guard's socket sits in the
+  trial's agent log directory, and `swebench_relay.py` bridges the
+  container's loopback to it. Each image needs `python3`.
+- One spend cap covers every trial in a Harbor job.
+- Construct runs from a static musl build, because some task images are
+  Alpine.
+- After the run the agent diffs the repository against its starting commit
+  into `/logs/agent/model.patch`. The release's
+  `patch_replay:PatchReplayAgent` grades that patch on a pristine image, and
+  the re-graded number is the score.
+- Defaults are 150 requests, a 6M-token cap, a 131,072-token context, 8,192
+  output tokens and the protocol's 50 minutes, less a minute to export the
+  patch. `--ak requests=… tokens=… context=… output_tokens=…` overrides them
+  and `--ak construct_config=overlay.toml` appends to Construct's config.
+
+The Go images keep their module cache at `/go`, so the adapter adds it to
+`[sandbox] allow_write`. It also creates `~/.cache`, `~/.npm` and `~/go/pkg`
+before Construct starts, because Landlock grants only paths that exist.
+
+Build both binaries for the task images, then run a scripted smoke, then the
+paid arm. The `--ek auto_mounting=true` flag is required: without it Harbor
+copies the agent logs out at the end instead of mounting them, the guard's
+socket never reaches the container, and the agent stops in `setup`.
+
+```sh
+docker run --rm -v "$PWD":/src -w /src -e CARGO_TARGET_DIR=/src/target-musl rust:1-bookworm bash -c \
+  'apt-get update -qq && apt-get install -y -qq musl-tools && rustup target add x86_64-unknown-linux-musl &&
+   cargo build --release --locked --target x86_64-unknown-linux-musl -p construct -p construct-dev &&
+   chown -R '"$(id -u):$(id -g)"' target-musl'
+bin=$PWD/target-musl/x86_64-unknown-linux-musl/release
+cd "$pro"   # a SWE-bench_Pro-os checkout with Harbor installed
+PYTHONPATH=$construct/bench harbor run -p v2/tasks $(sed 's/^/-i /' v2/hard51_ids.txt) \
+  -e docker --ek auto_mounting=true -n 4 -a harbor_construct:LockedConstruct \
+  -m deepseek/deepseek-v4.1-flash-1017 --ak construct=$bin/construct --ak construct_dev=$bin/construct-dev \
+  --ak upstream=https://api.orcarouter.ai/v1 --ak spend_usd=<cap> --ak wallet_usd=<confirmed> \
+  --job-name hard51-construct -y
+PYTHONPATH=v2/tooling harbor run -p v2/tasks $(sed 's/^/-i /' v2/hard51_ids.txt) -e docker -n 4 \
+  -a patch_replay:PatchReplayAgent -m replay --ak source_job=jobs/hard51-construct \
+  --job-name hard51-construct-regrade -y
+```
+
+For the scripted smoke, replace the `upstream`, `spend_usd` and `wallet_usd`
+arguments with `--ak script=steps.json`. A paid job requires a cap that
+leaves $5 of the confirmed wallet. On a host reached over SSH, export
+`DBUS_SESSION_BUS_ADDRESS` so the OrcaRouter key resolves from the keyring.
+Per task, the agent writes `construct-host/` beside `agent/` in the trial
+directory: `attempt.json` holds the budget stop, requests, tokens, settled
+cost and the binary hash, alongside the guard ledger and the recorded
+requests. Construct's journal is under `agent/construct-home/projects/`.
 
 ## A/B a Construct setting
 

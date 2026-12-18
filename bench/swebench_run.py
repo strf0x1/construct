@@ -329,8 +329,9 @@ def main():
     parser.add_argument("--construct-config", type=Path, help="TOML appended to each attempt's config.toml")
     parser.add_argument("--wallet-usd", type=dollars, help="confirmed starting wallet balance")
     parser.add_argument("--python", required=True, type=Path, help="pinned evaluator environment's Python")
-    for name, default in (("workers", 1), ("requests", 12), ("tokens", 100_000), ("seconds", 90), ("context", 16_384),
-                          ("output-tokens", 2048)):
+    # A realistic window by default; the #236 study's 49K made compaction fire far more than real use.
+    for name, default in (("workers", 1), ("requests", 12), ("tokens", 6_000_000), ("seconds", 90),
+                          ("context", 131_072), ("output-tokens", 8192)):
         parser.add_argument(f"--{name}", type=int, default=default)
     args = parser.parse_args()
     try:
