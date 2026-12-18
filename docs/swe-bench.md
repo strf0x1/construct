@@ -167,6 +167,22 @@ Pass both run directories and imported `result.json` files to
 identity, reports paired outcomes, and resamples repositories for an
 exploratory interval on the score difference.
 
+## Harder slices
+
+Two more frozen samples (20 tasks each) reach the long-horizon end of
+Verified. Use them with the same runner, grading and `swebench_compare.py
+--sample` as the matched comparison:
+
+- [`swebench-long-236.json`](../bench/fixtures/swebench-long-236.json): unused
+  tasks rated "1-4 hours" or ">4 hours", at most four per repository.
+- [`swebench-confirm-236.json`](../bench/fixtures/swebench-confirm-236.json):
+  the hard tasks left after that, topped up with "15 min - 1 hour" tasks.
+
+Each file records its seed, sampler and the IDs it excludes, so neither
+overlaps the matched sample. The #236 runs used a 49,152-token context, which
+makes compaction fire far more often than it does at a model's real window.
+Pick a realistic `--context` unless that pressure is what you are measuring.
+
 ## A/B a Construct setting
 
 To compare two Construct settings rather than two harnesses, run the same
