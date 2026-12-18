@@ -41,7 +41,12 @@ impl App {
                     && let Ok(mut fresh) = Config::load(&paths)
                 {
                     construct_core::llm::overlay::lay_lists(&mut fresh, &paths);
+                    // The reload is for the picker's lists, not the selection:
+                    // the running session may be on a model the file does not
+                    // name — a landing (#563) — so keep what it runs.
+                    let model = self.cfg.model.clone();
                     self.cfg = fresh;
+                    let _ = self.cfg.select_model(&model);
                 }
                 let models = if models == 1 { "1 model".to_string() } else { format!("{models} models") };
                 let text = format!("added {name} · {models} · /model to switch");

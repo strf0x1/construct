@@ -407,3 +407,90 @@ fn list_models_sends_bearer_auth_for_keyed_provider() {
     let body = stdout(&out);
     assert!(body.contains("local-qwen"), "{body}");
 }
+
+/// The issue's machine (#563): a keyless provider on the LAN, and a selected
+/// model (the default OpenRouter router) whose endpoint cannot serve. No
+/// setup box, no "no API key" error — the new session lands on the provider's
+/// model, and its request carries no key.
+#[test]
+fn a_keyless_provider_serves_when_the_selected_model_cannot() {
+    let a = Env::new("providers-keyless-landing", json!({ "steps": [{ "text": "ok" }] }));
+    a.config(&format!(
+        "[learn]\nenabled = false\n\
+         [providers.local]\nbase_url = \"http://127.0.0.1:{}/v1\"\napi_key_secret = \"\"\n\
+         [providers.local.models.small]\nlabel = \"Local small\"\ncontext_window = 64000\n",
+        a.port
+    ));
+    // The default endpoint is off this machine and keyless of nothing: no
+    // CONSTRUCT_BASE_URL override and no key, so the selection cannot serve.
+    let mut env = a.env();
+    for (k, v) in &mut env {
+        if k == "CONSTRUCT_BASE_URL" || k == "OPENAI_API_KEY" {
+            *v = String::new();
+        }
+    }
+    let mut d =
+        drive::Driver::spawn(&[construct().display().to_string()], &env, Some(a.work.to_str().unwrap()), 120, 34)
+            .unwrap();
+    let mut log = Vec::new();
+    let long = budget(8000);
+    // The landing notice arrives with the session, before any prompt.
+    run(&mut d, &mut log, &format!("wait \"model → local/small (Local small) · 64k ctx\" {long}\nsnap startup\n"));
+    run(&mut d, &mut log, &format!("type hello\nkey enter\nwait \"ok\" {long}\n"));
+    d.kill();
+
+    let text = String::from_utf8_lossy(&log);
+    assert!(text.contains("model → local/small"), "the landing notice is on screen:\n{text}");
+    assert!(!text.contains("no API key"), "the selection's missing key must not error:\n{text}");
+    assert!(!text.contains("add a provider"), "the setup box must stay shut:\n{text}");
+    assert_eq!(a.auth_seen(), vec![Value::Null], "the landed request carries no key");
+    assert_eq!(a.requests()[0]["model"], "small");
+    let rows = a.journal();
+    let head = rows.iter().find(|r| r.ty == "head").unwrap();
+    assert_eq!(head.payload["model"], "local/small");
+    assert_eq!(head.payload["manifest"]["provider"], "local");
+    assert_eq!(head.payload["manifest"]["context_window"], 64_000);
+    assert!(d.text().contains("local/small"), "the status line shows the landed model:\n{}", d.text());
+}
+
+/// The issue's second scenario (#563): a fresh machine opens the setup box,
+/// and adding the local server ends in a working shell — the new session
+/// lands on the added provider's first listed model, whose request carries no
+/// key. The box closes on the add, so the prompt is reachable at once.
+#[test]
+fn adding_a_provider_from_the_box_lands_the_session_on_it() {
+    let a = Env::new("providers-box-landing", json!({ "steps": [{ "text": "ok" }] }));
+    a.config("# fresh\n[learn]\nenabled = false\n");
+    let mut env = a.env();
+    for (k, v) in &mut env {
+        if k == "CONSTRUCT_BASE_URL" || k == "OPENAI_API_KEY" {
+            *v = String::new();
+        }
+    }
+    let mut d =
+        drive::Driver::spawn(&[construct().display().to_string()], &env, Some(a.work.to_str().unwrap()), 120, 34)
+            .unwrap();
+    let mut log = Vec::new();
+    let (short, long) = (budget(3000), budget(8000));
+    // The box opens on its own: nothing can serve yet.
+    run(&mut d, &mut log, &format!("wait \"add a provider\" {short}\nwait \"type a url\" {short}\nsnap box\n"));
+    run(&mut d, &mut log, &format!("type http://127.0.0.1:{}/v1\nkey enter\n", a.port));
+    // The add lands the session on the provider's first listed model; the
+    // box is closed by the add, so the prompt is reachable without a key.
+    run(
+        &mut d,
+        &mut log,
+        &format!("wait \"model → local/mock · 131k ctx\" {long}\nwait \"added local\" {short}\nsnap landed\n"),
+    );
+    run(&mut d, &mut log, &format!("type hello\nkey enter\nwait \"ok\" {long}\n"));
+    d.kill();
+
+    let text = String::from_utf8_lossy(&log);
+    assert!(text.contains("added local"), "the add is announced:\n{text}");
+    assert!(text.contains("model → local/mock"), "the session landed on the provider:\n{text}");
+    assert!(!text.contains("no API key"), "{text}");
+    assert_eq!(a.auth_seen(), vec![Value::Null], "the landed request carries no key");
+    assert_eq!(a.requests()[0]["model"], "mock");
+    let head = a.journal().into_iter().find(|r| r.ty == "head").unwrap();
+    assert_eq!(head.payload["model"], "local/mock");
+}
