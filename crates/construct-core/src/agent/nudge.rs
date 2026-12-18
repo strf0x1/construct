@@ -46,7 +46,10 @@ impl State {
 fn why(c: &Completion) -> Option<(&'static str, &'static str)> {
     let content = c.message.content.as_deref().unwrap_or("").trim();
     let reasoning = c.message.reasoning.as_deref().unwrap_or("");
-    let marked = |t: &str| CALL_MARKS.iter().any(|m| t.contains(m));
+    let marked = |t: &str| {
+        let unfenced = crate::llm::markup::without_fences(t);
+        CALL_MARKS.iter().any(|m| unfenced.contains(m))
+    };
     if c.finish_reason == THINKING_LOOP {
         Some((
             THINKING_LOOP,

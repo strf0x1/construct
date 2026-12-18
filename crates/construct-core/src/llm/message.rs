@@ -118,7 +118,7 @@ impl Message {
         let mut v = json!({ "role": self.role });
         if self.parts.is_empty() {
             match (&self.content, self.role.as_str()) {
-                (Some(c), _) => v["content"] = json!(c),
+                (Some(c), _) => v["content"] = json!(super::markup::defuse(c).as_ref()),
                 (None, "assistant") => v["content"] = Value::Null,
                 (None, _) => v["content"] = json!(""),
             }
@@ -128,7 +128,8 @@ impl Message {
                 .iter()
                 .filter(|p| !p.text.is_empty())
                 .map(|p| {
-                    let mut part = json!({ "type": "text", "text": p.text });
+                    let text = super::markup::defuse(&p.text);
+                    let mut part = json!({ "type": "text", "text": text.as_ref() });
                     if p.mark {
                         part["cache_control"] = ephemeral();
                     }
@@ -138,7 +139,17 @@ impl Message {
             v["content"] = json!(parts);
         }
         if !self.tool_calls.is_empty() {
-            v["tool_calls"] = json!(self.tool_calls);
+            let mut calls = json!(self.tool_calls);
+            if let Some(calls) = calls.as_array_mut() {
+                for call in calls {
+                    if let Some(Value::String(args)) = call.pointer_mut("/function/arguments")
+                        && let std::borrow::Cow::Owned(defused) = super::markup::defuse(args)
+                    {
+                        *args = defused;
+                    }
+                }
+            }
+            v["tool_calls"] = calls;
         }
         if let Some(id) = &self.tool_call_id {
             v["tool_call_id"] = json!(id);

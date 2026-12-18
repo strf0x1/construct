@@ -12,6 +12,7 @@ mod fork;
 pub mod image;
 mod learned;
 mod loop_detect;
+pub(crate) mod markup;
 mod message;
 pub mod notes;
 pub mod overlay;
@@ -112,7 +113,9 @@ impl Client {
 
     /// A call whose notes nobody reads; the agent loop uses [`Client::stream_body`].
     pub async fn stream(&self, req: Request<'_>, tx: Option<&mpsc::UnboundedSender<Delta>>) -> Result<Completion> {
-        self.stream_body(self.body(&req), tx, &mut notes::Discard).await
+        let mut c = self.stream_body(self.body(&req), tx, &mut notes::Discard).await?;
+        c.message.restore_markup();
+        Ok(c)
     }
 
     /// The request body exactly as it goes on the wire, shaped for this

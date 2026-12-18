@@ -202,6 +202,7 @@ impl Agent {
             overflowed = false;
             let mut completion = completion;
             self.salvage_tool_calls(&mut completion.message, tx);
+            completion.message.restore_markup();
             self.normalize_tool_ids(&mut completion.message);
             self.account(&completion.usage, (bytes, pictured), &mut turn_usage, tx);
             self.push(completion.message.clone(), tx);
