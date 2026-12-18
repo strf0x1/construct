@@ -1,8 +1,10 @@
 ---
 id: composer
-status: built
+status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/composer/line.rs, crates/construct-tui/src/composer/mod.rs, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/app/mouse.rs]
+verified_at: 06b6042451624a7820dc7c2664c24638de7d84e7
+verified_deps: 9c4ada68a0df1245
 ---
 # Prompt composer
 
