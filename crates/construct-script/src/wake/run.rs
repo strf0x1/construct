@@ -9,15 +9,23 @@ use crate::bridge::{self, Call};
 use crate::sandbox::{self, Compiled, Limits};
 use crate::state::{Store, Txn};
 use crate::tool::{self, Host, Inflight};
-use rquickjs::{Function, Object};
+use construct_core::config::{WakeRuntimeConfig, WakeTriggerConfig, parse_duration, validate_wakes};
+use rquickjs::Function;
 use serde_json::Value;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 pub(crate) struct WakeScript {
     compiled: Compiled,
     on: Vec<String>,
     pub(crate) origin: Origin,
+    /// Default lane for events this script passes (`wake.session`).
+    session: Option<String>,
+    /// Minimum time between the wakes this script lets through (`wake.cooldown`).
+    cooldown: Option<Duration>,
+    /// In-memory timestamp of the last wake this script let through.
+    last_wake: Mutex<Option<Instant>>,
 }
 
 impl WakeScript {
@@ -59,33 +67,69 @@ pub(super) fn run(
     if let Ok(txn) = call.state {
         txn.commit()?;
     }
-    Ok(call.wake)
+    let mut wake = call.wake;
+    if let Some(w) = wake.as_mut() {
+        if let Some(s) = &script.session
+            && w.get("session").and_then(Value::as_str).is_none()
+            && let Some(obj) = w.as_object_mut()
+        {
+            obj.insert("session".into(), Value::String(s.clone()));
+        }
+        if let Some(cooldown) = script.cooldown.filter(|d| !d.is_zero()) {
+            let now = Instant::now();
+            let mut last = script.last_wake.lock().unwrap_or_else(|e| e.into_inner());
+            if last.is_some_and(|t| now.duration_since(t) < cooldown) {
+                return Ok(None);
+            }
+            *last = Some(now);
+        }
+    }
+    Ok(wake)
 }
 
 /// Compile and dry-run a script: it must parse, export `onEvent`, and name
-/// the triggers it handles in `wake.on`.
+/// the triggers it handles in `wake.on`. Optional `wake.session` and
+/// `wake.cooldown` must validate as config values do.
 pub(crate) fn load(origin: &Origin, source: &str, limits: &Limits) -> Result<WakeScript, String> {
     let compiled = sandbox::compile(&origin.label, source)?;
-    let on = sandbox::run(&compiled, limits, |ctx, ns| {
+    let meta = sandbox::run(&compiled, limits, |ctx, ns| {
         let f: rquickjs::Value = ns.get("onEvent")?;
         if !f.is_function() {
             return Err(rquickjs::Exception::throw_message(ctx, "must export a function onEvent(event, ctx)"));
         }
-        let meta: Option<Object> = ns.get("wake")?;
-        let on: rquickjs::Value = match meta {
-            Some(m) => m.get("on")?,
-            None => rquickjs::Value::new_undefined(ctx.clone()),
-        };
-        let json = ctx.json_stringify(on)?.map(|s| s.to_string()).transpose()?;
-        Ok(json)
+        let meta: rquickjs::Value = ns.get("wake")?;
+        ctx.json_stringify(meta)?.map(|s| s.to_string()).transpose()
     })?;
-    let on = match on.as_deref().map(serde_json::from_str::<Value>) {
-        Some(Ok(Value::String(s))) => vec![s],
-        Some(Ok(Value::Array(a))) => a.into_iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+    let meta: Value = meta.as_deref().and_then(|m| serde_json::from_str(m).ok()).unwrap_or(Value::Null);
+    if !meta.is_null() && !meta.is_object() {
+        return Err("wake must be an object: { on: [...], session?, cooldown? }".into());
+    }
+    let on = match meta.get("on") {
+        Some(Value::String(s)) => vec![s.clone()],
+        Some(Value::Array(a)) => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
         _ => Vec::new(),
     };
     if on.is_empty() {
         return Err("must export const wake = { on: [\"<trigger>\", ...] }".into());
     }
-    Ok(WakeScript { compiled, on, origin: origin.clone() })
+    let session = match meta.get("session") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => {
+            let trigger =
+                WakeTriggerConfig { name: "wake".into(), kind: "cli".into(), session: s.clone(), ..Default::default() };
+            validate_wakes(&WakeRuntimeConfig::default(), &[trigger]).map_err(|e| format!("wake.session: {e}"))?;
+            Some(s.clone())
+        }
+        Some(_) => {
+            return Err(
+                "wake.session must be a string (\"fresh\", \"dedicated\", \"dedicated:<lane>\", or \"shared\")".into(),
+            );
+        }
+    };
+    let cooldown = match meta.get("cooldown") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(parse_duration(s).map_err(|e| format!("wake.cooldown: {e}"))?),
+        Some(_) => return Err("wake.cooldown must be a duration string like \"10s\"".into()),
+    };
+    Ok(WakeScript { compiled, on, origin: origin.clone(), session, cooldown, last_wake: Mutex::new(None) })
 }
