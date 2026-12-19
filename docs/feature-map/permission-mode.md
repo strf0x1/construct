@@ -3,8 +3,8 @@ id: permission-mode
 status: verified
 surfaces: [tui, cli]
 depends: [crates/construct-core/src/config/permissions.rs, crates/construct-core/src/permission/risk.rs, crates/construct-core/src/permission/rules.rs, crates/construct-core/src/permission/perms/command.rs, crates/construct-tui/src/app/commands.rs, crates/construct-tui/src/app/status.rs, crates/construct-tui/src/overlays/ask/draw.rs]
-verified_at: 8304f44d
-verified_deps: 3a3af28314c14925
+verified_at: f210995b24563728b3d556e168947f5471f93ab9
+verified_deps: 50e26108397d9539
 ---
 # Permission modes and command gating
 

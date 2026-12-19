@@ -3,8 +3,8 @@ id: diff-compact-motion
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/motion/mod.rs, crates/construct-tui/src/motion/compact.rs, crates/construct-tui/src/motion/grow.rs, crates/construct-tui/src/transcript/tool.rs, crates/construct-tui/src/transcript/events.rs, crates/construct-tui/src/app/events.rs, crates/construct-tui/src/app/status.rs, crates/construct-tui/src/app/view.rs]
-verified_at: 2a1f5f372e51b326389f79b288d6140c4213b5d9
-verified_deps: 34f48d2176aa95e6
+verified_at: f210995b24563728b3d556e168947f5471f93ab9
+verified_deps: 93bce8a3559b312c
 ---
 # Motion: diff highlighter and compaction
 

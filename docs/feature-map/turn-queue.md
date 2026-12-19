@@ -3,8 +3,8 @@ id: turn-queue
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/app/input.rs, crates/construct-tui/src/composer, crates/construct-tui/src/worker/mod.rs, crates/construct-core/src/agent/user_turn.rs]
-verified_at: 2a1f5f372e51b326389f79b288d6140c4213b5d9
-verified_deps: 8a686ae5ef63947a
+verified_at: f210995b24563728b3d556e168947f5471f93ab9
+verified_deps: f0a75d6d9c58a0bc
 ---
 # Queued messages
 
