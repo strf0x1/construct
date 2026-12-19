@@ -1,8 +1,8 @@
 //! The input as drawn and its viewport: the text (or its placeholder)
 //! wrapped under the `› ` prompt, where the cursor lands in it, and which
 //! wrapped rows a bounded composer shows as it follows or scrolls (#551).
-//! Columns are counted as drawn, so a pasted tab takes no column; a `(#N)`
-//! paste chip is one unbreakable unit.
+//! Columns are counted as drawn, so a pasted tab takes no column; a `#N`
+//! attachment block is one unbreakable unit.
 
 use super::Composer;
 use crate::pastes;
@@ -72,18 +72,16 @@ impl Composer {
         // Attachments waiting to ride the prompt: one indicator row each above
         // the input, so they are visible before they are sent. The cursor rows
         // below count past them.
-        let attached = self.image_count();
-        if attached > 0 {
-            let text = format!("📎 {attached} image{} attached", if attached == 1 { "" } else { "s" });
-            lines.push(Line::from(Span::styled(crate::text::fit(&text, line_w), Style::new().fg(theme::GREEN))));
-        }
-        for block in &self.blocks {
-            let plain = format!("▌ {} pasted text · {}", pastes::label(block.id), block.summary());
+        for block in &self.attachments {
+            let id = block.id();
+            let label = pastes::label(id);
+            let detail = format!("{} · {}", block.kind(), block.detail());
+            let plain = format!("▌ {label} {detail}");
             let line = if plain.width() <= line_w {
                 Line::from(vec![
-                    Span::styled("▌ ", Style::new().fg(theme::ACCENT2)),
-                    Span::styled(pastes::label(block.id), pastes::chip_style()),
-                    Span::styled(format!(" pasted text · {}", block.summary()), theme::dim()),
+                    Span::styled("▌ ", Style::new().fg(pastes::chip_bg(id)).add_modifier(Modifier::BOLD)),
+                    Span::styled(label, pastes::chip_style(id)),
+                    Span::styled(format!(" {detail}"), theme::dim()),
                 ])
             } else {
                 Line::from(Span::styled(crate::text::fit(&plain, line_w), theme::dim()))
@@ -143,7 +141,7 @@ impl Composer {
                     if !placeholder && self.cursor == abs {
                         cur = (row as u16, (prompt_w + cw) as u16);
                     }
-                    spans.push(Span::styled(label, pastes::chip_style()));
+                    spans.push(Span::styled(label, pastes::chip_style(t.id)));
                     cw += tw;
                     prev = None;
                     if !placeholder && self.cursor == t.end {

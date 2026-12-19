@@ -58,7 +58,7 @@ fn a_long_typed_prompt_stays_in_a_bounded_composer_and_scrolls() {
 }
 
 #[test]
-fn a_large_paste_collapses_to_a_chip_and_sends_the_whole_text() {
+fn large_pastes_collapse_to_colored_blocks_and_reach_the_model_in_order() {
     let env = Env::new("composer-paste-chip", json!({"steps":[{"text":"got it"}]}));
     env.config("[learn]\nenabled = false\n");
     let mut d = drive::Driver::spawn(
@@ -69,25 +69,35 @@ fn a_large_paste_collapses_to_a_chip_and_sends_the_whole_text() {
         30,
     )
     .unwrap();
-    let body: String = (1..=30)
+    let first: String = (1..=30)
         .map(|i| format!("pasted line {i:02} with enough words to fill the block"))
         .collect::<Vec<_>>()
         .join("\n");
+    let second: String = (1..=20)
+        .map(|i| format!("second block {i:02} with enough words to fill the block"))
+        .collect::<Vec<_>>()
+        .join("\n");
     let script = format!(
-        "wait \"ask construct\" 5000\ntype \"note: \"\npaste \"{}\"\ntype \" summarize this\"\nwait \"pasted text\" 3000\nwait \"30 lines\" 2000\nexpect-style \"(#1)\" fg=#7aa2f7 bg=#24283b bold\nkey enter\nwait \"got it\" 5000\n",
-        body.replace('\n', "\\n")
+        "wait \"ask construct\" 5000\ntype \"note: \"\npaste \"{}\"\ntype \" and \"\npaste \"{}\"\ntype \" summarize this\"\nwait \"30 lines\" 3000\nwait \"20 lines\" 2000\nexpect-style \"#1\" fg=#1a1b26 bg=#7aa2f7 bold\nexpect-style \"#2\" fg=#1a1b26 bg=#bb9af7 bold\nkey enter\nwait \"got it\" 5000\n",
+        first.replace('\n', "\\n"),
+        second.replace('\n', "\\n")
     );
     play(&mut d, &script);
     let screen = d.text();
     assert!(!screen.contains("pasted line 01"), "the body spilled into the composer:\n{screen}");
-    assert!(screen.contains("note: (#1) summarize this"), "the chip or surrounding text is missing:\n{screen}");
+    assert!(screen.contains("note: #1 and #2 summarize this"), "the blocks or surrounding text are missing:\n{screen}");
     let reqs = env.requests();
     let user = reqs[0]["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "user").unwrap()["content"]
         .as_str()
         .unwrap()
         .to_string();
-    assert!(user.contains("note: "), "typed prefix missing: {user}");
-    assert!(user.contains("pasted line 01") && user.contains("pasted line 30"), "full paste missing: {user}");
-    assert!(user.contains("summarize this"), "typed suffix missing: {user}");
-    assert!(!user.contains("(#1)"), "the chip label leaked to the model: {user}");
+    let pos = |needle: &str| user.find(needle).unwrap_or_else(|| panic!("missing {needle:?}: {user}"));
+    assert!(pos("[Attachment #1: pasted text]") < pos("pasted line 01"));
+    assert!(pos("pasted line 30") < pos("[/Attachment #1]"));
+    assert!(pos("[/Attachment #1]") < pos(" and "));
+    assert!(pos(" and ") < pos("[Attachment #2: pasted text]"));
+    assert!(pos("[Attachment #2: pasted text]") < pos("second block 01"));
+    assert!(pos("second block 20") < pos("[/Attachment #2]"));
+    assert!(pos("[/Attachment #2]") < pos("summarize this"));
+    assert!(!user.contains("(#1)"), "the old chip label leaked to the model: {user}");
 }

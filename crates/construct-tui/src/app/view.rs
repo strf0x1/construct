@@ -1,6 +1,6 @@
 //! Frame layout and synchronized drawing: composes the transcript or splash,
 //! permission panel, peers tile/popup/attach, activity line, composer, slash
-//! palette, workspace row, status bar, motion effects and active modal overlays.
+//! palette, status bar, motion effects and active modal overlays.
 
 use super::App;
 use crate::motion::peers as peer_motion;
@@ -39,8 +39,8 @@ impl App {
         };
         let total = input.len().max(1);
         // Never draw the composer past the rows the terminal has around the
-        // activity line, rule, workspace row and status line (#551).
-        let max_rows = MAX_INPUT_ROWS.min(area.height.saturating_sub(4).max(1));
+        // activity line, rule and status line (#551).
+        let max_rows = MAX_INPUT_ROWS.min(area.height.saturating_sub(3).max(1));
         let overflow = total > max_rows as usize;
         let (input_h, content_h) = if overflow {
             (max_rows, if max_rows > 1 { max_rows - 1 } else { max_rows })
@@ -51,17 +51,17 @@ impl App {
         let input_top = self.composer.view_top(total, cursor.0 as usize, content_h as usize);
         // The slash palette sits between the input and the status line, and
         // gives way to the transcript on a short terminal.
-        let rows = (area.height.saturating_sub(input_h + 7) / 2) as usize;
+        let rows = (area.height.saturating_sub(input_h + 6) / 2) as usize;
         let palette = self.composer.palette_lines(width as usize, rows);
         let palette_h = palette.len() as u16;
-        let low = area.height.saturating_sub(input_h + palette_h + 4);
+        let low = area.height.saturating_sub(input_h + palette_h + 3);
         // A question takes the place of the activity line, rule, input and palette.
         let panel_h = self.prompts.panel_height(width, area.height.saturating_sub(4));
         let risen = panel_h.map(|h| self.motion.panel_rows(h)); // rows it shows while rising
         let bottom = match risen {
             Some(h) => h + 1, // panel + status
             None => {
-                let foot = input_h + palette_h + 4; // activity + rule + input + palette + workspace + status
+                let foot = input_h + palette_h + 3; // activity + rule + input + palette + status
                 foot + self.motion.reserve(foot) // an answered panel's room, closing
             }
         };
@@ -81,7 +81,6 @@ impl App {
         let pictures = self.transcript.picture_sequences(content_w); // first: a picture it drops is not laid out
         let (visible, start, places) = self.transcript.frame(content_w, main_h, phase, &mut self.motion, splash);
         let activity = self.activity(phase);
-        let workspace = self.workspace_line(width as usize);
         let status = self.status(width as usize, phase);
         let composer_scroll = (total > content_h as usize).then_some(Rect::new(0, low + 2, width, input_h));
         let rule_color = match &peer_target {
@@ -138,8 +137,7 @@ impl App {
             shown.extend(input.get(input_top..input_end).unwrap_or(&[]).iter().cloned());
             f.render_widget(Paragraph::new(shown), Rect::new(0, low + 2, width, input_h));
             f.render_widget(Paragraph::new(palette.clone()), Rect::new(0, low + 2 + input_h, width, palette_h));
-            f.render_widget(Paragraph::new(workspace.clone()), Rect::new(0, low + 2 + input_h + palette_h, width, 1));
-            f.render_widget(Paragraph::new(status.clone()), Rect::new(0, low + 2 + input_h + palette_h + 1, width, 1));
+            f.render_widget(Paragraph::new(status.clone()), Rect::new(0, low + 2 + input_h + palette_h, width, 1));
             if peer_target.is_none() {
                 motion.rule(f.buffer_mut(), Rect::new(0, low + 1, width, 1)); // last: a dissolving panel lies over all
             }

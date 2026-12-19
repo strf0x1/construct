@@ -3,6 +3,7 @@
 //! [`Motion`] together, keeping all state behind narrow methods for `lib.rs`.
 
 mod activity;
+mod branch;
 mod clip;
 mod commands;
 mod events;
@@ -17,7 +18,6 @@ mod setup;
 mod splash;
 mod status;
 mod view;
-mod workspace;
 
 use crate::composer::Composer;
 use crate::motion::Motion;
@@ -109,7 +109,7 @@ impl App {
     pub(crate) fn new(cfg: Config) -> Self {
         let permission_mode = cfg.permissions.mode;
         let cwd = std::env::current_dir().ok().and_then(|p| p.canonicalize().ok()).unwrap_or_default();
-        let branch = workspace::read_branch(&cwd);
+        let branch = branch::read_branch(&cwd);
         Self {
             transcript: Transcript::with_pictures(cfg.tui.reasoning),
             cfg,

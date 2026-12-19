@@ -1,16 +1,20 @@
-# A large bracketed paste becomes a numbered chip with an attachment row in
-# the composer, then expands to the full text when submitted.
+# Two large bracketed pastes become distinct numbered color blocks with
+# attachment rows; the model receives both numbered in prompt order.
 wait "ask construct" 5000
 type "Please review this: "
 paste "first pasted line explaining the failure on skullkid\nsecond pasted line with the exact command that was attempted\nthird pasted line with the host-key verification error output\nfourth pasted line showing the permissions problem under .ssh\nfifth pasted line describing the retry that should happen after approval\nsixth pasted line with the version-pinned installer command to run\nseventh pasted line asking for confirmation before touching another peer\neighth pasted line closing the pasted block with a clear request"
+type " and then this: "
+paste "second block line one\nsecond block line two\nsecond block line three\nsecond block line four\nsecond block line five\nsecond block line six"
 type " and summarize."
-wait "(#1)" 3000
-wait "pasted text" 3000
+wait "#1" 3000
+wait "#2" 3000
 wait "8 lines" 2000
+wait "6 lines" 2000
 snap --style chip
 image {evidence}/paste-chip.png
-expect "Please review this: (#1) and summarize."
-expect-style "(#1)" fg=#7aa2f7 bg=#24283b bold
+expect "Please review this: #1 and then this: #2 and summarize."
+expect-style "#1" fg=#1a1b26 bg=#7aa2f7 bold
+expect-style "#2" fg=#1a1b26 bg=#bb9af7 bold
 key enter
 wait "summary received" 5000
 settle 300 5000

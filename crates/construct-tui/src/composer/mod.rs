@@ -6,7 +6,7 @@ mod blocks;
 mod line;
 mod palette;
 
-use crate::pastes::Block;
+use crate::pastes::Attachment;
 use construct_core::config::Config;
 use construct_core::skills::Skill;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -18,12 +18,13 @@ use ratatui::text::Line;
 pub(crate) struct Submitted {
     pub display: String,
     pub text: String,
+    pub images: Vec<(String, Vec<u8>)>,
 }
 
 #[derive(Default, Clone)]
 struct History {
     display: String,
-    blocks: Vec<Block>,
+    attachments: Vec<Attachment>,
 }
 
 #[derive(Default)]
@@ -32,18 +33,15 @@ pub(crate) struct Composer {
     cursor: usize,
     history: Vec<History>,
     hist_pos: Option<usize>,
-    /// Large pastes hidden behind `(#N)` chips in the input.
-    blocks: Vec<Block>,
-    /// Last chip id handed out; never reused, so every chip in a session has
-    /// one meaning.
-    next_paste: usize,
+    /// Pasted blocks and clipboard images hidden behind `#N` chips in the input.
+    attachments: Vec<Attachment>,
+    /// Last attachment id handed out; never reused, so every chip in a
+    /// session has one meaning.
+    next_attach: usize,
     /// The slash palette, while the input is a lone `/word` or `/model <word>`.
     palette: Option<Palette>,
     /// The input esc closed the palette on; it stays closed until that changes.
     palette_off: Option<String>,
-    /// Images the user attached from the clipboard, as `(mime, bytes)`, riding
-    /// the next prompt (issue #490). They are taken when the prompt is sent.
-    images: Vec<(String, Vec<u8>)>,
     /// The first wrapped input row shown in the composer viewport (#551).
     view_top: usize,
     /// True after the wheel scrolled the input view away from the cursor; an
@@ -63,8 +61,7 @@ impl Composer {
     pub(crate) fn clear(&mut self) {
         self.input.clear();
         self.cursor = 0;
-        self.images.clear();
-        self.blocks.clear();
+        self.attachments.clear();
         self.follow_input();
         self.view_top = 0;
     }
@@ -73,23 +70,6 @@ impl Composer {
         self.input.insert_str(self.cursor, s);
         self.cursor += s.len();
         self.follow_input();
-    }
-
-    /// Attach a clipboard image to the next prompt (issue #490).
-    pub(crate) fn attach_image(&mut self, mime: String, bytes: Vec<u8>) {
-        self.images.push((mime, bytes));
-        self.follow_input();
-    }
-
-    /// The attached images, and leave none behind: the prompt carries them.
-    pub(crate) fn take_images(&mut self) -> Vec<(String, Vec<u8>)> {
-        self.follow_input();
-        std::mem::take(&mut self.images)
-    }
-
-    /// How many clipboard images are attached, for the indicator line.
-    pub(crate) fn image_count(&self) -> usize {
-        self.images.len()
     }
 
     /// Open, narrow or close the palette to match the input. The skill library
@@ -254,7 +234,7 @@ impl Composer {
             KeyCode::Tab => self.insert("    "),
             _ => {}
         }
-        self.prune_pastes();
+        self.prune_attachments();
         None
     }
 
@@ -356,17 +336,18 @@ mod tests {
         c.insert("before ");
         c.paste(&body);
         c.insert(" after");
-        assert_eq!(c.blocks.len(), 1);
+        assert_eq!(c.attachments.len(), 1);
         let (lines, cursor) = c.lines(80, false, None);
         let shown = line_text(&lines);
-        assert!(shown.contains("▌ (#1) pasted text"), "{shown}");
-        assert!(shown.contains("(#1) after"), "{shown}");
+        assert!(shown.contains("▌ #1 pasted text"), "{shown}");
+        assert!(shown.contains("#1 after"), "{shown}");
         assert!(!shown.contains("pasted body"), "the body should be behind the chip: {shown}");
-        assert_eq!(cursor.1, 2 + "before (#1) after".len() as u16);
+        assert_eq!(cursor.1, 2 + "before #1 after".len() as u16);
         let sub = c.edit_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).unwrap();
         assert_eq!(sub.display, format!("before {} after", crate::pastes::token(1)));
-        assert_eq!(sub.text, format!("before {body} after"));
-        assert_eq!(c.blocks.len(), 0, "the sent draft leaves no attached block behind");
+        assert_eq!(sub.text, format!("before [Attachment #1: pasted text]\n{body}\n[/Attachment #1] after"));
+        assert!(sub.images.is_empty());
+        assert_eq!(c.attachments.len(), 0, "the sent draft leaves no attached block behind");
     }
 
     #[test]
@@ -387,10 +368,10 @@ mod tests {
         assert_eq!(c.cursor, end + 1);
         c.edit_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
         assert_eq!(c.cursor, end);
-        assert_eq!(c.blocks.len(), 1, "deleting the typed z leaves the chip");
+        assert_eq!(c.attachments.len(), 1, "deleting the typed z leaves the chip");
         c.edit_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
         assert_eq!(c.input, "a ");
-        assert!(c.blocks.is_empty(), "backspace deletes the whole chip");
+        assert!(c.attachments.is_empty(), "backspace deletes the whole chip");
         let (lines, _) = c.lines(80, false, None);
         assert!(!line_text(&lines).contains("pasted text"), "the attachment indicator disappears with the chip");
     }
@@ -400,21 +381,43 @@ mod tests {
         let mut c = Composer::default();
         c.paste("a small paste");
         assert_eq!(c.input, "a small paste");
-        assert!(c.blocks.is_empty());
+        assert!(c.attachments.is_empty());
         c.clear();
         let body = "history body ".repeat(40);
         c.paste(&body);
         let first = c.edit_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).unwrap();
-        assert_eq!(first.text, body);
+        assert!(first.text.starts_with("[Attachment #1: pasted text]\n"));
+        assert!(first.text.contains(&body));
         c.paste(&body);
         let second = c.edit_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).unwrap();
         assert_eq!(second.display, crate::pastes::token(2));
         c.edit_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL));
         c.edit_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL));
-        assert_eq!(c.blocks.len(), 1, "recalled history restores the chip");
+        assert_eq!(c.attachments.len(), 1, "recalled history restores the chip");
         let recalled = c.edit_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).unwrap();
         assert_eq!(recalled.display, crate::pastes::token(1));
-        assert_eq!(recalled.text, body);
+        assert!(recalled.text.contains(&body));
+    }
+
+    #[test]
+    fn pasted_images_are_numbered_with_text_blocks_in_prompt_order() {
+        let mut c = Composer::default();
+        let body = "image neighbor ".repeat(40);
+        c.insert("look ");
+        c.attach_image("image/png".into(), vec![1, 2, 3]);
+        c.insert(" and ");
+        c.paste(&body);
+        let (lines, _) = c.lines(80, false, None);
+        let shown = line_text(&lines);
+        assert!(shown.contains("▌ #1 image · PNG · 3 B"), "{shown}");
+        assert!(shown.contains("▌ #2 pasted text"), "{shown}");
+        assert!(shown.contains("look #1 and #2"), "{shown}");
+        let sub = c.edit_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).unwrap();
+        assert_eq!(sub.display, format!("look {} and {}", crate::pastes::token(1), crate::pastes::token(2)));
+        assert!(sub.text.starts_with("look [Attachment #1: image] and [Attachment #2: pasted text]\n"));
+        assert!(sub.text.contains(&body));
+        assert_eq!(sub.images, vec![("image/png".to_string(), vec![1, 2, 3])]);
+        assert!(c.attachments.is_empty());
     }
 
     #[test]

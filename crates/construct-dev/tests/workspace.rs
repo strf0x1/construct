@@ -24,7 +24,7 @@ fn git(dir: &std::path::Path, args: &[&str]) {
 }
 
 #[test]
-fn workspace_row_shows_the_cwd_and_branch_and_refreshes_it() {
+fn workspace_branch_sits_centered_and_refreshes() {
     let env = Env::new("workspace-row", json!({ "steps": [ { "text": "noted" } ] }));
     env.config("[learn]\nenabled = false\n");
     git(&env.work, &["init", "-q"]);
@@ -44,21 +44,24 @@ fn workspace_row_shows_the_cwd_and_branch_and_refreshes_it() {
     play(
         &mut d,
         &format!(
-            "wait \"ask construct\" {w}\nwait \"feat/row\" {w}\nexpect-style \"▸\" fg=#bb9af7\nexpect-style \"feat/row\" fg=#7dcfff\n",
+            "wait \"ask construct\" {w}\nwait \"feat/row\" {w}\nexpect-style \"feat/row\" fg=#7dcfff\n",
             w = budget(5000)
         ),
     );
     let screen = d.text();
-    let row = screen.lines().find(|l| l.contains("▸ ")).expect("workspace row");
-    assert!(row.contains("work"), "cwd missing from workspace row: {row}");
-    assert!(row.contains("⎇ feat/row"), "branch missing from workspace row: {row}");
-    assert!(screen.contains("openrouter/free"), "status line missing:\n{screen}");
+    let row = screen.lines().last().expect("status line");
+    assert!(row.contains("◆ openrouter/free"), "model missing from status line: {row}");
+    assert!(row.contains("⎇ feat/row"), "branch missing from status line: {row}");
+    assert!(row.contains("billed ↑"), "billing missing from status line: {row}");
+    assert!(!screen.contains("▸"), "the cwd workspace row should be gone:\n{screen}");
 
     // A checkout in another shell shows after the one-second refresh on a
     // later drawn frame (here typing a key forces the frame).
     std::fs::write(env.work.join(".git/HEAD"), "ref: refs/heads/feat/moved\n").unwrap();
     play(&mut d, &format!("sleep 1100\ntype x\nwait \"feat/moved\" {w}\nexpect \"⎇ feat/moved\"\n", w = budget(5000)));
-    let row = d.text().lines().find(|l| l.contains("▸ ")).unwrap().to_string();
+    let row = d.text().lines().last().unwrap().to_string();
+    assert!(row.contains("◆ openrouter/free"), "model lost its room after usage: {row}");
     assert!(row.contains("⎇ feat/moved"), "branch did not refresh: {row}");
+    assert!(row.contains("billed ↑"), "billing missing after usage: {row}");
     d.kill();
 }

@@ -115,8 +115,13 @@ impl App {
         must.push(Span::raw(" "));
         let w = |v: &[Span<'static>]| v.iter().map(|s| s.content.width()).sum::<usize>();
         let must_w = w(&must);
-        // What is left of the line after a minimal model name (" ◆ " + 8).
-        let mut spare = width.saturating_sub(must_w + 11);
+        // The branch is centered in the gap left by the model and the counters.
+        let branch = self.branch_name().map(|b| crate::text::fit(&format!("⎇ {b}"), (width / 3).max(6)));
+        let branch_w = branch.as_ref().map_or(0, |b| b.width());
+        let branch_reserve = if branch.is_some() { branch_w + 2 } else { 0 };
+        // What is left of the line after a minimal model name (" ◆ " + 8) and
+        // the branch's place.
+        let mut spare = width.saturating_sub(must_w + 11 + branch_reserve);
         let mut extras: Vec<Span<'static>> = vec![];
         let toast = if let Some((s, _)) = &self.learning {
             Some(Span::styled(format!("◇ {s}  "), Style::new().fg(theme::pulse(phase, theme::FAINT, theme::ACCENT2))))
@@ -183,7 +188,27 @@ impl App {
         }
         let lw = w(&left);
         let mut spans = left;
-        spans.push(Span::raw(" ".repeat(width.saturating_sub(lw + right_w))));
+        let gap = width.saturating_sub(lw + right_w);
+        // Keep at least two columns on each side of the branch; it shortens
+        // before it touches the model or the counters.
+        if let Some(b) = branch
+            && gap > 4
+        {
+            let b = crate::text::fit(&b, gap - 4);
+            let bw = b.width();
+            let before = gap.saturating_sub(bw) / 2;
+            let after = gap.saturating_sub(bw + before);
+            spans.push(Span::raw(" ".repeat(before)));
+            if let Some(name) = b.strip_prefix("⎇ ") {
+                spans.push(Span::styled("⎇ ", theme::faint()));
+                spans.push(Span::styled(name.to_string(), Style::new().fg(theme::CYAN)));
+            } else {
+                spans.push(Span::styled(b, Style::new().fg(theme::CYAN)));
+            }
+            spans.push(Span::raw(" ".repeat(after)));
+        } else {
+            spans.push(Span::raw(" ".repeat(gap)));
+        }
         spans.extend(extras);
         spans.extend(must);
         Line::from(spans)

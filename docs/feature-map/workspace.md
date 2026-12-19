@@ -1,30 +1,28 @@
 ---
 id: workspace
-status: verified
+status: built
 surfaces: [tui]
-depends: [crates/construct-tui/src/app/workspace.rs, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/theme.rs]
-verified_at: 75f759c0ca8b5307834f58b5048de2d4c9efb5d8
-verified_deps: b66a010dd63e5b82
+depends: [crates/construct-tui/src/app/branch.rs, crates/construct-tui/src/app/status.rs, crates/construct-tui/src/theme.rs]
 ---
-# Workspace context
+# Workspace branch
 
-The row directly above the bottom status line shows where this session is working: `▸ ~/git/construct  ⎇ feat/ergonomics`. The directory is shortened with `~` for home and middle path components replaced by `…` when it does not fit, keeping the tail so two similarly named folders still read apart. The git branch comes from `.git/HEAD` (including a linked worktree's `.git` file), shown as `⎇ <branch>` or `⎇ @<short-sha>` when detached; outside a repository only the directory shows.
+The git branch checked out in the session's working directory is centered on the bottom status line, between the model on the left and the billing/token counters on the right: `◆ openrouter/free    ⎇ feat/ergonomics    billed ↑2.3k ↓10 · cache 0%`. The working directory is not drawn. The branch comes from `.git/HEAD` (including a linked worktree's `.git` file), shown as `⎇ <branch>` in cyan or `⎇ @<short-sha>` when detached, and is omitted outside a repository.
 
 ## Sub-features
 
-- `workspace-cwd` the directory the session runs in is always visible above the status line, with `$HOME` as `~`.
-- `workspace-branch` the checked-out git branch is shown beside the directory, including linked worktrees and detached HEAD.
-- `workspace-fit` a long path keeps its tail with `…` and leaves room for the branch and counters.
+- `workspace-branch` the checked-out git branch is shown on the status line, including linked worktrees and detached HEAD.
+- `workspace-center` the branch sits centered in the gap between the model and the right-hand billing/counters; long branch names shorten with `…` before they crowd either side.
+- `workspace-refresh` `.git/HEAD` is re-read at most once a second on a drawn frame, without spawning git.
 
 ## How to get to it (user POV)
 
-- Start construct in any directory; watch the row above the bottom status line.
+- Start construct inside a git repository and look at the bottom status line.
 
 ## Done when
 
-- The row shows `▸` plus the working directory and, inside a repository, `⎇` plus the branch.
-- The row never waits on git: it reads `.git/HEAD` and refreshes at most once a second when a frame draws.
-- On a narrow terminal the directory shortens from the front and the branch/counters stay visible.
+- The bottom bottom line shows the model, `⎇ <branch>` in the middle, and billing/counters on the right.
+- No separate working-directory row is drawn.
+- A checkout in another shell updates the branch on the next drawn frame after a second.
 
 ## Driving it
 
@@ -32,12 +30,12 @@ Preconditions:
 
 - Baseline state; `setup.sh` makes `{work}` a git repository on `feat/workspace-context`. Model: one text reply `noted`. Recipe: `.agents/skills/verify-construct/recipes/workspace`.
 
-- **Workspace row.** Drive: `wait "ask construct"`, `wait "▸"`, `wait "feat/workspace-context"`, `snap --style workspace`, `image {evidence}/workspace.png`. Expect: the row above the status line shows the path tail and branch.
-- **Style.** Drive: `expect-style "▸" fg=#bb9af7`, `expect-style "feat/workspace-context" fg=#7dcfff`. Expect: pointer lavender, branch cyan.
-- **Second view.** The recipe's `check.sh`. Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/workspace`. Expect: `ok: workspace row shows the cwd tail and branch feat/workspace-context`.
+- **Status line.** Drive: `wait "ask construct"`, `wait "feat/workspace-context"`, `wait "billed ↑"`, `snap --style workspace`, `image {evidence}/workspace.png`. Expect: model left, branch centered, billing right, and no cwd row.
+- **Style.** Drive: `expect-style "⎇" fg=#464c66`, `expect-style "feat/workspace-context" fg=#7dcfff`. Expect: faint glyph and cyan branch name.
+- **Second view.** The recipe's `check.sh`. Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/workspace`. Expect: `ok: status line shows model, centered branch feat/workspace-context and billing`.
 
 ## Gotchas
 
 - The branch is read from `.git/HEAD` on the UI path (no git process): a repository with a custom `GIT_DIR` outside the tree is not followed.
 - A branch update in another shell appears on the next drawn frame after a second.
-- The row is hidden while a permission question panel is open.
+- The model keeps its full name; a long branch shrinks into the middle gap instead.

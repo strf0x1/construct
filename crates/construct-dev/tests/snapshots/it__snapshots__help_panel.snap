@@ -31,6 +31,7 @@ expression: "screen(&env, &d)"
   │ enter               send                                                   │
   │ / ↑↓ tab            commands and skills as you type; esc closes            │
   │ alt+enter ctrl+j    newline                                                │
+  │ ctrl+v              attach the clipboard image to the prompt               │
   │ esc                 interrupt                                              │
   │ ctrl+o alt+o        inspect tool calls (alt+o expands all inline)          │
   │ alt+t               hide or show reasoning text                            │
@@ -44,5 +45,4 @@ expression: "screen(&env, &d)"
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 › ask construct anything… (/help)
-▸ [WORK]
  ◆ openrouter/free                                    skills  billed [TOKENS] [TOKENS] · cache [CACHE] · [SESSION0]

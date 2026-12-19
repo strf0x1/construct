@@ -1,10 +1,11 @@
-# The row above the status line names the session's directory and git branch.
+# The branch sits centered on the status line between the model and billing;
+# the working directory row is gone.
 wait "ask construct" 5000
-wait "▸" 2000
 wait "feat/workspace-context" 2000
+wait "billed ↑" 2000
 snap --style workspace
 image {evidence}/workspace.png
-expect-style "▸" fg=#bb9af7
+expect-style "⎇" fg=#464c66
 expect-style "feat/workspace-context" fg=#7dcfff
 type hi
 key enter
