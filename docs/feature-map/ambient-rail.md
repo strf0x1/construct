@@ -3,8 +3,8 @@ id: ambient-rail
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/overlays/rail, crates/construct-tui/src/overlays/peers/tile.rs, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/app/events.rs, crates/construct-core/src/mcp/mod.rs, crates/construct-core/src/wake/status.rs, crates/construct-tools-wake/src/live/mod.rs, crates/construct-script/src/wake/mod.rs]
-verified_at: 06b6042451624a7820dc7c2664c24638de7d84e7
-verified_deps: 1706d6a37090a5c9
+verified_at: 7e9396a11206291fdd04ec57e767bdca7df1838b
+verified_deps: a08de61686c2114e
 ---
 # Ambient right-side rail
 
@@ -30,7 +30,7 @@ On wide terminals (120 columns and up) the TUI reserves a transparent right marg
 
 Preconditions:
 
-- `setup.sh` writes a `config.toml` with an idle MCP server, a 5-minute timer wake and a CLI wake, adds the `gate.js` wake script, starts `construct watch`, and emits one event so the script's run count is 1. Recipe: `.agents/skills/verify-construct/recipes/ambient-rail`.
+- `setup.sh` writes a `config.toml` with an idle MCP server, a 5-minute timer wake and a CLI wake, adds a working `gate.js` wake script and a broken `broken.js`, starts `construct watch`, and emits one event so `gate`'s run count is 1. Recipe: `.agents/skills/verify-construct/recipes/ambient-rail`.
 
 - **Wide and update.** Drive: `wait "○ calc"`, `wait "lint-watch ×0"`, `wait "gate ×1"`, `wait "✗ broken error"`, `expect-style "✗" fg=#f7768e`, `type use calc`, `key enter`, `wait "● calc 2t"`, `wait "mcp:calc"`, `wait "w1 timer every 1h"`, `expect-style "●" fg=#9ece6a`, `image {evidence}/wide.png`. Expect: idle MCP row `○ calc`, connected `● calc 2t`, the status bar's `mcp:calc`, the ephemeral wake with its countdown, and the broken script's red error row.
 - **Toggle and collapse.** Drive: `type /rail off`, `key enter`, `gone "lint-watch"`, `type /rail on`, `key enter`, `resize 100 30`, `gone "lint-watch"`, `wait "both are on"`. Expect: `/rail` hides and restores it at wide width, and the narrow terminal collapses it with the transcript still readable.
