@@ -23,7 +23,9 @@
 //! the same driver measures load latency in the bench.
 
 mod args;
+mod frame;
 mod keys;
+mod queries;
 mod timing;
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -45,6 +47,8 @@ pub struct Driver {
     timings: timing::Timings,
     pub bytes: usize,
     carry: Vec<u8>,
+    /// Synchronized updates held until they end, so a frame is read whole.
+    frames: frame::Frames,
     closed: bool,
     /// Every byte the child wrote, escape sequences included.
     pub raw: Vec<u8>,
@@ -113,16 +117,17 @@ impl Driver {
             timings: timing::Timings::new(start),
             bytes: 0,
             carry: Vec::new(),
+            frames: frame::Frames::default(),
             closed: false,
             raw: Vec::new(),
         })
     }
 
-    /// Feed pending output into the screen. Returns false once the pty closed.
-    /// Blocks up to `wait` for the first chunk, then drains whatever else is
-    /// already queued without blocking.
+    /// Feed pending output into the screen, a synchronized update only once
+    /// it ends (`frame`). Returns false once the pty closed. Blocks up to
+    /// `wait` for the first chunk, then drains whatever else is queued.
     pub fn pump(&mut self, wait: Duration) -> bool {
-        match self.rx.recv_timeout(wait) {
+        let open = match self.rx.recv_timeout(wait) {
             Ok(b) => {
                 self.ingest(&b);
                 while let Ok(b) = self.rx.try_recv() {
@@ -135,116 +140,32 @@ impl Driver {
                 self.closed = true;
                 false
             }
-        }
+        };
+        let late = self.frames.expire(Instant::now(), !open);
+        self.show(&late);
+        open
     }
 
+    /// Queries are answered as they arrive: a program waits on the reply.
     fn ingest(&mut self, b: &[u8]) {
         self.bytes += b.len();
         self.raw.extend_from_slice(b);
-        self.parser.process(b);
+        let whole = self.frames.push(b, Instant::now());
+        self.show(&whole);
         self.answer_queries(b);
+    }
+
+    fn show(&mut self, b: &[u8]) {
+        if b.is_empty() {
+            return;
+        }
+        self.parser.process(b);
         let parser = &self.parser;
         self.timings.output(|| !parser.screen().contents().trim().is_empty());
     }
 
-    /// Answer terminal queries the way a modern terminal (Ghostty-like)
-    /// would, so programs that probe capabilities don't sit on timeouts that
-    /// a real terminal would never trigger.
     fn answer_queries(&mut self, chunk: &[u8]) {
-        let mut buf = std::mem::take(&mut self.carry);
-        buf.extend_from_slice(chunk);
-        let mut replies: Vec<Vec<u8>> = Vec::new();
-        let mut i = 0;
-        let mut consumed = 0;
-        while i < buf.len() {
-            if buf[i] != 0x1b {
-                i += 1;
-                continue;
-            }
-            let rest = &buf[i..];
-            // CSI ... final byte, or OSC ... BEL/ST
-            let (len, reply): (usize, Option<Vec<u8>>) = if rest.starts_with(b"\x1b[") {
-                match rest[2..].iter().position(|b| (0x40..=0x7e).contains(b)) {
-                    None => break, // incomplete: keep for the next chunk
-                    Some(p) => {
-                        let body = &rest[2..2 + p];
-                        let fin = rest[2 + p];
-                        let r = match (body, fin) {
-                            (b"6", b'n') => {
-                                let (r, c) = self.parser.screen().cursor_position();
-                                Some(format!("\x1b[{};{}R", r + 1, c + 1).into_bytes())
-                            }
-                            (b"", b'c') | (b"0", b'c') => Some(b"\x1b[?62;22c".to_vec()),
-                            (b">", b'c') | (b">0", b'c') => Some(b"\x1b[>1;10;0c".to_vec()),
-                            (b">", b'q') | (b">0", b'q') => Some(b"\x1bP>|ghostty 1.2.0\x1b\\".to_vec()),
-                            (b"?", b'u') => Some(b"\x1b[?0u".to_vec()),
-                            (b"14", b't') => Some(b"\x1b[4;720;1200t".to_vec()),
-                            (b"16", b't') => Some(b"\x1b[6;20;10t".to_vec()),
-                            (b"18", b't') => {
-                                let (rows, cols) = self.parser.screen().size();
-                                Some(format!("\x1b[8;{rows};{cols}t").into_bytes())
-                            }
-                            (body, b'p') if body.starts_with(b"?") && body.ends_with(b"$") => {
-                                let mode = String::from_utf8_lossy(&body[1..body.len() - 1]).to_string();
-                                Some(format!("\x1b[?{mode};2$y").into_bytes())
-                            }
-                            _ => None,
-                        };
-                        (2 + p + 1, r)
-                    }
-                }
-            } else if rest.starts_with(b"\x1b]") {
-                let end = rest
-                    .iter()
-                    .position(|&b| b == 0x07)
-                    .map(|p| (p, p + 1))
-                    .or_else(|| rest.windows(2).position(|w| w == b"\x1b\\").map(|p| (p, p + 2)));
-                match end {
-                    None => break,
-                    Some((body_end, total)) => {
-                        let body = &rest[2..body_end];
-                        let r = match body {
-                            b"10;?" => Some(b"\x1b]10;rgb:c0c0/caca/f5f5\x1b\\".to_vec()),
-                            b"11;?" => Some(b"\x1b]11;rgb:1a1a/1b1b/2626\x1b\\".to_vec()),
-                            b"12;?" => Some(b"\x1b]12;rgb:c0c0/caca/f5f5\x1b\\".to_vec()),
-                            b if b.starts_with(b"4;") && b.ends_with(b";?") => {
-                                let idx = String::from_utf8_lossy(&b[2..b.len() - 2]).to_string();
-                                Some(format!("\x1b]4;{idx};rgb:8080/8080/8080\x1b\\").into_bytes())
-                            }
-                            _ => None,
-                        };
-                        (total, r)
-                    }
-                }
-            } else if rest.starts_with(b"\x1bP") {
-                // DCS: XTGETTCAP (+q) — report the capability as unknown
-                match rest.windows(2).position(|w| w == b"\x1b\\") {
-                    None => break,
-                    Some(p) => {
-                        let body = &rest[2..p];
-                        let r = body.starts_with(b"+q").then(|| b"\x1bP0+r\x1b\\".to_vec());
-                        (p + 2, r)
-                    }
-                }
-            } else if rest.len() < 2 {
-                break;
-            } else {
-                (1, None)
-            };
-            if let Some(r) = reply {
-                replies.push(r);
-            }
-            i += len;
-            consumed = i;
-        }
-        // keep an unfinished escape sequence for the next chunk
-        let tail_from = if i < buf.len() && buf[i] == 0x1b { i } else { buf.len() };
-        let _ = consumed;
-        self.carry = buf[tail_from..].to_vec();
-        if self.carry.len() > 256 {
-            self.carry.clear();
-        }
-        for r in replies {
+        for r in queries::replies(&mut self.carry, chunk, self.parser.screen()) {
             let _ = self.writer.write_all(&r);
         }
         let _ = self.writer.flush();

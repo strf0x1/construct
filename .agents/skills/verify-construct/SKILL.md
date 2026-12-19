@@ -132,6 +132,11 @@ name: the user may be running their own.
   the element you mean contains (`"PERMISSION"`).
 - **`NO_COLOR`**: agent shells often export it. The driver removes it from the
   child, so colors are real; `--env NO_COLOR=1` puts it back on purpose.
+- **The screen only ever holds whole frames.** The driver keeps a
+  synchronized update (`ESC[?2026h` … `ESC[?2026l`) back until it ends, as a
+  terminal does, so `wait` on a frame's first rows then `expect` on its last
+  can't see half a frame. That relies on the TUI drawing every frame inside
+  one (AGENTS.md); an update left open shows anyway after a second.
 - Mock steps are consumed in request order, one per model request.
 - A recipe never sees `~/.construct`: it runs with its own home, model
   `openrouter/free` from defaults, and a dummy key. Put any config it needs in

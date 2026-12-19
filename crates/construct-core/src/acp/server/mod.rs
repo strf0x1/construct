@@ -39,6 +39,7 @@ use super::turn::Command;
 use super::{VERSION, cwd, rpc};
 use crate::agent::Agent;
 use crate::config::{Config, Paths};
+use crate::permission::SecretPrompt;
 use crate::tools::ToolSources;
 use crate::wake::{WakeBatch, WakeSources};
 use anyhow::Result;
@@ -46,6 +47,7 @@ use rpc::Incoming;
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
@@ -72,7 +74,7 @@ pub async fn serve(
     out: Out,
 ) -> Result<()> {
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    serve_with_wakes(cfg, paths, sources, WakeSources::default(), cwd, None, input, out).await
+    serve_with_wakes(cfg, paths, sources, WakeSources::default(), cwd, None, None, input, out).await
 }
 
 /// Like [`serve`], additionally running local `[[wakes]]` sources and
@@ -89,6 +91,7 @@ pub async fn serve_with_wakes(
     wake_sources: WakeSources,
     cwd: PathBuf,
     peer_id: Option<String>,
+    secret: Option<Arc<dyn SecretPrompt>>,
     mut input: mpsc::UnboundedReceiver<Input>,
     out: Out,
 ) -> Result<()> {
@@ -109,6 +112,7 @@ pub async fn serve_with_wakes(
         sources,
         cwd,
         peer_id,
+        secret,
         out,
         commands,
         questions: Questions::default(),
@@ -178,6 +182,8 @@ struct Server {
     cwd: PathBuf,
     /// Set when running as `construct peer`, so every session can self-identify.
     peer_id: Option<String>,
+    /// The peer link's secret-prompt transport for interactive `sudo` (#519).
+    secret: Option<Arc<dyn SecretPrompt>>,
     out: Out,
     questions: Questions,
     commands: mpsc::UnboundedSender<Command>,

@@ -10,8 +10,9 @@
 //! question, not the tool call: `Perms` is not told which call is asking.
 
 use super::rpc::RpcError;
-use crate::permission::{Access, Ask, Decision, Request, Verdict};
+use crate::permission::{Access, Ask, Decision, Request, SecretPrompt, SecretReply, SudoAsk, Verdict};
 use serde_json::{Value, json};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::sync::{mpsc, oneshot};
 
@@ -37,11 +38,20 @@ impl Drop for Forget {
 /// One turn's way of asking the server actor to question its client.
 pub(super) struct ClientAsk {
     tx: mpsc::UnboundedSender<AskMsg>,
+    /// A peer link's secret channel, when this turn may prompt for `sudo`.
+    /// ACP permission requests carry no secret; interactive peer prompts only.
+    secret: Option<Arc<dyn SecretPrompt>>,
 }
 
 impl ClientAsk {
     pub fn new(tx: mpsc::UnboundedSender<AskMsg>) -> Self {
-        Self { tx }
+        Self { tx, secret: None }
+    }
+
+    /// A turn that may also ask its client for a `sudo` password over the
+    /// peer's separate secret channel. Wake turns keep `new` (no secret).
+    pub fn with_secret(tx: mpsc::UnboundedSender<AskMsg>, secret: Option<Arc<dyn SecretPrompt>>) -> Self {
+        Self { tx, secret }
     }
 }
 
@@ -58,6 +68,17 @@ impl Ask for ClientAsk {
             Ok(Ok(result)) => decision(&result),
             _ => Decision::DENY,
         }
+    }
+
+    async fn ask_secret(&self, request: SudoAsk) -> SecretReply {
+        match &self.secret {
+            Some(secret) if secret.available() => secret.ask_sudo(request).await,
+            _ => SecretReply::Unsupported,
+        }
+    }
+
+    fn supports_secret(&self) -> bool {
+        self.secret.as_ref().is_some_and(|secret| secret.available())
     }
 }
 
@@ -160,6 +181,7 @@ mod tests {
             detail: String::new(),
             rerun: false,
             ahead: false,
+            once_only: false,
         })
     }
 
@@ -174,6 +196,10 @@ mod tests {
             ids(&path(Some("/elsewhere"))),
             ["once", "session", "folder-session", "always", "folder-always", "deny"]
         );
+        // A write where the user's shell finds its commands: once or deny (#554).
+        let Request::Path(mut once) = path(Some("/elsewhere")) else { unreachable!() };
+        once.once_only = true;
+        assert_eq!(ids(&Request::Path(once)), ["once", "deny"]);
         let p = params("s1", 4, &path(None));
         assert_eq!(p["toolCall"]["toolCallId"], "ask-4");
         assert_eq!(p["toolCall"]["title"], "read access to /elsewhere/a.txt for read");
@@ -209,5 +235,39 @@ mod tests {
             })
             .await;
         assert!(matches!(reply, crate::permission::SecretReply::Unsupported));
+    }
+
+    struct Secret;
+
+    #[async_trait::async_trait]
+    impl crate::permission::SecretPrompt for Secret {
+        async fn ask_sudo(&self, _req: crate::permission::SudoAsk) -> crate::permission::SecretReply {
+            crate::permission::SecretReply::Secret(zeroize::Zeroizing::new("pw42".into()))
+        }
+
+        fn available(&self) -> bool {
+            true
+        }
+    }
+
+    #[tokio::test]
+    async fn acp_client_ask_supports_a_peer_secret_transport_when_available() {
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let client = ClientAsk::with_secret(tx, Some(std::sync::Arc::new(Secret)));
+        assert!(client.supports_secret());
+        let ask = crate::permission::SudoAsk {
+            argv: vec!["id".into()],
+            command: vec!["id".into()],
+            target_user: None,
+            target_group: None,
+            cwd: "/tmp".into(),
+            attempt: 1,
+            max_attempts: 3,
+            notice: None,
+        };
+        match client.ask_secret(ask).await {
+            crate::permission::SecretReply::Secret(pw) => assert_eq!(pw.as_str(), "pw42"),
+            other => panic!("expected secret, got {other:?}"),
+        }
     }
 }

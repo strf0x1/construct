@@ -1,10 +1,8 @@
 ---
 id: peers
-status: verified
+status: built
 surfaces: [tui]
 depends: [crates/construct-core/src/hub_state, crates/construct-tui/src/overlays/peers, crates/construct-tui/src/overlays/rail, crates/construct/src/cli/hub.rs, crates/construct/src/cli/hub/tui.rs, crates/construct-hub/src/status, crates/construct-hub/src/state, crates/construct-hub/src/registry, crates/construct-hub/src/server.rs, crates/construct-hub/src/server/listener.rs, crates/construct-hub/src/conn.rs, crates/construct-hub/src/service.rs, crates/construct-hub/src/remote.rs, crates/construct-hub/src/remote, crates/construct-hub/src/view, crates/construct-hub/src/model.rs, crates/construct-dev/tests/hub.rs, crates/construct-dev/tests/hub_service.rs, crates/construct-dev/tests/peer_acp.rs, crates/construct-dev/tests/peer_tui.rs, crates/construct-dev/tests/peer_llm.rs]
-verified_at: f85ff9cf09
-verified_deps: 77e91a6124bb64de
 ---
 # Peers in the TUI
 
@@ -20,6 +18,7 @@ The hub and peer views share one explicit state machine (`construct_core::hub_st
 - `peers-prompt` `/peer <name> <prompt>` sends a prompt to a pinned peer.
 - `peers-model` `/peer <name> --model <selector>` sets the hub's model override for that peer, kept in `hub/peers.json`; the tile marks it `(hub)`; `--model --clear` removes it, `--model` alone says which model it uses. While focused on an `llm = "hub"` peer, `/model` and `/models [query]` open a cyan `Model for <peer> (hub override)` picker (and `/model <selector>` / `/model --clear` set or clear that peer's hub override directly), leaving the hub's own model untouched. Focusing an `llm = "local"` peer shows an amber warning in the focused view instead of opening the picker or mutating the hub.
 - `peers-attach` `/peer <name>` (or `ctrl+g` peer switcher) opens the focused peer view using the TUI's rich `Transcript` (markdown, collapsible tool calls, `ctrl+o` expand, `up`/`down`/`pgup`/`pgdn` scroll); the composer shifts to cyan (`⇄ <peer> ›`) and sends directly to that peer or wake lane; `esc` cancels a working peer (second `esc` returns to local) or closes when idle.
+- `peers-new` `/new` (or `/clear`) while focused on a peer resets that peer's session instead of the local one (#540): the hub closes it on the peer — cancelling any turn in it — the peer's transcript clears, and its next prompt opens a fresh session; `/peer <name> --new` does the same from the hub side. The confirmation is a toast (`<peer> starts a fresh session`); a prompt still running is refused (cancel it first), as the local `/new` refuses a busy turn. The hub's own session is untouched, and wake lanes keep running.
 - `peers-switcher` `ctrl+g` opens the peer switcher modal listing `local`, every peer with state/badges/model, and nested wake lanes; typing filters, `enter` focuses, `esc` closes. `/peer <name>` also completes in the slash palette.
 - `peers-lanes` a peer's wake lanes (sessions it started on its own): `!N` in the tile for lanes needing a human, a transcript line once when a lane's turn fails, tab/shift-tab in the attach view between the interactive session and each lane, `/peer <name> --lane [<id>]`; watching a failed lane clears its flag at the hub.
 - `peers-grace` keys pressed in the first 450 ms after a popup appears are ignored.
@@ -36,6 +35,7 @@ The hub and peer views share one explicit state machine (`construct_core::hub_st
 - The tile shows `old-pc pending <code>` and the JOIN popup shows the same code the peer printed; approving leaves `old-pc` pinned in `hub/peers.json` and the tile reads `online`.
 - After `/peer old-pc <prompt>`, a read outside the peer's sandbox opens the PEER popup naming `old-pc`, with `Always allow · saved to old-pc's config`; answering `y` lets the read run on the peer, with an `access` row `"decision":"once"` in the peer's journal.
 - `/peer old-pc` shows the peer's transcript, ending with its model's reply.
+- While focused on `old-pc`, `/new` toasts `old-pc starts a fresh session`, the peer's transcript clears, and its next prompt runs in a second session: the peer's journal has two `head` rows and `hub/peers.json` carries the new one in `session`; the hub's own journal keeps its single session.
 - With a failed wake lane and one waiting for permission, the tile reads `old-pc online ?1 !2` with `!2` in red and the transcript says `wake lane <id> ended in error`; in the attach view tab shows `wake lane <id> · waiting ! (2/3)`, then `(3/3)`, shift-tab goes back; afterwards `hub sessions old-pc --json` lists 2 lanes and none needs attention, and the alert lane's read ran once on the peer.
 - After `/peer old-pc --model small`, the tile reads `old-pc online small (hub)` in lavender and `hub/peers.json` has `"model": "small"` on old-pc's row.
 - While focused on `hub-pc` (`llm = "hub"`), `/model` opens `Model for hub-pc (hub override)` in cyan/lavender; selecting `small` overrides only `hub-pc`'s calls, `/models fast` opens the pre-filtered peer picker, `/model --clear` reverts to `big`, and returning to local keeps `hub-model`; while focused on `local-pc` (`llm = "local"`), `/model` and `/models` warn in amber without opening the picker or changing the hub's model.

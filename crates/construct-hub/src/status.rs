@@ -11,6 +11,7 @@ use crate::view::{Activity, Lane, Question};
 use construct_core::config::Llm;
 use construct_core::hub_state::Connectivity;
 pub use construct_core::hub_state::HubView;
+use construct_core::permission::SudoAsk;
 use serde::{Deserialize, Serialize};
 
 mod offline;
@@ -46,6 +47,16 @@ pub struct Status {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pairing_until: Option<u64>,
     pub peers: Vec<PeerStatus>,
+}
+
+/// A pending peer-side `sudo` authentication prompt (#519). The secret
+/// itself is never part of this value, status, or the session view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PeerSudo {
+    /// The peer's request id, echoed only to the peer it came from.
+    pub request: u64,
+    /// What the peer's host broker is asking about; no secret fields.
+    pub ask: SudoAsk,
 }
 
 /// One registry row plus its live connection.
@@ -86,6 +97,10 @@ pub struct PeerStatus {
     /// its interactive session's, then each wake lane's (#418).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub questions: Vec<Question>,
+    /// A peer-side `sudo` prompt waiting for a password (#519); metadata only,
+    /// never the entered secret.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sudo: Option<PeerSudo>,
     /// Sessions the peer started on its own, most recent first (#418).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lanes: Vec<Lane>,
@@ -125,6 +140,7 @@ impl PeerStatus {
             expires: None,
             working: false,
             questions: vec![],
+            sudo: None,
             lanes: vec![],
             budget: None,
             held: 0,

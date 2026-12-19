@@ -32,7 +32,7 @@ paths = [
   "crates/construct-dev/src/drive/",
   "crates/construct-dev/src/style.rs",
 ]
-tests = ["catalog", "e2e", "files", "git_proxy", "github_broker", "inspector", "jobs", "optchat", "peer_tui", "permission", "permissions_mode", "pictures", "providers", "rail", "reasoning", "recovery", "sessions", "slash", "snapshots", "splash", "sudo_broker", "turn"]
+tests = ["catalog", "composer", "config_edit", "e2e", "files", "git_proxy", "github_broker", "inspector", "jobs", "optchat", "peer_tui", "permission", "permissions_mode", "pictures", "providers", "rail", "reasoning", "recovery", "sessions", "slash", "snapshots", "splash", "sudo_broker", "turn"]
 
 # The repo's own tooling: compiled into the test binary, run by none of it.
 [[area]]
@@ -91,7 +91,7 @@ tests = ["crash_sweep", "e2e", "jobs", "peer_tool", "recovery", "secret_boundary
 [[area]]
 name = "mcp"
 paths = ["crates/construct-core/src/mcp/", "crates/construct-core/src/tools/builtin/mcp.rs", "crates/construct-dev/src/mcp_fake.rs"]
-tests = ["acp", "acp_keys", "acp_payloads", "deck", "e2e", "mcp", "rail", "snapshots"]
+tests = ["acp", "acp_keys", "acp_payloads", "config_edit", "deck", "e2e", "mcp", "rail", "snapshots"]
 
 # Routed tools only a few tests call.
 [[area]]

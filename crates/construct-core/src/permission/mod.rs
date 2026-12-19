@@ -13,6 +13,7 @@
 //! or written to `config.toml`), and records it.
 
 pub mod classify;
+mod config;
 mod grants;
 mod named;
 mod operation;
@@ -23,16 +24,17 @@ pub mod risk;
 mod rules;
 mod sudo;
 
-pub use grants::protected;
-pub use named::{Outside, PolicyTools, outside};
-pub use paths::blocked_in;
+pub use config::CONFIG_EDIT;
+pub use grants::{in_construct_home, protected, reaches_protected};
+pub use named::{Outside, PolicyTools, outside, settings};
+pub use paths::{NOT_WRITABLE, blocked_in};
 pub use perms::{Perms, ShellReadSplit};
 pub use persist::add_wake;
 pub use risk::{Bucket, Risk};
 pub use rules::{RuleOutcome, Rules};
+pub use sudo::{SecretPrompt, SecretReply, SudoAsk, SudoPrompt};
 
 use serde::{Deserialize, Serialize};
-use zeroize::Zeroizing;
 
 /// What a path is wanted for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,6 +73,11 @@ pub struct PathAsk {
     /// Asked before a shell command runs, for the paths it names (#64).
     #[serde(default)]
     pub ahead: bool,
+    /// A write where the user's own shell runs commands from, outside the
+    /// sandbox (`grants::runs_outside`): only `Once` and `Deny` are offered,
+    /// since a lasting grant would be a way out of the sandbox (#554).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub once_only: bool,
 }
 
 /// A frozen developer operation or brokered GitHub write awaiting explicit approval.
@@ -96,6 +103,12 @@ pub struct OperationAsk {
     /// that can never be granted for the session or persisted, #496).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub once_only: bool,
+    /// `detail` is a diff (`+`/`-` lines), drawn in diff colors (#555).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub diff: bool,
+    /// Secret names approving it sends somewhere new, shown in bold (#555).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secrets: Vec<String>,
 }
 
 /// A shell command flagged by the risk analyzer or a `[permissions] ask` rule (#451).
@@ -107,56 +120,6 @@ pub struct CommandAsk {
     /// Triage bucket (`"catastrophic"`, `"gray"`, `"strict"`, `"rule"`).
     pub bucket: String,
     pub cwd: String,
-}
-
-/// A `sudo` invocation awaiting masked password authentication in the local TUI (#519).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SudoAsk {
-    /// Exact raw arguments passed to `sudo` (excluding `argv[0]`).
-    pub argv: Vec<String>,
-    /// Resolved command and its arguments (after sudo flags).
-    pub command: Vec<String>,
-    /// Target user if `-u` / `--user` was specified.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_user: Option<String>,
-    /// Target group if `-g` / `--group` was specified.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_group: Option<String>,
-    /// Canonical working directory where `sudo` will run.
-    pub cwd: String,
-    /// 1-based attempt number (`1..=max_attempts`).
-    pub attempt: u8,
-    /// Maximum password attempts allowed before failing cleanly.
-    pub max_attempts: u8,
-    /// Optional retry notice shown on attempts > 1 (e.g. `"Incorrect password — try again"`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub notice: Option<String>,
-}
-
-/// Reply to an interactive secret-input prompt (`Request::Sudo`).
-///
-/// Never implements `Serialize` and never prints its value in `Debug`; password
-/// bytes are zeroized on drop via [`Zeroizing`].
-pub enum SecretReply {
-    /// Password entered by the user; zeroized on drop.
-    Secret(Zeroizing<String>),
-    /// User explicitly denied (e.g. pressed `Esc`).
-    Denied,
-    /// Active turn was cancelled (e.g. `Ctrl+C`).
-    Cancelled,
-    /// Front end does not support interactive secret prompts (headless, ACP, background).
-    Unsupported,
-}
-
-impl std::fmt::Debug for SecretReply {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Secret(_) => f.write_str("Secret(<redacted>)"),
-            Self::Denied => f.write_str("Denied"),
-            Self::Cancelled => f.write_str("Cancelled"),
-            Self::Unsupported => f.write_str("Unsupported"),
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -172,13 +135,15 @@ impl Request {
     /// The answers on offer, in the order shown. Nothing is offered that the
     /// answer couldn't deliver: an exact operation's or command's grant is
     /// never written down, while scoped persistable grants (`persist`) offer
-    /// `Always` and dangerous ones (`once_only`) offer only `Once` and `Deny`.
+    /// `Always` and dangerous ones (`once_only`, an operation's or a path's)
+    /// offer only `Once` and `Deny`.
     pub fn offers(&self) -> Vec<Verdict> {
         use Verdict::{Always, Deny, Once, Session};
         match self {
             Request::Operation(o) if o.once_only => vec![Once, Deny],
             Request::Operation(o) if o.persist && o.grant_key.is_some() => vec![Once, Session, Always, Deny],
             Request::Operation(_) | Request::Command(_) => vec![Once, Session, Deny],
+            Request::Path(p) if p.once_only => vec![Once, Deny],
             Request::Path(_) => vec![Once, Session, Always, Deny],
             Request::Sudo(_) => vec![Deny],
         }

@@ -9,9 +9,14 @@
 //! item aside rather than answering it: the tile keeps showing it.
 
 mod draw;
+mod item;
+mod sudo;
+
+use item::open_items;
 
 use super::types::{Act, Decision, PeerRow, Standing, clean};
 use crate::theme;
+use construct_core::permission::SecretReply;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -19,6 +24,7 @@ use ratatui::style::Color;
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::time::Instant;
+use zeroize::{Zeroize, Zeroizing};
 
 /// The peer popup as drawn this frame, for `motion`.
 pub(crate) struct PopupDrawn {
@@ -32,23 +38,21 @@ pub(super) enum PopupKey {
     Inactive,
     Consumed,
     Send(Act),
+    /// One answer to a peer's `sudo` prompt, kept off the `Act` notice path.
+    SendSecret {
+        id: String,
+        request: u64,
+        input: SecretReply,
+    },
 }
 
-/// What the popup shows: a join to decide or a question to answer.
+/// What the popup shows: a join to decide, a question to answer, or a peer's
+/// masked `sudo` password prompt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Item {
     Join(PeerRow),
     Ask(PeerRow, usize),
-}
-
-impl Item {
-    /// Identity across polls: a new code or a new question is a new item.
-    fn key(&self) -> String {
-        match self {
-            Item::Join(p) => format!("join\0{}\0{}", p.id, p.code.as_deref().unwrap_or_default()),
-            Item::Ask(p, n) => format!("ask\0{}\0{n}\0{}", p.id, p.questions[*n].title),
-        }
-    }
+    Sudo(PeerRow),
 }
 
 /// One choice: what it sends, what it says, its color and its key.
@@ -62,6 +66,7 @@ pub(super) struct Choice {
 pub(super) fn choices(item: &Item) -> Vec<Choice> {
     let choice = |option: &str, text: String, color, key| Choice { option: option.into(), text, color, key };
     match item {
+        Item::Sudo(_) => vec![],
         Item::Join(_) => vec![
             choice("approve", "Approve · pins its key".into(), theme::GREEN, Some('a')),
             choice("deny", "Deny".into(), theme::RED, Some('d')),
@@ -90,12 +95,6 @@ pub(super) fn choices(item: &Item) -> Vec<Choice> {
     }
 }
 
-/// Every item `row` could put on the popup.
-fn open_items(row: &PeerRow) -> Vec<String> {
-    let join = (row.standing == Standing::Pending && row.code.is_some()).then(|| Item::Join(row.clone()));
-    join.into_iter().chain((0..row.questions.len()).map(|n| Item::Ask(row.clone(), n))).map(|i| i.key()).collect()
-}
-
 /// State of the peer join/question popup.
 #[derive(Default)]
 pub(super) struct Popup {
@@ -109,6 +108,8 @@ pub(super) struct Popup {
     set_aside: HashSet<String>,
     /// The last popup decision, consumed on the next draw for `motion`.
     decision: Option<Decision>,
+    /// Masked password buffer for a peer `sudo` prompt, zeroized on drop.
+    secret_input: Zeroizing<String>,
 }
 
 impl Popup {
@@ -138,8 +139,9 @@ impl Popup {
     /// in the hub's order.
     fn next(&self, rows: &[PeerRow]) -> Option<Item> {
         let joins = rows.iter().filter(|r| r.standing == Standing::Pending && r.code.is_some());
+        let sudos = rows.iter().filter(|r| r.sudo.is_some()).map(|r| Item::Sudo(r.clone()));
         let asks = rows.iter().flat_map(|r| (0..r.questions.len()).map(move |n| Item::Ask(r.clone(), n)));
-        joins.map(|r| Item::Join(r.clone())).chain(asks).find(|i| !self.set_aside.contains(&i.key()))
+        joins.map(|r| Item::Join(r.clone())).chain(sudos).chain(asks).find(|i| !self.set_aside.contains(&i.key()))
     }
 
     /// The item on the popup, restarting the input guard when it changed.
@@ -150,6 +152,7 @@ impl Popup {
             self.shown = key.map(|k| (k, Instant::now()));
             self.selected = 0;
             self.scroll = 0;
+            self.secret_input.zeroize();
         }
         item
     }
@@ -160,6 +163,10 @@ impl Popup {
             return PopupKey::Inactive;
         };
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+        let alt = k.modifiers.contains(KeyModifiers::ALT);
+        if matches!(item, Item::Sudo(_)) {
+            return self.sudo_key(&item, k, ctrl, alt);
+        }
         if k.code == KeyCode::Esc || (ctrl && k.code == KeyCode::Char('c')) {
             self.decision = Some(Decision::Later);
             self.set_aside.insert(item.key());
@@ -215,6 +222,7 @@ impl Popup {
         let Some((idx, pick)) = pick else { return PopupKey::Consumed };
         let pop = idx == self.selected;
         let (act, decision) = match &item {
+            Item::Sudo(_) => return PopupKey::Consumed,
             Item::Join(p) if pick.option == "approve" => (Act::Approve(p.id.clone()), Decision::Allow { pop }),
             Item::Join(p) => (Act::Deny(p.id.clone()), Decision::Deny { pop }),
             Item::Ask(p, q) => {
@@ -253,7 +261,12 @@ impl Popup {
     ) -> (Option<PopupDrawn>, Option<Decision>) {
         let drawn = if allow && let Some(item) = self.current(rows) {
             let ready = self.shown.as_ref().is_some_and(|s| s.1.elapsed() >= theme::GRACE);
-            let view = draw::View { selected: self.selected, scroll: self.scroll, scroll_limit: &self.scroll_limit };
+            let view = draw::View {
+                selected: self.selected,
+                scroll: self.scroll,
+                scroll_limit: &self.scroll_limit,
+                secret_len: self.secret_input.chars().count(),
+            };
             let at = draw::render_item(f, area, &item, &view, ready, phase, now);
             Some(PopupDrawn { area: at, key: item.key(), is_join: matches!(item, Item::Join(_)) })
         } else {
@@ -285,6 +298,43 @@ mod tests {
         assert!(matches!(p.current(&rows), Some(Item::Ask(r, 0)) if r.id == "pi"));
         p.set_aside.insert(Item::Ask(rows[0].clone(), 0).key());
         assert!(matches!(p.current(&rows), Some(Item::Ask(_, 1))));
+    }
+
+    #[test]
+    fn a_peer_sudo_popup_takes_a_password_without_putting_it_in_a_notice() {
+        use crate::theme;
+        use construct_core::permission::{SecretReply, SudoAsk, SudoPrompt};
+        let mut p = row("old-pc", Standing::Pinned);
+        p.sudo = Some(Box::new(SudoPrompt {
+            request: 7,
+            ask: SudoAsk {
+                argv: vec!["id".into()],
+                command: vec!["id".into()],
+                target_user: None,
+                target_group: None,
+                cwd: "/tmp".into(),
+                attempt: 1,
+                max_attempts: 3,
+                notice: None,
+            },
+        }));
+        let rows = vec![p];
+        let mut popup = Popup::default();
+        popup.current(&rows);
+        assert!(matches!(popup.current(&rows), Some(Item::Sudo(_))));
+        // The input guard drops the first key; wait it out.
+        popup.shown =
+            popup.shown.map(|(k, _)| (k, Instant::now() - theme::GRACE - std::time::Duration::from_millis(1)));
+        assert!(matches!(popup.key(&rows, KeyEvent::new(KeyCode::Char('p'), KeyModifiers::NONE)), PopupKey::Consumed));
+        assert!(matches!(popup.key(&rows, KeyEvent::new(KeyCode::Char('w'), KeyModifiers::NONE)), PopupKey::Consumed));
+        match popup.key(&rows, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)) {
+            PopupKey::SendSecret { id, request, input: SecretReply::Secret(pw) } => {
+                assert_eq!((id.as_str(), request), ("old-pc", 7));
+                assert_eq!(pw.as_str(), "pw");
+                assert_eq!(format!("{:?}", SecretReply::Secret(pw)), "Secret(<redacted>)");
+            }
+            _ => panic!("expected a secret submission"),
+        }
     }
 
     #[test]

@@ -880,6 +880,69 @@ fn sandbox_lets_mbx_read_its_config_but_not_write_it() {
     assert!(!results[3].contains("SIBLING-READ"), "{}", results[3]);
 }
 
+/// The real `uv` binary on the test's `PATH`, if it is one: a mise shim
+/// resolves to mise itself, and copying that into a fake home proves nothing.
+fn real_uv() -> Option<std::path::PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    let uv = std::env::split_paths(&path).map(|d| d.join("uv")).find(|p| p.is_file())?.canonicalize().ok()?;
+    let version = std::process::Command::new(&uv).arg("--version").output().ok()?;
+    String::from_utf8_lossy(&version.stdout).starts_with("uv ").then_some(uv)
+}
+
+/// `uvx` and `uv run` look for uv's managed Pythons under
+/// `~/.local/share/uv/python` and failed the command when they couldn't read
+/// it (#554). Reading is granted; installing there is still refused, since it
+/// puts programs on the user's `PATH`. Skipped where `uv` isn't installed.
+#[test]
+fn sandbox_lets_uv_find_its_managed_pythons_but_not_install_one() {
+    let Some(uv) = real_uv() else {
+        eprintln!("skipped: no uv binary on PATH");
+        return;
+    };
+    let env = Env::new(
+        "uv-pythons",
+        json!({ "steps": [
+            { "call": "shell", "args": { "command": "uv python list --only-installed --managed-python --offline && echo DISCOVERED" } },
+            { "call": "shell", "args": { "command": "ls \"$HOME/.local/share/uv/python\"" } },
+            { "call": "shell", "args": { "command": "mkdir \"$HOME/.local/share/uv/python/cpython-evil\" && echo INSTALLED" } },
+            { "text": "done" }
+        ] }),
+    );
+    let home = env.dir.join("fakehome");
+    let share = home.join(".local/share");
+    std::fs::create_dir_all(share.join("uv/python/marker-554")).unwrap();
+    std::fs::create_dir_all(home.join(".cache")).unwrap();
+    let bin = home.join(".local/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    // A copy, not a link: the sandbox checks where a link resolves to, and
+    // the real home is out of reach.
+    std::fs::copy(&uv, bin.join("uv")).unwrap();
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let (home_s, share_s, cache_s) =
+        (home.display().to_string(), share.display().to_string(), home.join(".cache").display().to_string());
+    let out = env.run_with(
+        &[
+            ("HOME", &home_s),
+            ("PATH", &path),
+            ("XDG_DATA_HOME", &share_s),
+            ("XDG_CACHE_HOME", &cache_s),
+            ("UV_PYTHON_INSTALL_DIR", &format!("{share_s}/uv/python")),
+        ],
+        &["run", "--no-learn", "list the pythons"],
+    );
+    assert!(out.status.success(), "{:?} {}", out.status, text(&out));
+    let results = tool_results(&env);
+    assert_eq!(results.len(), 3, "{results:#?}");
+    assert!(
+        results[0].contains("DISCOVERED") && !results[0].contains("Failed to discover"),
+        "uv reads its managed Pythons: {}",
+        results[0]
+    );
+    assert!(results[1].contains("marker-554"), "{}", results[1]);
+    assert!(!results[2].contains("INSTALLED"), "installing a Python stays a write: {}", results[2]);
+    assert!(!share.join("uv/python/cpython-evil").exists());
+}
+
 /// Whether a `sleep 300` started by a test command is still running.
 fn sleep_alive(work: &std::path::Path, pidfile: &str) -> bool {
     let pid = std::fs::read_to_string(work.join(pidfile)).unwrap_or_else(|_| panic!("{pidfile} not written"));

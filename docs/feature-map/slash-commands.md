@@ -3,8 +3,8 @@ id: slash-commands
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/help.rs, crates/construct-tui/src/composer, crates/construct-tui/src/app/input.rs, crates/construct-tui/src/app/commands.rs, crates/construct-tui/src/app/listing.rs, crates/construct-tui/src/boxed.rs, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs, crates/construct-core/src/skills.rs, crates/construct-tui/src/lib.rs, crates/construct-tui/src/worker/mod.rs]
-verified_at: f85ff9cf09
-verified_deps: da1ce189fb275557
+verified_at: 9e756092
+verified_deps: b5b7eca016f6cb9b
 ---
 # Slash commands
 
@@ -19,7 +19,7 @@ Typing a line that starts with `/` at the prompt runs a built-in command instead
 - `slash-model` `/model <id>` switches the model; the notice (`model → <id> · <window> ctx`) and the status line show it. With no argument it opens the picker. After `/model ` and a word the palette lists matching catalog models (the user's `[models.*]`, then the endpoint's list; the picker's matching), each with its window and label, narrowed per keystroke; enter or tab completes `/model <id>` and closes the list, a second enter switches. No match shows nothing and any id still works. Bare `/model ` stays the picker's. Recipe: `.agents/skills/verify-construct/recipes/model-palette`.
 - `slash-models` `/models [query]` searches the cached model list (tool-capable models whose id, name or an alias contains every word) and draws a `models` box: id, window and USD per million tokens in and out, one row each (20 at most, then a dim `… and N more` line). On OpenRouter the list is fetched at startup and laid under the model catalog, so `/model <id>` and the picker use its windows unless the user's own `[models.*]` entry or a top-level `context_window` says otherwise (ADR 0020). `construct models [query] [--refresh]` prints the same from the shell. Recipe: `.agents/skills/verify-construct/recipes/models`.
 - `slash-memory` `/memory` draws one box per non-empty store (titled with its use of the cap, `N/M chars`, one `•` row per entry) or says memory is empty.
-- `slash-new` `/new` (or `/clear`) clears the transcript and counters and starts a new session.
+- `slash-new` `/new` (or `/clear`) clears the transcript and counters and starts a new session; while focused on a peer it resets that peer's session instead (see [Peers](./peers.md)).
 - `slash-quit` `/quit`, `/exit` or `/q` exits.
 - `slash-unknown` any other `/word` (not a command or a skill) prints `unknown command /word — try /help` in yellow.
 

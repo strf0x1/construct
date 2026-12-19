@@ -1,10 +1,8 @@
 ---
 id: permission-prompt
-status: verified
+status: built
 surfaces: [tui]
 depends: [crates/construct-core/src/permission, crates/construct-tui/src/overlays/ask, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs, crates/construct-dev/tests/permission.rs]
-verified_at: de4f3d99db07f1dbb1eb1b752fa5d7609016c20b
-verified_deps: 535850677dc6a2fd
 ---
 # Permission prompt
 
@@ -19,6 +17,8 @@ When the model's tool call needs a path outside the sandbox, the TUI stops and s
 - `permission-prompt-scope` tab switches between this path and its whole folder.
 - `permission-prompt-always` always allow writes the path to `[sandbox] allow_read`/`allow_write` in `config.toml`.
 - `permission-prompt-shell` a blocked shell command asks, and allowing re-runs the command.
+- `permission-prompt-after-stop` past the stop-after breaker (three blocked shell calls in a turn, #64), a command naming only paths the user approved earlier this session, even once, still asks ahead instead of being refused; a path never approved is still refused unrun (#553).
+- `permission-prompt-once-only` a write where the user's shell finds its programs (inside, or holding, a `PATH` directory the sandbox can't write, widened to the prefix of a `bin`, such as `/opt/homebrew` or `~/.local`) offers only `once` and `deny`, with an amber `! once only: your shell runs programs from here outside the sandbox` line; a lasting grant there would be a way out of the sandbox (#554).
 - `permission-prompt-grace` keys pressed in the first 450 ms after the panel appears are ignored.
 
 ## How to get to it (user POV)
@@ -46,6 +46,8 @@ Preconditions:
 - **Select.** Move right. Drive: `key right`, `sleep 100`, `expect-style "Allow for this session" fg=#9ece6a bg=#2c3048 bold`. Expect: the fill moved.
 - **Confirm.** Drive: `key enter`, `wait "allowed for this session"`, `wait "all done"`. Expect: the panel is gone and the turn finishes.
 - **Scroll.** A tall flagged command. Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/permission-scroll` (`type reset it`, `key enter`, `wait "PERMISSION"`, `expect "rows 1-"`, `key down` ×3, `expect "rows 4-"`, `key pgdn`, `expect "rows 9-"`, `key end`, `key home`, `expect "rows 1-"`, then `type n`). Expect: the command scrolls under the indicator, `deny` and the choice bar stay on screen, and the answer is deny.
+- **After the stop.** Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/permission-breaker` (`type list the sibling`, `key enter`, `wait "PERMISSION"`, `type y`, `wait "allowed once"`, `wait "PERMISSION"`, `expect "Allow and run the command"`, `type y`, `wait "all done"`). Expect: the second panel appears after `3 shell calls this turn were blocked`; `check.sh` prints `ok: approved path asked and ran past the stop; new path refused; two once rows`.
+- **Once only.** Drive: `.agents/skills/verify-construct/recipes/permission-once-only` (a fake `brew` under `{outside}/homebrew`, whose `bin` its `drive.env` puts on `PATH`; `type install pipx`, `key enter`, `wait "PERMISSION"`, `expect "once only: your shell runs programs"`, `expect "[y] once"`, `gone "[s] session"`, `gone "[a] always"`, `type s` does nothing, `type y`, `wait "all done"`). Expect: the legend is `[y] once   [n] deny`; `check.sh` prints `ok: once-only write offered; rerun installed; one once write row; nothing saved`.
 - **Second view.** The recipe's `check.sh`. Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/permission-prompt` (runs it after the drive). Expect: `ok: tool result carried the file; access row decision=session` — the last `requests/req-*.json` holds `alpha` in its tool message, and `journal.txt` has one `access` row with `"decision":"session"`.
 
 ## Gotchas
@@ -53,5 +55,5 @@ Preconditions:
 - Keys sent within 450 ms of the panel appearing are dropped on purpose; always `sleep 600` first.
 - The border breathes between two ambers, so `settle` never returns while the panel is open.
 - `expect-style` checks the first occurrence on screen; the path or your typed message can contain the same words.
-- The recipe drives `panel`, `select` and `grace`; `permission-scroll` drives `scroll`. The `keys`, `scope`, `always` and `shell` sub-features were proven at `verified_at` by `cargo test -p construct-dev --test it permission::` (the same binary in a pty, asserting screen, results, journal and `config.toml`); to see them, copy the recipe and change the keys.
+- The recipe drives `panel`, `select` and `grace`; `permission-scroll` drives `scroll`; `permission-breaker` drives `after-stop`; `permission-once-only` drives `once-only`. The `keys`, `scope`, `always` and `shell` sub-features were proven at `verified_at` by `cargo test -p construct-dev --test it permission::` (the same binary in a pty, asserting screen, results, journal and `config.toml`); to see them, copy the recipe and change the keys.
 - `expect-style "session"` matches the legend word, not the detail bar: before moving, "session" only occurs in the legend; the detail bar holds the selected choice's label.

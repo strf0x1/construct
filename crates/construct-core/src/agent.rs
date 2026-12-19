@@ -88,6 +88,13 @@ impl Agent {
         self.client.warm();
     }
 
+    /// End of run: close the MCP servers so each drains a pending
+    /// `notifications/cancelled` and exits before the process does. The sandbox
+    /// helper would otherwise sweep a server that has not read it yet.
+    pub async fn stop_mcp(&self) {
+        self.mcp.shutdown().await;
+    }
+
     /// Switch to `id` for the next request: its catalog entry's window, cap
     /// and endpoint replace the last model's, or the defaults if it has no
     /// entry. A new endpoint or key means a new client; a key that doesn't
@@ -195,6 +202,7 @@ impl Agent {
             overflowed = false;
             let mut completion = completion;
             self.salvage_tool_calls(&mut completion.message, tx);
+            completion.message.restore_markup();
             self.normalize_tool_ids(&mut completion.message);
             self.account(&completion.usage, (bytes, pictured), &mut turn_usage, tx);
             self.push(completion.message.clone(), tx);
@@ -275,4 +283,17 @@ fn forward(d: Delta, tx: &Events) {
         Delta::ToolStarted { name, .. } => Event::ToolPending { name },
         Delta::Opened => Event::Opened,
     });
+}
+
+/// The tool names the system prompt uses, from those the sandbox's prose
+/// uses (`tools::policy_tools`).
+fn prompt_names(named: &crate::permission::PolicyTools) -> crate::prompt::ToolNames {
+    crate::prompt::ToolNames {
+        shell: named.shell,
+        grep: crate::tools::grep::Grep::NAME,
+        skill_view: named.skill_view,
+        skill_manage: named.skill_manage,
+        peer: named.peer,
+        edit: named.edit,
+    }
 }

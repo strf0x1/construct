@@ -8,7 +8,7 @@
 //! Config the user wrote by hand is already inside `Policy`, so it never
 //! reaches here.
 
-use super::grants::{Roots, folder_for};
+use super::grants::{Roots, folder_for, runs_outside};
 use super::persist;
 use super::rules::Rules;
 use super::{Access, Ask, Decision, NoAsk, PathAsk, Request, Verdict};
@@ -54,12 +54,17 @@ pub struct Perms {
     base: Policy,
     ask: Mutex<Arc<dyn Ask>>,
     grants: Mutex<Roots>,
+    /// Every path the user said yes to this session, even for one call: the
+    /// shell's stop-after breaker still asks about these (#553).
+    approved: Mutex<Vec<PathBuf>>,
     /// The user said no to shell commands without a sandbox (ADR 0087).
     declined_unsandboxed: Mutex<bool>,
     /// Weak: a sender kept here would hold the event stream open, and the
     /// printer at the other end waits for every sender to be gone.
     sink: Mutex<Option<(Arc<Writer>, WeakUnboundedSender<Event>)>>,
     tools: super::PolicyTools,
+    /// MCP entries the user approved in a `config.toml` edit (#555).
+    pub(super) approved_mcp: Mutex<std::collections::BTreeMap<String, crate::config::McpServer>>,
 }
 
 /// `fut`, unless the turn is cancelled first.
@@ -97,9 +102,11 @@ impl Perms {
             base,
             ask: Mutex::new(Arc::new(NoAsk)),
             grants: Mutex::new(Roots::default()),
+            approved: Mutex::new(Vec::new()),
             declined_unsandboxed: Mutex::new(false),
             sink: Mutex::new(None),
             tools: super::PolicyTools::default(),
+            approved_mcp: Mutex::default(),
         }
     }
 
@@ -183,7 +190,7 @@ impl Perms {
         self.ask.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
-    fn grants(&self) -> std::sync::MutexGuard<'_, Roots> {
+    pub(super) fn grants(&self) -> std::sync::MutexGuard<'_, Roots> {
         self.grants.lock().unwrap_or_else(|e| e.into_inner())
     }
 
@@ -199,6 +206,13 @@ impl Perms {
     pub fn policy(&self) -> Policy {
         let r = self.grants();
         self.base.widened(&r.read, &r.write)
+    }
+
+    /// Whether the user has said yes, at least once this session, to a place
+    /// holding each of `paths`.
+    pub fn approved_all(&self, paths: &[PathBuf]) -> bool {
+        let approved = self.approved.lock().unwrap_or_else(|e| e.into_inner());
+        paths.iter().all(|p| approved.iter().any(|a| p.starts_with(a)))
     }
 
     /// The roots a decision grants: the folder only if the request's own
@@ -236,9 +250,12 @@ impl Perms {
         None
     }
 
+    /// Put `req` to the user. A write where the user's shell runs commands
+    /// from is offered for this call only, with no folder, and any lasting
+    /// answer to it is taken as a no (#554).
     async fn ask_paths(
         &self,
-        req: PathAsk,
+        mut req: PathAsk,
         source: Option<String>,
         reason: Option<String>,
         cancel: watch::Receiver<bool>,
@@ -247,8 +264,18 @@ impl Perms {
         if !ask.interactive() {
             return None;
         }
-        let d = raced(ask.ask(Request::Path(req.clone())), cancel).await;
+        if req.access == Access::Write && req.paths.iter().any(|p| runs_outside(Path::new(p), &self.base)) {
+            req.once_only = true;
+            req.folder = None;
+        }
+        let d = match raced(ask.ask(Request::Path(req.clone())), cancel).await {
+            d if req.once_only && matches!(d.verdict, Verdict::Session | Verdict::Always) => Decision::DENY,
+            d => d,
+        };
         let roots = Self::granted(&req, d);
+        if d.verdict.allows() {
+            self.approved.lock().unwrap_or_else(|e| e.into_inner()).extend(roots.iter().cloned());
+        }
         if let Some(error) = self.apply(&req, d, &roots) {
             self.record(Event::Error { message: error });
         }
@@ -321,6 +348,9 @@ mod tests {
         assert!(perms.path("read", Access::Read, &file, no_cancel()).await.is_ok());
         assert!(perms.path("read", Access::Read, &file, no_cancel()).await.is_ok());
         assert_eq!(ask.asked().len(), 2, "the third check needed no question");
+        // Even the once is remembered as something the user said yes to.
+        assert!(perms.approved_all(std::slice::from_ref(&file)));
+        assert!(!perms.approved_all(&[file.with_file_name("g.txt")]));
         // Read does not grant write.
         assert!(perms.path("write", Access::Write, &file, no_cancel()).await.is_err());
     }
@@ -351,6 +381,34 @@ mod tests {
         assert!(pending.await.is_err());
     }
 
+    /// #554: a write under a directory on `PATH` is offered once only, and a
+    /// session answer to it (a client that ignored the offer) grants nothing.
+    #[tokio::test]
+    async fn a_write_where_the_shell_finds_commands_is_once_only() {
+        let (perms, _, root) = setup("onpath");
+        let other = root.join("other").canonicalize().unwrap();
+        // `PATH` is the process's; a directory already on it outside the
+        // workspace is what the rule is about, so use one when there is one.
+        let Some(dir) = std::env::var_os("PATH")
+            .map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
+            .and_then(|dirs| dirs.into_iter().find(|d| d.is_absolute() && d.is_dir() && !d.starts_with(&root)))
+        else {
+            return;
+        };
+        let ask = Script::new(&[Verdict::Session, Verdict::Once, Verdict::Session]);
+        perms.set_ask(ask.clone());
+        let tool = dir.join("tool554");
+        assert!(perms.path("write", Access::Write, &tool, no_cancel()).await.is_err(), "session is refused");
+        assert!(perms.path("write", Access::Write, &tool, no_cancel()).await.is_ok(), "once is allowed");
+        assert!(perms.policy().check_write(&tool).is_err(), "nothing was remembered");
+        // Elsewhere the full set is still on offer.
+        assert!(perms.path("write", Access::Write, &other.join("f.txt"), no_cancel()).await.is_ok());
+        let offers: Vec<Vec<Verdict>> = ask.asked().iter().map(Request::offers).collect();
+        assert_eq!(offers[0], [Verdict::Once, Verdict::Deny]);
+        assert!(matches!(&ask.asked()[0], Request::Path(p) if p.once_only && p.folder.is_none()));
+        assert_eq!(offers[2], [Verdict::Once, Verdict::Session, Verdict::Always, Verdict::Deny]);
+    }
+
     #[test]
     fn a_folder_is_only_taken_if_it_is_the_one_that_would_have_been_offered() {
         let (_, file, _) = setup("folder");
@@ -362,6 +420,7 @@ mod tests {
             detail: String::new(),
             rerun: false,
             ahead: false,
+            once_only: false,
         };
         let d = Decision { verdict: Verdict::Session, folder: true };
         let real = file.parent().unwrap();

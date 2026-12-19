@@ -1,0 +1,8 @@
+{"steps":[
+{"call":"shell","args":{"command":"ls {outside}/sibling"}},
+{"call":"shell","args":{"command":"find / -maxdepth 1 -name nothing-here 2>/dev/null"}},
+{"call":"shell","args":{"command":"find / -maxdepth 1 -name nothing-else 2>/dev/null"}},
+{"call":"shell","args":{"command":"ls -la {home} 2>/dev/null"}},
+{"call":"shell","args":{"command":"ls {outside}/sibling"}},
+{"call":"shell","args":{"command":"ls {outside}/elsewhere"}},
+{"text":"all done"}]}

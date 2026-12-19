@@ -49,6 +49,7 @@ impl Prompt {
             (Request::Path(_), Choice::Once) => "Allow once".into(),
             (Request::Path(_), Choice::Session) => "Allow for this session".into(),
             (Request::Path(_), Choice::Always) => "Always allow · saved to config.toml".into(),
+            (Request::Operation(o), Choice::Once) if o.diff => "Write these settings to config.toml".into(),
             (Request::Operation(_), Choice::Once) => "Allow this operation".into(),
             (Request::Operation(o), Choice::Session) if o.grant_key.is_some() => {
                 format!("Allow {} this session", o.scope)
@@ -111,11 +112,25 @@ impl Prompt {
                         Style::new().fg(theme::YELLOW),
                     )));
                 }
+                if r.once_only {
+                    let mark = Span::styled("  ! ", Style::new().fg(theme::YELLOW));
+                    out.extend(wrapped(
+                        "once only: your shell runs programs from here outside the sandbox",
+                        Style::new().fg(theme::YELLOW),
+                        w,
+                        mark,
+                    ));
+                }
             }
             Request::Operation(o) => {
                 let headline = o.headline.as_deref().unwrap_or("Uses host authentication outside the shell sandbox:");
                 out.extend(wrapped(headline, theme::dim(), w, Span::raw("")));
                 let title = format!("{} ({})", o.operation, o.scope);
+                if o.diff {
+                    out.extend(wrapped(&review_text(&title), strong, w, Span::raw("  ")));
+                    out.extend(super::diff::lines(&review_text(&o.detail), &o.secrets, w));
+                    return out;
+                }
                 let detail = review_text(&format!("{title}\n{}", o.detail));
                 for line in detail.lines() {
                     out.extend(wrapped(line, strong, w, Span::raw("  ")));
@@ -295,6 +310,7 @@ mod tests {
             detail: detail.into(),
             rerun: false,
             ahead: true,
+            once_only: false,
         }))
     }
 
@@ -390,6 +406,26 @@ mod tests {
     #[test]
     fn operation_review_escapes_terminal_controls() {
         assert_eq!(review_text("title\rhidden\x1b[2J\nbody\ttext"), "title\\rhidden\\u{1b}[2J\nbody\\ttext");
+    }
+
+    /// #554: a write where the shell finds its commands offers once or deny,
+    /// and says why.
+    #[test]
+    fn a_once_only_write_offers_once_and_says_why() {
+        let p = ask(Request::Path(PathAsk {
+            tool: "bash".into(),
+            access: Access::Write,
+            paths: vec!["/opt/homebrew/Cellar".into()],
+            folder: None,
+            detail: "brew install pipx".into(),
+            rerun: true,
+            ahead: false,
+            once_only: true,
+        }));
+        assert_eq!(p.choices(), vec![Choice::Once, Choice::Deny]);
+        let rows = text(&p.lay_out(80, 30));
+        assert!(rows.iter().any(|r| r.contains("once only: your shell runs programs")), "{rows:#?}");
+        assert!(!rows.iter().any(|r| r.contains("session") || r.contains("always")), "{rows:#?}");
     }
 
     #[test]

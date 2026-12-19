@@ -1,0 +1,139 @@
+{
+  "suite": "SWE-bench/SWE-bench_Verified",
+  "task_repo_revision": "3d07b464b7b311a0cbfb5ed5b2d8a3b96f84a33d",
+  "seed": "construct-issue-236-long-v1",
+  "sampler": "Unused Verified tasks rated '1-4 hours' or '>4 hours'; per repository the 4 lowest SHA-256(seed:instance_id); run in key order.",
+  "excluded": [
+    "django__django-13028",
+    "django__django-14376",
+    "django__django-15732",
+    "django__django-16631",
+    "django__django-9296",
+    "pallets__flask-5014",
+    "pydata__xarray-2905",
+    "pydata__xarray-3993",
+    "pydata__xarray-4695",
+    "pydata__xarray-6461",
+    "pytest-dev__pytest-10051",
+    "pytest-dev__pytest-10356",
+    "pytest-dev__pytest-5262",
+    "pytest-dev__pytest-5809",
+    "pytest-dev__pytest-7236",
+    "scikit-learn__scikit-learn-10908",
+    "scikit-learn__scikit-learn-13142",
+    "scikit-learn__scikit-learn-25102",
+    "scikit-learn__scikit-learn-26323",
+    "sphinx-doc__sphinx-10673",
+    "sphinx-doc__sphinx-11445",
+    "sphinx-doc__sphinx-7440",
+    "sphinx-doc__sphinx-8595",
+    "sphinx-doc__sphinx-9461",
+    "sympy__sympy-12489",
+    "sympy__sympy-17655",
+    "sympy__sympy-20590",
+    "sympy__sympy-22080",
+    "sympy__sympy-22914"
+  ],
+  "instances": [
+    {
+      "instance_id": "django__django-16560",
+      "repo": "django/django",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "django__django-10554",
+      "repo": "django/django",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-7590",
+      "repo": "sphinx-doc/sphinx",
+      "difficulty": ">4 hours"
+    },
+    {
+      "instance_id": "django__django-14011",
+      "repo": "django/django",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "django__django-13128",
+      "repo": "django/django",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8548",
+      "repo": "sphinx-doc/sphinx",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-11510",
+      "repo": "sphinx-doc/sphinx",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "sympy__sympy-14248",
+      "repo": "sympy/sympy",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5787",
+      "repo": "pytest-dev/pytest",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "sympy__sympy-13878",
+      "repo": "sympy/sympy",
+      "difficulty": ">4 hours"
+    },
+    {
+      "instance_id": "pylint-dev__pylint-4551",
+      "repo": "pylint-dev/pylint",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "pylint-dev__pylint-8898",
+      "repo": "pylint-dev/pylint",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "astropy__astropy-14369",
+      "repo": "astropy/astropy",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "sympy__sympy-13852",
+      "repo": "sympy/sympy",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "sympy__sympy-18199",
+      "repo": "sympy/sympy",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-9229",
+      "repo": "sphinx-doc/sphinx",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "pydata__xarray-6992",
+      "repo": "pydata/xarray",
+      "difficulty": ">4 hours"
+    },
+    {
+      "instance_id": "pytest-dev__pytest-6197",
+      "repo": "pytest-dev/pytest",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "astropy__astropy-13579",
+      "repo": "astropy/astropy",
+      "difficulty": "1-4 hours"
+    },
+    {
+      "instance_id": "astropy__astropy-13398",
+      "repo": "astropy/astropy",
+      "difficulty": "1-4 hours"
+    }
+  ]
+}

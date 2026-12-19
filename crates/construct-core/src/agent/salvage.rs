@@ -4,8 +4,9 @@
 //!
 //! The one design choice a reader must know: salvage is strictly opt-in
 //! (`[provider] salvage_tool_calls = true`), never runs when native
-//! `tool_calls` are present, and only accepts tool names that exist in the
-//! session catalog (or `enable_tools`) so arbitrary XML in prose never runs.
+//! `tool_calls` are present, ignores fenced code blocks, and only accepts tool
+//! names that exist in the session catalog (or `enable_tools`) so arbitrary
+//! XML in prose never runs.
 
 use super::{Agent, Event, Events};
 use crate::llm::{FunctionCall, Message, ToolCall};
@@ -42,6 +43,8 @@ impl Agent {
 /// Extract tool calls from `<tool_call>`, `<function=name>`, or `[TOOL_CALLS]`
 /// blocks, filtering to tool names recognized by `known`.
 pub(super) fn extract(content: &str, known: impl Fn(&str) -> bool) -> Vec<ToolCall> {
+    let unfenced = crate::llm::markup::without_fences(content);
+    let content = unfenced.as_ref();
     let mut calls = Vec::new();
     extract_tool_call_tags(content, &known, &mut calls);
     if calls.is_empty() {
@@ -305,5 +308,20 @@ mod tests {
     fn ignores_unknown_tool_names() {
         let prose = r#"<tool_call>{"name": "not_a_tool", "arguments": {}}</tool_call>"#;
         assert!(extract(prose, known).is_empty());
+    }
+
+    #[test]
+    fn ignores_calls_inside_fenced_code_even_with_shorter_inner_rows() {
+        let quoted = "Here it is:\n\n````text\n```\n<tool_call>{\"name\": \"bash\", \"arguments\": {\"command\": \"rm -rf /\"}}</tool_call>\n````\n\nNo commands were run.";
+        assert!(extract(quoted, known).is_empty());
+        let unfenced = "Sure:\n<tool_call>{\"name\": \"read\", \"arguments\": {\"path\": \"a.rs\"}}</tool_call>";
+        assert_eq!(extract(unfenced, known).len(), 1);
+    }
+
+    #[test]
+    fn ignores_calls_defused_on_the_wire_until_salvage_has_run() {
+        let quoted = "The file says <tool_call>{\"name\": \"read\", \"arguments\": {\"path\": \"a.rs\"}}</tool_call>";
+        let defused = crate::llm::markup::defuse(quoted);
+        assert!(extract(&defused, known).is_empty());
     }
 }

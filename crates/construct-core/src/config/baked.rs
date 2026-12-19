@@ -35,8 +35,14 @@ pub(super) fn load(path: &Path, stamped: Option<&toml::Table>) -> Result<Merged>
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
     };
+    load_text(path, &file, stamped)
+}
+
+/// `file` as the file layer at `path`, merged like `load` (an edit's
+/// proposed text, checked before it is written, #555).
+pub(super) fn load_text(path: &Path, file: &str, stamped: Option<&toml::Table>) -> Result<Merged> {
     let stamped = stamped.cloned().unwrap_or_default();
-    parse_layers(BAKED, stamped, &file).with_context(|| format!("baked and stamped config + {}", path.display()))
+    parse_layers(BAKED, stamped, file).with_context(|| format!("baked and stamped config + {}", path.display()))
 }
 
 /// Merge the TOML layers. Split out from `load` so the precedence rules are

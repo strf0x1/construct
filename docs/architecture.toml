@@ -64,6 +64,10 @@ may_use = ["config", "event", "llm", "text"]
 [crates.construct-core.modules.config]
 may_use = ["endpoint", "home", "models", "providers"]
 
+# An agent's edit to config.toml, judged key by key and brokered (#555, ADR 0098).
+[crates.construct-core.modules.config_edit]
+may_use = ["config", "endpoint", "jev", "permission", "sandbox", "text"]
+
 [crates.construct-core.modules.context]
 may_use = ["compact", "config", "event", "llm", "text"]
 
@@ -160,7 +164,7 @@ may_use = ["base64", "clock", "guard", "permission", "sandbox"]
 may_use = []
 
 [crates.construct-core.modules.tools]
-may_use = ["clock", "config", "event", "github", "guard", "jobs", "journal", "mcp", "memory", "permission", "sandbox", "skills", "sudo", "text", "wake"]
+may_use = ["clock", "config", "config_edit", "event", "github", "guard", "jobs", "journal", "mcp", "memory", "permission", "sandbox", "skills", "sudo", "text", "wake"]
 
 [crates.construct-core.modules.trace]
 may_use = ["config"]
@@ -305,7 +309,7 @@ may_use = ["envelope", "error"]
 may_use = ["envelope", "keys", "llm"]
 
 [crates.construct-peer.modules.join]
-may_use = ["envelope", "error", "keepalive", "keys", "llm", "noise", "script", "wake", "ws"]
+may_use = ["envelope", "error", "keepalive", "keys", "llm", "noise", "script", "secret", "wake", "ws"]
 
 [crates.construct-peer.modules.keepalive]
 may_use = ["envelope", "error", "frame", "noise"]
@@ -333,6 +337,10 @@ may_use = ["envelope", "error"]
 # Wake scripts the operator pushes, lists or removes, on the `script`
 # channel (#421).
 [crates.construct-peer.modules.script]
+may_use = ["envelope", "error"]
+
+# Peer-side `sudo` secret prompts and answers, on the `secret` channel (#519).
+[crates.construct-peer.modules.secret]
 may_use = ["envelope", "error"]
 
 [crates.construct-peer.modules.noise]
@@ -506,7 +514,7 @@ must_not_use_crates = [
 used_only_by = { crates = ["construct"], reason = "the TUI is a front end: the agent and everything under it must run without a terminal (`construct run --json`, `construct acp`, the learner); construct's cli is the one place that chooses to start it" }
 
 [crates.construct-tui.modules.app]
-may_use = ["boxed", "clipboard", "composer", "help", "logo", "motion", "overlays", "picture", "theme", "transcript", "turn", "worker"]
+may_use = ["boxed", "clipboard", "composer", "help", "logo", "motion", "overlays", "picture", "text", "theme", "transcript", "turn", "worker"]
 
 [crates.construct-tui.modules.boxed]
 may_use = ["text", "theme"]

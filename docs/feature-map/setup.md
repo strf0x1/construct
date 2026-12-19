@@ -3,20 +3,20 @@ id: setup
 status: verified
 surfaces: [tui]
 depends: [crates/construct-core/src/setup.rs, crates/construct-tui/src/overlays/setup, crates/construct-core/src/llm/discover.rs, crates/construct-core/src/llm/overlay.rs]
-verified_at: fa164c165b
-verified_deps: 2af027fda2a23253
+verified_at: da9b2fb9
+verified_deps: 73887ae89d7d36ce
 ---
 # First-run setup
 
-`/setup` opens a box over the transcript that adds a model provider without hand-editing `config.toml` or restarting (#516). It probes the known local inference servers (Ollama, llama.cpp, LM Studio, vLLM) in the background — the box says `looking for local servers…` until the first result lands — and lists what it found, each with its model count, beside a trailing `type a url` row. Typing any url (or picking a probed server) and pressing enter adds it: the box closes, the worker probes the url, writes `[providers.<name>]` into `config.toml` in place, caches the model list, and a green notice says `added <name> · <n> models · /model to switch`. A fresh machine with no way to reach a model opens the box on its own; a keyless local endpoint, a key that is set, or a hub peer's gateway does not. The new provider is usable at once — `/model` lists its models — with no restart.
+`/setup` opens a box over the transcript that adds a model provider without hand-editing `config.toml` or restarting (#516). It probes the known local inference servers (Ollama, llama.cpp, LM Studio, vLLM) in the background — the box says `looking for local servers…` until the first result lands — and lists what it found, each with its model count, beside a trailing `type a url` row. Typing any url (or picking a probed server) and pressing enter adds it: the box closes, the worker probes the url, writes `[providers.<name>]` into `config.toml` in place, caches the model list, and a green notice says `added <name> · <n> models · /model to switch`. A machine with no endpoint that can serve a model opens the box on its own; a keyless endpoint, one whose declared key resolves, a local `default`, or a hub peer's gateway is a way, and a named provider counts even with no model of it selected (#563). The new provider is usable at once — `/model` lists its models — with no restart; and a machine whose selection could not serve lands its new session — at startup, or straight after the add — on the first listed model whose endpoint can, a notice naming it, with no "no API key" error for a machine that has a provider that works.
 
 ## Sub-features
 
-- `setup-open` `/setup` (also in the `/` palette) opens the box; a fresh machine whose endpoint is off this machine and whose declared key does not resolve opens it on launch. `esc` closes it and it takes every key while open.
+- `setup-open` `/setup` (also in the `/` palette) opens the box; a machine with no endpoint that can serve a model — selection unreachable, no keyless provider, no provider whose key resolves, no local `default` — opens it on launch (#563). `esc` closes it and it takes every key while open.
 - `setup-probe` the box probes the local servers concurrently while it is open; `looking for local servers…` shows until the first result, then the found servers fill the list (name, model count), keeping what is typed and the highlighted row.
 - `setup-add` enter on a probed server adds it under its own name; the trailing `type a url` row — or typing any character — starts a url, and enter adds it under a derived name (the host's first label, or `local` for a bare address, made unique). The add refuses a taken name, a server that does not answer, and a table that would not load, leaving `config.toml` as it was.
 - `setup-keyless` a loopback or LAN url needs no key; a hosted one gets `<NAME>_API_KEY` as its secret name, never the key itself.
-- `setup-use` the added provider is laid under the catalog at once, so `/model` switches to it without a restart; the green notice names it and the model count.
+- `setup-use` the added provider is laid under the catalog at once, so `/model` switches to it without a restart; the green notice names it and the model count. On a machine whose selection cannot serve, the add also ends in a working shell: the new session lands on the first listed model whose endpoint can — usually the provider just added — and a `model → …` notice names it (#563).
 
 ## How to get to it (user POV)
 
@@ -34,7 +34,7 @@ Preconditions:
 
 - **Open and add.** Drive: `wait "ask construct"`, `type /setup`, `key enter`, `wait "type a url"`, `expect "add a provider"`, `type http://127.0.0.1:18471/v1`, `wait "127.0.0.1:18471"`, `key enter`, `wait "added local"`. Expect: the box shows the probing line and `type a url`, then a green `added local · 2 models · /model to switch` notice.
 - **Second view.** The recipe's `check.sh`. Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/setup`. Expect: `ok: keyless [providers.local] -> box in config.toml; model list cached` — `config.toml` gained a keyless `[providers.local]` pointing at the added url, and its models were cached.
-- Contract: `crates/construct-dev/tests/providers.rs` (`providers_add_probes_writes_one_table_in_place_and_refuses_what_would_break`, `a_loopback_provider_gets_no_key_and_a_missing_key_names_the_provider`) and the `crates/construct-core/src/setup.rs` unit tests.
+- Contract: `crates/construct-dev/tests/providers.rs` (`providers_add_probes_writes_one_table_in_place_and_refuses_what_would_break`, `a_loopback_provider_gets_no_key_and_a_missing_key_names_the_provider`, `a_keyless_provider_serves_when_the_selected_model_cannot`, `adding_a_provider_from_the_box_lands_the_session_on_it`) and the `crates/construct-core/src/setup.rs` unit tests.
 
 ## Gotchas
 

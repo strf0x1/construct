@@ -13,18 +13,18 @@
 use crate::invite::InviteReply;
 use crate::status::Status;
 use crate::view::{FeedCursor, SessionView};
-use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::future::Future;
-use std::os::unix::fs::{FileTypeExt, PermissionsExt};
-use std::path::Path;
 use std::pin::Pin;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::net::{UnixListener, UnixStream};
+
+mod socket;
+pub use socket::{bind, request, serve};
 
 /// The script vocabulary a control client needs (#421), so the binary's
 /// `hub` feature names no peer wire crate.
-pub use construct_peer::script::{SOURCE_MAX as SCRIPT_MAX, Script, check_name as check_script_name};
+pub use construct_peer::script::{
+    Kind as ScriptKind, SOURCE_MAX as SCRIPT_MAX, Script, check_name as check_script_name,
+};
 
 /// Longest request line a client may send: room for a wake script push
 /// (`construct_peer::script::SOURCE_MAX`) even when JSON escaping doubles it.
@@ -80,6 +80,11 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         model: Option<String>,
     },
+    /// Start a fresh session for pinned peer `id` (#540): close the one it
+    /// runs now — cancelling any turn in it — and open a new one with the
+    /// next prompt. Wake lanes are untouched. Refused while a prompt is
+    /// still running, as the local `/new` refuses a busy turn.
+    New { id: String },
     /// `id`'s session as the hub holds it: turn, transcript, questions, and
     /// its wake lanes; with `session`, that wake lane instead (#418). When
     /// `feed` is set, the response also carries structured `EventFeed` deltas
@@ -91,6 +96,10 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         feed: Option<FeedCursor>,
     },
+    /// Answer `id`'s pending `sudo` secret prompt `request` (#519). The
+    /// password rides only this local `0600` control socket; the hub forwards
+    /// it once to the peer's `secret` channel and never stores or echoes it.
+    SecretAnswer { id: String, request: u64, answer: SecretAnswer },
     /// Answer `id`'s open permission question `question` (1-based; may be
     /// left out when only one is open) with option `option`.
     Answer {
@@ -107,13 +116,48 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         session: Option<String>,
     },
-    /// Make `source` connected peer `id`'s wake script `name` (#421);
+    /// Make `source` connected peer `id`'s script `name` (#421);
     /// answered once the peer has loaded it, or with why it did not.
-    ScriptPush { id: String, name: String, source: String },
-    /// Connected peer `id`'s wake scripts and their load status.
-    ScriptList { id: String },
-    /// Delete connected peer `id`'s wake script `name`.
-    ScriptRemove { id: String, name: String },
+    ScriptPush {
+        id: String,
+        name: String,
+        source: String,
+        #[serde(default)]
+        kind: ScriptKind,
+    },
+    /// Connected peer `id`'s scripts of `kind` and their load status.
+    ScriptList {
+        id: String,
+        #[serde(default)]
+        kind: ScriptKind,
+    },
+    /// Delete connected peer `id`'s script `name` of `kind`.
+    ScriptRemove {
+        id: String,
+        name: String,
+        #[serde(default)]
+        kind: ScriptKind,
+    },
+}
+
+/// What a human answered a peer's `sudo` secret prompt with (`Debug` never
+/// prints the password).
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SecretAnswer {
+    Secret { password: String },
+    Deny,
+    Cancel,
+}
+
+impl std::fmt::Debug for SecretAnswer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Secret { .. } => f.write_str("Secret(<redacted>)"),
+            Self::Deny => f.write_str("Deny"),
+            Self::Cancel => f.write_str("Cancel"),
+        }
+    }
 }
 
 /// The answer to one request.
@@ -183,86 +227,16 @@ impl Response {
     }
 }
 
-/// Send one request to the hub at `socket`. `Ok(None)` means no hub is
-/// listening there (no socket, or a stale one nobody accepts on); a path
-/// that exists but is not a socket at all is an error, so a broken control
-/// socket reads distinct from a stopped hub (#529).
-pub async fn request(socket: &Path, req: &Request) -> Result<Option<Response>> {
-    let stream = match UnixStream::connect(socket).await {
-        Ok(s) => s,
-        Err(e)
-            if e.kind() == std::io::ErrorKind::NotFound
-                || (e.kind() == std::io::ErrorKind::ConnectionRefused && path_is_socket(socket)) =>
-        {
-            return Ok(None);
-        }
-        Err(e) => return Err(e).with_context(|| format!("connect {}", socket.display())),
-    };
-    let (read, mut write) = stream.into_split();
-    let mut line = serde_json::to_vec(req)?;
-    line.push(b'\n');
-    write.write_all(&line).await?;
-    let mut reply = String::new();
-    BufReader::new(read.take(MAX_LINE * 16)).read_line(&mut reply).await?;
-    if reply.is_empty() {
-        anyhow::bail!("the hub closed the control socket without answering");
-    }
-    Ok(Some(serde_json::from_str(&reply).context("parse hub response")?))
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// Whether `path` exists and is a unix socket, live or stale.
-fn path_is_socket(path: &Path) -> bool {
-    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_socket())
-}
-
-/// Bind the control socket at `path`, replacing a stale socket file (the
-/// caller holds the instance lock, so no live hub owns it).
-pub fn bind(path: &Path) -> Result<UnixListener> {
-    match std::fs::remove_file(path) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => return Err(e).with_context(|| format!("remove stale {}", path.display())),
-    }
-    let listener = UnixListener::bind(path).with_context(|| format!("bind {}", path.display()))?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
-        .with_context(|| format!("chmod 600 {}", path.display()))?;
-    Ok(listener)
-}
-
-/// Answer requests on `listener` with `handle` until the task is dropped.
-pub async fn serve<H>(listener: UnixListener, handle: H)
-where
-    H: Fn(Request) -> Reply + Clone + Send + Sync + 'static,
-{
-    loop {
-        let Ok((stream, _)) = listener.accept().await else { continue };
-        let handle = handle.clone();
-        tokio::spawn(async move {
-            let (read, mut write) = stream.into_split();
-            // What one connection may send in all, so a client cannot stream forever.
-            let mut lines = BufReader::new(read.take(64 << 20));
-            let mut line = String::new();
-            loop {
-                line.clear();
-                match lines.read_line(&mut line).await {
-                    Ok(0) | Err(_) => return,
-                    Ok(n) if n as u64 > MAX_LINE => return,
-                    Ok(_) => {}
-                }
-                let reply = match serde_json::from_str::<Request>(line.trim()) {
-                    Ok(req) => handle(req),
-                    Err(e) => Response::error(format!("bad request: {e}")).into(),
-                };
-                let resp = match reply {
-                    Reply::Now(r) => r,
-                    Reply::Later(f) => f.await,
-                };
-                let Ok(mut out) = serde_json::to_vec(&resp) else { return };
-                out.push(b'\n');
-                if write.write_all(&out).await.is_err() {
-                    return;
-                }
-            }
-        });
+    #[test]
+    fn secret_answer_debug_redacts_the_password() {
+        let a = SecretAnswer::Secret { password: "pw42".into() };
+        let req = Request::SecretAnswer { id: "pi".into(), request: 1, answer: a.clone() };
+        let shown = format!("{a:?} {req:?}");
+        assert!(!shown.contains("pw42"), "{shown}");
+        assert!(shown.contains("Secret(<redacted>)"), "{shown}");
     }
 }

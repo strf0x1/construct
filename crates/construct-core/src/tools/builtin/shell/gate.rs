@@ -33,7 +33,9 @@ pub(super) async fn check(ctx: &Ctx, command: &str, cwd: &Path) -> Result<Checke
     ctx.check_shell_command(command, cwd).await?;
     let stopped = ctx.shell_guard(&named)?;
     let mut declined = vec![];
-    if !named.ask.is_empty() && !stopped {
+    // Past the stop, the guard lets a command naming outside paths through
+    // only when the user already approved them all, so it is asked about.
+    if !named.ask.is_empty() {
         let split = ctx.partition_shell_reads(named.ask.clone());
         if !split.denied.is_empty() {
             let places: Vec<String> = split.denied.iter().map(|(p, r)| format!("{} ({r})", p.display())).collect();

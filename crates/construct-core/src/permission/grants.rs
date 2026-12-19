@@ -7,6 +7,9 @@
 //! inside a folder grant: the only way in is a path typed into `config.toml`,
 //! which `Policy::new` still honours. An agent that has read the bench keys
 //! once is the reason this list exists (docs/adr/0004).
+//!
+//! A write where the user's shell finds its commands (`runs_outside`) can be
+//! approved, but only for one call (#554).
 
 use super::Access;
 use crate::sandbox::Policy;
@@ -49,25 +52,78 @@ pub fn protected(p: &Path) -> bool {
     protected_roots().iter().any(|root| real.starts_with(root))
 }
 
+/// Whether granting `p` reaches a protected place or construct's home: `p`
+/// is one, is inside one, or holds one (`/`, `~`). A config edit never
+/// writes such a grant (#555).
+pub fn reaches_protected(p: &Path) -> bool {
+    let real = Policy::real(p);
+    protected_roots().iter().any(|root| real.starts_with(root) || root.starts_with(&real))
+}
+
 /// The folder holding `path`, if approving that folder instead of the one
-/// path is reasonable: it isn't `$HOME` or above it, and holds nothing
-/// protected. A path that is itself a folder has none.
+/// path is reasonable (`grantable`). A path that is itself a folder has none.
 pub fn folder_for(path: &Path) -> Option<PathBuf> {
     if path.is_dir() {
         return None;
     }
     let parent = path.parent()?;
-    if parent.components().count() < 3 {
-        return None;
-    }
+    grantable(parent).then(|| parent.to_path_buf())
+}
+
+/// Whether approving all of `dir` is reasonable: it is two levels below `/`
+/// or deeper, isn't `$HOME` or above it, and holds nothing protected.
+pub fn grantable(dir: &Path) -> bool {
     let home = std::env::var_os("HOME").map(|h| Policy::real(Path::new(&h)));
-    if home.is_some_and(|h| h.starts_with(parent)) {
-        return None;
+    dir.components().count() >= 3
+        && !home.is_some_and(|h| h.starts_with(dir))
+        && !protected_roots().iter().any(|r| r.starts_with(dir))
+}
+
+/// Whether writing at `p` changes what the user's own shell runs, outside the
+/// sandbox, the next time it runs it: `p` is inside, or holds, a directory on
+/// `PATH` that `base` can't already write. A grant there must last one call
+/// (#554): writing `/opt/homebrew/bin` once installs a program, writing it
+/// for the session is a way out of the sandbox.
+pub fn runs_outside(p: &Path, base: &Policy) -> bool {
+    let Some(path) = std::env::var_os("PATH") else { return false };
+    let home = std::env::var_os("HOME").map(|h| Policy::real(Path::new(&h)));
+    on_path(p, base, &path, home.as_deref())
+}
+
+/// `runs_outside` for a given `PATH` value and `$HOME`.
+fn on_path(p: &Path, base: &Policy, path: &std::ffi::OsStr, home: Option<&Path>) -> bool {
+    let real = Policy::real(p);
+    runnable(path, home, |dir| base.check_write(dir).is_ok())
+        .iter()
+        .any(|root| real.starts_with(root) || root.starts_with(&real))
+}
+
+/// The directories on `path` (a `PATH` value) that `writable` says no to,
+/// each widened to the prefix holding it when it is a `bin` or `sbin`: what
+/// `/opt/homebrew/bin` and `~/.local/bin` link to lives beside them (brew's
+/// `Cellar`, uv's `share/uv/tools`). A prefix one level below `/` (`/usr`),
+/// or at or above `home`, is too wide, so the directory stays as it is.
+fn runnable(path: &std::ffi::OsStr, home: Option<&Path>, writable: impl Fn(&Path) -> bool) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = vec![];
+    for dir in std::env::split_paths(path).filter(|d| d.is_absolute()) {
+        let dir = Policy::real(&dir);
+        // `/` on `PATH` would make every write once-only; it is no prefix.
+        if dir.parent().is_none() || writable(&dir) {
+            continue;
+        }
+        let root = match (dir.file_name().and_then(|n| n.to_str()), dir.parent()) {
+            (Some("bin" | "sbin"), Some(prefix))
+                if prefix.components().count() >= 3 && !home.is_some_and(|h| h.starts_with(prefix)) =>
+            {
+                prefix.to_path_buf()
+            }
+            _ => dir,
+        };
+        if !out.contains(&root) {
+            out.push(root);
+        }
     }
-    if protected_roots().iter().any(|r| r.starts_with(parent)) {
-        return None;
-    }
-    Some(parent.to_path_buf())
+    out
 }
 
 /// Paths the session has approved, as roots the sandbox policy takes.
@@ -124,6 +180,49 @@ mod tests {
         assert_eq!(folder_for(&home.join("some-sibling-repo/src/lib.rs")), Some(home.join("some-sibling-repo/src")));
         // Nothing at or above $HOME is offered.
         assert_eq!(folder_for(&home.join("notes.txt")), None);
+    }
+
+    #[test]
+    fn a_write_on_path_outside_the_sandbox_is_once_only() {
+        // Under a root that doesn't exist, so no symlink (macOS's `/home`) moves them.
+        let home = Path::new("/nowhere-554/me");
+        let path = std::env::join_paths([
+            "/nowhere-554/homebrew/bin",
+            "/nowhere-554/homebrew/sbin",
+            "/nowhere-554/me/.local/bin",
+            "/nowhere-554/me/bin",
+            "/usr/bin",
+            "/nowhere-554/work/node_modules/.bin",
+            "relative/bin",
+            "/",
+        ])
+        .unwrap();
+        let roots = runnable(&path, Some(home), |d| d.starts_with("/nowhere-554/work"));
+        // A bin's prefix, unless that is one level below `/` or `$HOME` itself;
+        // what the sandbox already writes (the workspace) and relative or root
+        // entries are not on the list.
+        let want: Vec<PathBuf> = ["/nowhere-554/homebrew", "/nowhere-554/me/.local", "/nowhere-554/me/bin", "/usr/bin"]
+            .iter()
+            .map(PathBuf::from)
+            .collect();
+        assert_eq!(roots, want);
+
+        // Real directories: a prefix's bin on PATH, and the workspace.
+        let base = std::env::temp_dir().join(format!("construct-grants-path-{}", std::process::id()));
+        std::fs::create_dir_all(base.join("prefix/bin")).unwrap();
+        std::fs::create_dir_all(base.join("work")).unwrap();
+        let (prefix, work) = (Policy::real(&base.join("prefix")), Policy::real(&base.join("work")));
+        let policy = Policy { write: vec![work.clone()], ..Policy::default() };
+        let path = std::env::join_paths([prefix.join("bin"), work.clone()]).unwrap();
+        let checks = [
+            on_path(&prefix.join("bin/tool"), &policy, &path, Some(home)),
+            on_path(&prefix.join("Cellar/tool/1.0"), &policy, &path, Some(home)),
+            on_path(&base, &policy, &path, Some(home)),
+            on_path(&base.join("elsewhere/x"), &policy, &path, Some(home)),
+            on_path(&work.join("x"), &policy, &path, Some(home)),
+        ];
+        let _ = std::fs::remove_dir_all(&base);
+        assert_eq!(checks, [true, true, true, false, false], "bin, beside bin, above it, elsewhere, the workspace");
     }
 
     #[test]

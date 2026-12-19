@@ -15,6 +15,12 @@ use std::sync::Arc;
 /// stop searching and ask, no more prompts are shown, and a command that
 /// names a path outside the sandbox is not run at all (#64): a weak model
 /// reads past the words, but not past a refusal.
+///
+/// Except a command naming only places the user already said yes to this
+/// session, even once: it is asked about ahead as usual (#553), since the
+/// user is steering, not watching a hunt. Blocks that never offer a prompt
+/// (`/`, `$HOME`, construct's home) still count toward the stop: a weak model
+/// searching the disk is exactly what #64 stops.
 pub(crate) const SHELL_STOP_AFTER: usize = 3;
 
 impl Ctx {
@@ -116,10 +122,15 @@ impl Ctx {
 
     /// Check whether this turn's blocked-shell budget is exhausted: returns
     /// `Err` refusing a command that names outside paths once `SHELL_STOP_AFTER`
-    /// calls have been blocked, or `Ok(stopped)` otherwise.
+    /// calls have been blocked, or `Ok(stopped)` otherwise. A stopped command
+    /// that names outside paths and gets `Ok` names only approved ones.
     pub(in crate::tools) fn shell_guard(&self, named: &Outside) -> Result<bool, ToolError> {
         let stopped = self.shell_blocks() >= SHELL_STOP_AFTER;
-        if stopped && !named.is_empty() {
+        let approved = || {
+            let rest = Outside { ask: vec![], ..named.clone() };
+            rest.is_empty() && self.perms.approved_all(&named.ask)
+        };
+        if stopped && !named.is_empty() && !approved() {
             return Err(self.refuse_shell(named));
         }
         Ok(stopped)
@@ -127,11 +138,12 @@ impl Ctx {
 
     fn refuse_shell(&self, named: &Outside) -> ToolError {
         let n = self.shell_blocked();
-        let places: Vec<String> = [&named.ask, &named.broad, &named.construct, &named.protected, &named.secret]
-            .into_iter()
-            .flatten()
-            .map(|p| p.display().to_string())
-            .collect();
+        let places: Vec<String> =
+            [&named.ask, &named.broad, &named.construct, &named.protected, &named.secret, &named.write]
+                .into_iter()
+                .flatten()
+                .map(|p| p.display().to_string())
+                .collect();
         ToolError::new(
             "sandbox",
             format!(
@@ -170,6 +182,7 @@ impl Ctx {
         let shown = |v: &[PathBuf]| v.iter().map(|p| p.display().to_string()).collect::<Vec<_>>();
         let data = json!({ "sandbox": {
             "outside": shown(&[blocked.ask, blocked.protected].concat()),
+            "write": shown(&blocked.write),
             "broad": shown(&blocked.broad),
             "construct": !blocked.construct.is_empty(),
             "from_output": hinted,

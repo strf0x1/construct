@@ -31,6 +31,8 @@ pub struct ToolNames {
     pub skill_view: Option<&'static str>,
     pub skill_manage: Option<&'static str>,
     pub peer: Option<&'static str>,
+    /// The file editor, which changes construct's own settings (#555).
+    pub edit: Option<&'static str>,
 }
 
 /// The rule that keeps skill files away from file tools, when both skill
@@ -75,7 +77,8 @@ fn base(names: ToolNames, search: Option<&str>) -> String {
 /// tool is called this session (`ToolsConfig::search_tool`), or `None` when
 /// it does not exist: the prompt never names a tool the model does not have.
 /// `git` is the `gitstate` line, computed by the caller (it runs a process,
-/// so it starts early and overlaps session setup).
+/// so it starts early and overlaps session setup). `config` is construct's
+/// own `config.toml`, which the model changes with the edit tool (#555).
 #[expect(
     clippy::too_many_arguments,
     reason = "prompt assembly takes the session's environment, stores, tool names, sandbox, optional peer id and git state"
@@ -88,6 +91,7 @@ pub fn build(
     names: ToolNames,
     search: Option<&str>,
     sandbox: &SandboxConfig,
+    config: &Path,
     peer_id: Option<&str>,
     git: Option<&str>,
 ) -> String {
@@ -107,6 +111,12 @@ pub fn build(
     }
     s.push_str(&format!("- date: {}\n", today()));
     s.push_str(&sandbox_block(sandbox, sandbox.fallback_in_force()));
+    if let Some(edit) = names.edit {
+        s.push_str(&format!(
+            "- Your settings are in {}; change them with {edit}. Changes that widen access ask the user.\n",
+            config.display()
+        ));
+    }
     for name in ["AGENTS.md", "CLAUDE.md"] {
         if let Ok(text) = std::fs::read_to_string(cwd.join(name)) {
             s.push_str(&project_instructions(name, &text));
@@ -243,6 +253,7 @@ mod tests {
         skill_view: Some(crate::skills::VIEW_TOOL),
         skill_manage: Some(crate::skills::MANAGE_TOOL),
         peer: None,
+        edit: Some(crate::tools::edit::Edit::NAME),
     };
     use super::*;
     use crate::tools::{grep::Grep, shell::Shell};
@@ -327,11 +338,36 @@ mod tests {
         let paths = crate::config::Paths { home: dir.clone() };
         let mem = memory::Store::new(&paths, &crate::config::MemoryConfig::default());
         let skills = crate::skills::Stack::new(&paths, None);
-        let local = build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), None, None);
+        let local = build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), &dir, None, None);
         assert!(!local.contains("- peer:"));
-        let remote =
-            build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), Some("brandons-m4"), None);
+        let remote = build(
+            &dir,
+            &mem,
+            &skills,
+            "hybrid",
+            NAMES,
+            Some("grep"),
+            &sandbox("workspace"),
+            &dir,
+            Some("brandons-m4"),
+            None,
+        );
         assert!(remote.contains("- peer: brandons-m4 (remote construct connected to a hub)"), "{remote}");
+        let settings = format!("- Your settings are in {}; change them with edit.", dir.display());
+        assert!(local.contains(&settings), "{local}");
+        let bare = build(
+            &dir,
+            &mem,
+            &skills,
+            "hybrid",
+            ToolNames { edit: None, ..NAMES },
+            None,
+            &sandbox("off"),
+            &dir,
+            None,
+            None,
+        );
+        assert!(!bare.contains("Your settings"), "a build without edit doesn't name it");
     }
 
     #[test]
@@ -341,7 +377,7 @@ mod tests {
         let paths = crate::config::Paths { home: dir.clone() };
         let mem = memory::Store::new(&paths, &crate::config::MemoryConfig::default());
         let skills = crate::skills::Stack::new(&paths, None);
-        let p = |git| build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), None, git);
+        let p = |git| build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), &dir, None, git);
         let with = p(Some("git: main, no upstream, clean"));
         assert!(with.contains("\n- git: main, no upstream, clean\n") && !with.contains("git repo: yes"), "{with}");
         // Git could not be asked, but the directory is a repo.

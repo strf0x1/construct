@@ -155,15 +155,10 @@ impl Agent {
             &memory,
             &memory.skills(&paths),
             &cfg.learn.strategy,
-            crate::prompt::ToolNames {
-                shell: named.shell,
-                grep: crate::tools::grep::Grep::NAME,
-                skill_view: named.skill_view,
-                skill_manage: named.skill_manage,
-                peer: named.peer,
-            },
+            super::prompt_names(&named),
             cfg.tools.search_tool(),
             &cfg.sandbox,
+            &paths.config(),
             peer_id.as_deref(),
             git.wait().as_deref(),
         );

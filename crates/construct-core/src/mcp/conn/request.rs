@@ -43,7 +43,18 @@ impl Conn {
                     anyhow!("MCP server closed")
                 })?,
                 _ = progress.notified() => continue,
-                _ = tokio::time::sleep(idle) => bail!("{method} timed out after {}s with no response or progress", idle.as_secs()),
+                _ = tokio::time::sleep(idle) => {
+                    // Write the cancel inline, not through a spawned task: the
+                    // run can end - and the runtime retire its workers - before
+                    // a spawn is first polled, and the notification is lost.
+                    // The write is one line on a free lock, so it costs
+                    // microseconds here; the bound only fires if the server has
+                    // stopped reading its stdin entirely. The end-of-run
+                    // `Manager::shutdown` then waits for the server to drain it.
+                    let _ = write(&self.stdin, &self.state, &cancel_msg(id), CANCEL_WRITE_TIMEOUT).await;
+                    guard.method.clear(); // sent; Guard::drop must not repeat it
+                    bail!("{method} timed out after {}s with no response or progress", idle.as_secs())
+                },
             }
         };
         guard.method.clear();
@@ -58,9 +69,23 @@ impl Conn {
     }
 }
 
+/// The `notifications/cancelled` that retires a request the server never
+/// answered. Written inline on the timeout path and spawned by `Guard::drop`
+/// for an interrupted request; an empty `method` means it completed.
+fn cancel_msg(id: u64) -> Value {
+    json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": id, "reason": "timed out or interrupted" } })
+}
+
+/// Bound on the inline cancel write. The stdin lock is free in practice and
+/// the line is short, so this only fires when the server has stopped reading
+/// its stdin; the request bails with its timeout error either way.
+const CANCEL_WRITE_TIMEOUT: Duration = Duration::from_millis(500);
+
 /// Undoes a request that did not complete: the pending entry goes, and the
 /// server is told to stop (except for `initialize`, which must not be
-/// cancelled). An empty `method` means it completed.
+/// cancelled). An empty `method` means it completed. A spawned write is
+/// best-effort: it can lose the race with runtime retirement, which is why
+/// the timeout path writes inline instead.
 struct Guard {
     id: u64,
     method: String,
@@ -74,7 +99,7 @@ impl Drop for Guard {
         if self.method.is_empty() || self.method == "initialize" || self.state.lock().dead {
             return;
         }
-        let msg = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": self.id, "reason": "timed out or interrupted" } });
+        let msg = cancel_msg(self.id);
         let stdin = self.stdin.clone();
         let state = self.state.clone();
         if let Ok(h) = tokio::runtime::Handle::try_current() {

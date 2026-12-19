@@ -159,7 +159,10 @@ impl Llm<'_> {
             };
             let result = if fork {
                 let body = self.blobs.inline(client.body_fork(&req));
-                client.stream_body(body, None, &mut llm::notes::Discard).await
+                client.stream_body(body, None, &mut llm::notes::Discard).await.map(|mut c| {
+                    c.message.restore_markup();
+                    c
+                })
             } else {
                 client.complete(req).await
             };

@@ -27,7 +27,7 @@ import swebench_relay
 BENCH = Path(__file__).resolve().parent
 
 
-def config(model, limits):
+def config(model, limits, extra=""):
     return f"""base_url = "http://127.0.0.1:{swebench_relay.PORT}/v1"
 model = {json.dumps(model)}
 context_window = {limits.context}
@@ -48,7 +48,7 @@ mode = "workspace"
 
 [tools]
 disabled = ["web_search", "web_fetch"]
-"""
+""" + extra
 
 
 def images(manifest, data, evaluator, tasks, python, pinned):
@@ -165,7 +165,7 @@ def container_run(container, work, row, image, socket_path, inputs, budget, mini
     return json.loads(state)
 
 
-def attempt(row, image, model, budget, binary, mini_runtime, dev, script, paid, work, evidence):
+def attempt(row, image, model, budget, binary, mini_runtime, dev, script, paid, work, evidence, extra=""):
     work.mkdir(mode=0o700)
     container = f"construct-swe-{uuid.uuid4().hex}"
     inputs = work / "inputs"
@@ -181,7 +181,7 @@ def attempt(row, image, model, budget, binary, mini_runtime, dev, script, paid, 
     else:
         shutil.copyfile(binary, inputs / "construct")
         (inputs / "construct").chmod(0o555)
-        (inputs / "config.toml").write_text(config(model, budget.limits))
+        (inputs / "config.toml").write_text(config(model, budget.limits, extra))
     if script:
         shutil.copyfile(script, work / "script.json")
         evidence["script_sha256"] = swebench.sha256(work / "script.json")
@@ -250,6 +250,9 @@ def run(args):
     dev = args.construct_dev.resolve()
     binary = args.construct.resolve() if args.construct else None
     mini_runtime = args.mini_runtime.resolve() if args.mini_runtime else None
+    extra = args.construct_config.read_text() if args.construct_config else ""
+    if extra and mini_runtime:
+        raise ValueError("--construct-config applies to the construct arm only")
     paid = None
     spend = swebench_proxy.Spend(Decimal(0), Decimal(0))
     if args.upstream:
@@ -272,7 +275,7 @@ def run(args):
                "harness": "mini-swe-agent" if mini_runtime else "construct",
                "model": data["model"], "limits": dataclasses.asdict(limits) |
                {"usd": str(spend.limit), "request_usd": str(spend.per_request)},
-               "workers": args.workers, "attempts": []}
+               "workers": args.workers, "construct_config": extra, "attempts": []}
     if mini_runtime:
         source.update({"mini_version": swebench_mini.MINI_VERSION, "mini_revision": swebench_mini.MINI_REVISION,
                        "mini_runtime_sha256": runtime_digest(mini_runtime)})
@@ -291,7 +294,7 @@ def run(args):
         budget = swebench_proxy.Budget(limits, work / "budget.jsonl", spend)
         try:
             patch = attempt(row, selected[task], data["model"], budget, binary, mini_runtime, dev, args.script,
-                            paid, work, evidence)
+                            paid, work, evidence, extra)
         except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as error:
             evidence["runner_error"] = str(error)
             patch = ""
@@ -323,6 +326,7 @@ def main():
     mode.add_argument("--script", type=Path, help="drive the task with a local script")
     mode.add_argument("--upstream", help="paid endpoint with a supported receipt adapter")
     parser.add_argument("--spend-usd", type=dollars, help="maximum total settled spend plus reservations")
+    parser.add_argument("--construct-config", type=Path, help="TOML appended to each attempt's config.toml")
     parser.add_argument("--wallet-usd", type=dollars, help="confirmed starting wallet balance")
     parser.add_argument("--python", required=True, type=Path, help="pinned evaluator environment's Python")
     for name, default in (("workers", 1), ("requests", 12), ("tokens", 100_000), ("seconds", 90), ("context", 16_384),

@@ -7,6 +7,7 @@
 
 use construct_core::event::Event;
 use construct_core::hub_state::{Connectivity, HubFacts, classify};
+use construct_core::permission::{SecretReply, SudoPrompt};
 use construct_hub::Files;
 use construct_hub::control::{self, Request, Response};
 use construct_hub::registry::{Registry, State};
@@ -75,6 +76,7 @@ fn row(p: PeerStatus, cached: bool) -> PeerRow {
                 Question { title: q.title, options: q.options.into_iter().zip(labels).collect() }
             })
             .collect(),
+        sudo: p.sudo.map(|s| Box::new(SudoPrompt { request: s.request, ask: s.ask })),
     }
 }
 
@@ -102,11 +104,23 @@ impl PeerHub for Socket {
             Act::Deny(id) => Request::Deny { id },
             Act::Prompt { id, session, text } => Request::Prompt { id, text, session },
             Act::Cancel { id, session } => Request::Cancel { id, session, by: Some("user".into()) },
+            Act::New { id } => Request::New { id },
             Act::Model { id, model } => Request::Model { id, model },
             Act::Answer { id, question, title, option } => {
                 Request::Answer { id, option, question: Some(question), title: Some(title), session: None }
             }
         };
+        self.ask(&req).await.map(|_| ())
+    }
+
+    async fn secret(&self, id: &str, request: u64, input: SecretReply) -> Result<(), String> {
+        let answer = match input {
+            SecretReply::Secret(password) => control::SecretAnswer::Secret { password: password.to_string() },
+            SecretReply::Denied => control::SecretAnswer::Deny,
+            SecretReply::Cancelled => control::SecretAnswer::Cancel,
+            SecretReply::Unsupported => return Err("this build cannot prompt for a peer sudo password".into()),
+        };
+        let req = Request::SecretAnswer { id: id.to_string(), request, answer };
         self.ask(&req).await.map(|_| ())
     }
 

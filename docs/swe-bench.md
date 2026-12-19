@@ -167,6 +167,46 @@ Pass both run directories and imported `result.json` files to
 identity, reports paired outcomes, and resamples repositories for an
 exploratory interval on the score difference.
 
+## Harder slices
+
+Two more frozen samples (20 tasks each) reach the long-horizon end of
+Verified. Use them with the same runner, grading and `swebench_compare.py
+--sample` as the matched comparison:
+
+- [`swebench-long-236.json`](../bench/fixtures/swebench-long-236.json): unused
+  tasks rated "1-4 hours" or ">4 hours", at most four per repository.
+- [`swebench-confirm-236.json`](../bench/fixtures/swebench-confirm-236.json):
+  the hard tasks left after that, topped up with "15 min - 1 hour" tasks.
+
+Each file records its seed, sampler and the IDs it excludes, so neither
+overlaps the matched sample. The #236 runs used a 49,152-token context, which
+makes compaction fire far more often than it does at a model's real window.
+Pick a realistic `--context` unless that pressure is what you are measuring.
+
+## A/B a Construct setting
+
+To compare two Construct settings rather than two harnesses, run the same
+binary twice and give one arm `--construct-config overlay.toml`. The overlay
+is appended to every attempt's `config.toml`, and `run.json` records it as
+`construct_config`. Launch both arms at the same time: OrcaRouter's price
+changes with the time of day, so arms run hours apart can't be compared on
+settled cost, only on tokens.
+
+`bench/window_view.py` shows what the context window held at each request.
+It replays each journal, applying the stubs and summaries that compaction
+recorded, and writes one HTML page:
+
+```sh
+python3 bench/window_view.py --run age=$W/age --graded age=$W/graded-age \
+  --run content=$W/content --graded content=$W/graded-content -o window.html
+```
+
+Each request is a stacked bar: the setup, the task, the model's turns, file
+content, other tool output, summaries and stubs. The page also marks every
+cut, and every re-read, meaning a view of a file whose earlier views were all
+stubbed or summarized away. Pass `--context` and `--output-tokens` when the
+run's limits differ from the defaults.
+
 ## Export predictions from completed work
 
 Create a JSON mapping from each attempted instance ID to its completed git

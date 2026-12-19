@@ -20,6 +20,10 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use std::io::{Stdout, Write};
 
+/// The composer shows at most this many rows; a longer prompt scrolls inside
+/// it, and one row of the cap is the `rows A-B/N` indicator (#551).
+const MAX_INPUT_ROWS: u16 = 4;
+
 impl App {
     pub(crate) fn draw(&mut self, term: &mut Terminal<CrosstermBackend<Stdout>>) -> Result<()> {
         let phase = self.started.elapsed().as_secs_f32();
@@ -32,12 +36,24 @@ impl App {
             Some((id, lane, working)) => self.composer.lines(width as usize, *working, Some((id, lane.as_deref()))),
             None => self.composer.lines(width as usize, self.turn.busy(), None),
         };
-        let input_h = (input.len() as u16).clamp(1, 8);
+        let total = input.len().max(1);
+        // Never draw the composer past the rows the terminal has around the
+        // activity line, rule and status line (#551).
+        let max_rows = MAX_INPUT_ROWS.min(area.height.saturating_sub(3).max(1));
+        let overflow = total > max_rows as usize;
+        let (input_h, content_h) = if overflow {
+            (max_rows, if max_rows > 1 { max_rows - 1 } else { max_rows })
+        } else {
+            (total as u16, total as u16)
+        };
+        let show_indicator = input_h > content_h;
+        let input_top = self.composer.view_top(total, cursor.0 as usize, content_h as usize);
         // The slash palette sits between the input and the status line, and
         // gives way to the transcript on a short terminal.
         let rows = (area.height.saturating_sub(input_h + 6) / 2) as usize;
         let palette = self.composer.palette_lines(width as usize, rows);
         let palette_h = palette.len() as u16;
+        let low = area.height.saturating_sub(input_h + palette_h + 3);
         // A question takes the place of the activity line, rule, input and palette.
         let panel_h = self.prompts.panel_height(width, area.height.saturating_sub(4));
         let risen = panel_h.map(|h| self.motion.panel_rows(h)); // rows it shows while rising
@@ -65,7 +81,7 @@ impl App {
         let (visible, start, places) = self.transcript.frame(content_w, main_h, phase, &mut self.motion, splash);
         let activity = self.activity(phase);
         let status = self.status(width as usize, phase);
-        let input_scroll = (input.len() as u16).saturating_sub(input_h);
+        let composer_scroll = (total > content_h as usize).then_some(Rect::new(0, low + 2, width, input_h));
         let rule_color = match &peer_target {
             Some((_, _, true)) => theme::pulse(phase, theme::CYAN, theme::ACCENT2),
             Some((_, _, false)) => theme::CYAN,
@@ -75,7 +91,7 @@ impl App {
         motion.turn(self.turn.busy().then(|| self.turn.running().map(|r| &r.phase)));
         let mut stdout = std::io::stdout();
         queue!(stdout, BeginSynchronizedUpdate)?;
-        self.edit_targets(&mut stdout, &visible, start, main_h, &activity)?;
+        self.edit_targets(&mut stdout, &visible, start, main_h, &activity, composer_scroll)?;
         stdout.write_all(pictures.as_bytes())?; // before the cells that show them
         term.draw(|f| {
             // pad from the top so short transcripts sit right above the input;
@@ -106,22 +122,26 @@ impl App {
                 shield.restore(f.buffer_mut());
                 return;
             }
-            let low = area.height.saturating_sub(input_h + palette_h + 3);
             f.render_widget(Paragraph::new(activity.clone()), Rect::new(0, low, width, 1));
             f.render_widget(
                 Paragraph::new(Line::from(Span::styled("─".repeat(width as usize), Style::new().fg(rule_color)))),
                 Rect::new(0, low + 1, width, 1),
             );
-            f.render_widget(
-                Paragraph::new(input.clone()).scroll((input_scroll, 0)),
-                Rect::new(0, low + 2, width, input_h),
-            );
+            let input_end = (input_top + content_h as usize).min(total);
+            let mut shown = Vec::with_capacity(input_h as usize);
+            if show_indicator {
+                let label = format!("↕ rows {}-{input_end}/{total} · wheel to scroll", input_top + 1);
+                shown.push(Line::from(Span::styled(crate::text::fit(&label, width as usize), theme::faint())));
+            }
+            shown.extend(input.get(input_top..input_end).unwrap_or(&[]).iter().cloned());
+            f.render_widget(Paragraph::new(shown), Rect::new(0, low + 2, width, input_h));
             f.render_widget(Paragraph::new(palette.clone()), Rect::new(0, low + 2 + input_h, width, palette_h));
             f.render_widget(Paragraph::new(status.clone()), Rect::new(0, low + 2 + input_h + palette_h, width, 1));
             if peer_target.is_none() {
                 motion.rule(f.buffer_mut(), Rect::new(0, low + 1, width, 1)); // last: a dissolving panel lies over all
             }
-            let cy = cursor.0.saturating_sub(input_scroll).min(input_h - 1);
+            let rel = (cursor.0 as usize).saturating_sub(input_top).min(content_h.saturating_sub(1) as usize) as u16;
+            let cy = if show_indicator { 1 } else { 0 } + rel;
             if self.picker.is_none()
                 && self.browser.is_none()
                 && self.files.is_none()

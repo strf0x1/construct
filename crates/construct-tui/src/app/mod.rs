@@ -10,6 +10,7 @@ mod input;
 mod listing;
 mod mouse;
 pub(crate) use mouse::OFF as MOUSE_OFF;
+mod paste;
 mod rail_cmd;
 mod restore;
 mod setup;
@@ -198,25 +199,6 @@ impl App {
     pub(crate) fn on_session_event(&mut self, session: &str, ev: Event) {
         if session == self.generation {
             self.on_event(ev);
-        }
-    }
-
-    pub(crate) fn paste(&mut self, s: &str) {
-        let s = s.replace("\r\n", "\n").replace('\r', "\n");
-        if let Some(f) = self.files.as_mut() {
-            f.paste(&s);
-        } else if let Some(p) = self.browser.as_mut() {
-            p.paste(&s);
-        } else if !self.prompts.is_empty() {
-            // The prompt queue captures every key (input.rs), so a paste must
-            // not fall through to the composer: a pasted sudo password would
-            // otherwise sit in plain text in the input line, sendable to the
-            // model (#519). The queue itself decides what a paste means.
-            self.prompts.paste(&s);
-        } else if let Some(ins) = self.inspector.as_mut() {
-            ins.paste(&s);
-        } else {
-            self.composer.insert(&s);
         }
     }
 

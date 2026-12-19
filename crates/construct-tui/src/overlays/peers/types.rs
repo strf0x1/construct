@@ -5,6 +5,7 @@ use construct_core::config::Llm;
 use construct_core::event::Event;
 use construct_core::hub_state::{Connectivity, HubView};
 use construct_core::journal::Totals;
+use construct_core::permission::{SecretReply, SudoPrompt};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Snapshot of the currently focused peer session for the composer, activity
@@ -104,6 +105,8 @@ pub struct PeerRow {
     /// Unix seconds when a waiting join is turned away.
     pub expires: Option<u64>,
     pub questions: Vec<Question>,
+    /// A pending peer-side `sudo` password prompt (#519).
+    pub sudo: Option<Box<SudoPrompt>>,
     /// The model its calls use, and whether the hub set it (#390).
     pub model: Option<(String, bool)>,
     /// Where the peer's model calls go (`local` or `hub`), reported on connect (#514).
@@ -137,6 +140,10 @@ pub enum Act {
     Cancel {
         id: String,
         session: Option<String>,
+    },
+    /// Start a fresh session on `id`, closing the one it runs now (#540).
+    New {
+        id: String,
     },
     /// Use `model` for a peer's model calls; `None` clears the override.
     Model {
@@ -175,6 +182,14 @@ pub struct PeerSession {
     pub events: Vec<Event>,
 }
 
+/// One secret answer sent from the popup to the poller (never logged as a
+/// notice; `SecretInput` redacts its `Debug`).
+pub(super) struct SecretAct {
+    pub(super) id: String,
+    pub(super) request: u64,
+    pub(super) input: SecretReply,
+}
+
 /// The hub, as the TUI reaches it. The binary implements it over the hub's
 /// control socket when it is built with the `hub` feature.
 #[async_trait::async_trait]
@@ -183,6 +198,9 @@ pub trait PeerHub: Send + Sync {
     /// cached, never dropped when the hub goes away.
     async fn snapshot(&self) -> (HubView, Vec<PeerRow>);
     async fn act(&self, act: Act) -> Result<(), String>;
+    /// Submit one answer to a peer's pending `sudo` prompt (#519). The secret
+    /// is delivered once and never echoed in errors or notices.
+    async fn secret(&self, id: &str, request: u64, input: SecretReply) -> Result<(), String>;
     /// One peer's session (interactive or wake lane `lane`) with structured
     /// events after `cursor` (`Some((epoch, seq))`), or full snapshot when `None`.
     async fn session(&self, id: &str, lane: Option<&str>, cursor: Option<(u64, u64)>) -> Result<PeerSession, String>;
@@ -232,6 +250,7 @@ pub(super) fn test_row(id: &str, standing: Standing) -> PeerRow {
         code: None,
         expires: None,
         questions: vec![],
+        sudo: None,
         model: None,
         llm_mode: None,
         version: None,

@@ -34,7 +34,7 @@ pub(super) async fn run(cfg: Config, paths: Paths, session: Option<String>, cura
         let reviewed = st["reviewed_seq"][&id].as_i64().unwrap_or(0);
         let fresh = journal::project(db.since(&id, reviewed)?.iter().map(|e| &e.event))?;
         if reviewed < last && !fresh.is_empty() && learn::kind_for(user_turns, tool_calls).is_some() {
-            let sources = super::tool_sources(&cfg);
+            let sources = super::tool_sources(&cfg, None);
             // The curator below still runs either way: it tends agent-written
             // global skills, whatever strategy wrote them.
             let distilled = learn::distill(&cfg, &paths, &id, &fresh, &sources).await;
@@ -88,7 +88,7 @@ pub(super) async fn run(cfg: Config, paths: Paths, session: Option<String>, cura
     let last = st["curated_at"].as_u64().unwrap_or(0);
     let due = construct_core::clock::now().saturating_sub(last) > cfg.learn.curator_every_days as u64 * 86_400;
     if curate || due {
-        if let Some(o) = learn::curate(&cfg, &paths, &super::tool_sources(&cfg)).await? {
+        if let Some(o) = learn::curate(&cfg, &paths, &super::tool_sources(&cfg, None)).await? {
             learn::log_line(&paths, &format!("curator: {} | {}", o.summary, o.actions.join("; ")));
             println!("curator: {}", o.summary);
         }

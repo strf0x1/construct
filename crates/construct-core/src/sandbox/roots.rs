@@ -48,9 +48,13 @@ pub(super) const SYSTEM_RW: &[&str] =
 
 /// Toolchains, caches and config files under `$HOME`. Read-only unless listed in `WRITE`.
 /// `~/.local/bin/cargo` points into `.local/share/mbx/bin`, so that target is
-/// granted too: Landlock checks the resolved path of a link.
+/// granted too: Landlock checks the resolved path of a link. uv keeps its
+/// managed Pythons and tool installs under `.local/share/uv`; `uv run` and
+/// `uvx` only read them, and installing there stays a write the user is asked
+/// about, since it puts code on the user's `PATH` (#554).
 pub(super) const READ: &[&str] = &[
     ".local/share/mise",
+    ".local/share/uv",
     ".config/mise",
     ".local/share/mbx/bin",
     ".config/mbx/config.toml",

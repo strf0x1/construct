@@ -4,7 +4,10 @@
 //! note a tool source supplies (the `developer` operations, ADR 0030) instead,
 //! because widening the sandbox to the source repository is the wrong fix.
 //! Core only finds the worktree; it never names the tools that work there.
+//! A program that says a place is "not writable" (brew, pip) blames file
+//! ownership and suggests changing it; the note says the sandbox did it (#554).
 
+use crate::permission::NOT_WRITABLE;
 use crate::sandbox::Policy;
 use crate::tools::{Deck, ToolSources};
 use std::io::Read as _;
@@ -12,6 +15,11 @@ use std::path::{Path, PathBuf};
 
 /// Landlock denials look like ordinary permission errors; say why.
 const DENIED: &str = "\n[sandbox: commands can only reach the workspace, system paths and toolchains; for scratch files use $TMPDIR, not /tmp]";
+
+/// brew's "not writable by your user" and its advice to take ownership: the
+/// sandbox refused the write, so new owners or modes would change nothing
+/// but the user's system. Names no command, so a weak model has none to relay.
+const NOT_OWNERSHIP: &str = "\n[sandbox: the sandbox blocked this write, not file ownership or permissions: do not suggest changing owners or modes. Ask the user to run the command in their own shell, or to approve the write when they are asked.]";
 
 /// The note for a command run in `cwd` that exited non-zero with `out`, or
 /// an empty string when the sandbox has nothing to do with it.
@@ -25,6 +33,9 @@ pub(super) fn hint(policy: &Policy, cwd: &Path, sources: &ToolSources, deck: &De
         && let Some(note) = sources.worktree_note(&git_dir, deck)
     {
         return note;
+    }
+    if out.to_ascii_lowercase().contains(NOT_WRITABLE) {
+        return NOT_OWNERSHIP.into();
     }
     if out.contains("Permission denied") || out.contains("Operation not permitted") {
         return DENIED.into();
@@ -118,6 +129,13 @@ mod tests {
             hint(&policy, &linked, &ToolSources::default(), &deck, "cat: /etc/shadow: Permission denied"),
             DENIED
         );
+        // brew's advice to take ownership gets a note that names no command.
+        let brew = "Error: The following directories are not writable by your user:\n/opt/homebrew/Cellar\n\n\
+                    You should change the ownership of these directories to your user.\n  \
+                    sudo chown -R $(whoami) /opt/homebrew/Cellar";
+        let note = hint(&policy, &linked, &ToolSources::default(), &deck, brew);
+        assert_eq!(note, NOT_OWNERSHIP);
+        assert!(note.contains("not file ownership") && !note.contains("chown") && !note.contains("sudo"), "{note}");
         let off = Policy { off: true, ..Policy::default() };
         assert_eq!(hint(&off, &linked, &ToolSources::default(), &deck, "Permission denied"), "");
         std::fs::remove_dir_all(base).unwrap();

@@ -131,11 +131,24 @@ impl Status {
                 p.peer.id,
                 p.peer.state.label()
             );
+            if let Some(sudo) = &p.sudo {
+                let cmd = sudo.ask.argv.iter().map(|a| clean_arg(a)).collect::<Vec<_>>().join(" ");
+                let _ = writeln!(
+                    out,
+                    "    sudo prompt waiting (attempt {}/{}): sudo {}",
+                    sudo.ask.attempt, sudo.ask.max_attempts, cmd
+                );
+            }
             let loud: Vec<Lane> = p.lanes.iter().filter(|l| l.attention.is_some()).cloned().collect();
             out.push_str(&view::lanes(&p.peer.id, &loud, "    "));
         }
         out
     }
+}
+
+/// Escape terminal control characters in a status-line command argument.
+fn clean_arg(arg: &str) -> String {
+    arg.chars().flat_map(|c| if c.is_control() { c.escape_default().collect::<Vec<_>>() } else { vec![c] }).collect()
 }
 
 /// Human honest time details for a peer row (#529).

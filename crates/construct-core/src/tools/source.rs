@@ -59,7 +59,8 @@ pub struct Deck {
 /// The names the engine's own prose (sandbox denials, the system prompt)
 /// may use: core's shell, and whatever tools `sources` add.
 pub fn policy_tools(sources: &ToolSources) -> PolicyTools {
-    let mut tools = PolicyTools { shell: SHELL_NAME, ..Default::default() };
+    let edit = Some(super::edit::Edit::NAME);
+    let mut tools = PolicyTools { shell: SHELL_NAME, edit, ..Default::default() };
     sources.policy_tools(&mut tools);
     tools
 }

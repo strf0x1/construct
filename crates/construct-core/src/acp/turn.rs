@@ -5,7 +5,7 @@ use super::ask::{Answer, AskMsg, ClientAsk};
 use super::keys::{Outcome, Waiter};
 use crate::agent::Agent;
 use crate::event::Event;
-use crate::permission::Request;
+use crate::permission::{Request, SecretPrompt};
 use crate::wake::WakeEvent;
 use serde_json::Value;
 use std::sync::Arc;
@@ -39,6 +39,7 @@ pub(super) async fn run(
     session: String,
     mut prompt: Prompt,
     commands: mpsc::UnboundedSender<Command>,
+    secret: Option<Arc<dyn SecretPrompt>>,
 ) {
     let (tx, rx) = mpsc::unbounded_channel::<Event>();
     let (questions, asks) = mpsc::unbounded_channel::<AskMsg>();
@@ -47,7 +48,7 @@ pub(super) async fn run(
     let forward = forward_stream(rx, asks, session.clone(), generation, commands.clone());
     let turn = async {
         let mut agent = agent.lock().await;
-        agent.set_permission_ask(Arc::new(ClientAsk::new(questions)));
+        agent.set_permission_ask(Arc::new(ClientAsk::with_secret(questions, secret)));
         let result = agent.turn_keyed(&prompt.text, images, prompt.key.clone(), &tx).await;
         drop(tx);
         result

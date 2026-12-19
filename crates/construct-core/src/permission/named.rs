@@ -12,10 +12,14 @@
 //! run time (`$DIR/x`, `cd /srv && cat x`) is missed here; the output
 //! heuristic still covers it when the command lets its errors through.
 
+mod home;
 mod words;
 
+use super::Access;
 use super::grants::protected;
 use crate::sandbox::Policy;
+use home::home_tools;
+pub use home::settings;
 use std::path::{Path, PathBuf};
 use words::{secret_glob_hits, words};
 
@@ -40,6 +44,8 @@ pub struct PolicyTools {
     pub journal_query: Option<&'static str>,
     /// The coordinator's peer tool, when this home has a hub (#366).
     pub peer: Option<&'static str>,
+    /// The file editor, which changes `config.toml` through its broker (#555).
+    pub edit: Option<&'static str>,
 }
 
 /// The paths a command names that its policy won't let it read, by what the
@@ -57,6 +63,9 @@ pub struct Outside {
     /// Secret files matched by the unified deny list (`.env`, `*.pem`, etc., #450):
     /// refused before spawning so workspace secrets cannot be read via `cat .env`.
     pub secret: Vec<PathBuf>,
+    /// Places the command's output says it couldn't write (`with_found`):
+    /// never named ahead, since a command's words don't say what it writes.
+    pub write: Vec<PathBuf>,
 }
 
 impl Outside {
@@ -66,6 +75,29 @@ impl Outside {
             && self.construct.is_empty()
             && self.protected.is_empty()
             && self.secret.is_empty()
+            && self.write.is_empty()
+    }
+
+    /// This set plus the places a command's output showed it was refused
+    /// (`blocked_in`), each once: a command that hid its denial behind exit
+    /// 0 (`| head`) is told about them as if it had named them (#553).
+    pub fn with_found(mut self, access: Access, paths: Vec<PathBuf>) -> Self {
+        let home = std::env::var_os("HOME").map(|h| Policy::real(Path::new(&h)));
+        for p in paths {
+            let lists = [&self.ask, &self.broad, &self.construct, &self.protected, &self.secret, &self.write];
+            if lists.iter().any(|l| l.contains(&p)) {
+                continue;
+            }
+            let list = match access {
+                Access::Write => &mut self.write,
+                Access::Read if p == Path::new("/") || home.as_ref().is_some_and(|h| h.starts_with(&p)) => {
+                    &mut self.broad
+                }
+                Access::Read => &mut self.ask,
+            };
+            list.push(p);
+        }
+        self
     }
 
     /// This set less what `policy` now allows (after the user approved some).
@@ -77,6 +109,7 @@ impl Outside {
             construct: keep(self.construct),
             protected: keep(self.protected),
             secret: keep(self.secret),
+            write: self.write.into_iter().filter(|p| policy.check_write(p).is_err()).collect(),
         }
     }
 
@@ -105,9 +138,10 @@ impl Outside {
         }
         if !self.construct.is_empty() {
             out.push(format!(
-                "[sandbox: construct's own files ({}) aren't reachable from the shell.{}]",
+                "[sandbox: construct's own files ({}) aren't reachable from the shell.{}{}]",
                 construct_home.display(),
-                home_tools(tools, skills)
+                home_tools(tools, skills),
+                settings(tools, construct_home)
             ));
         }
         if !self.secret.is_empty() {
@@ -117,26 +151,19 @@ impl Outside {
                 list(&self.secret.iter().collect::<Vec<_>>())
             ));
         }
+        if !self.write.is_empty() {
+            let (is, it) = if self.write.len() == 1 { ("is", "it") } else { ("are", "them") };
+            let tmp = if self.write.iter().any(|p| is_temp_path(p)) {
+                " For temporary scratch files, use $TMPDIR (which is private and writable) instead."
+            } else {
+                ""
+            };
+            out.push(format!(
+                "[sandbox: {} {is} outside the sandbox, so this command couldn't write to {it}. Exit code 0 or a success message doesn't mean the change was made.{tmp}]",
+                list(&self.write.iter().collect::<Vec<_>>())
+            ));
+        }
         out.join("\n")
-    }
-}
-
-/// Where the model goes instead, naming only the tools this build has:
-/// " Load a skill with …, change it with … (…); past sessions are in …."
-fn home_tools(tools: &PolicyTools, skills: &Path) -> String {
-    let files = format!("(its files can be read under {})", skills.display());
-    let mut said: Vec<String> = match (tools.skill_view, tools.skill_manage) {
-        (Some(v), Some(m)) => vec![format!("load a skill with {v}, change it with {m} {files}")],
-        (Some(v), None) => vec![format!("load a skill with {v} {files}")],
-        (None, Some(m)) => vec![format!("change a skill with {m} {files}")],
-        (None, None) => vec![],
-    };
-    said.extend(tools.journal_query.map(|q| format!("past sessions are in {q}")));
-    let text = said.join("; ");
-    let mut chars = text.chars();
-    match chars.next() {
-        Some(c) => format!(" {}{}.", c.to_uppercase(), chars.as_str()),
-        None => String::new(),
     }
 }
 
@@ -399,5 +426,23 @@ mod tests {
             "{note}"
         );
         assert_eq!(Outside::default().note(&w.construct, &w.construct, &PolicyTools::default()), "");
+    }
+
+    #[test]
+    fn what_the_output_showed_joins_the_note_once_and_writes_say_so() {
+        let w = world("found");
+        let home = Policy::real(Path::new(&std::env::var_os("HOME").unwrap()));
+        let notes = w.ptest.join("notes.txt");
+        let out = Outside { ask: vec![notes.clone()], ..Default::default() }
+            .with_found(Access::Read, vec![notes.clone(), home.clone()])
+            .with_found(Access::Write, vec![w.ptest.join("sibling")]);
+        assert_eq!(out.ask, [notes]);
+        assert_eq!(out.broad, [home]);
+        assert_eq!(out.write, [w.ptest.join("sibling")]);
+        let note = out.note(&w.construct, &w.construct.join("skills"), &PolicyTools::default());
+        assert!(note.contains("sibling is outside the sandbox, so this command couldn't write to it"), "{note}");
+        // A write the user then allowed is no longer blocked.
+        assert!(out.still_blocked(&w.policy.widened(&[], std::slice::from_ref(&w.ptest))).write.is_empty());
+        std::fs::remove_dir_all(&w.root).unwrap();
     }
 }

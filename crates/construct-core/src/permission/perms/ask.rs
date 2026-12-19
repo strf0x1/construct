@@ -70,7 +70,8 @@ impl Perms {
             let t = &self.tools;
             let names: Vec<&str> =
                 [t.skill_view, t.skill_manage, t.memory, t.journal_query].into_iter().flatten().collect();
-            return Err(match names.split_last() {
+            let settings = super::super::settings(t, &self.paths.home);
+            let why = match names.split_last() {
                 Some((last, rest)) if !rest.is_empty() => format!(
                     "{msg} That is construct's own home: use the {} and {last} tools for what lives there.",
                     rest.join(", ")
@@ -79,7 +80,8 @@ impl Perms {
                     format!("{msg} That is construct's own home: use the {only} tool for what lives there.")
                 }
                 None => format!("{msg} That is construct's own home, which no tool in this build reaches."),
-            });
+            };
+            return Err(format!("{why}{settings}"));
         }
         if protected(&real) {
             return Err(format!("{msg} That place is protected; only a path typed into config.toml opens it."));
@@ -172,6 +174,7 @@ impl Perms {
             detail: String::new(),
             rerun: false,
             ahead: false,
+            once_only: false,
         };
         let asked = self.ask_paths(req, source.clone(), reason.clone(), cancel).await;
         if let Some(ctx) = shadow_ctx {
@@ -273,6 +276,7 @@ impl Perms {
             detail: command.to_string(),
             rerun: !ahead,
             ahead,
+            once_only: false,
         };
         let (verdict, roots) = self.ask_paths(req, None, None, cancel).await?;
         verdict.allows().then_some(roots)

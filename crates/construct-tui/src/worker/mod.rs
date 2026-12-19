@@ -1,8 +1,9 @@
 //! The agent side of the TUI. Build a complete destination before replacing
 //! the active runtime, and tag asynchronous events with their owning session.
 
+mod landing;
 mod types;
-
+use landing::{Landing, land_new_session, landed_notice};
 use types::session_events;
 pub(crate) use types::{Cmd, Launch, Out, Ready, SetupMsg};
 
@@ -57,6 +58,15 @@ pub(crate) async fn agent_task(
                 }
                 pending = id.clone();
                 construct_core::llm::overlay::prepare(&mut cfg, &paths, Some(out.landed.clone())).await;
+                // A new session (#563): land on the selected model when its
+                // endpoint serves, else the first listed model whose endpoint
+                // does. When no endpoint can serve, the setup box is the way —
+                // no agent, no error.
+                let landing =
+                    if id.is_none() && model_override.is_none() { land_new_session(&mut cfg) } else { Landing::Serve };
+                if let Landing::NoSession = landing {
+                    continue;
+                }
                 match prepare(&cfg, &paths, &cwd, id, model_override.as_deref(), &sources) {
                     Ok((a, ready)) => {
                         if let Some((old, _)) = &active {
@@ -66,6 +76,9 @@ pub(crate) async fn agent_task(
                         let tx = session_events(ready.tag.clone(), out.tx.clone());
                         a.warm();
                         publish(&out, ready).await;
+                        if let Landing::Landed = landing {
+                            let _ = tx.send(landed_notice(&cfg));
+                        }
                         active = Some((a, tx));
                         pending = None;
                     }
@@ -160,6 +173,30 @@ pub(crate) async fn agent_task(
                             cfg = fresh;
                         }
                         construct_core::llm::overlay::lay_lists(&mut cfg, &paths);
+                        // #563: an add on a machine whose selection cannot serve
+                        // ends in a working shell — the new session lands on the
+                        // first model whose endpoint can, usually the one just
+                        // added. The toast comes last so the landing's restore
+                        // cannot clear it.
+                        let landing = if active.is_none() && model_override.is_none() {
+                            land_new_session(&mut cfg)
+                        } else {
+                            Landing::Serve
+                        };
+                        if let Landing::Landed = landing {
+                            match prepare(&cfg, &paths, &cwd, None, None, &sources) {
+                                Ok((a, ready)) => {
+                                    a.set_permission_ask(Arc::new(TuiAsk { tx: out.prompts.clone() }));
+                                    let tx = session_events(ready.tag.clone(), out.tx.clone());
+                                    a.warm();
+                                    publish(&out, ready).await;
+                                    let _ = tx.send(landed_notice(&cfg));
+                                    active = Some((a, tx));
+                                    pending = None;
+                                }
+                                Err(e) => error(&out, &active, &format!("Could not start session: {e:#}")),
+                            }
+                        }
                         let _ = out.setup.send(SetupMsg::Added(Ok((added.name, added.models.len()))));
                     }
                     Err(e) => {
@@ -182,8 +219,16 @@ pub(crate) async fn agent_task(
                 if let Some((a, _)) = &active {
                     a.stop_jobs().await;
                 }
-                let current_cfg = active.as_ref().map(|(a, _)| a.config()).unwrap_or(&cfg);
-                match prepare(current_cfg, &paths, &cwd, None, None, &sources) {
+                let mut new_cfg = match active.as_ref() {
+                    Some((a, _)) => a.config().clone(),
+                    None => cfg.clone(),
+                };
+                // #563: a new session lands the same way startup's does.
+                let landing = land_new_session(&mut new_cfg);
+                if let Landing::NoSession = landing {
+                    continue;
+                }
+                match prepare(&new_cfg, &paths, &cwd, None, None, &sources) {
                     Ok((a, ready)) => {
                         if let Some((old, _)) = &active {
                             old.finish_learning();
@@ -192,6 +237,10 @@ pub(crate) async fn agent_task(
                         let tx = session_events(ready.tag.clone(), out.tx.clone());
                         a.warm();
                         publish(&out, ready).await;
+                        if let Landing::Landed = landing {
+                            let _ = tx.send(landed_notice(&new_cfg));
+                        }
+                        cfg = new_cfg;
                         active = Some((a, tx));
                         pending = None;
                     }
