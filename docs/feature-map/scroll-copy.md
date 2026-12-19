@@ -3,8 +3,8 @@ id: scroll-copy
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/app/clip.rs, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/transcript, crates/construct-tui/src/app/input.rs, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs]
-verified_at: 06b6042451624a7820dc7c2664c24638de7d84e7
-verified_deps: fc78be4bfd44f345
+verified_at: 2a1f5f372e51b326389f79b288d6140c4213b5d9
+verified_deps: 1dffd2f48217bffb
 ---
 # Scroll and copy
 

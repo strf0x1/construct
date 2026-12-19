@@ -1,7 +1,10 @@
 ---
 id: paste-blocks
-status: built
+status: verified
 surfaces: [tui]
+depends: [crates/construct-tui/src/pastes.rs, crates/construct-tui/src/composer/blocks.rs, crates/construct-tui/src/composer/line.rs, crates/construct-tui/src/composer/mod.rs, crates/construct-tui/src/transcript/block.rs, crates/construct-tui/src/app/paste.rs, crates/construct-tui/src/app/input.rs, crates/construct-tui/src/theme.rs]
+verified_at: 2a1f5f372e51b326389f79b288d6140c4213b5d9
+verified_deps: 85e514789ba60d7a
 ---
 # Paste blocks
 

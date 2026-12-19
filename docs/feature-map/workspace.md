@@ -1,7 +1,10 @@
 ---
 id: workspace
-status: built
+status: verified
 surfaces: [tui]
+depends: [crates/construct-tui/src/app/workspace.rs, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/theme.rs]
+verified_at: 2a1f5f372e51b326389f79b288d6140c4213b5d9
+verified_deps: 07462261a7bd1fe0
 ---
 # Workspace context
 
