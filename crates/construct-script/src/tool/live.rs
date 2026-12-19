@@ -72,7 +72,11 @@ impl LiveTools for View {
 
 /// Status lines and notes for one library's `changes`, bumping
 /// `generation` when the live set changed.
-pub(crate) fn report(generation: &mut u64, changes: impl Iterator<Item = Change>, label: impl Fn(&str) -> String) -> Vec<Note> {
+pub(crate) fn report(
+    generation: &mut u64,
+    changes: impl Iterator<Item = Change>,
+    label: impl Fn(&str) -> String,
+) -> Vec<Note> {
     let mut notes = Vec::new();
     for change in changes {
         match change {
