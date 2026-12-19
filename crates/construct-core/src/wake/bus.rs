@@ -52,20 +52,24 @@ struct BusState {
 impl BusState {
     fn new(runtime: &WakeRuntimeConfig, triggers: &[WakeTriggerConfig]) -> Self {
         let default_ttl = runtime.default_ttl_duration().unwrap_or(Duration::from_secs(900));
-        let mut policies = HashMap::new();
-        for t in triggers {
-            let coalesce = t.coalesce_duration().unwrap_or(Duration::ZERO);
-            let cooldown = t.cooldown_duration().unwrap_or(Duration::ZERO);
-            let ttl = t.ttl_duration(default_ttl).unwrap_or(default_ttl);
-            policies.insert(t.name.clone(), TriggerPolicy { coalesce, cooldown, ttl });
-        }
-        Self {
-            policies,
+        let mut state = Self {
+            policies: HashMap::new(),
             default_ttl,
             pending: HashMap::new(),
             cooldown_until: HashMap::new(),
             suppressed: HashMap::new(),
+        };
+        for t in triggers {
+            state.add_trigger(t);
         }
+        state
+    }
+
+    fn add_trigger(&mut self, t: &WakeTriggerConfig) {
+        let coalesce = t.coalesce_duration().unwrap_or(Duration::ZERO);
+        let cooldown = t.cooldown_duration().unwrap_or(Duration::ZERO);
+        let ttl = t.ttl_duration(self.default_ttl).unwrap_or(self.default_ttl);
+        self.policies.insert(t.name.clone(), TriggerPolicy { coalesce, cooldown, ttl });
     }
 
     fn policy_for(&self, trigger: &str) -> TriggerPolicy {
@@ -152,6 +156,7 @@ pub struct WakeBus {
     /// Persistent-wake counters updated as batches are delivered.
     pub board: WakeBoard,
     pub task: JoinHandle<()>,
+    trigger_tx: mpsc::UnboundedSender<WakeTriggerConfig>,
 }
 
 impl WakeBus {
@@ -175,11 +180,13 @@ impl WakeBus {
         mut cancel: watch::Receiver<bool>,
         board: WakeBoard,
     ) -> Self {
-        let mut filters: Vec<Arc<dyn WakeFilter>> = vec![Arc::new(MatchFilter::from_config(triggers))];
+        let matcher = MatchFilter::from_config(triggers);
+        let mut filters: Vec<Arc<dyn WakeFilter>> = vec![Arc::new(matcher.clone())];
         filters.extend(extra_filters);
         let mut state = BusState::new(runtime, triggers);
         let (ingress, mut raw_rx) = mpsc::unbounded_channel::<WakeEvent>();
         let (batch_tx, batches) = mpsc::unbounded_channel::<WakeBatch>();
+        let (trigger_tx, mut trigger_rx) = mpsc::unbounded_channel::<WakeTriggerConfig>();
         let counted = board.clone();
         let task = tokio::spawn(async move {
             loop {
@@ -190,6 +197,10 @@ impl WakeBus {
                         if *cancel.borrow() {
                             break;
                         }
+                    }
+                    Some(trigger) = trigger_rx.recv() => {
+                        matcher.add(&trigger);
+                        state.add_trigger(&trigger);
                     }
                     _ = async {
                         if let Some(at) = next {
@@ -227,7 +238,12 @@ impl WakeBus {
                 }
             }
         });
-        Self { ingress, batches, board, task }
+        Self { ingress, batches, board, task, trigger_tx }
+    }
+
+    /// Add a trigger to the live bus (its policy and summary matcher).
+    pub fn add_trigger(&self, trigger: WakeTriggerConfig) {
+        let _ = self.trigger_tx.send(trigger);
     }
 }
 

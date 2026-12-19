@@ -60,19 +60,21 @@ pub struct WakeBoard {
 impl WakeBoard {
     pub fn new(triggers: &[WakeTriggerConfig]) -> Self {
         let board = Self::default();
-        let now = now_ms();
-        {
-            let mut inner = board.inner.lock().unwrap_or_else(|e| e.into_inner());
-            for t in triggers {
-                let every = t.every_duration().ok().flatten();
-                let interval = matches!(t.kind.as_str(), "timer" | "command");
-                let next = if interval { every.map(|d| now.saturating_add(d.as_millis() as u64)) } else { None };
-                inner
-                    .wakes
-                    .insert(t.name.clone(), Entry { kind: t.kind.clone(), every, run_count: 0, next_fire_at: next });
-            }
+        for t in triggers {
+            board.add(t);
         }
         board
+    }
+
+    /// Add a trigger (or refresh its schedule) without losing its count.
+    pub fn add(&self, t: &WakeTriggerConfig) {
+        let now = now_ms();
+        let every = t.every_duration().ok().flatten();
+        let interval = matches!(t.kind.as_str(), "timer" | "command");
+        let next = if interval { every.map(|d| now.saturating_add(d.as_millis() as u64)) } else { None };
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let run_count = inner.wakes.get(&t.name).map_or(0, |e| e.run_count);
+        inner.wakes.insert(t.name.clone(), Entry { kind: t.kind.clone(), every, run_count, next_fire_at: next });
     }
 
     /// One interval source tick (`timer` or `command`), whether or not it

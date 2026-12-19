@@ -27,7 +27,8 @@ pub(super) async fn start(
         Ok(handles) => tasks.extend(handles),
         Err(e) => eprintln!("acp: failed to start wake sources: {e:#}"),
     }
-    match wake::socket::serve(paths, cfg.wakes.clone(), bus.ingress.clone(), watcher, wake_cancel).await {
+    let triggers = wake::socket::Triggers::new(cfg.wakes.clone());
+    match wake::socket::serve(paths, triggers, bus.ingress.clone(), watcher, None, wake_cancel).await {
         Ok(h) => tasks.push(h),
         Err(e) => eprintln!("acp: wake socket disabled: {e:#}"),
     }

@@ -3,7 +3,7 @@
 //! dispatching wake turns within the concurrency cap and evicting idle agents.
 
 use super::SessionManager;
-use crate::config::{Config, Paths};
+use crate::config::{Config, Paths, WakeTriggerConfig};
 use crate::event::Event;
 use crate::tools::ToolSources;
 use crate::wake::{self, SourceCtx, WakeBatch, WakeBus, WakeSources};
@@ -46,11 +46,16 @@ pub async fn run(
     let board = wake::WakeBoard::new(&cfg.wakes);
     let watcher = wake::WatcherStatus::new(board.clone(), filters.clone());
     let mut bus = WakeBus::start_with_board(&cfg.wake, &cfg.wakes, filters, cancel.clone(), board.clone());
+    let mut active = cfg.wakes.clone();
+    let triggers = wake::socket::Triggers::new(active.clone());
+    let (reload_tx, mut reload_rx) = mpsc::unbounded_channel::<wake::socket::ReloadReply>();
     let sock_task =
-        wake::socket::serve(&paths, cfg.wakes.clone(), bus.ingress.clone(), watcher, cancel.clone()).await?;
+        wake::socket::serve(&paths, triggers.clone(), bus.ingress.clone(), watcher, Some(reload_tx), cancel.clone())
+            .await?;
     let source_ctx =
-        SourceCtx { cwd: opts.cwd.clone(), paths: paths.clone(), sandbox: cfg.sandbox.clone(), status: board };
-    let source_tasks = wake_sources.start_all(&cfg.wakes, &source_ctx, &bus.ingress, &cancel)?;
+        SourceCtx { cwd: opts.cwd.clone(), paths: paths.clone(), sandbox: cfg.sandbox.clone(), status: board.clone() };
+    let mut source_tasks = wake_sources.start_all(&cfg.wakes, &source_ctx, &bus.ingress, &cancel)?;
+    let (reload_paths, source_cancel) = (paths.clone(), cancel.clone());
     on_msg(WatchMsg::Status(format!(
         "watching {} wake trigger(s) on {}",
         cfg.wakes.len(),
@@ -73,6 +78,24 @@ pub async fn run(
             _ = cancel.changed() => {
                 if *cancel.borrow() {
                     break;
+                }
+            }
+            Some(reply) = reload_rx.recv() => {
+                let outcome = reload_triggers(
+                    &reload_paths, &mut active, &mut source_tasks, &source_ctx, &wake_sources, &bus, &board,
+                    &triggers, &source_cancel,
+                );
+                match outcome {
+                    Ok((names, added)) => {
+                        for name in added {
+                            on_msg(WatchMsg::Status(format!("activated persistent wake {name}")));
+                        }
+                        let _ = reply.send(Ok(names));
+                    }
+                    Err(e) => {
+                        on_msg(WatchMsg::Status(format!("reload failed: {e}")));
+                        let _ = reply.send(Err(e));
+                    }
                 }
             }
             Some(batch) = bus.batches.recv() => {
@@ -139,6 +162,37 @@ pub async fn run(
     sock_task.abort();
     bus.task.abort();
     Ok(())
+}
+
+#[expect(clippy::too_many_arguments, reason = "the watch loop's live handles are separate borrows")]
+fn reload_triggers(
+    paths: &Paths,
+    active: &mut Vec<WakeTriggerConfig>,
+    source_tasks: &mut Vec<tokio::task::JoinHandle<()>>,
+    source_ctx: &SourceCtx,
+    wake_sources: &WakeSources,
+    bus: &WakeBus,
+    board: &wake::WakeBoard,
+    triggers: &wake::socket::Triggers,
+    cancel: &watch::Receiver<bool>,
+) -> std::result::Result<(Vec<String>, Vec<String>), String> {
+    let cfg = Config::load(paths).map_err(|e| format!("reading config: {e:#}"))?;
+    let mut added = Vec::new();
+    for t in cfg.wakes {
+        if active.iter().any(|a| a.name == t.name) {
+            continue;
+        }
+        let handles = wake_sources
+            .start_all(std::slice::from_ref(&t), source_ctx, &bus.ingress, cancel)
+            .map_err(|e| format!("starting wake {:?}: {e:#}", t.name))?;
+        source_tasks.extend(handles);
+        board.add(&t);
+        bus.add_trigger(t.clone());
+        triggers.add(t.clone());
+        active.push(t.clone());
+        added.push(t.name);
+    }
+    Ok((active.iter().map(|t| t.name.clone()).collect(), added))
 }
 
 fn dispatch(
