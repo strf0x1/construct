@@ -3,8 +3,8 @@ id: tool-motion
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/motion/mod.rs, crates/construct-tui/src/motion/grow.rs, crates/construct-tui/src/motion/ink.rs, crates/construct-tui/src/motion/rule.rs, crates/construct-tui/src/motion/shaders.rs, crates/construct-tui/src/transcript, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/app/events.rs, crates/construct-tui/src/app/input.rs, crates/construct-tui/src/lib.rs, crates/construct-core/src/tools/builtin/shell/mod.rs, crates/construct-core/src/tools/call.rs]
-verified_at: 06b6042451624a7820dc7c2664c24638de7d84e7
-verified_deps: f5385228c779c21b
+verified_at: 9e756092
+verified_deps: 758f30daefabbd51
 ---
 # Motion: comet, live tail, unfurl, scroll fade and drying text
 
