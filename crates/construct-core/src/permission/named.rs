@@ -18,6 +18,7 @@ mod words;
 use super::Access;
 use super::grants::protected;
 use crate::sandbox::Policy;
+use crate::sandbox::secret_files::ssh_approval;
 use home::home_tools;
 pub use home::settings;
 use std::path::{Path, PathBuf};
@@ -196,6 +197,12 @@ fn classify(policy: &Policy, paths: Vec<(PathBuf, PathBuf)>, home: Option<&Path>
             &mut out.broad
         } else if construct.is_some_and(|c| p.starts_with(c)) {
             &mut out.construct
+        } else if let Some(place) = ssh_approval(&p) {
+            // One `~/.ssh` grant covers known_hosts, config and identity files.
+            if !out.ask.contains(&place) {
+                out.ask.push(place);
+            }
+            continue;
         } else if protected(&p) {
             &mut out.protected
         } else if policy.is_secret_denied(&raw) || policy.is_secret_denied(&p) {

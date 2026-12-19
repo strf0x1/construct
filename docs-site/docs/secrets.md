@@ -51,7 +51,7 @@ Removal is by pattern as well as by list, so a CI token or deploy key nobody dec
 
 ## Protected places
 
-These paths under `$HOME` are never auto-approved and never offered in a permission prompt:
+These paths under `$HOME` are never auto-approved and never opened by a permission rule:
 
 - `~/.ssh`
 - `~/.gnupg`
@@ -64,9 +64,11 @@ These paths under `$HOME` are never auto-approved and never offered in a permiss
 - `~/.pypirc`
 - `~/.git-credentials`
 
-construct's own home (`$CONSTRUCT_HOME`, default `~/.construct`) is protected the same way, as are the benchmark key files. The tools reach construct's config, journals, memory, and skills through construct itself, not through a shell command. A folder that contains a protected path cannot be approved as a folder.
+construct's own home (`$CONSTRUCT_HOME`, default `~/.construct`) is protected the same way, as are the benchmark key files. The tools reach construct's config, journals, memory, and skills through construct itself, not through a shell command.
 
-The only way in is an explicit path written in `$CONSTRUCT_HOME/config.toml`, for example under `[sandbox] allow_read`. A session grant cannot open one of these paths.
+`~/.ssh` is the exception a prompt may offer: when `ssh` is blocked reading its config, `known_hosts` or a key, the permission panel asks about the `~/.ssh` folder once. Approving it for the session or always lets `ssh` read its keys so it can connect; the redactor still covers tool output and journal rows. Adding `~/.ssh` to `[sandbox] allow_read` in `$CONSTRUCT_HOME/config.toml` grants the same access without a prompt.
+
+Every other protected place is never offered in a permission prompt, and a folder containing one cannot be approved as a folder: the only way in is an explicit path written in `$CONSTRUCT_HOME/config.toml`, for example under `[sandbox] allow_read`. A session grant cannot open one of those paths.
 
 ## Workspace secret files
 

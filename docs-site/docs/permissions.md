@@ -61,7 +61,9 @@ In `auto`, an outside read is auto-allowed unless it is protected, secret, or a 
 
 Two categories are never auto-allowable, in any mode and by any rule.
 
-**Protected host roots**, from ADR 0083: `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, `~/.docker/config.json`, `~/.config/gh`, `~/.netrc`, `~/.npmrc`, `~/.pypirc`, `~/.git-credentials`. construct's own home (`$CONSTRUCT_HOME`, holding config, journals, and memory) is protected the same way; use the skills, memory, and journal tools for it.
+**Protected host roots**, from ADR 0083 and amended by ADR 0100: `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, `~/.docker/config.json`, `~/.config/gh`, `~/.netrc`, `~/.npmrc`, `~/.pypirc`, `~/.git-credentials`. construct's own home (`$CONSTRUCT_HOME`, holding config, journals, and memory) is protected the same way; use the skills, memory, and journal tools for it.
+
+`~/.ssh` is the one protected folder a prompt may offer: when `ssh` is blocked reading `config`, `known_hosts` or an identity file, the panel asks to approve the `~/.ssh` folder. A session or always approval covers those files together; `allow_read = ["~/.ssh"]` in `config.toml` opens them without a prompt. No other protected root is ever offered.
 
 **Workspace secret files**: `.env` and `.env.*` (except `.env.example`, `.env.sample`, `.env.template`, `.env.dist`), `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`, any `*credentials*.json`, any `*secret*` file ending in `.yml`, `.yaml`, `.json`, or `.toml`, and `.npmrc`, `.netrc`, `.pypirc`. Add patterns with `[sandbox] deny_read`; a leading `!` exempts one.
 
@@ -69,7 +71,7 @@ A `.env` read inside an allowed root returns variable names only, with values
 as `KEY=<redacted>`. A shell command that names a secret file is blocked
 before it runs. A protected root or secret file opens only when you type an
 explicit path into `[sandbox] allow_read` or `allow_write` in
-`config.toml`; permission rules cannot open them.
+`config.toml`, or approve `~/.ssh` at the permission prompt; permission rules cannot open them.
 
 ## Rules in [permissions]
 

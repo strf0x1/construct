@@ -3,19 +3,23 @@
 //! Protected places (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, credential
 //! files, the bench key files, and construct's own home, whose config,
 //! journals and memory are reached through construct's tools, #64, #450) are
-//! never shown in a prompt, never approved by a session grant, and never
-//! inside a folder grant: the only way in is a path typed into `config.toml`,
-//! which `Policy::new` still honours. An agent that has read the bench keys
-//! once is the reason this list exists (docs/adr/0004).
+//! never auto-allowed or opened by a permission rule. Except for `~/.ssh`, a
+//! prompt never offers one, never approves one for the session, and never
+//! includes one in a folder grant: the only way in is a path typed into
+//! `config.toml`, which `Policy::new` still honours. `~/.ssh` is the one
+//! credential folder the user may approve as a whole, so `ssh` can use their
+//! config and keys (ADR 0100). An agent that has read the bench keys once is
+//! the reason the rest of this list exists (docs/adr/0004).
 //!
 //! A write where the user's shell finds its commands (`runs_outside`) can be
 //! approved, but only for one call (#554).
 
 use super::Access;
 use crate::sandbox::Policy;
+use crate::sandbox::secret_files::{in_ssh_dir, ssh_dir};
 use std::path::{Path, PathBuf};
 
-/// Under `$HOME`; a prompt can't be the way in to any of them.
+/// Under `$HOME`; all but `.ssh` are closed to prompts.
 const PROTECTED: &[&str] = &[
     ".ssh",
     ".gnupg",
@@ -46,10 +50,16 @@ pub fn in_construct_home(p: &Path) -> bool {
     crate::home::Paths::resolve().is_ok_and(|c| Policy::real(p).starts_with(Policy::real(&c.home)))
 }
 
-/// Whether `p` is a place a prompt can't approve.
+/// Whether `p` sits under a credential root (or construct's own home).
 pub fn protected(p: &Path) -> bool {
     let real = Policy::real(p);
     protected_roots().iter().any(|root| real.starts_with(root))
+}
+
+/// Whether `p` is a protected place no prompt may offer: everything in
+/// [`protected`] except `~/.ssh`, which the user can approve explicitly.
+pub fn never_offered(p: &Path) -> bool {
+    protected(p) && !in_ssh_dir(p)
 }
 
 /// Whether granting `p` reaches a protected place or construct's home: `p`
@@ -74,9 +84,10 @@ pub fn folder_for(path: &Path) -> Option<PathBuf> {
 /// or deeper, isn't `$HOME` or above it, and holds nothing protected.
 pub fn grantable(dir: &Path) -> bool {
     let home = std::env::var_os("HOME").map(|h| Policy::real(Path::new(&h)));
-    dir.components().count() >= 3
-        && !home.is_some_and(|h| h.starts_with(dir))
-        && !protected_roots().iter().any(|r| r.starts_with(dir))
+    let ssh = ssh_dir();
+    let unofferable =
+        protected_roots().into_iter().any(|r| ssh.as_ref().is_none_or(|s| !r.starts_with(s)) && r.starts_with(dir));
+    dir.components().count() >= 3 && !home.is_some_and(|h| h.starts_with(dir)) && !unofferable
 }
 
 /// Whether writing at `p` changes what the user's own shell runs, outside the
@@ -178,6 +189,12 @@ mod tests {
         assert_eq!(folder_for(&home.join(".config/other.toml")), None);
         assert_eq!(folder_for(&home.join(".docker/other.json")), None);
         assert_eq!(folder_for(&home.join("some-sibling-repo/src/lib.rs")), Some(home.join("some-sibling-repo/src")));
+        // `~/.ssh` is the one credential folder a prompt may offer, while it
+        // still stays protected from auto-allow and permission rules.
+        assert_eq!(folder_for(&home.join(".ssh/id_ed25519")), Some(home.join(".ssh")));
+        assert!(!never_offered(&home.join(".ssh/id_ed25519")));
+        assert!(never_offered(&home.join(".aws/credentials")));
+        assert!(never_offered(&construct.join("config.toml")));
         // Nothing at or above $HOME is offered.
         assert_eq!(folder_for(&home.join("notes.txt")), None);
     }
