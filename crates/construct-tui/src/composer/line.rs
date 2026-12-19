@@ -1,9 +1,11 @@
 //! The input as drawn and its viewport: the text (or its placeholder)
 //! wrapped under the `› ` prompt, where the cursor lands in it, and which
 //! wrapped rows a bounded composer shows as it follows or scrolls (#551).
-//! Columns are counted as drawn, so a pasted tab takes no column.
+//! Columns are counted as drawn, so a pasted tab takes no column; a `(#N)`
+//! paste chip is one unbreakable unit.
 
 use super::Composer;
+use crate::pastes;
 use crate::theme;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -65,23 +67,34 @@ impl Composer {
         };
         let prompt_w = sigil.width();
         let avail = width.saturating_sub(prompt_w + 1).max(1);
+        let line_w = width.saturating_sub(1);
         let mut lines: Vec<Line<'static>> = vec![];
-        // A clipboard image waiting to ride the prompt (issue #490): one
-        // indicator line above the input, so the user sees it is attached
-        // before they type and send. The cursor rows below count past it.
+        // Attachments waiting to ride the prompt: one indicator row each above
+        // the input, so they are visible before they are sent. The cursor rows
+        // below count past them.
         let attached = self.image_count();
         if attached > 0 {
-            lines.push(Line::from(Span::styled(
-                format!("📎 {attached} image{} attached", if attached == 1 { "" } else { "s" }),
-                Style::new().fg(theme::GREEN),
-            )));
+            let text = format!("📎 {attached} image{} attached", if attached == 1 { "" } else { "s" });
+            lines.push(Line::from(Span::styled(crate::text::fit(&text, line_w), Style::new().fg(theme::GREEN))));
+        }
+        for block in &self.blocks {
+            let plain = format!("▌ {} pasted text · {}", pastes::label(block.id), block.summary());
+            let line = if plain.width() <= line_w {
+                Line::from(vec![
+                    Span::styled("▌ ", Style::new().fg(theme::ACCENT2)),
+                    Span::styled(pastes::label(block.id), pastes::chip_style()),
+                    Span::styled(format!(" pasted text · {}", block.summary()), theme::dim()),
+                ])
+            } else {
+                Line::from(Span::styled(crate::text::fit(&plain, line_w), theme::dim()))
+            };
+            lines.push(line);
         }
         let head = lines.len() as u16;
         let mut cur = (head, prompt_w as u16);
-        let mut row = head;
-        let mut offset = 0usize;
+        let mut row = head as usize;
         let placeholder = self.input.is_empty();
-        let text = if placeholder {
+        let text: String = if placeholder {
             match peer {
                 None if busy => "queue a message… (esc to interrupt)".to_string(),
                 None => "ask construct anything… (/help)".to_string(),
@@ -92,37 +105,82 @@ impl Composer {
             self.input.clone()
         };
         let hang = " ".repeat(prompt_w);
-        for (pi, para) in text.split('\n').enumerate() {
+        let style = if placeholder { theme::faint() } else { Style::default() };
+        let mut offset = 0usize;
+        for para in text.split('\n') {
+            let para_start = offset;
+            offset += para.len() + 1;
+            let prefix = if row == head as usize {
+                Span::styled(sigil.clone(), Style::new().fg(sigil_color).add_modifier(Modifier::BOLD))
+            } else {
+                Span::raw(hang.clone())
+            };
+            let mut spans = vec![prefix];
             let mut chunk = String::new();
-            let mut cw = 0;
-            let mut chunks: Vec<(String, usize)> = vec![];
-            let mut start = offset;
-            for (bi, c) in para.char_indices() {
-                let w = crate::text::cols_after(para.get(..bi).and_then(|p| p.chars().next_back()), c);
-                if cw + w > avail {
-                    chunks.push((std::mem::take(&mut chunk), start));
-                    start = offset + bi;
+            let mut cw = 0usize;
+            let mut prev: Option<char> = None;
+            if !placeholder && self.cursor == para_start {
+                cur = (row as u16, prompt_w as u16);
+            }
+            let mut bi = 0usize;
+            while bi < para.len() {
+                let abs = para_start + bi;
+                if let Some(t) = pastes::at(&text, abs) {
+                    let label = pastes::label(t.id);
+                    let tw = label.width();
+                    if cw > 0 && cw + tw > avail {
+                        if !chunk.is_empty() {
+                            spans.push(Span::styled(std::mem::take(&mut chunk), style));
+                        }
+                        lines.push(Line::from(std::mem::take(&mut spans)));
+                        row += 1;
+                        spans = vec![Span::raw(hang.clone())];
+                        cw = 0;
+                    }
+                    if !chunk.is_empty() {
+                        spans.push(Span::styled(std::mem::take(&mut chunk), style));
+                    }
+                    if !placeholder && self.cursor == abs {
+                        cur = (row as u16, (prompt_w + cw) as u16);
+                    }
+                    spans.push(Span::styled(label, pastes::chip_style()));
+                    cw += tw;
+                    prev = None;
+                    if !placeholder && self.cursor == t.end {
+                        cur = (row as u16, (prompt_w + cw) as u16);
+                    }
+                    bi = t.end - para_start;
+                    continue;
+                }
+                let c = para.get(bi..).and_then(|r| r.chars().next()).unwrap_or_default();
+                let ch_len = c.len_utf8();
+                let mut w = crate::text::cols_after(prev, c);
+                if cw > 0 && cw + w > avail {
+                    if !chunk.is_empty() {
+                        spans.push(Span::styled(std::mem::take(&mut chunk), style));
+                    }
+                    lines.push(Line::from(std::mem::take(&mut spans)));
+                    row += 1;
+                    spans = vec![Span::raw(hang.clone())];
                     cw = 0;
+                    w = crate::text::cols_after(None, c);
+                }
+                if !placeholder && self.cursor == abs {
+                    cur = (row as u16, (prompt_w + cw) as u16);
                 }
                 chunk.push(c);
                 cw += w;
-            }
-            chunks.push((chunk, start));
-            for (ci, (c, s)) in chunks.iter().enumerate() {
-                let prefix = if pi == 0 && ci == 0 {
-                    Span::styled(sigil.clone(), Style::new().fg(sigil_color).add_modifier(Modifier::BOLD))
-                } else {
-                    Span::raw(hang.clone())
-                };
-                let style = if placeholder { theme::faint() } else { Style::default() };
-                lines.push(Line::from(vec![prefix, Span::styled(c.clone(), style)]));
-                if !placeholder && self.cursor >= *s && self.cursor <= s + c.len() {
-                    let before = self.input.get(*s..self.cursor).unwrap_or("");
-                    cur = (row, (prompt_w + crate::text::cols(before)) as u16); // as drawn: a pasted tab is no column
+                prev = Some(c);
+                if !placeholder && self.cursor == abs + ch_len {
+                    cur = (row as u16, (prompt_w + cw) as u16);
                 }
-                row += 1;
+                bi += ch_len;
             }
-            offset += para.len() + 1;
+            if !chunk.is_empty() {
+                spans.push(Span::styled(chunk, style));
+            }
+            lines.push(Line::from(spans));
+            row += 1;
         }
         (lines, cur)
     }

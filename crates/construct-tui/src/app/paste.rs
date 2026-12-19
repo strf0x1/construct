@@ -22,7 +22,7 @@ impl App {
         } else if let Some(ins) = self.inspector.as_mut() {
             ins.paste(&s);
         } else {
-            self.composer.insert(&s);
+            self.composer.paste(&s);
         }
     }
 }

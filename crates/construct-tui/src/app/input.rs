@@ -200,12 +200,14 @@ impl App {
             KeyCode::PageUp => self.transcript.scroll_by(Scroll::Up(10)),
             KeyCode::PageDown => self.transcript.scroll_by(Scroll::Down(10)),
             _ => {
-                if let Some(text) = self.composer.edit_key(k) {
-                    if let Some(rest) = text.strip_prefix('/') {
+                if let Some(sub) = self.composer.edit_key(k) {
+                    if sub.display.starts_with('/')
+                        && let Some(rest) = sub.text.strip_prefix('/')
+                    {
                         return self.slash(rest, cmd);
                     }
                     if self.peers.focused().is_some() {
-                        if let Some((color, msg)) = self.peers.submit_focused(text) {
+                        if let Some((color, msg)) = self.peers.submit_focused(sub.text) {
                             self.toast = Some((msg, color, Instant::now()));
                         }
                         return false;
@@ -213,8 +215,8 @@ impl App {
                     self.transcript.scroll_by(Scroll::Bottom);
                     self.turn.submit();
                     let images = self.composer.take_images();
-                    self.transcript.push(Item::User(text.clone()));
-                    let _ = cmd.send(Cmd::Prompt { text, images });
+                    self.transcript.push(Item::User(sub.display));
+                    let _ = cmd.send(Cmd::Prompt { text: sub.text, images });
                 }
             }
         }

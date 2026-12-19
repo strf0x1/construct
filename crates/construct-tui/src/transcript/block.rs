@@ -20,7 +20,7 @@ impl Block {
                 for para in self.text.split('\n') {
                     let style = Style::new().add_modifier(Modifier::BOLD);
                     let lines = crate::text::wrap(
-                        vec![Span::styled(para.to_string(), style)],
+                        crate::pastes::spans(para, style),
                         width,
                         vec![bar.clone()],
                         vec![bar.clone()],

@@ -1,5 +1,6 @@
-//! The composer's bounded viewport for a large prompt (#551): it wraps to the
-//! terminal, caps its height, scrolls with the wheel and follows the cursor.
+//! The composer's bounded viewport for a large prompt (#551) and large-paste
+//! chips: typed text wraps and scrolls in a capped field, while a bracketed
+//! paste over the threshold becomes a numbered chip that expands on submit.
 
 use crate::common::*;
 use construct_dev::drive;
@@ -13,7 +14,7 @@ fn play(d: &mut drive::Driver, script: &str) {
 }
 
 #[test]
-fn a_large_paste_stays_in_a_bounded_composer_and_scrolls() {
+fn a_long_typed_prompt_stays_in_a_bounded_composer_and_scrolls() {
     let env = Env::new("composer-large-paste", json!({"steps":[{"text":"unused"}]}));
     env.config("[learn]\nenabled = false\n");
     let mut d = drive::Driver::spawn(

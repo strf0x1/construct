@@ -1,10 +1,23 @@
 //! `/rail` slash-command handling: toggle the ambient rail on wide terminals.
 
 use super::App;
+use crate::overlays::rail;
 use crate::theme;
 use crate::transcript::Item;
+use construct_core::tools::Catalog;
 
 impl App {
+    pub(crate) fn on_rail_msg(&mut self, msg: rail::Msg) {
+        match msg {
+            rail::Msg::Watched(w) => self.rail.set_watched(w),
+        }
+    }
+
+    pub(crate) fn rail_ticking(&self) -> bool {
+        let ephemeral = self.catalog.as_deref().map(Catalog::wake_snapshots).unwrap_or_default();
+        self.rail.ticking(&ephemeral)
+    }
+
     pub(super) fn rail_command(&mut self, arg: &str) {
         match arg {
             "" => {

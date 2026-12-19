@@ -17,6 +17,7 @@ mod setup;
 mod splash;
 mod status;
 mod view;
+mod workspace;
 
 use crate::composer::Composer;
 use crate::motion::Motion;
@@ -27,7 +28,7 @@ use crate::overlays::inspector::{
 };
 use crate::overlays::peers::{Msg as PeerMsg, PeerHub, Peers};
 use crate::overlays::picker::Picker;
-use crate::overlays::rail::{self, Rail};
+use crate::overlays::rail::Rail;
 use crate::overlays::sessions::Browser;
 use crate::overlays::setup::Setup;
 use crate::theme;
@@ -87,6 +88,9 @@ pub(crate) struct App {
     recent_files: FileList,
     pub(crate) pending_editor: Option<Job>,
     cwd: PathBuf,
+    /// The git branch checked out at `cwd`, refreshed at most once a second.
+    branch: Option<String>,
+    branch_at: Instant,
     inspector: Option<Inspector>,
     /// Project kit, then global library. Found on the first `/`, not at
     /// startup, so the first frame never waits on it.
@@ -104,6 +108,8 @@ pub(crate) struct App {
 impl App {
     pub(crate) fn new(cfg: Config) -> Self {
         let permission_mode = cfg.permissions.mode;
+        let cwd = std::env::current_dir().ok().and_then(|p| p.canonicalize().ok()).unwrap_or_default();
+        let branch = workspace::read_branch(&cwd);
         Self {
             transcript: Transcript::with_pictures(cfg.tui.reasoning),
             cfg,
@@ -136,7 +142,9 @@ impl App {
             files: None,
             recent_files: FileList::default(),
             pending_editor: None,
-            cwd: std::env::current_dir().ok().and_then(|p| p.canonicalize().ok()).unwrap_or_default(),
+            cwd,
+            branch,
+            branch_at: Instant::now(),
             inspector: None,
             skills: None,
             peers: Peers::default(),
@@ -175,21 +183,6 @@ impl App {
         if let Some(p) = self.picker.as_mut() {
             p.refresh(&self.cfg);
         }
-    }
-
-    pub(crate) fn on_turn_refused(&mut self) {
-        self.turn.refused();
-    }
-
-    pub(crate) fn on_rail_msg(&mut self, msg: rail::Msg) {
-        match msg {
-            rail::Msg::Watched(w) => self.rail.set_watched(w),
-        }
-    }
-
-    pub(crate) fn rail_ticking(&self) -> bool {
-        let ephemeral = self.catalog.as_deref().map(Catalog::wake_snapshots).unwrap_or_default();
-        self.rail.ticking(&ephemeral)
     }
 
     pub(crate) fn push_prompt(&mut self, prompt: Prompt) {

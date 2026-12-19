@@ -1,0 +1,13 @@
+# The row above the status line names the session's directory and git branch.
+wait "ask construct" 5000
+wait "▸" 2000
+wait "feat/workspace-context" 2000
+snap --style workspace
+image {evidence}/workspace.png
+expect-style "▸" fg=#bb9af7
+expect-style "feat/workspace-context" fg=#7dcfff
+type hi
+key enter
+wait "noted" 5000
+settle 300 5000
+snap --style after
