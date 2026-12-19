@@ -134,6 +134,7 @@ pub(super) async fn run_wake(cfg: &Config, paths: &Paths, args: WakeArgs) -> Res
                 socket::EmitReply::Error { message } => bail!("{message}"),
                 socket::EmitReply::Pong { .. } => bail!("unexpected pong reply"),
                 socket::EmitReply::Status { .. } => bail!("unexpected status reply"),
+                socket::EmitReply::Reloaded { .. } => bail!("unexpected reload reply"),
             }
         }
         WakeCmd::List { json: as_json } => {

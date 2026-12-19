@@ -3,8 +3,8 @@ id: agent-wakes
 status: verified
 surfaces: [tui, cli]
 depends: [crates/construct-tools-wake/src, crates/construct-core/src/permission/persist.rs, crates/construct-tui/src/overlays/ask/draw.rs, crates/construct-dev/tests/wake_tool.rs]
-verified_at: 8304f44d
-verified_deps: 9c42948bc28593f1
+verified_at: 772b400e052968de2ad349f5a3cc46e9fd7bf0e9
+verified_deps: 1b58544eee7c330c
 ---
 # Agent wakes
 
@@ -14,7 +14,7 @@ The model can set its own wakes with the `wake` tool (in the `wakes` group): a t
 
 - `agent-wakes-ephemeral` `create` sets a wake as a background job of kind `wake`; each fire is a turn of its own with the fenced event, and the job hands over to the next while fires and time are left.
 - `agent-wakes-manage` `list`, `pause`, `resume`, `remove`; a removed or paused wake's job is cancelled and wakes nobody.
-- `agent-wakes-persist` `persistent = true` asks a `wake.persist` operation question headed "Keeps a wake past this session"; a yes appends the entry, a no or a headless run writes nothing.
+- `agent-wakes-persist` `persistent = true` asks a `wake.persist` operation question headed "Keeps a wake past this session"; a yes appends the entry, a no or a headless run writes nothing. A running `construct watch` reloads and activates the new trigger without a restart; other processes read it at their next start.
 
 ## How to get to it (user POV)
 
@@ -27,6 +27,7 @@ The model can set its own wakes with the `wake` tool (in the `wakes` group): a t
 - A wake with fires left reports `still set as job jN`; `remove` ends that job as `cancelled` with no delivery.
 - After Ctrl-C and `--resume`, changing the watched file starts no job.
 - Approving a persistent wake appends `[[wakes]] name = "nightly" …` after the existing config and journals an `operation` row with decision `once`; headless, it is `deny` and the file is unchanged.
+- When a persistent wake is approved inside a running `construct watch` (with `op:wake.persist` allowed), its trigger is live immediately: emitting it or changing its watched path starts a turn with no restart.
 
 ## Driving it
 

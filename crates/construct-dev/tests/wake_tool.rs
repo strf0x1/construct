@@ -4,6 +4,7 @@
 //! person approves it.
 
 use crate::common::*;
+use crate::wakes::{emit, stop, wait_rows, watch};
 use construct_dev::drive;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -169,6 +170,48 @@ fn a_persistent_wake_nobody_approves_writes_nothing() {
         (Some("wake.persist"), Some("deny"))
     );
     assert!(rows(&env, "job_start").is_empty(), "a refused persistent wake starts nothing either");
+}
+
+#[test]
+fn a_persistent_wake_approved_in_a_running_watch_activates_without_restart() {
+    let env = Env::new(
+        "wk-live",
+        json!({ "steps": [
+            { "call": "wake", "args": {
+                "action": "create", "persistent": true, "name": "filewatch", "kind": "file",
+                "path": "watched.txt", "every": "200ms", "note": "live file wake"
+            } },
+            { "text": "persistent wake recorded" },
+            { "text": "live wake fired" }
+        ] }),
+    );
+    env.config(
+        "[learn]\nenabled = false\n[permissions]\nallow = [\"op:wake.persist\"]\n[tools]\ninitial = [\"wakes\"]\n\
+         [[wakes]]\nname = \"ask\"\nkind = \"cli\"\nsession = \"dedicated\"\nprompt = \"Set the persistent file wake.\"\n",
+    );
+    std::fs::write(env.work.join("watched.txt"), "before\n").unwrap();
+    let w = watch(&env);
+    emit(&env, &["ask"]);
+    wait_rows(&env, "turn_end", 1);
+    let config = std::fs::read_to_string(env.home.join("config.toml")).unwrap();
+    assert!(config.contains("name = \"filewatch\""), "{config}");
+
+    // The running watcher knows the new trigger on its socket without a restart.
+    let printed = emit(&env, &["filewatch", "--summary", "emitted live"]);
+    assert!(printed.contains("to filewatch"), "{printed}");
+    wait_rows(&env, "turn_end", 2);
+    stop(&env, w);
+
+    let reqs = env.requests();
+    assert_eq!(reqs.len(), 3, "{}", std::fs::read_to_string(env.dir.join("watch.err")).unwrap_or_default());
+    let result = last_tool_result(&reqs[1]);
+    assert!(result.contains("running watcher activated it now"), "{result}");
+    let live = last_user(&reqs[2]);
+    assert!(
+        live.contains(r#"source="filewatch""#) && live.contains("emitted live"),
+        "the new trigger woke its own session: {live}"
+    );
+    assert_eq!(rows(&env, "turn_end").len(), 2);
 }
 
 #[test]

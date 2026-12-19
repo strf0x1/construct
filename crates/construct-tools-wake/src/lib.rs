@@ -23,7 +23,7 @@ use construct_core::config::{Config, Paths, ToolsConfig};
 use construct_core::jobs;
 use construct_core::permission::{OperationAsk, add_wake};
 use construct_core::tools::{Call, Ctx, Deck, Display, Group, Output, Tool, ToolError, ToolSource, arg, def, obj};
-use construct_core::wake::{WakeSources, WakeStatus};
+use construct_core::wake::{WakeSources, WakeStatus, socket};
 use live::{Host, Live};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -144,8 +144,15 @@ impl WakeTool {
             ));
         }
         add_wake(&paths, &plan.trigger).map_err(|e| ToolError::new("config", format!("{e:#}")))?;
+        let live =
+            matches!(socket::send(&paths, &socket::EmitRequest::Reload).await, Ok(socket::EmitReply::Reloaded { .. }));
+        let next = if live {
+            "The running watcher activated it now."
+        } else {
+            "`construct watch` and `construct peer` run it from their next start; it does not fire in this session."
+        };
         Ok(Output::plain(format!(
-            "added the persistent wake {name:?} to config.toml: {}. `construct watch` and `construct peer` run it from their next start; it does not fire in this session.",
+            "added the persistent wake {name:?} to config.toml: {}. {next}",
             spec::describe(&plan.trigger)
         ))
         .with_data(json!({ "wake": name, "persistent": true })))
