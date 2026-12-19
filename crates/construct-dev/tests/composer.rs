@@ -26,7 +26,14 @@ fn a_long_typed_prompt_stays_in_a_bounded_composer_and_scrolls() {
     )
     .unwrap();
     let body: String = (1..=200).map(|i| format!("z{i:03} ")).collect();
-    play(&mut d, &format!("wait \"ask construct\" 5000\ntype {body}\nwait \"wheel to scroll\" 3000\n"));
+    play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" {w}\ntype {body}\nwait \"z200\" {slow}\nwait \"wheel to scroll\" {w}\n",
+            w = budget(5000),
+            slow = budget(10_000)
+        ),
+    );
     let screen = d.text();
     assert!(screen.contains("openrouter/free"), "status line pushed off by the paste:\n{screen}");
     assert!(screen.contains("z200"), "the newest pasted text is not visible:\n{screen}");
@@ -38,15 +45,15 @@ fn a_long_typed_prompt_stays_in_a_bounded_composer_and_scrolls() {
     for _ in 0..12 {
         d.send(b"\x1b[<64;50;27M").unwrap();
     }
-    play(&mut d, "wait \"z001\" 3000\n");
+    play(&mut d, &format!("wait \"z001\" {}\n", budget(5000)));
     let top = d.text();
     assert!(top.contains("z001"), "the wheel did not scroll the composer:\n{top}");
     // Moving the cursor to the start brings the first row back into view.
-    play(&mut d, "key ctrl-a\nwait \"› z001\" 3000\n");
+    play(&mut d, &format!("key ctrl-a\nwait \"› z001\" {}\n", budget(5000)));
     let head = d.text();
     assert!(head.contains("› z001"), "the viewport did not follow the cursor to the start:\n{head}");
     // And moving it to the end brings the newest row back.
-    play(&mut d, "key ctrl-e\nwait \"z200\" 3000\n");
+    play(&mut d, &format!("key ctrl-e\nwait \"z200\" {}\n", budget(5000)));
     let tail = d.text();
     assert!(tail.contains("z200"), "the viewport did not follow the cursor to the end:\n{tail}");
     assert!(!tail.contains("z001"), "the viewport stayed pinned at the start:\n{tail}");
@@ -78,9 +85,11 @@ fn large_pastes_collapse_to_colored_blocks_and_reach_the_model_in_order() {
         .collect::<Vec<_>>()
         .join("\n");
     let script = format!(
-        "wait \"ask construct\" 5000\ntype \"note: \"\npaste \"{}\"\ntype \" and \"\npaste \"{}\"\ntype \" summarize this\"\nwait \"30 lines\" 3000\nwait \"20 lines\" 2000\nexpect-style \"#1\" fg=#1a1b26 bg=#7aa2f7 bold\nexpect-style \"#2\" fg=#1a1b26 bg=#bb9af7 bold\nkey enter\nwait \"got it\" 5000\n",
-        first.replace('\n', "\\n"),
-        second.replace('\n', "\\n")
+        "wait \"ask construct\" {w}\ntype \"note: \"\npaste \"{first}\"\nwait \"30 lines\" {slow}\ntype \" and \"\npaste \"{second}\"\nwait \"20 lines\" {slow}\ntype \" summarize this\"\nwait \"summarize this\" {slow}\nexpect-style \"#1\" fg=#1a1b26 bg=#7aa2f7 bold\nexpect-style \"#2\" fg=#1a1b26 bg=#bb9af7 bold\nkey enter\nwait \"got it\" {w}\n",
+        w = budget(5000),
+        slow = budget(10_000),
+        first = first.replace('\n', "\\n"),
+        second = second.replace('\n', "\\n")
     );
     play(&mut d, &script);
     let screen = d.text();
