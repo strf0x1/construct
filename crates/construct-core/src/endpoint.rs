@@ -260,6 +260,15 @@ impl Endpoint {
         }
         Ok(key)
     }
+
+    /// Whether a client for this endpoint would build: no secret declared
+    /// (keyless), the declared secret resolves, or it is the `default`
+    /// endpoint on a local machine, which serves without a key (#516). The
+    /// server's liveness is not asked — this is the credential half of
+    /// whether requests can go here (#563).
+    pub fn reachable(&self) -> bool {
+        self.require(self.key()).is_ok()
+    }
 }
 
 #[cfg(test)]
@@ -316,6 +325,21 @@ mod tests {
         let remote =
             Endpoint::declared("https://api.example.com/v1", "MY_KEY", BTreeMap::new(), ProviderConfig::default());
         assert!(remote.require(None).is_err(), "a public endpoint with no key still errors");
+    }
+
+    #[test]
+    fn reachable_is_the_credential_half_of_serving() {
+        // #563: setup and landing ask whether a client would build, not
+        // whether the server answers.
+        let keyless = Endpoint::declared("https://api.example.com/v1", "", BTreeMap::new(), ProviderConfig::default());
+        assert!(keyless.reachable(), "no secret declared: keyless");
+        let unset = "CONSTRUCT_TEST_UNSET_KEY";
+        let remote =
+            Endpoint::declared("https://api.example.com/v1", unset, BTreeMap::new(), ProviderConfig::default());
+        assert!(!remote.reachable(), "a secret that resolves to nothing cannot serve");
+        let loopback =
+            Endpoint::declared("http://127.0.0.1:8080/v1", unset, BTreeMap::new(), ProviderConfig::default());
+        assert!(loopback.reachable(), "the local default endpoint serves without a key (#516)");
     }
 
     #[test]

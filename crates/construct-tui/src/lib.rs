@@ -95,8 +95,9 @@ async fn run_inner(
     if startup_browser {
         app.open_startup_browser(paths.clone(), std::env::current_dir()?);
     }
-    // A fresh machine with no way to reach a model opens the setup box; the
-    // probe runs in the background, so the first frame is already up (#516).
+    // A machine with no endpoint that can serve a model opens the setup box —
+    // a keyless local endpoint counts as a way (#516, #563); the probe runs in
+    // the background, so the first frame is already up.
     if construct_core::setup::needs_setup(&cfg) {
         app.open_setup();
     }

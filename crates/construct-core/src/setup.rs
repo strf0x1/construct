@@ -69,14 +69,27 @@ pub async fn probe_local() -> Vec<(&'static Candidate, Found)> {
         .collect()
 }
 
-/// Whether a run has no way to reach a model and should offer setup: the
-/// session's endpoint is off this machine and its declared key does not
-/// resolve. A keyless local endpoint (loopback or LAN) works as it is, a hub
-/// peer's gateway carries its own credential, and any endpoint whose key is
-/// set — none of these need setup (#516).
+/// Whether a run has no way to reach a model and should offer setup: no
+/// endpoint in the config can serve a request. An endpoint serves when it is
+/// keyless, its declared key resolves, or it is the local `default` (#516);
+/// a hub peer's gateway carries its own credential. A named provider counts
+/// even when no model of it is selected — `/model` is one step away — so a
+/// machine that has added a provider is set up, whatever the current model
+/// says (#563).
 pub fn needs_setup(cfg: &Config) -> bool {
-    let ep = cfg.endpoint();
-    ep.key_secret().is_some() && ep.key().is_none() && !endpoint::local(&ep.base_url)
+    if cfg.endpoint().reachable() {
+        return false;
+    }
+    !cfg.providers.iter().any(|(name, p)| p.endpoint(name).reachable())
+}
+
+/// The selector of the first model whose endpoint can serve, in catalog
+/// order — the top-level catalog and its list, then each provider's,
+/// alphabetically. Where a new session with no model asked for lands when its
+/// configured model's endpoint cannot (#563); `None` when no listed model's
+/// endpoint can serve, which is [`needs_setup`]'s territory.
+pub fn fallback_model(cfg: &Config) -> Option<String> {
+    cfg.catalog_ids().into_iter().find(|id| cfg.endpoint_for(id).reachable())
 }
 
 /// What adding a provider produced, for the caller to render.
@@ -208,6 +221,8 @@ fn with_table(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::ModelEntry;
+    use crate::providers::Reach;
 
     #[test]
     fn name_for_reads_the_host_and_stays_unique() {
@@ -238,5 +253,61 @@ mod tests {
         let keyed = with_table(before, "x", "http://a/v1", Some("X_API_KEY"), Discover::Openai).unwrap();
         assert!(keyed.contains("api_key_secret = \"X_API_KEY\""), "{keyed}");
         assert!(!keyed.contains("discover"), "{keyed}");
+    }
+
+    fn cfg(toml: &str) -> Config {
+        let c: Config = toml::from_str(toml).unwrap();
+        c.check_providers().unwrap();
+        c
+    }
+
+    /// The issue's config: a keyless router on the LAN (#563).
+    const KEYLESS_LAN: &str = "[providers.local]\nbase_url = \"http://100.84.116.80:8888/v1\"\napi_key_secret = \"\"\n";
+
+    #[test]
+    fn needs_setup_asks_whether_any_endpoint_serves() {
+        // The selection (the default `openrouter/free`) cannot serve — the
+        // machine has no key for it — but the keyless provider can, so the
+        // machine is set up and the setup box stays shut (#563).
+        assert!(!needs_setup(&cfg(KEYLESS_LAN)));
+        // A fresh machine: nothing declared, the default endpoint needs a key.
+        assert!(needs_setup(&cfg("")));
+        // A provider whose declared key does not resolve is no way to reach a
+        // model: the key must still be set, and the box is the guided path.
+        let keyed = cfg(
+            "[providers.box]\nbase_url = \"https://box.example/v1\"\napi_key_secret = \"CONSTRUCT_TEST_UNSET_KEY\"\n",
+        );
+        assert!(needs_setup(&keyed));
+        // A local default endpoint serves without a key (#516), as does a
+        // keyless provider whatever the selection says.
+        assert!(!needs_setup(&cfg("base_url = \"http://127.0.0.1:8080/v1\"\n")));
+        assert!(!needs_setup(&cfg(
+            "model = \"x\"\n[providers.lan]\nbase_url = \"http://10.0.0.5/v1\"\napi_key_secret = \"\"\n"
+        )));
+    }
+
+    #[test]
+    fn fallback_model_is_the_first_model_whose_endpoint_serves() {
+        // The issue's config plus the provider's list: the session lands on it.
+        let mut c = cfg(KEYLESS_LAN);
+        c.set_discovered(
+            "local",
+            [("qwen3".to_string(), ModelEntry::default())].into_iter().collect(),
+            Reach::default(),
+        );
+        assert_eq!(fallback_model(&c).as_deref(), Some("local/qwen3"));
+        // Catalog order: the top-level list first, then each provider's.
+        let both = cfg("api_key_secret = \"\"\n[models.mine]\n");
+        assert_eq!(fallback_model(&both).as_deref(), Some("mine"));
+        // An unreachable provider's models are skipped, not fatal: `a` needs a
+        // key that does not resolve, `local` serves without one.
+        let mixed = cfg(
+            "[providers.a]\nbase_url = \"https://a.example/v1\"\napi_key_secret = \"CONSTRUCT_TEST_UNSET_KEY\"\n[providers.a.models.remote]\n\
+             [providers.local]\nbase_url = \"http://100.84.116.80:8888/v1\"\napi_key_secret = \"\"\n[providers.local.models.qwen3]\n",
+        );
+        assert_eq!(fallback_model(&mixed).as_deref(), Some("local/qwen3"));
+        // Nothing listed anywhere: no landing, and that is setup's territory.
+        assert_eq!(fallback_model(&cfg(KEYLESS_LAN)), None);
+        assert_eq!(fallback_model(&cfg("")), None);
     }
 }
