@@ -104,6 +104,7 @@ const KEYS: &[(&str, KeyClass)] = &[
     ("learn.enabled", INERT),
     ("learn.memory_every_turns", INERT),
     ("learn.model", INERT),
+    ("learn.script_tools", INERT),
     ("learn.skill_every_tool_calls", INERT),
     ("learn.strategy", INERT),
     ("jev.mode", INERT),
