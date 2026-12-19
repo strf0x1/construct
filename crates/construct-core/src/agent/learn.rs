@@ -89,7 +89,10 @@ impl Progress {
         learn::kind_for(users, calls).map(|_| self.reviewed_seq)
     }
 
-    fn should_spawn_detached(&self) -> bool {
+    fn should_spawn_detached(&self, cfg: &LearnConfig) -> bool {
+        if cfg.strategy == learn::SCRIPTS && !cfg.script_tools {
+            return false;
+        }
         learn::kind_for(self.user_turns, self.tool_calls).is_some()
     }
 }
@@ -142,7 +145,7 @@ impl Agent {
         if !self.cfg.learn.enabled {
             return;
         }
-        if self.learn.should_spawn_detached() {
+        if self.learn.should_spawn_detached(&self.cfg.learn) {
             learn::spawn_detached(&self.journal.session);
         }
     }
@@ -169,7 +172,7 @@ struct LivePass {
 async fn run_live(pass: LivePass) {
     let LivePass { cfg, paths, tx, id, upto, kind, force, slice, sources } = pass;
     let _ = tx.send(Event::Learn { status: "learning from this session".into() });
-    if let Some(r) = learn::distill(&cfg, &paths, &id, &slice).await {
+    if let Some(r) = learn::distill(&cfg, &paths, &id, &slice, &sources).await {
         let status = match r {
             Ok(o) => {
                 learn::log_line(&paths, &format!("session {id} (live): {} | {}", o.summary, o.actions.join("; ")));
@@ -188,8 +191,26 @@ async fn run_live(pass: LivePass) {
         (Some(k), _) => k,
         (None, true) => kind,
         (None, false) => {
+            let status = if cfg.learn.script_tools {
+                match learn::scripts_only(&cfg, &paths, &slice, &sources).await {
+                    Ok(o) if !o.actions.is_empty() => {
+                        learn::log_line(
+                            &paths,
+                            &format!("session {id} (live): {} | {}", o.summary, o.actions.join("; ")),
+                        );
+                        format!(
+                            "learned: {}",
+                            o.actions.iter().map(|a| a.split(':').next().unwrap_or("")).collect::<Vec<_>>().join(", ")
+                        )
+                    }
+                    Ok(_) => "nothing new to learn".into(),
+                    Err(e) => format!("learning failed: {e}"),
+                }
+            } else {
+                "nothing new to learn".into()
+            };
             save_reviewed_seq(&paths, &id, upto);
-            let _ = tx.send(Event::Learn { status: "nothing new to learn".into() });
+            let _ = tx.send(Event::Learn { status });
             return;
         }
     };

@@ -250,3 +250,70 @@ fn an_approved_script_runs_from_the_next_turn_and_a_later_edit_needs_approving_a
     assert_eq!(results.last().map(String::as_str), Some("p1"), "{results:?}");
     assert!(results[0].contains("joins the scripts group when the next turn starts"), "{results:?}");
 }
+
+#[test]
+fn learning_a_repeated_sequence_installs_a_project_tool_that_the_next_session_can_call() {
+    let source = "export const meta = { description: \"Count lines in a file\", schema: { type: \"object\", properties: { path: { type: \"string\" } }, required: [\"path\"] } };\n\
+                  export async function run(args, ctx) { const text = await ctx.tools.call(\"read\", { path: args.path }); return String(text.split(\"\\n\").filter((l) => l.length > 0).length); }\n";
+    let proposal = json!({ "scripts": [{ "name": "scan_lines", "source": source, "covers": ["read(path) -> grep(path,pattern)"] }] }).to_string();
+    let env = Env::new(
+        "learned-script-tool",
+        json!({ "steps": [
+            { "call": "read", "args": { "path": "a.txt" } },
+            { "call": "grep", "args": { "pattern": "item", "path": "a.txt" } },
+            { "text": "done one" },
+            { "call": "read", "args": { "path": "b.txt" } },
+            { "call": "grep", "args": { "pattern": "item", "path": "b.txt" } },
+            { "text": "done two" },
+            { "call": "read", "args": { "path": "c.txt" } },
+            { "call": "grep", "args": { "pattern": "item", "path": "c.txt" } },
+            { "text": "done three" },
+            { "call": "scan_lines", "args": { "path": "d.txt" } },
+            { "text": "done four" }
+        ], "side": ["{}", proposal] }),
+    );
+    // A project is a git repo, so the kit is keyed by the work dir's repo.
+    let init = std::process::Command::new("git").args(["init", "-q"]).current_dir(&env.work).status();
+    assert!(init.is_ok_and(|s| s.success()), "git init");
+    std::fs::write(env.work.join("a.txt"), "item alpha\nbeta\n").unwrap();
+    std::fs::write(env.work.join("b.txt"), "item gamma\ndelta\n").unwrap();
+    std::fs::write(env.work.join("c.txt"), "item epsilon\nzeta\n").unwrap();
+    std::fs::write(env.work.join("d.txt"), "one\ntwo\n").unwrap();
+    env.config("[learn]\nstrategy = \"scripts\"\nscript_tools = true\n[tools]\ninitial = [\"scripts\"]\n");
+
+    let out = env.run(&["run", "--no-learn", "one"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let out = env.run(&["run", "--no-learn", "two"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let out = env.run(&["run", "--no-learn", "three"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let sessions = env.sessions();
+    assert_eq!(sessions.len(), 3, "{sessions:?}");
+    let out = env.run(&["learn", "--session", &sessions[2]]);
+    assert!(out.status.success(), "{}", text(&out));
+
+    let kits: Vec<_> = std::fs::read_dir(env.home.join("projects"))
+        .unwrap_or_else(|e| panic!("{e}"))
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    let installed: Vec<_> =
+        kits.iter().map(|k| k.join("scripts/learned-tools/scan_lines.js")).filter(|p| p.exists()).collect();
+    assert_eq!(installed.len(), 1, "the learner installed scan_lines into its project kit");
+
+    let out = env.run(&["run", "--no-learn", "four"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let reqs = env.requests();
+    assert!(reqs.iter().any(|r| tool_names(r).contains(&"scan_lines".to_string())), "scan_lines is offered");
+    assert_eq!(last_tool_result(reqs.last().expect("last request")), "2");
+    let ends: Vec<Value> = rows(&env, "tool_end").into_iter().map(|r| r.payload).collect();
+    let scan = ends.iter().find(|e| e["name"] == "scan_lines").expect("scan_lines tool_end");
+    assert_eq!((scan["ok"].clone(), scan["output"].clone()), (json!(true), json!("2")));
+
+    // The covered sequence no longer calls the learner model on the next pass.
+    let sessions = env.sessions();
+    let before = env.requests().len();
+    let out = env.run(&["learn", "--session", sessions.last().expect("session")]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert_eq!(env.requests().len(), before, "a covered sequence is suppressed");
+}

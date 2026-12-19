@@ -5,6 +5,8 @@
 
 #[path = "code_mode.rs"]
 mod code_mode;
+#[path = "learned_tools.rs"]
+mod learned_tools;
 #[path = "parallel_calls.rs"]
 mod parallel_calls;
 #[path = "tool_scripts.rs"]

@@ -17,19 +17,16 @@
 //! `ToolScripts`) so the crate stays acyclic.
 
 mod files;
+mod source;
 
 use crate::sandbox::Limits;
 use crate::tool::{self, ToolScripts, plain};
 use crate::wake;
-use construct_core::config::ToolsConfig;
-use construct_core::jobs::Jobs;
 use construct_core::permission::OperationAsk;
-use construct_core::tools::live::LiveTools;
-use construct_core::tools::{Call, Ctx, Deck, Display, Group, Output, Tool, ToolError, ToolSource, arg, def, obj};
+use construct_core::tools::{Call, Ctx, Display, Group, Output, Tool, ToolError, arg, def, obj};
 use files::{Place, install, list_all, read};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 /// The operation an approval is asked as, for either kind of script.
 pub const APPROVE_OPERATION: &str = "script.approve";
@@ -210,23 +207,6 @@ impl Propose {
             }
             Err(e) => Err(ToolError::new("io", format!("removing the approved copy: {e}"))),
         }
-    }
-}
-
-impl ToolSource for ToolScripts {
-    fn tools(&self, cfg: &ToolsConfig, _deck: &Deck, _jobs: &Jobs) -> anyhow::Result<Vec<Arc<dyn Tool>>> {
-        let script = self.script_config();
-        let wake_limits = Limits::from_cfg(script.wakes.memory_mb, &script.wakes.timeout, script.wakes.output_kb)
-            .map_err(anyhow::Error::msg)?;
-        let mut tools: Vec<Arc<dyn Tool>> = vec![Arc::new(Propose::new(self.clone(), wake_limits))];
-        if let Some(code) = self.codemode(cfg)? {
-            tools.push(code);
-        }
-        Ok(tools)
-    }
-
-    fn live(&self, _cfg: &ToolsConfig, kit: Option<&Path>) -> Option<Arc<dyn LiveTools>> {
-        Some(self.live_view(kit))
     }
 }
 

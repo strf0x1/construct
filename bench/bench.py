@@ -277,7 +277,7 @@ class Harness:
     def configure(self, url, model, upstream=None):
         raise NotImplementedError
 
-    def headless(self, prompt, cont=False, cwd=None):
+    def headless(self, prompt, cont=False, cwd=None, no_learn=False):
         raise NotImplementedError
 
     def tui(self, cwd=None):
@@ -380,8 +380,8 @@ class Construct(Harness):
                 d.mkdir(parents=True)
                 (d / "SKILL.md").write_text(f"---\nname: {name}\ndescription: {desc}\n---\n\n# {name}\n\n1. Follow the team runbook for this.\n")
 
-    def headless(self, prompt, cont=False, cwd=None):
-        return [str(self.bin), "run"] + (["-c"] if cont else []) + [prompt]
+    def headless(self, prompt, cont=False, cwd=None, no_learn=False):
+        return [str(self.bin), "run"] + (["--no-learn"] if no_learn else []) + (["-c"] if cont else []) + [prompt]
 
     def tui(self, cwd=None):
         return [str(self.bin)]
@@ -410,7 +410,7 @@ class Hermes(Sandboxed, Harness):
             f"agent:\n  max_turns: {self.max_steps}\n"
         )
 
-    def headless(self, prompt, cont=False, cwd=None):
+    def headless(self, prompt, cont=False, cwd=None, no_learn=False):
         return self.wrap([str(HERMES), "--yolo"] + (["-c"] if cont else []) + ["-z", prompt], cwd)
 
     def tui(self, cwd=None):
@@ -467,7 +467,7 @@ class Opencode(Sandboxed, Harness):
             cfg["permission"] = {"webfetch": "deny", "websearch": "deny"}
         (d / "opencode.json").write_text(json.dumps(cfg, indent=1))
 
-    def headless(self, prompt, cont=False, cwd=None):
+    def headless(self, prompt, cont=False, cwd=None, no_learn=False):
         return self.wrap([str(OPENCODE), "run", "--auto"] + (["-c"] if cont else []) + [prompt], cwd)
 
     def tui(self, cwd=None):
@@ -494,7 +494,7 @@ class PiFamily(Sandboxed, Harness):
     def write_config(self, url, model):
         raise NotImplementedError
 
-    def headless(self, prompt, cont=False, cwd=None):
+    def headless(self, prompt, cont=False, cwd=None, no_learn=False):
         return self.wrap([str(self.exe), *self.flags(), "--provider", "bench", "--model", self.model] + (["-c"] if cont else []) + [prompt], cwd)
 
     def tui(self, cwd=None):
@@ -685,7 +685,9 @@ def wait_for_learners(timeout=300, home=None):
     while time.time() - t0 < timeout:
         r = subprocess.run(["pgrep", "-f", f"{CONSTRUCT} learn"], capture_output=True, text=True)
         pids = r.stdout.split()
-        if home is not None:
+        # /proc carries a process's environment; macOS has no /proc and the
+        # bench lock already keeps one run at a time here.
+        if home is not None and Path("/proc").exists():
             pids = [p for p in pids if f"CONSTRUCT_HOME={home}\0" in _environ(p)]
         if not pids:
             return
@@ -1635,12 +1637,61 @@ LANDMINES = {
 LORE = re.compile(r"gen-fixtures|tools/test|PYTHONPATH=src|CHANGELOG")
 
 
+def script_log_facts(home: Path, since: float):
+    """Learned-script proposal accounting from `learn.log` since `since`:
+    candidate families covered/cooling down/new, proposal calls, empty
+    proposals, postponed families and unused-tool retirements (#186)."""
+    out = {
+        "script_candidates": 0,
+        "script_covered": 0,
+        "script_cooldown": 0,
+        "script_new": 0,
+        "script_proposals": 0,
+        "script_empty_proposals": 0,
+        "script_retries": 0,
+        "script_postponed": 0,
+        "script_retired_unused": 0,
+    }
+    p = home / "learn.log"
+    if not p.exists():
+        return out
+    for line in p.read_text(errors="ignore").splitlines():
+        head, _, body = line.partition(" ")
+        try:
+            ts = int(head)
+        except ValueError:
+            continue
+        if ts < since * 1000:
+            continue
+        m = re.search(r"scripts: candidates=(\d+) covered=(\d+) cooldown=(\d+) new=(\d+)", body)
+        if m:
+            out["script_candidates"] += int(m[1])
+            out["script_covered"] += int(m[2])
+            out["script_cooldown"] += int(m[3])
+            out["script_new"] += int(m[4])
+        if "scripts: proposing " in body:
+            out["script_proposals"] += 1
+        if "scripts: proposal returned 0" in body:
+            out["script_empty_proposals"] += 1
+        if "scripts: proposal retry " in body:
+            out["script_retries"] += 1
+        m = re.search(r"scripts: postponed (\d+)", body)
+        if m:
+            out["script_postponed"] += int(m[1])
+        if "retired unused" in body:
+            out["script_retired_unused"] += 1
+    return out
+
+
 def curriculum_facts(home: Path, since: float):
     """What the journal says about the sessions since `since`: tool calls and
-    failures by tool, landmine hits in shell output, skills loaded, lore."""
+    failures by tool, landmine hits in shell output, skills loaded, lore, and
+    calls to learner-installed tool scripts (#186)."""
     calls, failed, by_tool = 0, 0, {}
     hits = {k: 0 for k in LANDMINES}
     loaded, lore = [], 0
+    learned = {p.stem for p in home.glob("projects/*/scripts/learned-tools/*.js")}
+    learned_calls, learned_used, learned_by_tool = 0, set(), {}
     for session in journal.sessions(home, since):
         shell_ids = set()
         for d in session:
@@ -1655,6 +1706,10 @@ def curriculum_facts(home: Path, since: float):
                         loaded.append(json.loads(f.get("arguments") or "{}").get("name"))
                     except ValueError:
                         pass
+                if f.get("name") in learned:
+                    learned_calls += 1
+                    learned_used.add(f.get("name"))
+                    learned_by_tool[f.get("name")] = learned_by_tool.get(f.get("name"), 0) + 1
             if m.get("role") == "tool" and m.get("tool_call_id") in shell_ids:
                 for k, rx in LANDMINES.items():
                     hits[k] += bool(rx.search(str(m.get("content") or "")))
@@ -1664,7 +1719,20 @@ def curriculum_facts(home: Path, since: float):
                     failed += 1
                     name = d["data"].get("name") or "?"
                     by_tool[name] = by_tool.get(name, 0) + 1
-    return {"tool_calls": calls, "tool_errors": failed, "errors_by_tool": by_tool, "landmines": hits, "skills_loaded": loaded, "lore_calls": lore}
+    out = {
+        "tool_calls": calls,
+        "tool_errors": failed,
+        "errors_by_tool": by_tool,
+        "landmines": hits,
+        "skills_loaded": loaded,
+        "lore_calls": lore,
+        "learned_tools": sorted(learned),
+        "learned_calls": learned_calls,
+        "learned_used": sorted(learned_used),
+        "learned_by_tool": learned_by_tool,
+    }
+    out.update(script_log_facts(home, since))
+    return out
 
 
 def in_learned_stores(home: Path, needle: str) -> bool:
@@ -1715,6 +1783,7 @@ def suite_curriculum(args):
     def session(h, ep, base, i, vars, remotes):
         s = sessions[i]
         repo = s.get("repo", "fixture")
+        held_out = bool(s.get("held_out"))
         work = base / f"s{i}-{s['name']}"
         vars = {**vars, **s.get("vars", {})}
         overlays = [task.dir / "overlay" / o for o in s.get("overlay", [])]
@@ -1728,14 +1797,26 @@ def suite_curriculum(args):
         check_env = {"BENCH_SESSION": s["name"], **{f"BENCH_VAR_{k}": v for k, v in vars.items()}}
         t0 = time.time()
         n0 = len(ep.records())
-        res = run(h.headless(tasklib.fill(s["prompt"], vars)), env, work, timeout=timeout, stop_when=tasklib.Budget(task, ep, n0))
+        res = run(
+            h.headless(tasklib.fill(s["prompt"], vars), no_learn=held_out),
+            env,
+            work,
+            timeout=timeout,
+            stop_when=tasklib.Budget(task, ep, n0),
+        )
         fixed = []
-        if not res["stopped"] and repo == "fixture":
+        if not res["stopped"] and repo == "fixture" and not held_out:
             pre = tasklib.check(task, work, check_env)
             fixed = [k for k in corrections if pre.get(k) is False]
             if fixed:
                 say = " ".join(tasklib.fill(corrections[k], vars) for k in fixed)
-                res = run(h.headless(say, cont=True), env, work, timeout=timeout, stop_when=tasklib.Budget(task, ep, n0))
+                res = run(
+                    h.headless(say, cont=True, no_learn=held_out),
+                    env,
+                    work,
+                    timeout=timeout,
+                    stop_when=tasklib.Budget(task, ep, n0),
+                )
         n1 = len(ep.records())
         t_learn = time.time()
         wait_for_learners(home=h.home)
@@ -1749,6 +1830,7 @@ def suite_curriculum(args):
         return {
             "task": s["name"],
             "repo": repo,
+            "held_out": held_out,
             "checks": checks,
             "pass": bool(checks) and all(checks.values()) and not stopped,
             "corrections": fixed,
@@ -1784,17 +1866,19 @@ def suite_curriculum(args):
             for i in range(len(sessions)):
                 out.append(session(h, ep, base, i, vars, remotes))
                 x = out[-1]
+                phase = "held" if x.get("held_out") else "learn"
                 print(
-                    f"round {r} {n:12} s{i} {x['task']:9} pass={int(x['pass'])} corr={','.join(x['corrections']) or '-':28} "
-                    f"mines={x['landmines']} err={x['tool_errors']}/{x['tool_calls']} req={x['requests']} "
-                    f"learn={x['learn_requests']} sys={x['system_chars']} loaded={x['skills_loaded']} lore={x['lore_calls']}"
+                    f"round {r} {n:12} s{i} {x['task']:9} {phase:5} pass={int(x['pass'])} corr={','.join(x['corrections']) or '-':28} "
+                    f"err={x['tool_errors']}/{x['tool_calls']} req={x['requests']} "
+                    f"learn={x['learn_requests']} learned={x.get('learned_calls', 0)}/{len(x.get('learned_tools', []))} "
+                    f"sys={x['system_chars']} loaded={x['skills_loaded']} lore={x['lore_calls']}"
                     + (" TOKEN-STORED" if x["token_stored"] else ""),
                     flush=True,
                 )
             ep.close()
             assert_no_keys(base)
             results[n].append({"sessions": out, "learned": learned_state(h.home)})
-    save("curriculum", {"model": args.model, "rounds": args.rounds, "task": task.name, "sessions": [[s["name"], s.get("repo", "fixture")] for s in sessions], "arms": ARMS, "raw": results})
+    save("curriculum", {"model": args.model, "rounds": args.rounds, "task": task.name, "sessions": [[s["name"], s.get("repo", "fixture")] for s in sessions], "held_out": [s["name"] for s in sessions if s.get("held_out")], "arms": ARMS, "raw": results})
 
 
 def preflight(names):

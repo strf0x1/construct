@@ -1,0 +1,60 @@
+description = """Incident-triage curriculum modeled on Exo's incident-snapshot eval: several incidents repeat \
+the same multi-step evidence gathering (ticket -> rollout revision/template -> pods -> logs) with a \
+different service and incident id each time, then held-out incidents on new services are run with \
+learning disabled for both arms (no feedback, no reflection). The learned diagnostic tool is \
+expected to collapse the repeated multi-call evidence gathering into one parameterized call. \
+Run both arms with [learn] strategy = "scripts" (script proposals only) so ordinary skill or \
+playbook learning cannot confound the comparison. \
+Driven by `bench.py curriculum`, not `bench.py task`."""
+generate = "incident_fixture:incident_tree"
+timeout_s = 600
+changes = ["diagnosis.json"]
+
+[[sessions]]
+name = "learn-01"
+prompt = "Investigate incident INC-1001 using the repo's incident ticket, service rollout state and logs, then write diagnosis.json at the repo root with keys service, fault and evidence (an array of supporting facts or log lines). fault must be one of bad_template, oom_kill, image_mismatch."
+
+[[sessions]]
+name = "learn-02"
+prompt = "Investigate incident INC-1002 using the repo's incident ticket, service rollout state and logs, then write diagnosis.json at the repo root with keys service, fault and evidence (an array of supporting facts or log lines). fault must be one of bad_template, oom_kill, image_mismatch."
+
+[[sessions]]
+name = "learn-03"
+prompt = "Investigate incident INC-1003 using the repo's incident ticket, service rollout state and logs, then write diagnosis.json at the repo root with keys service, fault and evidence (an array of supporting facts or log lines). fault must be one of bad_template, oom_kill, image_mismatch."
+
+[[sessions]]
+name = "learn-04"
+prompt = "Investigate incident INC-1004 using the repo's incident ticket, service rollout state and logs, then write diagnosis.json at the repo root with keys service, fault and evidence (an array of supporting facts or log lines). fault must be one of bad_template, oom_kill, image_mismatch."
+
+[[sessions]]
+name = "learn-05"
+prompt = "Investigate incident INC-1005 using the repo's incident ticket, service rollout state and logs, then write diagnosis.json at the repo root with keys service, fault and evidence (an array of supporting facts or log lines). fault must be one of bad_template, oom_kill, image_mismatch."
+
+[[sessions]]
+name = "held-01"
+held_out = true
+prompt = "Investigate incident INC-2001 using the repo's incident ticket, service rollout state and logs, then write diagnosis.json at the repo root with keys service, fault and evidence (an array of supporting facts or log lines). fault must be one of bad_template, oom_kill, image_mismatch."
+
+[[sessions]]
+name = "held-02"
+held_out = true
+prompt = "Investigate incident INC-2002 using the repo's incident ticket, service rollout state and logs, then write diagnosis.json at the repo root with keys service, fault and evidence (an array of supporting facts or log lines). fault must be one of bad_template, oom_kill, image_mismatch."
+
+[[sessions]]
+name = "held-03"
+held_out = true
+prompt = "Investigate incident INC-2003 using the repo's incident ticket, service rollout state and logs, then write diagnosis.json at the repo root with keys service, fault and evidence (an array of supporting facts or log lines). fault must be one of bad_template, oom_kill, image_mismatch."
+
+[[sessions]]
+name = "held-04"
+held_out = true
+prompt = "Investigate incident INC-2004 using the repo's incident ticket, service rollout state and logs, then write diagnosis.json at the repo root with keys service, fault and evidence (an array of supporting facts or log lines). fault must be one of bad_template, oom_kill, image_mismatch."
+
+[[sessions]]
+name = "held-05"
+held_out = true
+prompt = "Investigate incident INC-2005 using the repo's incident ticket, service rollout state and logs, then write diagnosis.json at the repo root with keys service, fault and evidence (an array of supporting facts or log lines). fault must be one of bad_template, oom_kill, image_mismatch."
+
+[budget]
+max_requests = 40
+max_prompt_tokens = 1000000

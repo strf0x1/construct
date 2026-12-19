@@ -33,6 +33,18 @@ pub async fn review(
     kind: Kind,
     sources: &ToolSources,
 ) -> Result<Outcome> {
+    let outcome = review_one(cfg, paths, session, messages, kind, sources).await;
+    super::scripts::add(cfg, paths, messages, sources, outcome).await
+}
+
+async fn review_one(
+    cfg: &Config,
+    paths: &Paths,
+    session: &str,
+    messages: &[Message],
+    kind: Kind,
+    sources: &ToolSources,
+) -> Result<Outcome> {
     let ep = cfg.endpoint_for(cfg.learn_model());
     let client = llm::Client::new(&ep, ep.key())?;
     let cwd = std::env::current_dir().unwrap_or_default();

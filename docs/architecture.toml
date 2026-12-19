@@ -108,7 +108,7 @@ may_use = ["config", "event", "guard", "sandbox", "text"]
 may_use = ["clock", "config", "context", "event", "jobs", "llm", "project", "text"]
 
 [crates.construct-core.modules.learn]
-may_use = ["clock", "config", "guard", "http", "jev", "journal", "llm", "memory", "permission", "project", "sandbox", "skills", "text", "tools"]
+may_use = ["clock", "config", "event", "guard", "http", "jev", "journal", "llm", "memory", "permission", "project", "sandbox", "skills", "text", "tools"]
 
 [crates.construct-core.modules.lib]
 may_use = []

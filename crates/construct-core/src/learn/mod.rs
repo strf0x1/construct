@@ -17,6 +17,7 @@ mod overlap;
 pub mod playbook;
 mod prompts;
 mod review;
+mod scripts;
 mod transient;
 pub mod workflow;
 
@@ -33,27 +34,47 @@ use anyhow::Result;
 use serde_json::{Value, json};
 use std::fmt::Write as _;
 
-pub use crate::config::learn::{CORRECTIONS, HYBRID, PLAYBOOK, SKILLS, WORKFLOW};
+pub use crate::config::learn::{CORRECTIONS, HYBRID, PLAYBOOK, SCRIPTS, SKILLS, WORKFLOW};
 
 /// For the strategies that replace the review (`playbook`, `workflow`,
-/// `hybrid`): learn from `messages` with one call. `hybrid` asks
-/// `gate::evidence` first, so a session with nothing in it costs no call;
-/// the other two reflect every time. `None` for the strategies that go
-/// through `gate` and `review`.
-pub async fn distill(cfg: &Config, paths: &Paths, session: &str, messages: &[Message]) -> Option<Result<Outcome>> {
-    match cfg.learn.strategy.as_str() {
+/// `hybrid`), or for `scripts` (script proposals only): learn from `messages`
+/// with one call. `hybrid` asks `gate::evidence` first, so a session with
+/// nothing in it costs no call; the other two reflect every time. `scripts`
+/// skips ordinary review entirely so a script-tools eval has no incidental
+/// skill or playbook learning. `None` for the strategies that go through
+/// `gate` and `review`. Learned script tools ride every strategy when
+/// `[learn] script_tools` is on.
+pub async fn distill(
+    cfg: &Config,
+    paths: &Paths,
+    session: &str,
+    messages: &[Message],
+    sources: &ToolSources,
+) -> Option<Result<Outcome>> {
+    let outcome = match cfg.learn.strategy.as_str() {
         PLAYBOOK => Some(playbook::reflect(cfg, paths, messages).await),
         WORKFLOW => Some(workflow::induce(cfg, paths, messages).await),
         HYBRID => {
             let g = gate::evidence(cfg, messages).await;
             log_line(paths, &format!("session {session}: gate {} {} -> {:?}", g.source, g.note, g.kind));
-            if g.kind.is_none() {
-                return Some(Ok(Outcome { summary: "Nothing to learn.".into(), actions: vec![] }));
-            }
-            Some(hybrid::reflect(cfg, paths, messages).await)
+            Some(if g.kind.is_none() {
+                Ok(Outcome { summary: "Nothing to learn.".into(), actions: vec![] })
+            } else {
+                hybrid::reflect(cfg, paths, messages).await
+            })
         }
+        SCRIPTS => Some(Ok(Outcome { summary: "Nothing to learn.".into(), actions: vec![] })),
         _ => None,
-    }
+    }?;
+    Some(scripts::add(cfg, paths, messages, sources, outcome).await)
+}
+
+/// Run only the learned-script proposal (non-hybrid review strategies), for
+/// callers whose cheap gate found no ordinary review evidence. It still costs
+/// no model call when nothing recurs or every sequence is covered.
+pub async fn scripts_only(cfg: &Config, paths: &Paths, messages: &[Message], sources: &ToolSources) -> Result<Outcome> {
+    scripts::add(cfg, paths, messages, sources, Ok(Outcome { summary: "Nothing to learn.".into(), actions: vec![] }))
+        .await
 }
 
 /// What the configured strategy adds to the system prompt. Only `playbook`,
@@ -290,7 +311,7 @@ mod tests {
         std::fs::create_dir_all(memory.dir()).unwrap();
         std::fs::write(playbook::global_path(memory.dir()), serde_json::to_string(&bullets).unwrap()).unwrap();
         assert!(prompt_block(PLAYBOOK, &memory).contains("[g1] Run ./tools/test"));
-        for other in [SKILLS, CORRECTIONS, WORKFLOW] {
+        for other in [SKILLS, CORRECTIONS, WORKFLOW, SCRIPTS] {
             assert_eq!(prompt_block(other, &memory), "", "{other} must not show a playbook");
         }
         let _ = std::fs::remove_dir_all(dir);

@@ -39,6 +39,16 @@ impl Journal {
             .collect())
     }
 
+    /// Every session id in this journal, oldest head first. Read-only and
+    /// tolerant of rows this build cannot parse.
+    pub fn sessions(&self) -> Result<Vec<String>> {
+        let mut st = self.conn.prepare_cached(
+            "SELECT session_id FROM events WHERE type = 'head' GROUP BY session_id ORDER BY min(seq)",
+        )?;
+        let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+        Ok(rows.flatten().collect())
+    }
+
     /// The highest seq `session` has written.
     pub fn last_seq(&self, session: &str) -> Result<i64> {
         Ok(self

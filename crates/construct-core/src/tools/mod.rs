@@ -30,7 +30,7 @@ pub use call::Call;
 pub use catalog::Catalog;
 pub use ctx::{Ctx, OUTPUT_MAX};
 pub use group::Group;
-pub use source::{Deck, ToolSource, ToolSources, policy_tools};
+pub use source::{Deck, LearnedDecision, LearnedTool, ToolSource, ToolSources, policy_tools};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
