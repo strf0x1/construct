@@ -16,8 +16,33 @@ use crate::config::ToolsConfig;
 use crate::jobs::Jobs;
 use crate::permission::PolicyTools;
 use anyhow::Result;
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
+
+/// One learned tool script as the learning pass sees it (#186): its sequences,
+/// usage/failure stats, version and source for rework.
+#[derive(Debug, Clone, Default, serde::Serialize)]
+pub struct LearnedTool {
+    pub name: String,
+    pub signatures: Vec<String>,
+    pub version: u32,
+    pub calls: u64,
+    pub successes: u64,
+    pub failures: u64,
+    pub retired: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    pub source: String,
+}
+
+/// A rejected/empty script proposal remembered for a cooldown (#186): the
+/// family is skipped until recurrence grows past these counts.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct LearnedDecision {
+    pub occurrences: usize,
+    pub sessions: usize,
+}
 
 /// What Deck gave this task, each of which adds or changes tools. All off is
 /// an ordinary session.
@@ -72,6 +97,47 @@ pub trait ToolSource: Send + Sync {
     fn live(&self, _cfg: &ToolsConfig, _kit: Option<&Path>) -> Option<Arc<dyn LiveTools>> {
         None
     }
+
+    /// Install a learner-proposed tool script into the project's `kit`
+    /// (#186), covering the candidate sequence signatures in `covers`. `None`
+    /// when this source does not own learned tool scripts; `Some` with the
+    /// load/validation result otherwise.
+    fn install_learned_tool(
+        &self,
+        _kit: &Path,
+        _name: &str,
+        _source: &str,
+        _covers: &[String],
+    ) -> Option<Result<(), String>> {
+        None
+    }
+
+    /// The learned tool scripts in this project's `kit` (active and retired),
+    /// for suppression and revision context (#186).
+    fn learned_tools(&self, _kit: &Path) -> Vec<LearnedTool> {
+        Vec::new()
+    }
+
+    /// Advance probation for learned tools that have never been called and
+    /// archive the ones past their limit; returns the newly retired tools.
+    fn prune_learned_tools(&self, _kit: &Path) -> Vec<LearnedTool> {
+        Vec::new()
+    }
+
+    /// Rejected/empty proposal decisions remembered for `kit`, by family.
+    fn learned_decisions(&self, _kit: &Path) -> BTreeMap<String, LearnedDecision> {
+        BTreeMap::new()
+    }
+
+    /// Remember a rejected/empty proposal for `family` in `kit`.
+    fn record_learned_rejection(
+        &self,
+        _kit: &Path,
+        _family: &str,
+        _decision: &LearnedDecision,
+    ) -> Option<Result<(), String>> {
+        None
+    }
 }
 
 /// The sources a session's catalog is built with. Cheap to clone and share.
@@ -99,6 +165,51 @@ impl ToolSources {
         for s in &self.0 {
             s.policy_tools(tools);
         }
+    }
+
+    /// Install a learner-proposed tool script into `kit`: the source that owns
+    /// learned tools validates and writes it (#186).
+    pub fn install_learned_tool(&self, kit: &Path, name: &str, source: &str, covers: &[String]) -> Result<(), String> {
+        for s in &self.0 {
+            if let Some(result) = s.install_learned_tool(kit, name, source, covers) {
+                return result;
+            }
+        }
+        Err("learned tool scripts need a build with the `script` feature".into())
+    }
+
+    /// The learned tool scripts in `kit`, active and retired.
+    pub fn learned_tools(&self, kit: &Path) -> Vec<LearnedTool> {
+        self.0.iter().flat_map(|s| s.learned_tools(kit)).collect()
+    }
+
+    /// The active learned tool script names in `kit`.
+    pub fn learned_tool_names(&self, kit: &Path) -> Vec<String> {
+        self.learned_tools(kit).into_iter().filter(|t| !t.retired).map(|t| t.name).collect()
+    }
+
+    /// Advance probation for learned tools in `kit`; returns newly retired ones.
+    pub fn prune_learned_tools(&self, kit: &Path) -> Vec<LearnedTool> {
+        self.0.iter().flat_map(|s| s.prune_learned_tools(kit)).collect()
+    }
+
+    /// Rejected/empty proposal decisions for `kit`.
+    pub fn learned_decisions(&self, kit: &Path) -> BTreeMap<String, LearnedDecision> {
+        let mut out = BTreeMap::new();
+        for s in &self.0 {
+            out.extend(s.learned_decisions(kit));
+        }
+        out
+    }
+
+    /// Remember a rejected/empty proposal for `family` in `kit`.
+    pub fn record_learned_rejection(&self, kit: &Path, family: &str, decision: &LearnedDecision) -> Result<(), String> {
+        for s in &self.0 {
+            if let Some(result) = s.record_learned_rejection(kit, family, decision) {
+                return result;
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn live(&self, cfg: &ToolsConfig, kit: Option<&Path>) -> Vec<Arc<dyn LiveTools>> {

@@ -7,10 +7,12 @@
 
 use super::bridge::{self, Host};
 use super::inflight::{self, Inflight};
+use super::learned as learned_tool;
 use super::{Origin, PARALLEL_MAX, StoreCell, host};
 use crate::bridge::Call as Bridged;
 use crate::sandbox::{self, Compiled, Limits};
 use crate::state::Txn;
+use construct_core::event::Event;
 use construct_core::tools::{Call, Ctx, Group, Output, Tool, ToolError, def};
 use serde_json::{Value, json};
 use std::rc::Rc;
@@ -75,6 +77,8 @@ pub(crate) struct ScriptTool {
     /// The most tool calls this script may make on one run (`[script.tools]`).
     calls: usize,
     store: Arc<StoreCell>,
+    /// A learner-proposed tool's consecutive-failure counter (#186).
+    learned: Option<Arc<learned_tool::Learned>>,
 }
 
 impl ScriptTool {
@@ -96,6 +100,7 @@ impl ScriptTool {
             limits,
             calls,
             store: origin.store.clone(),
+            learned: origin.learned.clone().map(|p| learned_tool::Learned::open(&origin.name, p)),
         }
     }
 
@@ -138,7 +143,7 @@ impl Tool for ScriptTool {
         &self.name
     }
     fn group(&self) -> Group {
-        Group::Scripts
+        if self.learned.is_some() { Group::Core } else { Group::Scripts }
     }
     fn definition(&self) -> Value {
         def(&self.name, &self.description, self.schema.clone())
@@ -150,6 +155,16 @@ impl Tool for ScriptTool {
         let me = self.clone();
         let result =
             host::serve(ctx, call, &self.name, me.calls, PARALLEL_MAX, move |h| me.run(args.to_string(), h)).await;
+        let ok = result.is_ok();
+        let error = result.as_ref().err().cloned();
+        if let Some(retired) = self.learned.as_ref().and_then(|l| l.record(ok, error.as_deref())) {
+            call.emit(Event::Note {
+                class: "script".into(),
+                kind: "learned_retired".into(),
+                detail: retired,
+                count: 1,
+            });
+        }
         let text = result.map_err(|e| ToolError::new("script_failed", format!("{}: {e}", self.label)))?;
         Ok(Output::plain(ctx.cap_output(&self.name, &text)))
     }

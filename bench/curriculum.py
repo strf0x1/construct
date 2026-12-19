@@ -29,16 +29,23 @@ def f(x, nd=2):
 
 
 def later(rounds):
-    """Sessions after the first in the learning repo: where a lesson can pay off."""
-    return [s for r in rounds for i, s in enumerate(r["sessions"]) if i > 0 and s["repo"] == "fixture"]
+    """Sessions after the first in the learning repo's learning phase: where a
+    lesson can pay off. Held-out sessions are reported separately."""
+    return [
+        s
+        for r in rounds
+        for i, s in enumerate(r["sessions"])
+        if i > 0 and s["repo"] == "fixture" and not s.get("held_out")
+    ]
 
 
 def summary(rounds):
     tally = later(rounds)
     other = [s for r in rounds for s in r["sessions"] if s["repo"] == "other"]
-    allx = [s for r in rounds for s in r["sessions"]]
+    allx = [s for r in rounds for s in r["sessions"] if not s.get("held_out")]
+    held = [s for r in rounds for s in r["sessions"] if s.get("held_out")]
     cost = lambda s: (s.get("cost_usd") or 0) + (s.get("learn_cost_usd") or 0)
-    return {
+    out = {
         "n_later": len(tally),
         "corrections": mean([len(s["corrections"]) for s in tally]),
         "first_try": mean([float(not s["corrections"]) for s in tally]),
@@ -48,6 +55,9 @@ def summary(rounds):
         "tool_errors": mean([s["tool_errors"] for s in tally]),
         "requests": mean([s["requests"] for s in tally]),
         "learn_requests": mean([s["learn_requests"] for s in allx]),
+        "learned_calls": mean([s.get("learned_calls", 0) for s in tally]),
+        "learned_used_rate": mean([float(bool(s.get("learned_calls"))) for s in tally]),
+        "learned_tools": mean([len(s.get("learned_tools", [])) for s in allx]),
         "usd_per_session": mean([cost(s) for s in allx]),
         "learn_usd_share": (sum(s.get("learn_cost_usd") or 0 for s in allx) / max(sum(cost(s) for s in allx), 1e-9)),
         "other_pass": mean([float(s["pass"]) for s in other]),
@@ -56,6 +66,39 @@ def summary(rounds):
         "system_chars_last": mean([r["sessions"][-1].get("system_chars") for r in rounds]),
         **long_lessons(rounds),
     }
+    if held:
+        out.update({
+            "heldout_n": len(held),
+            "heldout_pass": mean([float(s["pass"]) for s in held]),
+            "heldout_requests": mean([s["requests"] for s in held]),
+            "heldout_tool_errors": mean([s["tool_errors"] for s in held]),
+            "heldout_learned_calls": mean([s.get("learned_calls", 0) for s in held]),
+            "heldout_used_rate": mean([float(bool(s.get("learned_calls"))) for s in held]),
+            "heldout_usd": mean([cost(s) for s in held]),
+        })
+    script_keys = [
+        "script_proposals",
+        "script_new",
+        "script_covered",
+        "script_cooldown",
+        "script_empty_proposals",
+        "script_retries",
+        "script_postponed",
+        "script_retired_unused",
+    ]
+    if any(any(s.get(k, 0) for s in allx) for k in script_keys):
+        out.update({k: mean([s.get(k, 0) for s in allx]) for k in script_keys})
+    # Symmetry check for script-tools arms: ordinary learning artifacts
+    # (playbook, workflow or skill files) written into any round's home.
+    nonscript = [
+        k
+        for r in rounds
+        for k in r.get("learned", {})
+        if k.endswith(("/PLAYBOOK.json", "/WORKFLOWS.json", "/MEMORY.md", "/USER.md"))
+        or ("/skills/" in k and not k.endswith(".json"))
+    ]
+    out["nonscript_artifacts"] = len(nonscript)
+    return out
 
 
 def long_lessons(rounds):
@@ -98,6 +141,7 @@ def per_session(rounds):
             "sys": mean([x.get("system_chars") for x in xs]),
             "lore": mean([x["lore_calls"] for x in xs]),
             "stale": mean([x["landmines"].get("stale", 0) for x in xs]),
+            "learned": mean([x.get("learned_calls", 0) for x in xs]),
         })
     return rows
 

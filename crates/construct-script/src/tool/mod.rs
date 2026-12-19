@@ -24,22 +24,28 @@ mod bridge;
 mod code;
 mod host;
 mod inflight;
+mod learned;
+mod live;
 mod readonly;
 mod script;
 mod signature;
+mod stats;
 
 pub(crate) use bridge::{Host, tools_obj};
 pub use host::PARALLEL_MAX;
 use host::serve_on;
 pub(crate) use inflight::{Inflight, drive};
+pub(crate) use learned::{
+    learned_decisions, prune_unused as prune_learned_tools, record_rejection as record_learned_rejection,
+    tool_infos as learned_tools,
+};
 pub use readonly::WakeTools;
 
-use crate::reload::{Change, Library};
+use crate::reload::Library;
 use crate::sandbox::Limits;
 use crate::state::Store;
 use construct_core::config::{Paths, ScriptConfig, ToolsConfig};
 use construct_core::tools::Tool;
-use construct_core::tools::live::{LiveTools, Note, Refreshed};
 pub(crate) use script::plain;
 use script::{ScriptTool, load};
 use std::collections::BTreeMap;
@@ -71,6 +77,8 @@ struct Inner {
     library: Library<ScriptTool>,
     /// Each project's approved copies, by kit (`approved_dir`).
     projects: BTreeMap<PathBuf, Library<ScriptTool>>,
+    /// Each project's learner-proposed tools, by kit (`learned_dir`, #186).
+    learned: BTreeMap<PathBuf, Library<ScriptTool>>,
     /// Bumped whenever the live set changes, so each view knows it is behind.
     generation: u64,
     limits: Limits,
@@ -118,6 +126,7 @@ impl ToolScripts {
         let inner = Inner {
             library: Library::new(dir),
             projects: BTreeMap::new(),
+            learned: BTreeMap::new(),
             generation: 0,
             limits,
             calls: script.tools.calls,
@@ -134,18 +143,24 @@ pub(crate) fn approved_dir(kit: &Path) -> PathBuf {
     kit.join("scripts").join("tools")
 }
 
+/// Where a project's learner-proposed tool scripts live (#186).
+pub(crate) fn learned_dir(kit: &Path) -> PathBuf {
+    kit.join("scripts").join("learned-tools")
+}
+
 /// Who a script belongs to, which names its errors and its state.
 pub(crate) struct Origin {
     name: String,
     label: String,
     key: String,
     store: Arc<StoreCell>,
+    pub(crate) learned: Option<learned::Paths>,
 }
 
 impl Origin {
     fn operator(name: &str, store: &Arc<StoreCell>) -> Self {
         let (label, key) = (format!("tools/{name}.js"), format!("tools/{name}"));
-        Self { name: name.into(), label, key, store: store.clone() }
+        Self { name: name.into(), label, key, store: store.clone(), learned: None }
     }
 
     /// A project's script, keyed by its kit so two projects' `ctx.state`
@@ -153,7 +168,19 @@ impl Origin {
     pub(crate) fn project(name: &str, kit: &Path, store: &Arc<StoreCell>) -> Self {
         let id = kit.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         let (label, key) = (format!(".construct/scripts/tools/{name}.js"), format!("project/{id}/tools/{name}"));
-        Self { name: name.into(), label, key, store: store.clone() }
+        Self { name: name.into(), label, key, store: store.clone(), learned: None }
+    }
+
+    /// A learner-proposed tool (#186): keyed by kit, with a stats sidecar.
+    pub(crate) fn learned(name: &str, kit: &Path, store: &Arc<StoreCell>) -> Self {
+        let id = kit.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        Self {
+            name: name.into(),
+            label: format!("learned-tools/{name}.js"),
+            key: format!("project/{id}/learned/{name}"),
+            store: store.clone(),
+            learned: Some(learned::Paths::new(kit, name)),
+        }
     }
 }
 
@@ -205,74 +232,6 @@ impl ToolScripts {
             Some(Err(e)) => anyhow::bail!("[tools.codemode] mode: {e}"),
         }
     }
-
-    /// A catalog's live view of this source, scoped to `kit` when in a project.
-    pub(crate) fn live_view(&self, kit: Option<&Path>) -> Arc<dyn LiveTools> {
-        Arc::new(View { scripts: self.clone(), kit: kit.map(Path::to_path_buf), seen: Mutex::new(None) })
-    }
-}
-
-/// One catalog's view: its project's kit, and the generation it last took
-/// the tools at.
-struct View {
-    scripts: ToolScripts,
-    kit: Option<PathBuf>,
-    seen: Mutex<Option<u64>>,
-}
-
-impl LiveTools for View {
-    fn refresh(&self) -> Refreshed {
-        let mut g = self.scripts.lock();
-        let (limits, store, calls) = (g.limits, g.store.clone(), g.calls);
-        let mut changes = g.library.refresh(|name, src| load(&Origin::operator(name, &store), src, &limits, calls));
-        let label = |name: &str| format!("tools/{name}.js");
-        let mut notes = report(&mut g.generation, changes.drain(..), label);
-        if let Some(kit) = &self.kit {
-            let lib = g.projects.entry(kit.clone()).or_insert_with(|| Library::new(approved_dir(kit)));
-            let changes = lib.refresh(|name, src| load(&Origin::project(name, kit, &store), src, &limits, calls));
-            let label = |name: &str| format!("approved .construct/scripts/tools/{name}.js");
-            notes.extend(report(&mut g.generation, changes.into_iter(), label));
-        }
-        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
-        if *seen == Some(g.generation) {
-            return Refreshed { tools: None, notes };
-        }
-        *seen = Some(g.generation);
-        let mut tools: Vec<Arc<dyn Tool>> =
-            g.library.iter().map(|(_, t)| -> Arc<dyn Tool> { Arc::new(t.as_ref().clone()) }).collect();
-        // The operator's script wins a name both have, even if the operator's
-        // version failed to load.
-        if let Some(lib) = self.kit.as_ref().and_then(|k| g.projects.get(k)) {
-            let theirs = lib.iter().filter(|(n, _)| !g.library.has(n));
-            tools.extend(theirs.map(|(_, t)| -> Arc<dyn Tool> { Arc::new(t.as_ref().clone()) }));
-        }
-        Refreshed { tools: Some(tools), notes }
-    }
-}
-
-/// Status lines and notes for one library's `changes`, bumping
-/// `generation` when the live set changed.
-fn report(generation: &mut u64, changes: impl Iterator<Item = Change>, label: impl Fn(&str) -> String) -> Vec<Note> {
-    let mut notes = Vec::new();
-    for change in changes {
-        match change {
-            Change::Loaded { name } => {
-                *generation += 1;
-                status(&format!("loaded {}", label(&name)));
-            }
-            Change::Removed { name } => {
-                *generation += 1;
-                status(&format!("removed {}", label(&name)));
-            }
-            Change::Failed { name, error, kept } => {
-                let tail = if kept { "keeping the previous version" } else { "not loaded" };
-                let detail = crate::bridge::cap(&format!("{}: {error}; {tail}", label(&name)), 300);
-                status(&detail);
-                notes.push(Note { class: NOTE_CLASS.into(), kind: RELOAD_FAILED.into(), detail });
-            }
-        }
-    }
-    notes
 }
 
 fn status(line: &str) {

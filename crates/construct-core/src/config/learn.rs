@@ -10,6 +10,10 @@ pub const CORRECTIONS: &str = "corrections";
 pub const PLAYBOOK: &str = "playbook";
 pub const WORKFLOW: &str = "workflow";
 pub const HYBRID: &str = "hybrid";
+/// Script tool proposals only: no memory, skill, playbook or workflow review.
+/// Keeps an eval arm that turns `script_tools` on comparable to the same arm
+/// with it off, without incidental ordinary learning on either side.
+pub const SCRIPTS: &str = "scripts";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -25,10 +29,16 @@ pub struct LearnConfig {
     pub curator_every_days: u32,
     /// How a session becomes something the next one can use. "hybrid" (the
     /// default, ADR 0022): facts and conventions as playbook bullets,
-    /// procedures as project skills with a pointer bullet. The others stay as
-    /// bench arms: "skills" (the gate, ledger and recurrence-gated skills),
-    /// "corrections", "playbook", "workflow": the constants above.
+    /// procedures as project skills with a pointer bullet. "scripts" runs
+    /// only learned-script proposals (with `script_tools`). The others stay
+    /// as bench arms: "skills" (the gate, ledger and recurrence-gated
+    /// skills), "corrections", "playbook", "workflow": the constants above.
     pub strategy: String,
+    /// Let the learner propose project JS tool scripts for repeated
+    /// multi-call sequences (#186). Off until a bench proves it pays; skipped
+    /// when false so an ordinary config hash stays unchanged.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub script_tools: bool,
 }
 
 impl Default for LearnConfig {
@@ -40,6 +50,7 @@ impl Default for LearnConfig {
             model: String::new(),
             curator_every_days: 7,
             strategy: HYBRID.into(),
+            script_tools: false,
         }
     }
 }
