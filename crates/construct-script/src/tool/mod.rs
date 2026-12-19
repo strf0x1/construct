@@ -40,6 +40,7 @@ pub(crate) use learned::{
     learned_decisions, prune_unused as prune_learned_tools, record_rejection as record_learned_rejection,
     tool_infos as learned_tools,
 };
+pub(crate) use live::report;
 pub use readonly::WakeTools;
 
 use crate::reload::Library;
