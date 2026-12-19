@@ -2,7 +2,7 @@
 id: paste-blocks
 status: verified
 surfaces: [tui]
-depends: [crates/construct-tui/src/pastes.rs, crates/construct-tui/src/composer/blocks.rs, crates/construct-tui/src/composer/line.rs, crates/construct-tui/src/composer/mod.rs, crates/construct-tui/src/transcript/block.rs, crates/construct-tui/src/app/paste.rs, crates/construct-tui/src/app/input.rs, crates/construct-tui/src/theme.rs]
+depends: [crates/construct-tui/src/pastes.rs, crates/construct-tui/src/composer/blocks.rs, crates/construct-tui/src/composer/line.rs, crates/construct-tui/src/composer/mod.rs, crates/construct-tui/src/transcript/block.rs, crates/construct-tui/src/app/paste.rs, crates/construct-tui/src/app/input.rs, crates/construct-tui/src/theme.rs, crates/construct-core/src/agent/user_turn.rs]
 verified_at: f210995b24563728b3d556e168947f5471f93ab9
 verified_deps: 35eba7641155faaa
 ---
@@ -13,7 +13,7 @@ A large bracketed paste does not dump its whole body into the prompt field. It b
 ## Sub-features
 
 - `paste-chip` a paste of at least 400 chars or 5 lines shows as a filled `#N` palette block in the composer with a matching attachment row; blocks differ by color and keep readable contrast.
-- `paste-image` `ctrl+v` reads a clipboard image and attaches it as a numbered block at the cursor in the same prompt order; the model receives its marker and pixels in that order.
+- `paste-image` `ctrl+v` reads a clipboard image and attaches it as a numbered block at the cursor in the same prompt order; a vision-tagged model receives its marker and pixels in that order on the first turn (even before any request), while a non-vision model gets the marker plus a reminder that its pixels were not sent.
 - `paste-atomic-edit` left/right/backspace/delete cross or remove a block as one unit; deleting the block drops its attachment row.
 - `paste-expand` Enter sends the numbered attachment text (and image bytes) in prompt order and keeps the blocks in the transcript; old `(#N)` labels never reach the model.
 - `paste-history` history recall restores the blocks and their attachments.
@@ -46,3 +46,4 @@ Image ordering is covered by the composer unit test `pasted_images_are_numbered_
 - The palette cycles every six attachments; colors remain contrasting but repeat by number mod six.
 - Session restore replays the journal's full user text, so a restored session shows the body rather than a block.
 - `ctrl+v` listens to the system clipboard (arboard) and requires an X/Wayland clipboard or macOS pasteboard; over SSH only the remote clipboard is read.
+- A text-only clipboard leaves no attachment and shows `there is no image on the clipboard`; the first-turn vision tag comes from the selected model catalog, not from the previous request's tool context.

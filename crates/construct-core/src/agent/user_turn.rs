@@ -94,9 +94,13 @@ impl Agent {
         // The pictures the client sent ride the user message by reference; the
         // wire shows them only to a model that sees images. A model that sees
         // none is told, so it never claims to have seen what was not sent.
+        // Read the model's capability from the config here: before the first
+        // request the tool context has not seen a request yet.
+        let sees_images = self.cfg.sees_images();
+        self.ctx.set_sees_images(sees_images);
         let (images, skipped) = self.store_prompt_images(images, tx);
         let offered = images.len() + skipped;
-        if !self.ctx.sees_images() && offered > 0 {
+        if !sees_images && offered > 0 {
             content.push_str(&format!(
                 "\n\n<system-reminder>The user's message included {offered} image{}. This model does not see images, so their pixels are not sent.</system-reminder>",
                 if offered == 1 { "" } else { "s" }
