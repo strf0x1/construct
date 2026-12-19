@@ -184,6 +184,7 @@ fn a_proposed_wake_filter_nobody_approves_never_runs_and_a_broken_one_is_not_ask
     let op_dir = env.home.join("scripts").join("wakes");
     std::fs::create_dir_all(&op_dir).unwrap();
     std::fs::write(op_dir.join("op.js"), EVERY).unwrap();
+    std::fs::write(op_dir.join("op_broken.js"), "export function onEvent() {}").unwrap();
     proposed_wake(&env, "gate", EVERY);
     proposed_wake(&env, "broken", "export const wake = { on: [\"disk\"] }; export function onEvent( {");
     proposed_wake(&env, "op", EVERY);
@@ -200,6 +201,7 @@ fn a_proposed_wake_filter_nobody_approves_never_runs_and_a_broken_one_is_not_ask
     assert!(missing.contains("no approved wake script named \"gate\""), "{missing}");
     let list = last_tool_result(&reqs[5]);
     assert!(list.contains("wake op (the operator's): every watch and peer process runs it on its events"), "{list}");
+    assert!(list.contains("wake op_broken (the operator's): does not load:") && list.contains("wake = { on"), "{list}");
     assert!(
         list.contains(
             "wake op (.construct/scripts/wakes): not approved; propose it (the operator's of that name wins)"

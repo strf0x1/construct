@@ -105,22 +105,31 @@ fn mcp_line(m: &McpSnapshot, width: usize) -> Line<'static> {
 }
 
 fn wake_line(w: &WakeSnapshot, now: u64, width: usize) -> Line<'static> {
-    let (mark, color, suffix) = if w.paused {
-        ("⏸", theme::YELLOW, " paused".to_string())
+    let failed = w.error.is_some();
+    let (mark, color, suffix, label_style) = if failed {
+        ("✗", theme::RED, " error".to_string(), Style::new().add_modifier(Modifier::BOLD))
+    } else if w.paused {
+        ("⏸", theme::YELLOW, " paused".to_string(), Style::new().fg(theme::DIM))
     } else {
         let mut s = format!(" ×{}", w.run_count);
         if let Some(next) = w.next_fire_at {
             s.push_str(&format!(" · {}", countdown(next, now)));
         }
-        ("↻", theme::ACCENT, s)
+        ("↻", theme::ACCENT, s, Style::new().add_modifier(Modifier::BOLD))
     };
     let room = width.saturating_sub(3 + suffix.width());
     let label = fit(&w.label, room);
-    let label_style = if w.paused { Style::new().fg(theme::DIM) } else { Style::new().add_modifier(Modifier::BOLD) };
+    let suffix_color = if failed {
+        theme::RED
+    } else if w.paused {
+        theme::YELLOW
+    } else {
+        theme::DIM
+    };
     Line::from(vec![
         Span::styled(format!(" {mark} "), Style::new().fg(color)),
         Span::styled(label, label_style),
-        Span::styled(suffix, Style::new().fg(if w.paused { theme::YELLOW } else { theme::DIM })),
+        Span::styled(suffix, Style::new().fg(suffix_color)),
     ])
 }
 
@@ -185,12 +194,19 @@ mod tests {
             run_count: count,
             next_fire_at: next,
             paused,
+            error: None,
         };
         assert_eq!(
             text(&wake_line(&w("lint", "lint-watch", 4, Some(at + 121_000), false), at, 30)),
             " ↻ lint-watch ×4 · 2m"
         );
         assert_eq!(text(&wake_line(&w("w1", "file watched.txt", 0, None, true), at, 30)), " ⏸ file watched.txt paused");
+        let mut broken = w("gate", "gate", 0, None, false);
+        broken.error = Some("bad syntax".into());
+        let line = wake_line(&broken, at, 30);
+        assert_eq!(text(&line), " ✗ gate error");
+        assert_eq!(line.spans[0].style.fg, Some(theme::RED));
+        assert_eq!(line.spans[2].style.fg, Some(theme::RED));
     }
 
     #[test]
@@ -209,6 +225,7 @@ mod tests {
             run_count: 0,
             next_fire_at: None,
             paused: false,
+            error: None,
         }];
         let p = plan(None, &[Line::from(" ● pi online ")], &[], &mcp, &wakes, 0, area);
         assert_eq!(p.lines.len(), 5, "peers rows, blank, mcp header + row");

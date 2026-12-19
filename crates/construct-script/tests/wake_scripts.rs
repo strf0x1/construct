@@ -177,6 +177,35 @@ async fn a_wake_can_raise_trust_and_pick_a_lane_but_never_lower_trust() {
 }
 
 #[tokio::test]
+async fn snapshots_report_scripts_that_fail_to_load() {
+    let home = Home::new("snap-bad");
+    home.write("gate.js", r#"export const wake = { on: ["tick"] }; export function onEvent() {}"#);
+    home.write("bad.js", "export function onEvent() {}");
+    let s = home.scripts();
+    let snaps = s.snapshots();
+    assert!(
+        snaps.iter().find(|s| s.label == "gate").is_some_and(|s| s.error.is_none()),
+        "a live script has no error: {snaps:?}"
+    );
+    let bad = snaps.iter().find(|s| s.label == "bad").expect("a script that never loaded is still listed");
+    assert!(bad.error.as_deref().is_some_and(|e| e.contains("wake = { on")), "{bad:?}");
+
+    // A broken edit keeps the live version and its count, with the newest error.
+    home.write("gate.js", "export const wake = { on: [\"tick\"] }; export function onEvent() {");
+    let snaps = s.snapshots();
+    let gate = snaps.iter().find(|s| s.label == "gate").expect("the live version is still listed");
+    assert!(gate.error.is_some(), "{gate:?}");
+
+    // A project's approved script that fails to load is listed too.
+    let kit = kit_of(&home, "snap");
+    write_kit(&kit, "proj.js", "export function onEvent() {}");
+    s.add_project(kit);
+    let snaps = s.snapshots();
+    let proj = snaps.iter().find(|s| s.label == "proj").expect("the project script is listed");
+    assert!(proj.error.as_deref().is_some_and(|e| e.contains("wake = { on")), "{proj:?}");
+}
+
+#[tokio::test]
 async fn wake_metadata_sets_the_default_lane_and_per_script_cooldown() {
     let home = Home::new("meta");
     home.write(

@@ -256,8 +256,7 @@ impl Live {
     }
 }
 
-/// The source context for wakes set in `cwd`: the home's sandbox settings,
-/// the same ones `construct watch` runs `[[wakes]]` under.
+/// The wake tool's `SourceCtx`: the home's sandbox settings, as `construct watch` uses.
 pub fn source_ctx(cwd: &std::path::Path, paths: &Paths, sandbox: construct_core::config::SandboxConfig) -> SourceCtx {
     SourceCtx { cwd: cwd.to_path_buf(), paths: paths.clone(), sandbox, status: Default::default() }
 }
@@ -278,6 +277,7 @@ impl WakeStatus for Live {
                     wall.saturating_add(left)
                 }),
                 paused: w.stop.is_none(),
+                error: None,
             })
             .collect()
     }

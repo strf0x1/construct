@@ -27,6 +27,9 @@ pub struct WakeSnapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_fire_at: Option<u64>,
     pub paused: bool,
+    /// Why the newest version of this wake script failed to load, if it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 /// What a holder of live wake state exposes to the rest of the harness.
@@ -109,6 +112,7 @@ impl WakeBoard {
                 run_count: e.run_count,
                 next_fire_at: e.next_fire_at,
                 paused: false,
+                error: None,
             })
             .collect()
     }
@@ -169,7 +173,14 @@ mod tests {
         assert_eq!(first.len(), 2);
         assert_eq!(
             first[0],
-            WakeSnapshot { id: "alert".into(), label: "alert".into(), run_count: 0, next_fire_at: None, paused: false }
+            WakeSnapshot {
+                id: "alert".into(),
+                label: "alert".into(),
+                run_count: 0,
+                next_fire_at: None,
+                paused: false,
+                error: None,
+            }
         );
         assert!(first[1].next_fire_at.is_some(), "a timer knows its next tick");
         board.source_tick("tick");
@@ -195,6 +206,7 @@ mod tests {
                     run_count: 3,
                     next_fire_at: None,
                     paused: false,
+                    error: None,
                 }]
             }
         }

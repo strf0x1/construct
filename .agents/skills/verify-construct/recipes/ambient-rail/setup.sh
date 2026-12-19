@@ -29,6 +29,9 @@ export function onEvent(event, ctx) {
   ctx.log("seen " + event.summary);
 }
 EOF
+cat >"$CHOME/scripts/wakes/broken.js" <<'EOF'
+export function onEvent(event, ctx) {}
+EOF
 (cd "$WORK" && CONSTRUCT_HOME="$CHOME" CONSTRUCT_BASE_URL="http://127.0.0.1:9/v1" OPENAI_API_KEY=x \
   "$bin" watch >"$scratch/watch.log" 2>&1 &
   echo $! >"$scratch/watch.pid")
