@@ -30,7 +30,9 @@ An individual click shows only that edit. The totals open and close all edits to
 
 ## Driving it
 
-Run `.agents/skills/verify-construct/recipes/edit-view` from the baseline. Its setup creates a TOML file and a Rust source file.
+Preconditions:
+
+- Baseline build and a fresh construct home. Recipe: `.agents/skills/verify-construct/recipes/edit-view`; its setup creates a TOML file and a Rust source file.
 
 - **One edit.** Drive: click `config.toml`. Expect: line 4 changes from orange to lavender and the Rust change stays folded.
 - **All edits.** Drive: click `2 edits`. Expect: both patches with syntax colors, green additions and rose removals. Click again to fold.

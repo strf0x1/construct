@@ -9,7 +9,8 @@
 //! that names what it will grant.
 
 use super::Access;
-use super::grants::{grantable, protected};
+use super::grants::{grantable, never_offered};
+use crate::sandbox::secret_files::ssh_approval;
 use crate::sandbox::{Policy, expand_home};
 use std::path::{Path, PathBuf};
 
@@ -36,8 +37,12 @@ const COLLAPSE_OVER: usize = 3;
 pub fn blocked_in(policy: &Policy, command: &str, output: &str) -> Option<(Access, Vec<PathBuf>)> {
     let mut found: Vec<(Access, PathBuf)> = vec![];
     let mut keep = |access: Access, real: PathBuf| {
-        if !protected(&real) && !found.iter().any(|(_, p)| p == &real) {
-            found.push((access, real));
+        if never_offered(&real) {
+            return;
+        }
+        let target = ssh_approval(&real).unwrap_or(real);
+        if !found.iter().any(|(_, p)| p == &target) {
+            found.push((access, target));
         }
     };
     // Inside a "not writable:" list, one path a line until a line that isn't one.
@@ -239,8 +244,13 @@ mod tests {
     #[test]
     fn denials_inside_the_policy_and_in_protected_places_are_not_asked_about() {
         let home = std::env::var("HOME").unwrap();
-        let out = format!("cat: /work/f: Permission denied\ncat: {home}/.ssh/id_rsa: Permission denied");
+        let out = format!("cat: /work/f: Permission denied\ncat: {home}/.gnupg/secring.gpg: Permission denied");
         assert_eq!(blocked(&out), None);
+        // `~/.ssh` is asked about as its folder once, covering config,
+        // known_hosts and identity files together.
+        let ssh = Policy::real(&PathBuf::from(&home).join(".ssh"));
+        let out = format!("hostkeys_foreach failed for {home}/.ssh/known_hosts: Operation not permitted");
+        assert_eq!(blocked(&out), Some((Access::Read, vec![ssh])));
         assert_eq!(blocked("no errors here: /srv/x"), None);
     }
 

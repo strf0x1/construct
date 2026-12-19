@@ -9,7 +9,7 @@
 
 use super::Policy;
 use globset::GlobBuilder;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// `.env.*` names that hold templates rather than live credentials.
 const DOTENV_EXEMPT: &[&str] = &[".env.example", ".env.sample", ".env.template", ".env.dist"];
@@ -109,16 +109,44 @@ fn matches_glob(path: &Path, pat: &str) -> bool {
     }
 }
 
+/// `$HOME/.ssh`, resolved; the one credential folder a prompt may offer as a
+/// whole so `ssh` can use the user's config, known hosts and identity files.
+pub fn ssh_dir() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from)?;
+    Some(Policy::real(&home.join(".ssh")))
+}
+
+/// `p` inside `$HOME/.ssh`, the folder itself included.
+pub fn in_ssh_dir(p: &Path) -> bool {
+    ssh_dir().is_some_and(|root| Policy::real(p).starts_with(root))
+}
+
+/// The `$HOME/.ssh` folder to ask about when `p` lies inside it. Approving the
+/// folder once covers config, known_hosts and identity files together.
+pub fn ssh_approval(p: &Path) -> Option<PathBuf> {
+    let root = ssh_dir()?;
+    Policy::real(p).starts_with(&root).then_some(root)
+}
+
 impl Policy {
     /// Whether `p` (or its resolved target) is blocked by the secret-file deny
     /// list. Explicit file paths from `[sandbox] allow_read` / `allow_write`
     /// in `config.toml` and `!pattern` rules in `[sandbox] deny_read` opt out.
+    /// So does an SSH path when `~/.ssh` (or a folder inside it) was explicitly
+    /// approved: ssh has to read its private key, and the key still lives
+    /// outside every default root.
     pub fn is_secret_denied(&self, p: &Path) -> bool {
         if self.off {
             return false;
         }
         let real = Self::real(p);
         if self.allow_files.iter().any(|f| f == &real || f == p) {
+            return false;
+        }
+        if let Some(ssh) = ssh_dir()
+            && real.starts_with(&ssh)
+            && self.read.iter().chain(&self.write).any(|r| r.starts_with(&ssh) && real.starts_with(r))
+        {
             return false;
         }
         is_denied(&real, &self.deny_read) || is_denied(p, &self.deny_read)
