@@ -751,3 +751,20 @@ without restarting the session, and nothing changes mid-step.
   new table is dropped from the manager, its tools leave the catalog, and its
   group leaves the session. Removal is not undoable by the model and needs no
   permission question.
+
+## Amendment: wake-script `session` and `cooldown` metadata (#548)
+
+`export const wake = { on, session?, cooldown? }` is honored rather than
+ignored. Both fields validate as the equivalent `[[wakes]]` fields do when the
+script loads; an invalid value is a load failure with the usual last-known-good
+fallback.
+
+- **`session`** is the default routing policy for events the script passes
+  (`fresh`, `dedicated`, `dedicated:<lane>`, or `shared`), parsed against the
+  event's trigger when it wakes. A `ctx.wake({ session })` in the script
+  overrides it for that event.
+- **`cooldown`** is a compact duration (`"10s"`, `"5m"`), enforced per script:
+  once the script lets a wake through, a later event it would wake on inside
+  the window is dropped. The script still runs and commits its `ctx.state` for
+  the suppressed event. It is in-memory, resets on reload, and the trigger's
+  own `cooldown` still applies separately in the `WakeBus`.
