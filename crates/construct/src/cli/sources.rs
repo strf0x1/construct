@@ -8,23 +8,27 @@
 use construct_core::tools::ToolSources;
 use construct_core::wake::WakeSources;
 
-/// The operator's wake scripts, when this build has them: one instance,
-/// shared by the wake bus's filter and, in `construct peer`, the hub's
-/// `construct hub script` requests (#421), so a push is live in the filter
-/// that acts on the next event.
+/// The operator's scripts, when this build has them: one instance each,
+/// shared by the wake bus's filter, the sessions' tool source and, in
+/// `construct peer`, the hub's `construct hub script` requests (#421, #548),
+/// so a push is live in the next event or turn.
 #[derive(Clone, Default)]
 pub(super) struct Scripts {
     #[cfg(feature = "script")]
     pub(super) wake: Option<construct_script::WakeScripts>,
+    #[cfg(feature = "script")]
+    pub(super) tools: Option<construct_script::ToolScripts>,
 }
 
 impl Scripts {
     pub(super) fn for_home(cfg: &construct_core::config::Config) -> Self {
         #[cfg(feature = "script")]
-        return Self {
-            wake: construct_core::config::Paths::resolve()
-                .ok()
-                .map(|p| construct_script::WakeScripts::for_home(&p, &cfg.script)),
+        return match construct_core::config::Paths::resolve() {
+            Ok(p) => Self {
+                wake: Some(construct_script::WakeScripts::for_home(&p, &cfg.script)),
+                tools: Some(construct_script::ToolScripts::for_home(&p, &cfg.script)),
+            },
+            Err(_) => Self::default(),
         };
         #[cfg(not(feature = "script"))]
         {
@@ -83,9 +87,9 @@ pub(super) fn wake_sources(scripts: &Scripts) -> WakeSources {
 
 /// In the order the tools were pushed when they lived in core, so the
 /// manifest's list reads as it did.
-pub(super) fn tool_sources(cfg: &construct_core::config::Config) -> ToolSources {
+pub(super) fn tool_sources(cfg: &construct_core::config::Config, scripts: Option<&Scripts>) -> ToolSources {
     #[cfg(not(feature = "script"))]
-    let _ = cfg;
+    let _ = (cfg, scripts);
     let sources = ToolSources::default();
     #[cfg(feature = "web")]
     let sources = sources.with(construct_tools_web::Web);
@@ -104,11 +108,18 @@ pub(super) fn tool_sources(cfg: &construct_core::config::Config) -> ToolSources 
     #[cfg(feature = "deck")]
     let sources = sources.with(construct_deck::DeckTools);
     // The operator's tool scripts in `$CONSTRUCT_HOME/scripts/tools/`,
-    // reloaded at each turn's start (#417).
+    // reloaded at each turn's start (#417). A caller that already made one
+    // (watch, peer) passes its shared instance so hub pushes land there.
     #[cfg(feature = "script")]
-    let sources = match construct_core::config::Paths::resolve() {
-        Ok(paths) => sources.with(construct_script::ToolScripts::for_home(&paths, &cfg.script)),
-        Err(_) => sources,
+    let tool_scripts = scripts.and_then(|s| s.tools.clone()).or_else(|| {
+        construct_core::config::Paths::resolve()
+            .ok()
+            .map(|paths| construct_script::ToolScripts::for_home(&paths, &cfg.script))
+    });
+    #[cfg(feature = "script")]
+    let sources = match tool_scripts {
+        Some(t) => sources.with(t),
+        None => sources,
     };
     // The `peer` tool talks to this home's hub; it exists only once there is one.
     #[cfg(feature = "hub")]
