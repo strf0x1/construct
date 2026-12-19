@@ -1,6 +1,6 @@
 //! The `script` channel's vocabulary (#421): the operator pushes, lists and
-//! removes a peer's wake scripts from the hub (`construct hub script`), and
-//! the peer answers each request once.
+//! removes a peer's wake and tool scripts from the hub (`construct hub
+//! script`), and the peer answers each request once.
 //!
 //! The design choice: unlike `wake`, this channel is request and reply. A
 //! push is only done once the peer has compiled the script with the same
@@ -32,16 +32,59 @@ pub enum Msg {
     Reply { id: u64, reply: Reply },
 }
 
-/// What the hub asks of the peer's wake scripts.
+/// Which scripts a `script` request targets: wake filters or tool scripts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// `$CONSTRUCT_HOME/scripts/wakes/`: event filters.
+    #[default]
+    Wake,
+    /// `$CONSTRUCT_HOME/scripts/tools/`: named tools.
+    Tool,
+}
+
+impl Kind {
+    /// The directory under `$CONSTRUCT_HOME/scripts/` these live in.
+    #[must_use]
+    pub fn folder(self) -> &'static str {
+        match self {
+            Self::Wake => "wakes",
+            Self::Tool => "tools",
+        }
+    }
+
+    /// The noun for messages and errors.
+    #[must_use]
+    pub fn noun(self) -> &'static str {
+        match self {
+            Self::Wake => "wake",
+            Self::Tool => "tool",
+        }
+    }
+}
+
+/// What the hub asks of the peer's scripts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Op {
-    /// Validate `source` and, if it loads, make it `scripts/wakes/<name>.js`.
-    Push { name: String, source: String },
-    /// Every wake script with its load status.
-    List,
-    /// Delete `scripts/wakes/<name>.js`.
-    Remove { name: String },
+    /// Validate `source` and, if it loads, make it `scripts/<kind>/<name>.js`.
+    Push {
+        #[serde(default)]
+        kind: Kind,
+        name: String,
+        source: String,
+    },
+    /// Every script of `kind` with its load status.
+    List {
+        #[serde(default)]
+        kind: Kind,
+    },
+    /// Delete `scripts/<kind>/<name>.js`.
+    Remove {
+        #[serde(default)]
+        kind: Kind,
+        name: String,
+    },
 }
 
 /// The peer's answer: the scripts the request touched (all of them for
@@ -66,7 +109,7 @@ impl Reply {
     }
 }
 
-/// One wake script and its load status.
+/// One script and its load status.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Script {
     pub name: String,
@@ -115,9 +158,17 @@ mod tests {
     #[test]
     fn requests_and_replies_round_trip_on_tag_5_and_nothing_else_reads_as_one() {
         let msgs = [
-            Msg::Request { id: 1, op: Op::Push { name: "gate".into(), source: "export const wake = {}\n".into() } },
-            Msg::Request { id: 2, op: Op::List },
-            Msg::Request { id: 3, op: Op::Remove { name: "gate".into() } },
+            Msg::Request {
+                id: 1,
+                op: Op::Push { kind: Kind::Wake, name: "gate".into(), source: "export const wake = {}\n".into() },
+            },
+            Msg::Request {
+                id: 2,
+                op: Op::Push { kind: Kind::Tool, name: "echo".into(), source: "export function run() {}\n".into() },
+            },
+            Msg::Request { id: 3, op: Op::List { kind: Kind::Wake } },
+            Msg::Request { id: 4, op: Op::List { kind: Kind::Tool } },
+            Msg::Request { id: 5, op: Op::Remove { kind: Kind::Tool, name: "echo".into() } },
             Msg::Reply { id: 1, reply: Reply::scripts(vec![Script { name: "gate".into(), live: true, error: None }]) },
             Msg::Reply { id: 2, reply: Reply::error("scripts are not supported in this build") },
         ];
@@ -129,6 +180,12 @@ mod tests {
         }
         assert_eq!(Channel::from_byte(5).unwrap(), Channel::Script);
         assert!(Msg::decode(&Envelope::new(Channel::Script, b"nope".to_vec())).is_err());
+        // Old peers that omit `kind` still decode as wake requests.
+        assert_eq!(serde_json::from_str::<Op>(r#"{"op":"list"}"#).unwrap(), Op::List { kind: Kind::Wake });
+        assert_eq!(
+            serde_json::from_str::<Op>(r#"{"op":"list","kind":"tool"}"#).unwrap(),
+            Op::List { kind: Kind::Tool }
+        );
     }
 
     #[test]

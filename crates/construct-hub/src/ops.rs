@@ -68,9 +68,11 @@ impl Shared {
                 eprintln!("construct hub: pairing window {}", if secs > 0 { "open" } else { "closed" });
                 Response::status(self.status())
             }
-            Request::ScriptPush { id, name, source } => return self.script(&id, Op::Push { name, source }),
-            Request::ScriptList { id } => return self.script(&id, Op::List),
-            Request::ScriptRemove { id, name } => return self.script(&id, Op::Remove { name }),
+            Request::ScriptPush { id, name, source, kind } => {
+                return self.script(&id, Op::Push { kind, name, source });
+            }
+            Request::ScriptList { id, kind } => return self.script(&id, Op::List { kind }),
+            Request::ScriptRemove { id, name, kind } => return self.script(&id, Op::Remove { name, kind }),
         };
         resp.into()
     }
@@ -81,8 +83,8 @@ impl Shared {
             Op::Push { source, .. } if source.len() > script::SOURCE_MAX => {
                 Err(format!("the script is {} bytes, over the {}-byte limit", source.len(), script::SOURCE_MAX))
             }
-            Op::Push { name, .. } | Op::Remove { name } => script::check_name(name),
-            Op::List => Ok(()),
+            Op::Push { name, .. } | Op::Remove { name, .. } => script::check_name(name),
+            Op::List { .. } => Ok(()),
         };
         if let Err(e) = checked {
             return Response::error(e).into();

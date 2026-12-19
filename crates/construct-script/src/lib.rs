@@ -6,8 +6,8 @@
 //! tools and wake filters once a person approves them through the `script`
 //! tool, #436), and Code Mode (`codemode`, #267, `[tools.codemode]`), a
 //! program with no file run on the same `ctx.tools`. Learned tool scripts
-//! (#186) build on the same `sandbox`, `bridge` and `reload`. The operator can push, list and remove a running peer's wake scripts from the hub
-//! (`push`, #421). Every role runs under its `[script]` ceilings (#436).
+//! (#186) build on the same `sandbox`, `bridge` and `reload`. The operator can push, list and remove a running peer's wake or tool scripts from the hub
+//! (`push`, #421, #548). Every role runs under its `[script]` ceilings (#436).
 //!
 //! The design choice: this crate sits above the engine behind the binary's
 //! `script` feature, so `construct-core`, `lean` and bare peers never link

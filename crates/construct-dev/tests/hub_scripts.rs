@@ -108,9 +108,9 @@ fn a_pushed_wake_script_filters_the_next_event_and_a_broken_push_keeps_it_live()
     std::fs::write(&odd, GATE).unwrap();
     let out = push(&env, &odd);
     assert!(!out.status.success() && text(&out).contains("is not a script name"), "{}", text(&out));
-    let args = ["hub", "script", "push", "old-pc", gate.to_str().unwrap(), "--kind", "tool"];
+    let args = ["hub", "script", "push", "old-pc", gate.to_str().unwrap(), "--kind", "other"];
     let out = command(&env, &args).output().unwrap();
-    assert!(!out.status.success() && text(&out).contains("#417"), "{}", text(&out));
+    assert!(!out.status.success() && text(&out).contains("`wake` or `tool`"), "{}", text(&out));
 
     // Removal stops the filter at once.
     assert!(ok(&env, &["hub", "script", "remove", "old-pc", "gate"]).contains("removed wakes/gate.js from old-pc"));
@@ -143,5 +143,73 @@ fn a_pushed_wake_script_filters_the_next_event_and_a_broken_push_keeps_it_live()
     let out = push(&env, &gate);
     assert!(!out.status.success() && text(&out).contains("not connected"), "{}", text(&out));
     assert!(!on_disk.exists(), "nothing was written for a peer that is away");
+    stop(&env, peer, hub);
+}
+
+const TOOL_CONFIG: &str = "[learn]\nenabled = false\n[tools]\ninitial = [\"scripts\"]\n";
+
+const HELLO: &str = r#"
+export const meta = {
+  description: "Greet someone",
+  schema: { type: "object", properties: { who: { type: "string" } }, required: ["who"] },
+};
+export function run(args) { return `hello ${args.who}`; }
+"#;
+
+#[test]
+fn a_pushed_tool_script_is_a_tool_on_the_peers_next_turn() {
+    let env = Env::new(
+        "hub-tool",
+        json!({ "steps": [
+            { "call": "hello", "args": { "who": "world" } },
+            { "text": "greeted" }
+        ] }),
+    );
+    env.config(TOOL_CONFIG);
+    let hub = hub_on(&env, free_port());
+    let peer = join(&env);
+
+    let file = env.dir.join("hello.js");
+    std::fs::write(&file, HELLO).unwrap();
+    let args = ["hub", "script", "push", "old-pc", file.to_str().unwrap(), "--kind", "tool"];
+    let out = command(&env, &args).output().unwrap();
+    assert!(out.status.success(), "push: {}", text(&out));
+    assert!(text(&out).contains("hub: pushed tools/hello.js to old-pc; live"), "{}", text(&out));
+    let on_disk = env.home.join("scripts/tools/hello.js");
+    assert_eq!(std::fs::read_to_string(&on_disk).unwrap(), HELLO);
+    let tool_list: Value =
+        serde_json::from_str(&ok(&env, &["hub", "script", "list", "old-pc", "--json", "--kind", "tool"])).unwrap();
+    assert_eq!(tool_list, json!([{ "name": "hello", "live": true }]));
+    assert_eq!(list(&env), json!([]), "tool scripts are not in the default wake list");
+
+    let waited = ok(&env, &["hub", "prompt", "old-pc", "greet", "someone", "--wait"]);
+    assert!(waited.contains("greeted"), "{waited}");
+    let reqs = env.requests();
+    assert_eq!(reqs.len(), 2, "one model step for the tool call, one after its result");
+    let defs = reqs[0]["tools"].as_array().unwrap();
+    assert!(defs.iter().any(|t| t["function"]["name"] == "hello"), "the pushed tool is offered: {defs:?}");
+    assert!(last_tool_result(&reqs[1]).contains("hello world"), "{}", last_tool_result(&reqs[1]));
+
+    // A broken tool push fails and leaves the live version on disk.
+    let broken = env.dir.join("broken/hello.js");
+    std::fs::create_dir_all(broken.parent().unwrap()).unwrap();
+    std::fs::write(&broken, "export function run( {").unwrap();
+    let args = ["hub", "script", "push", "old-pc", broken.to_str().unwrap(), "--kind", "tool"];
+    let out = command(&env, &args).output().unwrap();
+    let said = text(&out);
+    assert!(
+        !out.status.success() && said.contains("tools/hello.js") && said.contains("the previous version stays live"),
+        "{said}"
+    );
+    assert_eq!(std::fs::read_to_string(&on_disk).unwrap(), HELLO);
+
+    assert!(
+        ok(&env, &["hub", "script", "remove", "old-pc", "hello", "--kind", "tool"])
+            .contains("removed tools/hello.js from old-pc")
+    );
+    assert!(!on_disk.exists());
+    assert_eq!(ok(&env, &["hub", "script", "list", "old-pc", "--json", "--kind", "tool"]).trim(), "[]");
+    let again = command(&env, &["hub", "script", "remove", "old-pc", "hello", "--kind", "tool"]).output().unwrap();
+    assert!(!again.status.success() && text(&again).contains("no tool script hello"), "{}", text(&again));
     stop(&env, peer, hub);
 }

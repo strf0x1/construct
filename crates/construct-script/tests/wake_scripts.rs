@@ -206,6 +206,60 @@ async fn snapshots_report_scripts_that_fail_to_load() {
 }
 
 #[tokio::test]
+async fn wake_metadata_sets_the_default_lane_and_per_script_cooldown() {
+    let home = Home::new("meta");
+    home.write(
+        "gate.js",
+        r#"export const wake = { on: ["tick"], session: "fresh", cooldown: "150ms" };
+           export function onEvent(e, ctx) { ctx.wake({ summary: "woke" }); }"#,
+    );
+    let s = home.scripts();
+    let first = pass(&s, event("tick", WakeTrust::Trusted)).await.expect("first passes");
+    assert_eq!(first.session, SessionPolicy::Fresh, "wake.session is the default lane");
+    assert!(pass(&s, event("tick", WakeTrust::Trusted)).await.is_none(), "inside the script cooldown: dropped");
+    tokio::time::sleep(std::time::Duration::from_millis(180)).await;
+    let next = pass(&s, event("tick", WakeTrust::Trusted)).await.expect("after cooldown");
+    assert_eq!(next.session, SessionPolicy::Fresh);
+}
+
+#[tokio::test]
+async fn ctx_wake_session_overrides_the_metadata_default() {
+    let home = Home::new("meta-override");
+    home.write(
+        "gate.js",
+        r#"export const wake = { on: ["tick"], session: "fresh" };
+           export function onEvent(e, ctx) { ctx.wake({ summary: "woke", session: "shared" }); }"#,
+    );
+    let woke = pass(&home.scripts(), event("tick", WakeTrust::Trusted)).await.expect("passes");
+    assert_eq!(woke.session, SessionPolicy::Shared);
+}
+
+#[tokio::test]
+async fn bad_wake_metadata_does_not_load() {
+    let home = Home::new("meta-bad");
+    home.write(
+        "bad_session.js",
+        r#"export const wake = { on: ["tick"], session: "everywhere" }; export function onEvent() {}"#,
+    );
+    home.write(
+        "bad_cooldown.js",
+        r#"export const wake = { on: ["tick"], cooldown: "soon" }; export function onEvent() {}"#,
+    );
+    let s = home.scripts();
+    let statuses = s.list();
+    let by = |name: &str| statuses.iter().find(|st| st.name == name).unwrap_or_else(|| panic!("{name}: {statuses:?}"));
+    assert!(!by("bad_session").live);
+    assert!(by("bad_session").error.as_deref().is_some_and(|e| e.contains("wake.session")), "{:?}", by("bad_session"));
+    assert!(!by("bad_cooldown").live);
+    assert!(
+        by("bad_cooldown").error.as_deref().is_some_and(|e| e.contains("wake.cooldown")),
+        "{:?}",
+        by("bad_cooldown")
+    );
+    assert!(pass(&s, event("tick", WakeTrust::Trusted)).await.is_some(), "neither script filters the event");
+}
+
+#[tokio::test]
 async fn a_script_without_its_exports_does_not_load() {
     let home = Home::new("exports");
     home.write("noon.js", "export function onEvent(e, ctx) {}");
