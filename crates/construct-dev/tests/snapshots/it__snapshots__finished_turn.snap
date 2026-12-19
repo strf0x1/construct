@@ -14,7 +14,6 @@ expression: "screen(&env, &d)"
 
 
 
-
 ▌ run it
 
   ✓ bash echo from-the-shell [T]
@@ -31,4 +30,5 @@ expression: "screen(&env, &d)"
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 › ask construct anything… (/help)
+▸ [WORK]
  ◆ openrouter/free                       ctx [CTX] · billed [TOKENS] [TOKENS] · cache [CACHE] · [SESSION0]

@@ -2,7 +2,6 @@
 source: crates/construct-dev/tests/snapshots.rs
 expression: "screen(&env, &d)"
 ---
-  ╭─ commands ─────────────────────────────────────────────────────────────────╮
   │ /resume [id]           browse saved sessions here, or resume by id         │
   │ /rename <title>        name the current session                            │
   │ /new                   fresh session (also /clear)                         │
@@ -45,4 +44,5 @@ expression: "screen(&env, &d)"
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 › ask construct anything… (/help)
+▸ [WORK]
  ◆ openrouter/free                                    skills  billed [TOKENS] [TOKENS] · cache [CACHE] · [SESSION0]
