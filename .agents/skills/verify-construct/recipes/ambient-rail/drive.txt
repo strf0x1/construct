@@ -3,6 +3,8 @@ wait "ask construct" 5000
 wait "○ calc" 5000
 wait "lint-watch ×0" 5000
 wait "gate ×1" 5000
+wait "✗ broken error" 5000
+expect-style "✗" fg=#f7768e
 sleep 200
 snap --style initial
 expect-style "○" fg=#6e7696

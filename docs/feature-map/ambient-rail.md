@@ -14,7 +14,7 @@ On wide terminals (120 columns and up) the TUI reserves a transparent right marg
 
 - `rail-peers` the peers section reuses the compact peer rows (state, code, `?N`, `!N`, model and `(hub)`), rendered without a background fill.
 - `rail-mcp` configured servers show `○ name` (idle), `● name Nt` (connected with tool count), `◌ name` (starting) or `✗ name error`; enabling one through `enable_tools` updates the rail and the status-line group labels immediately.
-- `rail-wakes` ephemeral wakes and a running watcher's persistent wakes/wake scripts show `↻ label ×N · countdown` (or `⏸ label paused`), with the watcher's counts from a `status` query over `wake.sock`.
+- `rail-wakes` ephemeral wakes and a running watcher's persistent wakes/wake scripts show `↻ label ×N · countdown` (or `⏸ label paused`), with the watcher's counts from a `status` query over `wake.sock`; a wake script that failed to load shows `✗ label error` in red.
 - `rail-collapse` the rail hides below 110 columns without occluding transcript text and `/rail` / `/rail on` / `/rail off` toggles it on wide terminals.
 
 ## How to get to it (user POV)
@@ -23,7 +23,7 @@ On wide terminals (120 columns and up) the TUI reserves a transparent right marg
 
 ## Done when
 
-- A configured MCP server shows idle, then connected with its tool count after `enable_tools`, the status bar adds `mcp:<name>`, and a running watcher's timer wake and script run counts appear with a countdown.
+- A configured MCP server shows idle, then connected with its tool count after `enable_tools`, the status bar adds `mcp:<name>`, and a running watcher's timer wake and script run counts appear with a countdown; a broken wake script shows `✗ broken error`.
 - `/rail off` and resizing below 110 columns remove the rail and leave the transcript readable.
 
 ## Driving it
@@ -32,9 +32,9 @@ Preconditions:
 
 - `setup.sh` writes a `config.toml` with an idle MCP server, a 5-minute timer wake and a CLI wake, adds the `gate.js` wake script, starts `construct watch`, and emits one event so the script's run count is 1. Recipe: `.agents/skills/verify-construct/recipes/ambient-rail`.
 
-- **Wide and update.** Drive: `wait "○ calc"`, `wait "lint-watch ×0"`, `wait "gate ×1"`, `type use calc`, `key enter`, `wait "● calc 2t"`, `wait "mcp:calc"`, `wait "w1 timer every 1h"`, `expect-style "●" fg=#9ece6a`, `image {evidence}/wide.png`. Expect: idle MCP row `○ calc`, connected `● calc 2t`, the status bar's `mcp:calc`, and the ephemeral wake with its countdown.
+- **Wide and update.** Drive: `wait "○ calc"`, `wait "lint-watch ×0"`, `wait "gate ×1"`, `wait "✗ broken error"`, `expect-style "✗" fg=#f7768e`, `type use calc`, `key enter`, `wait "● calc 2t"`, `wait "mcp:calc"`, `wait "w1 timer every 1h"`, `expect-style "●" fg=#9ece6a`, `image {evidence}/wide.png`. Expect: idle MCP row `○ calc`, connected `● calc 2t`, the status bar's `mcp:calc`, the ephemeral wake with its countdown, and the broken script's red error row.
 - **Toggle and collapse.** Drive: `type /rail off`, `key enter`, `gone "lint-watch"`, `type /rail on`, `key enter`, `resize 100 30`, `gone "lint-watch"`, `wait "both are on"`. Expect: `/rail` hides and restores it at wide width, and the narrow terminal collapses it with the transcript still readable.
-- **Second view.** The recipe's `check.sh`. Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/ambient-rail`. Expect: `ok: rail showed MCP idle→2t and watch/script counts, toggled off, collapsed narrow; enable_tools reached the model` — the next request carried `mcp__calc__add`, the journal's `enable_tools` `tool_end` data carried `mcp:calc`, and `watch.log` shows the script run.
+- **Second view.** The recipe's `check.sh`. Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/ambient-rail`. Expect: `ok: rail showed MCP idle→2t, watch/script counts and a broken script's error, toggled off, collapsed narrow; enable_tools reached the model` — the next request carried `mcp__calc__add`, the journal's `enable_tools` `tool_end` data carried `mcp:calc`, and `watch.log` shows the script run and the broken script's load error.
 
 ## Gotchas
 

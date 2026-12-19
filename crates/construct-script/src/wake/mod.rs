@@ -101,35 +101,36 @@ impl WakeScripts {
         Self { inner: Arc::new(Mutex::new(inner)) }
     }
 
-    /// Every live script with its execution count, for the ambient rail and
-    /// the watcher's `wake.sock` status reply. Reloads first so scripts appear
-    /// before their first event.
+    /// Every script live or failed with its count, for the ambient rail and
+    /// the watcher's `wake.sock` status; reloads first so scripts appear.
     pub fn snapshots(&self) -> Vec<WakeSnapshot> {
         let mut g = self.locked();
         g.reload();
         let mut out = Vec::new();
-        for (_, s) in g.library.iter() {
-            let key = &s.origin.key;
+        for s in g.library.status() {
+            let key = Origin::operator(&s.name).key;
             out.push(WakeSnapshot {
                 id: key.clone(),
-                label: s.origin.name.clone(),
-                run_count: g.runs.get(key).copied().unwrap_or(0),
+                label: s.name,
+                run_count: g.runs.get(&key).copied().unwrap_or(0),
                 next_fire_at: None,
                 paused: false,
+                error: s.error,
             });
         }
-        for lib in g.projects.values() {
-            for (_, s) in lib.iter() {
-                if g.library.has(&s.origin.name) {
+        for (kit, lib) in &g.projects {
+            for s in lib.status() {
+                if g.library.has(&s.name) {
                     continue;
                 }
-                let key = &s.origin.key;
+                let key = Origin::project(&s.name, kit).key;
                 out.push(WakeSnapshot {
                     id: key.clone(),
-                    label: s.origin.name.clone(),
-                    run_count: g.runs.get(key).copied().unwrap_or(0),
+                    label: s.name,
+                    run_count: g.runs.get(&key).copied().unwrap_or(0),
                     next_fire_at: None,
                     paused: false,
+                    error: s.error,
                 });
             }
         }

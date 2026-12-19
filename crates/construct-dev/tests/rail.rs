@@ -127,6 +127,7 @@ fn wake_socket_status_reports_watcher_counts_and_schedules() {
     let env = Env::new("rail-status", json!({ "steps": [] }));
     env.config(CONFIG);
     script(&env);
+    std::fs::write(env.home.join("scripts").join("wakes").join("broken.js"), "export function onEvent() {}").unwrap();
     let w = watch(&env);
     emit(&env, &["disk", "--summary", "noise"]);
     wait_file(&env, "watch.err", "seen noise");
@@ -136,8 +137,15 @@ fn wake_socket_status_reports_watcher_counts_and_schedules() {
     loop {
         if let Some((wakes, scripts)) = rt.block_on(construct_core::wake::socket::status(&paths)) {
             let gate = scripts.iter().find(|s| s.label == "gate");
+            let broken = scripts.iter().find(|s| s.label == "broken");
             let lint = wakes.iter().find(|w| w.id == "lint-watch");
-            if gate.is_some_and(|g| g.run_count == 1) {
+            if let (Some(gate), Some(broken)) = (gate, broken)
+                && gate.run_count == 1
+            {
+                assert!(
+                    broken.error.as_deref().is_some_and(|e| e.contains("wake = { on")),
+                    "the load error travels in the status snapshot: {broken:?}"
+                );
                 let lint = lint.expect("the timer is reported");
                 assert_eq!(lint.run_count, 0);
                 assert!(lint.next_fire_at.is_some(), "the interval timer knows its next fire");

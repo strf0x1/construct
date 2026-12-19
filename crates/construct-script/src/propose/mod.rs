@@ -266,7 +266,7 @@ impl Tool for Propose {
         };
         let name = arg(&args, "name").map(str::trim);
         match (arg(&args, "action"), name) {
-            (Some("list"), _) => Ok(Output::plain(list_all(&self.scripts, ctx))),
+            (Some("list"), _) => Ok(Output::plain(list_all(&self.scripts, ctx, &self.wake_limits))),
             (Some(a @ ("propose" | "remove")), None) => Err(format!("{a} needs the script's name").into()),
             (Some("propose" | "remove"), Some(n)) if !plain(n) => {
                 Err(format!("{n:?} is not a script name: letters, digits, _ or -").into())
