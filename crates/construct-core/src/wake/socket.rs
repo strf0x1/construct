@@ -9,10 +9,36 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, RwLock};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
+
+/// The triggers the watcher listens for, shared so a live reload can add one.
+#[derive(Clone, Default)]
+pub struct Triggers(Arc<RwLock<Vec<WakeTriggerConfig>>>);
+
+impl Triggers {
+    pub fn new(triggers: Vec<WakeTriggerConfig>) -> Self {
+        Self(Arc::new(RwLock::new(triggers)))
+    }
+
+    pub fn snapshot(&self) -> Vec<WakeTriggerConfig> {
+        self.0.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn add(&self, trigger: WakeTriggerConfig) {
+        let mut list = self.0.write().unwrap_or_else(|e| e.into_inner());
+        if !list.iter().any(|t| t.name == trigger.name) {
+            list.push(trigger);
+        }
+    }
+}
+
+/// One reload ask from the socket to the watch loop.
+pub type ReloadReply = oneshot::Sender<Result<Vec<String>, String>>;
+pub type Reloader = mpsc::UnboundedSender<ReloadReply>;
 
 /// The longest socket path every supported platform accepts (macOS's
 /// `sun_path` is 104 bytes including the trailing NUL), as for `hub.sock`.
@@ -51,6 +77,8 @@ pub enum EmitRequest {
     Ping,
     /// Live counters and schedules for the ambient rail (#517).
     Status,
+    /// Re-read config and activate newly added persistent wakes (#548).
+    Reload,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -59,6 +87,7 @@ pub enum EmitReply {
     Ok { id: String, trigger: String },
     Pong { triggers: Vec<String> },
     Status { wakes: Vec<WakeSnapshot>, scripts: Vec<WakeSnapshot> },
+    Reloaded { triggers: Vec<String> },
     Error { message: String },
 }
 
@@ -76,9 +105,10 @@ impl EmitReply {
 /// into `ingress` until `cancel` turns `true`.
 pub async fn serve(
     paths: &Paths,
-    triggers: Vec<WakeTriggerConfig>,
+    triggers: Triggers,
     ingress: mpsc::UnboundedSender<WakeEvent>,
     status: WatcherStatus,
+    reload: Option<Reloader>,
     mut cancel: watch::Receiver<bool>,
 ) -> Result<JoinHandle<()>> {
     let path = socket_path(paths);
@@ -109,8 +139,9 @@ pub async fn serve(
                     let triggers = triggers.clone();
                     let ingress = ingress.clone();
                     let status = status.clone();
+                    let reload = reload.clone();
                     tokio::spawn(async move {
-                        let _ = handle_conn(stream, &triggers, &ingress, &status).await;
+                        let _ = handle_conn(stream, &triggers, &ingress, &status, reload.as_ref()).await;
                     });
                 }
             }
@@ -122,9 +153,10 @@ pub async fn serve(
 
 async fn handle_conn(
     stream: UnixStream,
-    triggers: &[WakeTriggerConfig],
+    triggers: &Triggers,
     ingress: &mpsc::UnboundedSender<WakeEvent>,
     status: &WatcherStatus,
+    reload: Option<&Reloader>,
 ) -> Result<()> {
     let (read_half, mut write_half) = stream.into_split();
     let mut reader = BufReader::new(read_half);
@@ -132,14 +164,32 @@ async fn handle_conn(
     if reader.read_line(&mut line).await? == 0 {
         return Ok(());
     }
+    let known = triggers.snapshot();
     let reply = match serde_json::from_str::<EmitRequest>(line.trim()) {
-        Ok(EmitRequest::Ping) => EmitReply::Pong { triggers: triggers.iter().map(|t| t.name.clone()).collect() },
+        Ok(EmitRequest::Ping) => EmitReply::Pong { triggers: known.iter().map(|t| t.name.clone()).collect() },
         Ok(EmitRequest::Status) => {
             let (wakes, scripts) = status.reply();
             EmitReply::Status { wakes, scripts }
         }
+        Ok(EmitRequest::Reload) => match reload {
+            Some(tx) => {
+                let (rtx, rrx) = oneshot::channel();
+                if tx.send(rtx).is_err() {
+                    EmitReply::Error { message: "the watcher is shutting down".into() }
+                } else {
+                    match rrx.await {
+                        Ok(Ok(triggers)) => EmitReply::Reloaded { triggers },
+                        Ok(Err(message)) => EmitReply::Error { message },
+                        Err(_) => EmitReply::Error { message: "the watcher stopped before reloading".into() },
+                    }
+                }
+            }
+            None => {
+                EmitReply::Error { message: "this process does not reload persistent wakes live; restart it".into() }
+            }
+        },
         Ok(EmitRequest::Emit { name, summary, data, dedup_key, untrusted }) => {
-            match triggers.iter().find(|t| t.name == name) {
+            match known.iter().find(|t| t.name == name) {
                 Some(cfg) => {
                     let id = next_id();
                     let summary =
@@ -167,7 +217,7 @@ async fn handle_conn(
                     }
                 }
                 None => EmitReply::Error {
-                    message: format!("unknown wake trigger {name:?} (configured: {})", names_list(triggers)),
+                    message: format!("unknown wake trigger {name:?} (configured: {})", names_list(&known)),
                 },
             }
         }

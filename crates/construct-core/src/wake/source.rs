@@ -9,7 +9,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
@@ -44,28 +44,40 @@ pub trait WakeFilter: Send + Sync {
 /// through every trigger with no `match_summary` configured.
 #[derive(Clone, Default)]
 pub struct MatchFilter {
-    patterns: HashMap<String, String>,
+    patterns: Arc<RwLock<HashMap<String, String>>>,
 }
 
 impl MatchFilter {
     pub fn from_config(triggers: &[WakeTriggerConfig]) -> Self {
-        let mut patterns = HashMap::new();
+        let filter = Self::default();
         for t in triggers {
-            if let Some(pat) = t.match_summary.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-                patterns.insert(t.name.clone(), pat.to_ascii_lowercase());
+            filter.add(t);
+        }
+        filter
+    }
+
+    /// Add or update a trigger's summary pattern, for a live config reload.
+    pub fn add(&self, trigger: &WakeTriggerConfig) {
+        let mut patterns = self.patterns.write().unwrap_or_else(|e| e.into_inner());
+        match trigger.match_summary.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            Some(pat) => {
+                patterns.insert(trigger.name.clone(), pat.to_ascii_lowercase());
+            }
+            None => {
+                patterns.remove(&trigger.name);
             }
         }
-        Self { patterns }
     }
 }
 
 #[async_trait]
 impl WakeFilter for MatchFilter {
     async fn filter(&self, event: WakeEvent) -> FilterDecision {
-        let Some(pat) = self.patterns.get(&event.trigger) else {
+        let pat = self.patterns.read().unwrap_or_else(|e| e.into_inner()).get(&event.trigger).cloned();
+        let Some(pat) = pat else {
             return FilterDecision::pass(event);
         };
-        if event.summary.to_ascii_lowercase().contains(pat) {
+        if event.summary.to_ascii_lowercase().contains(&pat) {
             FilterDecision::pass(event)
         } else {
             FilterDecision::Drop

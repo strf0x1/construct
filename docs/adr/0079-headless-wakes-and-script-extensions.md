@@ -508,8 +508,16 @@ scripts and approving agent-written scripts wait for the rest of #417.
   so the panel says what allowing does instead of the developer tool's
   "host authentication" line. The agent cannot pause or remove a persistent
   wake; `list` shows them as the operator's.
-- **Not built:** reading a fire's events without ending the job, and live
-  activation of an approved persistent wake in a running `construct watch`.
+- **Not built:** reading a fire's events without ending the job.
+
+### Amendment: live wake activation in a running watcher (#548)
+
+When `wake.persist` writes a new `[[wakes]]` entry, the tool asks the local
+`wake.sock` for a `reload`; a running `construct watch` re-reads `config.toml`,
+starts a source for each new trigger, and adds it to the bus, rail board and
+socket trigger list before replying. `construct peer` does not reload live
+(its socket answers the request with an error), so there the entry still runs
+from its next start.
 
 ## Slice 6, part 2 as built (#421)
 
