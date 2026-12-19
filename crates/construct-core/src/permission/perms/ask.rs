@@ -4,7 +4,7 @@
 //! `[permissions]` rules, then `auto` mode's benign outside-read relaxation,
 //! before falling back to an interactive prompt (#451).
 
-use super::super::grants::{folder_for, in_construct_home, protected};
+use super::super::grants::{folder_for, in_construct_home, never_offered};
 use super::super::rules::RuleOutcome;
 use super::super::{Access, PathAsk, Verdict};
 use super::Perms;
@@ -12,6 +12,7 @@ use super::tier2::Tier2;
 use crate::config::PermissionMode;
 use crate::event::Event;
 use crate::sandbox::Policy;
+use crate::sandbox::secret_files::{in_ssh_dir, ssh_approval};
 use std::path::{Path, PathBuf};
 use tokio::sync::watch;
 
@@ -62,10 +63,11 @@ impl Perms {
             Access::Write => policy.check_write(path),
         };
         let Err(msg) = denied else { return Ok(None) };
-        if policy.is_secret_denied(path) {
+        let real = Policy::real(path);
+        let ssh = in_ssh_dir(&real);
+        if policy.is_secret_denied(path) && !ssh {
             return Err(msg);
         }
-        let real = Policy::real(path);
         if in_construct_home(&real) {
             let t = &self.tools;
             let names: Vec<&str> =
@@ -83,11 +85,13 @@ impl Perms {
             };
             return Err(format!("{why}{settings}"));
         }
-        if protected(&real) {
+        if never_offered(&real) {
             return Err(format!("{msg} That place is protected; only a path typed into config.toml opens it."));
         }
         let (mut source, mut reason) = (None, None);
-        if let Some((outcome, rule)) = self.rules.check_path(access, &real) {
+        // `~/.ssh` is offered only through the explicit prompt below: no rule,
+        // `auto` mode, or classifier may open it without the user's answer.
+        if !ssh && let Some((outcome, rule)) = self.rules.check_path(access, &real) {
             match outcome {
                 RuleOutcome::Deny => {
                     self.record(Event::Access {
@@ -118,7 +122,7 @@ impl Perms {
                     reason = Some(rule);
                 }
             }
-        } else if self.mode() == PermissionMode::Auto && access == Access::Read && !is_broad_root(&real) {
+        } else if !ssh && self.mode() == PermissionMode::Auto && access == Access::Read && !is_broad_root(&real) {
             self.record(Event::Access {
                 agent: String::new(),
                 tool: tool.into(),
@@ -133,7 +137,7 @@ impl Perms {
 
         let real_s = real.display().to_string();
         let broad = is_broad_root(&real);
-        let shadow_ctx = (!broad).then(|| {
+        let shadow_ctx = (!broad && !ssh).then(|| {
             self.action_context(
                 tool,
                 &format!("{} {real_s}", access.word()),
@@ -208,7 +212,15 @@ impl Perms {
         let policy = self.policy();
         for p in paths {
             let real = Policy::real(&p);
-            if protected(&real) || policy.is_secret_denied(&p) || in_construct_home(&real) {
+            let ssh = in_ssh_dir(&p) || in_ssh_dir(&real);
+            if never_offered(&real) || in_construct_home(&real) || (policy.is_secret_denied(&p) && !ssh) {
+                continue;
+            }
+            if ssh {
+                let place = ssh_approval(&p).or_else(|| ssh_approval(&real)).unwrap_or(real);
+                if !out.ask.contains(&place) {
+                    out.ask.push(place);
+                }
                 continue;
             }
             if let Some((outcome, rule)) = self.rules.check_path(Access::Read, &real) {

@@ -339,9 +339,9 @@ wait "all done" {}
 }
 
 #[test]
-fn ssh_and_gnupg_are_never_offered_and_the_model_is_told_why() {
+fn gnupg_is_never_offered_and_the_model_is_told_why() {
     let home = Env::dir_for("perm-protected").join("fakehome");
-    let key = home.join(".ssh/id_ed25519");
+    let key = home.join(".gnupg/secring.gpg");
     let env = Env::new("perm-protected", json!({ "steps": [read_call(&key), { "text": "all done" }] }));
     make(&key, "PRIVATE\n");
     let mut d = tui(&env, &[("HOME", home.to_str().unwrap())]);
@@ -363,6 +363,122 @@ gone "PERMISSION" 300
     let got = results(&env);
     assert!(got[0].contains("protected") && !got[0].contains("PRIVATE"), "{}", got[0]);
     assert!(access_rows(&env).is_empty());
+}
+
+#[test]
+fn ssh_keys_are_offered_as_the_ssh_folder_and_work_once_approved() {
+    let test = "perm-ssh";
+    let home = Env::dir_for(test).join("fakehome");
+    let key = home.join(".ssh/id_ed25519");
+    let cmd = hidden_cat(&key);
+    let env = Env::new(
+        test,
+        json!({ "steps": [
+            read_call(&key),
+            { "call": "bash", "args": { "command": cmd } },
+            { "text": "all done" }
+        ] }),
+    );
+    make(&key, "KEYMATERIAL\n");
+    let mut d = tui(&env, &[("HOME", home.to_str().unwrap())]);
+    play(
+        &mut d,
+        &format!(
+            r#"
+wait "ask construct" {}
+type read it
+key enter
+wait "PERMISSION" {}
+wait "read is blocked by the sandbox" {}
+wait "this path" {}
+sleep 600
+type y
+wait "PERMISSION" {}
+wait ".ssh" {}
+wait "A shell command was blocked" {}
+sleep 600
+type y
+wait "all done" {}
+"#,
+            budget(3000),
+            budget(8000),
+            budget(3000),
+            budget(3000),
+            budget(3000),
+            budget(3000),
+            budget(5000),
+            budget(5000)
+        ),
+    );
+    quit(&mut d);
+    let got = results(&env);
+    assert_eq!(got.len(), 2, "{got:?}");
+    assert!(got.iter().all(|r| r.contains("KEYMATERIAL")), "{got:?}");
+    let rows = access_rows(&env);
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert_eq!(rows[0]["tool"], "read");
+    assert_eq!(rows[1]["tool"], "bash");
+    let ssh = key.parent().unwrap().canonicalize().unwrap();
+    assert_eq!(rows[1]["paths"][0].as_str(), ssh.to_str());
+}
+
+#[test]
+fn ssh_session_approval_covers_later_ssh_calls_without_prompting_again() {
+    let test = "perm-ssh-session";
+    let home = Env::dir_for(test).join("fakehome");
+    let key = home.join(".ssh/id_ed25519");
+    let cmd = hidden_cat(&key);
+    let env = Env::new(
+        test,
+        json!({ "steps": [
+            { "call": "bash", "args": { "command": cmd } },
+            { "call": "bash", "args": { "command": cmd } },
+            { "text": "all done" }
+        ] }),
+    );
+    make(&key, "KEYMATERIAL\n");
+    let mut d = tui(&env, &[("HOME", home.to_str().unwrap())]);
+    play(
+        &mut d,
+        &format!(
+            r#"
+wait "ask construct" {}
+type ssh twice
+key enter
+wait "PERMISSION" {}
+wait "A shell command was blocked" {}
+sleep 600
+type s
+wait "all done" {}
+"#,
+            budget(3000),
+            budget(8000),
+            budget(3000),
+            budget(5000)
+        ),
+    );
+    quit(&mut d);
+    let got = results(&env);
+    assert_eq!(got.len(), 2, "{got:?}");
+    assert!(got.iter().all(|r| r.contains("KEYMATERIAL")), "{got:?}");
+    let rows = access_rows(&env);
+    assert_eq!(rows.len(), 1, "later ssh calls must not prompt again: {rows:?}");
+    assert_eq!(rows[0]["decision"], "session");
+    let ssh = key.parent().unwrap().canonicalize().unwrap();
+    assert_eq!(rows[0]["paths"][0].as_str(), ssh.to_str());
+}
+
+#[test]
+fn an_ssh_folder_in_allow_read_opens_keys_headlessly() {
+    let test = "perm-ssh-config";
+    let home = Env::dir_for(test).join("fakehome");
+    let key = home.join(".ssh/id_ed25519");
+    let env = Env::new(test, json!({ "steps": [read_call(&key), { "text": "fine" }] }));
+    make(&key, "KEYMATERIAL\n");
+    env.config("[sandbox]\nallow_read = [\"~/.ssh\"]\n");
+    let out = env.run_with(&[("HOME", home.to_str().unwrap())], &["run", "--json", "--no-learn", "read it"]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(results(&env)[0].contains("KEYMATERIAL"), "{:?}", results(&env));
 }
 
 #[test]

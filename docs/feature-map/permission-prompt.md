@@ -17,6 +17,7 @@ When the model's tool call needs a path outside the sandbox, the TUI stops and s
 - `permission-prompt-scope` tab switches between this path and its whole folder.
 - `permission-prompt-always` always allow writes the path to `[sandbox] allow_read`/`allow_write` in `config.toml`.
 - `permission-prompt-shell` a blocked shell command asks, and allowing re-runs the command.
+- `permission-prompt-ssh` the first blocked `ssh` asks for the `~/.ssh` folder once; session approval covers later ssh calls, and the command can read its config and keys.
 - `permission-prompt-after-stop` past the stop-after breaker (three blocked shell calls in a turn, #64), a command naming only paths the user approved earlier this session, even once, still asks ahead instead of being refused; a path never approved is still refused unrun (#553).
 - `permission-prompt-once-only` a write where the user's shell finds its programs (inside, or holding, a `PATH` directory the sandbox can't write, widened to the prefix of a `bin`, such as `/opt/homebrew` or `~/.local`) offers only `once` and `deny`, with an amber `! once only: your shell runs programs from here outside the sandbox` line; a lasting grant there would be a way out of the sandbox (#554).
 - `permission-prompt-grace` keys pressed in the first 450 ms after the panel appears are ignored.
@@ -55,5 +56,5 @@ Preconditions:
 - Keys sent within 450 ms of the panel appearing are dropped on purpose; always `sleep 600` first.
 - The border breathes between two ambers, so `settle` never returns while the panel is open.
 - `expect-style` checks the first occurrence on screen; the path or your typed message can contain the same words.
-- The recipe drives `panel`, `select` and `grace`; `permission-scroll` drives `scroll`; `permission-breaker` drives `after-stop`; `permission-once-only` drives `once-only`. The `keys`, `scope`, `always` and `shell` sub-features were proven at `verified_at` by `cargo test -p construct-dev --test it permission::` (the same binary in a pty, asserting screen, results, journal and `config.toml`); to see them, copy the recipe and change the keys.
+- The recipe drives `panel`, `select` and `grace`; `permission-scroll` drives `scroll`; `permission-breaker` drives `after-stop`; `permission-once-only` drives `once-only`. The `keys`, `scope`, `always`, `shell` and `ssh` sub-features are proven by `cargo test -p construct-dev --test it permission::` (the same binary in a pty, asserting screen, results, journal and `config.toml`); to see them, copy the recipe and change the keys.
 - `expect-style "session"` matches the legend word, not the detail bar: before moving, "session" only occurs in the legend; the detail bar holds the selected choice's label.
