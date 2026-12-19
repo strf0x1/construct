@@ -329,20 +329,26 @@ fn a_peer_sudo_prompt_gets_a_masked_password_and_retries_without_leaking_it() {
     // The fake sudo retried and authenticated with -S -k, and the peer's
     // journal records a password-free sudo operation row.
     let deadline = Instant::now() + Duration::from_millis(budget(15_000));
-    loop {
+    // The operation row lands when the sudo attempt finishes — after the
+    // fake sudo logs AUTH=ok — so poll the journal next to the auth log: a
+    // loaded runner can append it a beat after the log line, and one read
+    // races that gap.
+    let rows: Vec<Value> = loop {
         let log = std::fs::read_to_string(&sudo_log).unwrap_or_default();
-        if log.contains("AUTH=ok") || Instant::now() > deadline {
-            assert!(log.contains("AUTH=ok"), "fake sudo never authenticated:\n{log}");
+        let journal = env.journal();
+        let rows: Vec<_> = journal.iter().filter(|r| r.ty == "operation").map(|r| r.payload.clone()).collect();
+        let authed = log.contains("AUTH=ok");
+        let recorded = rows.iter().any(|p| p["operation"] == "sudo" && p["decision"] == "once");
+        if (authed && recorded) || Instant::now() > deadline {
+            assert!(authed, "fake sudo never authenticated:\n{log}");
             assert!(log.contains("AUTH=fail"), "wrong password was not retried:\n{log}");
             assert!(log.contains("HAS_S=yes") && log.contains("HAS_K=yes"), "{log}");
-            break;
+            break rows;
         }
         std::thread::sleep(Duration::from_millis(50));
-    }
-    let journal = env.journal();
-    let rows: Vec<_> = journal.iter().filter(|r| r.ty == "operation").map(|r| &r.payload).collect();
+    };
     assert!(rows.iter().any(|p| p["operation"] == "sudo" && p["decision"] == "once"), "{rows:?}");
-    let journal_text = format!("{journal:?}");
+    let journal_text = format!("{:?}", env.journal());
     assert!(!journal_text.contains(pw), "the password reached the peer journal");
     let peer_text = std::fs::read_to_string(peer_log(&env)).unwrap_or_default();
     assert!(!peer_text.contains(pw), "the password reached the peer log");
