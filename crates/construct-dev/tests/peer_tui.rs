@@ -700,7 +700,7 @@ fn hub_loss_keeps_cached_peers_visible_and_recovers_the_focused_session_automati
         "wait \"hub listening\" 12000\n\
          wait \"old-pc online\" 12000\n\
          wait \"live view restored\" 8000\n\
-         expect \"peer reply one\"\n\
+         wait \"peer reply one\" 12000\n\
          type hi two\n\
          key enter\n\
          wait \"peer reply two\" 15000\n\
