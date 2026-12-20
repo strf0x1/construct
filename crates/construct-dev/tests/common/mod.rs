@@ -241,6 +241,15 @@ impl Env {
     }
 }
 
+impl Drop for Env {
+    fn drop(&mut self) {
+        // Keep a failed test's directory for inspection; normal runs must not leak it.
+        if !std::thread::panicking() {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+}
+
 fn read_rows(path: &Path) -> rusqlite::Result<Vec<Row>> {
     let db = rusqlite::Connection::open(path)?;
     let mut st = db.prepare("SELECT seq, session_id, type, v, at_ms, payload FROM events ORDER BY seq")?;
@@ -288,4 +297,31 @@ pub fn last_tool_result(req: &Value) -> String {
 
 pub fn text(o: &Output) -> String {
     format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::panic::AssertUnwindSafe;
+
+    #[test]
+    fn env_drop_removes_temp_dir() {
+        let env = Env::new("drop-cleanup", serde_json::json!({ "steps": [] }));
+        let dir = env.dir.clone();
+        drop(env);
+        assert!(!dir.exists(), "normal drop should remove {}", dir.display());
+    }
+
+    #[test]
+    fn env_drop_preserves_temp_dir_during_panic() {
+        let dir = Env::dir_for("drop-panic");
+        let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
+            let env = Env::new("drop-panic", serde_json::json!({ "steps": [] }));
+            assert_eq!(env.dir, dir);
+            panic!("keep the directory for inspection");
+        }));
+        assert!(result.is_err());
+        assert!(dir.exists(), "panic should preserve {}", dir.display());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
