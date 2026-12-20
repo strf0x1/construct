@@ -1,4 +1,4 @@
-# 0100 — A lifeline is opt-in: spawned hub/peer die with their spawner only when given a pipe
+# 0101 — A lifeline is opt-in: spawned hub/peer die with their spawner only when given a pipe
 
 Status: accepted. 2026-12-20. Part of #449. Builds on ADR 0069, 0076, 0077.
 

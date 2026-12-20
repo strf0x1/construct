@@ -67,9 +67,20 @@ pub fn attach(cmd: &mut Command) -> io::Result<Lifeline> {
 /// onto [`FD`], clearing `CLOEXEC` there; the write end stays `CLOEXEC`).
 fn pipe() -> io::Result<(RawFd, RawFd)> {
     let mut fds = [0 as RawFd; 2];
-    // SAFETY: `pipe2` writes two fds into `fds` on success.
-    if unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) } < 0 {
+    // SAFETY: `pipe` writes two fds into `fds` on success.
+    // `pipe2` is not bound in `libc` on macOS, so set CLOEXEC by hand.
+    if unsafe { libc::pipe(fds.as_mut_ptr()) } < 0 {
         return Err(io::Error::last_os_error());
+    }
+    // SAFETY: both fds were just created by `pipe`.
+    for fd in fds {
+        if unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) } < 0 {
+            unsafe {
+                libc::close(fds[0]);
+                libc::close(fds[1]);
+            }
+            return Err(io::Error::last_os_error());
+        }
     }
     Ok((fds[0], fds[1]))
 }
