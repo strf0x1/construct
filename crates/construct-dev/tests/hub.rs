@@ -7,7 +7,7 @@ use crate::common::*;
 use construct_peer::{Control, FrameStream, Hello, Keypair, PINNED_MAX_ENVELOPE, PeerLink, PublicKey, connect_ws};
 use serde_json::{Value, json};
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub(crate) fn command(env: &Env, args: &[&str]) -> Command {
@@ -23,9 +23,11 @@ pub(crate) fn command(env: &Env, args: &[&str]) -> Command {
     c
 }
 
-pub(crate) fn spawn_hub(env: &Env) -> Child {
+pub(crate) fn spawn_hub(env: &Env) -> Spawned {
     let log = std::fs::File::create(env.dir.join("hub.stderr")).unwrap();
-    command(env, &["hub", "--listen", "127.0.0.1:0"]).stdout(Stdio::null()).stderr(log).spawn().unwrap()
+    let mut c = command(env, &["hub", "--listen", "127.0.0.1:0"]);
+    c.stdout(Stdio::null()).stderr(log);
+    Spawned::spawn(c)
 }
 
 pub(crate) fn status(env: &Env) -> Value {

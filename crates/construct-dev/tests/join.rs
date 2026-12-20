@@ -36,9 +36,11 @@ impl Peer {
     }
 
     /// Start a peer that stays connected; its stderr goes to `self.log`.
-    fn spawn(&self, env: &Env, hub: &Value, id: &str, token: Option<&str>) -> Child {
+    fn spawn(&self, env: &Env, hub: &Value, id: &str, token: Option<&str>) -> Spawned {
         let log = std::fs::File::create(&self.log).unwrap();
-        self.command(env, hub, id, token).stdout(Stdio::null()).stderr(log).spawn().unwrap()
+        let mut c = self.command(env, hub, id, token);
+        c.stdout(Stdio::null()).stderr(log);
+        Spawned::spawn(c)
     }
 
     /// Run a peer the hub is expected to turn away.
@@ -82,13 +84,13 @@ fn invite(env: &Env, id: &str, extra: &[&str]) -> Value {
     serde_json::from_str(&hub_cmd(env, &args)).unwrap()
 }
 
-fn start(env: &Env) -> (Child, Value) {
+fn start(env: &Env) -> (Spawned, Value) {
     let hub = spawn_hub(env);
     let s = wait_status(env, "the hub to run", |s| s["running"] == true);
     (hub, s)
 }
 
-fn stop(env: &Env, mut hub: Child) {
+fn stop(env: &Env, mut hub: Spawned) {
     let _ = command(env, &["hub", "stop"]).output();
     let _ = hub.wait();
 }

@@ -10,7 +10,7 @@ ph=$scratch/peer-home
 mkdir -p "$ph" "$scratch/peer-work"
 echo "disk at 99%" >"$OUTSIDE/log.txt"
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
-CONSTRUCT_HOME=$CHOME "$bin" hub --listen "127.0.0.1:$port" >"$scratch/hub.log" 2>&1 &
+CONSTRUCT_HOME=$CHOME "$root/target/debug/construct-dev" lifeline -- "$bin" hub --listen "127.0.0.1:$port" >"$scratch/hub.log" 2>&1 &
 echo $! >"$scratch/hub.pid"
 for _ in $(seq 100); do
   CONSTRUCT_HOME=$CHOME "$bin" hub status --json 2>/dev/null | grep -q '"running": true' && break
@@ -35,9 +35,10 @@ kind = "cli"
 session = "dedicated"
 prompt = "Look into the alert."
 TOML
-(cd "$scratch/peer-work" && CONSTRUCT_HOME="$ph" CONSTRUCT_BASE_URL="http://127.0.0.1:$pport/v1" \
+# `exec` so $! is the lifeline supervisor itself, not a subshell waiting on it.
+(cd "$scratch/peer-work" && exec env CONSTRUCT_HOME="$ph" CONSTRUCT_BASE_URL="http://127.0.0.1:$pport/v1" \
   OPENAI_API_KEY=x CONSTRUCT_MODEL= OPENROUTER_API_KEY= TYPESAFE_API_KEY= CONSTRUCT_JOIN="$(field token)" \
-  "$bin" peer --url "$(field url)" --hub-key "$(field key)" --id old-pc >"$scratch/peer.log" 2>&1 &
+  "$root/target/debug/construct-dev" lifeline -- "$bin" peer --url "$(field url)" --hub-key "$(field key)" --id old-pc >"$scratch/peer.log" 2>&1 &
   echo $! >"$scratch/peer.pid")
 for _ in $(seq 200); do grep -q "joined the hub as old-pc" "$scratch/peer.log" 2>/dev/null && break; sleep 0.05; done
 grep -q "joined the hub as old-pc" "$scratch/peer.log" || { cat "$scratch/peer.log" "$scratch/hub.log"; exit 1; }

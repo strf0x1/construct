@@ -63,6 +63,7 @@ mod inspector;
 mod jobs;
 #[path = "join.rs"]
 mod join;
+mod lifeline;
 #[path = "mcp.rs"]
 mod mcp;
 #[path = "models.rs"]

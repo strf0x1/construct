@@ -26,6 +26,8 @@ pub mod jev;
 pub mod jobs;
 pub mod journal;
 pub mod learn;
+#[cfg(unix)]
+pub mod lifeline;
 pub mod llm;
 pub mod manifest;
 pub mod mcp;

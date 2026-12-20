@@ -8,9 +8,46 @@ pub mod boundary;
 
 use construct_dev::serve;
 use serde_json::Value;
+use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Child, Command, Output};
 use std::sync::Once;
+
+/// A spawned long-lived child (hub or peer) with a parent-death lifeline
+/// (#449): the write end is held here, so the child exits gracefully when
+/// this test process dies — including on `SIGKILL`, where no cleanup runs.
+/// Derefs to its [`Child`]; call [`Spawned::drop_lifeline`] to simulate the
+/// owner dying while the test still waits on the child.
+pub struct Spawned {
+    pub child: Child,
+    lifeline: Option<construct_core::lifeline::Lifeline>,
+}
+
+impl Spawned {
+    /// Attach a lifeline to `cmd` and spawn it.
+    pub fn spawn(mut cmd: Command) -> Self {
+        let lifeline = construct_core::lifeline::attach(&mut cmd).unwrap();
+        Self { child: cmd.spawn().unwrap(), lifeline: Some(lifeline) }
+    }
+
+    /// Drop the lifeline write end: the child sees EOF and shuts down.
+    pub fn drop_lifeline(&mut self) {
+        self.lifeline.take();
+    }
+}
+
+impl Deref for Spawned {
+    type Target = Child;
+    fn deref(&self) -> &Child {
+        &self.child
+    }
+}
+
+impl DerefMut for Spawned {
+    fn deref_mut(&mut self) -> &mut Child {
+        &mut self.child
+    }
+}
 
 /// The workspace root: this crate lives at `crates/construct-dev`.
 pub fn root() -> PathBuf {

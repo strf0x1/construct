@@ -109,6 +109,16 @@ enum Cmd {
         #[arg(long, value_name = "GATE")]
         skip: Vec<String>,
     },
+    /// Run a long-lived child with a parent-death lifeline (#449): the child
+    /// gets fd 3 and exits gracefully when this supervisor dies, including
+    /// on `SIGKILL`. Recipes spawn hub/peer through this so a killed setup
+    /// leaves no orphan; teardown kills the supervisor, not the child.
+    #[cfg(unix)]
+    Lifeline {
+        /// The command to run, with its arguments.
+        #[arg(trailing_var_arg = true, required = true)]
+        cmd: Vec<String>,
+    },
     /// Apply clippy's fixes, then cargo fmt.
     Fix,
     /// Re-record the golden snapshots (accepting an intended change) and list what changed.
@@ -117,6 +127,15 @@ enum Cmd {
 
 fn main() -> Result<()> {
     match Cli::parse().cmd {
+        #[cfg(unix)]
+        Cmd::Lifeline { cmd } => {
+            let (prog, args) = cmd.split_first().context("lifeline: no command given")?;
+            let mut child = std::process::Command::new(prog);
+            child.args(args);
+            let _lifeline = construct_core::lifeline::attach(&mut child).context("lifeline: attach")?;
+            let status = child.status().context("lifeline: spawn")?;
+            std::process::exit(status.code().unwrap_or(1));
+        }
         Cmd::Serve {
             port,
             script,
