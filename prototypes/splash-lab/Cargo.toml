@@ -1,0 +1,15 @@
+[package]
+name = "splash-lab"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "A mock of construct's splash for trying intro logos, motion and taglines"
+
+# Standalone: not a member of construct's workspace, never built by its gates.
+[workspace]
+
+[dependencies]
+crossterm = "0.29"
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
+tachyonfx = { version = "0.25.2", default-features = false, features = ["std"] }
+unicode-width = "0.2"
