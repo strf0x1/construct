@@ -525,7 +525,7 @@ may_use = ["text", "theme"]
 may_use = []
 
 [crates.construct-tui.modules.composer]
-may_use = ["help", "overlays", "text", "theme"]
+may_use = ["help", "overlays", "pastes", "text", "theme"]
 
 [crates.construct-tui.modules.help]
 may_use = ["boxed", "theme"]
@@ -552,6 +552,10 @@ may_use = ["markdown", "motion", "syntax", "text", "theme", "transcript"]
 [crates.construct-tui.modules.picture]
 may_use = []
 
+# Numbered blocks for large pastes: marker text, expansion and the chip style shared by composer and transcript.
+[crates.construct-tui.modules.pastes]
+may_use = ["theme"]
+
 # Shared read-only colorization for diffs, markdown fences and the file viewer.
 [crates.construct-tui.modules.syntax]
 may_use = ["theme"]
@@ -570,7 +574,7 @@ may_use = []
 may_use = []
 
 [crates.construct-tui.modules.transcript]
-may_use = ["boxed", "help", "markdown", "motion", "picture", "syntax", "text", "theme"]
+may_use = ["boxed", "help", "markdown", "motion", "pastes", "picture", "syntax", "text", "theme"]
 
 [crates.construct-tui.modules.turn]
 may_use = []

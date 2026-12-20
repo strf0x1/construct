@@ -13,6 +13,10 @@ use construct_core::tools::ENABLE_TOOLS;
 use std::time::Instant;
 
 impl App {
+    pub(crate) fn on_turn_refused(&mut self) {
+        self.turn.refused();
+    }
+
     pub(super) fn on_event(&mut self, ev: Event) {
         self.last_activity = Instant::now();
         self.recent_files.observe(&ev, &self.cwd);

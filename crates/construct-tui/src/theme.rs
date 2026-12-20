@@ -14,6 +14,8 @@ pub const SOFT: Color = Color::Rgb(150, 158, 192); // a number among faint label
 pub const DIM: Color = Color::Rgb(110, 118, 150);
 pub const FAINT: Color = Color::Rgb(70, 76, 102);
 pub const CHIP_BG: Color = Color::Rgb(36, 40, 59);
+/// Dark text on a filled attachment block (enough contrast on every palette fill).
+pub const INK: Color = Color::Rgb(26, 27, 38);
 pub const ADD_BG: Color = Color::Rgb(32, 49, 44);
 pub const REMOVE_BG: Color = Color::Rgb(55, 35, 47);
 

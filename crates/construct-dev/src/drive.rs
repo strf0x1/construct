@@ -3,7 +3,7 @@
 //! Script lines (one per line, # comments):
 //!   wait <text> [timeout_ms]   block until <text> is on screen (fails on timeout)
 //!   gone <text> [timeout_ms]   block until <text> is no longer on screen
-//!   type <text>                type literal text (\n is not special; use key enter)
+//!   type/paste <text>          literal text / bracketed paste (paste: \n becomes a newline)
 //!   key <name>                 enter esc tab backspace up down left right pgup pgdn
 //!   click <text>               left click the first match on screen
 //!   sleep <ms>
@@ -244,7 +244,7 @@ pub fn run_script(d: &mut Driver, script: &str, out: &mut dyn Write) -> Result<V
                     let at = d.wait_for(&text, Duration::from_millis(slow(t.unwrap_or(10_000))), cmd == "wait")?;
                     waits.push(json!({ "line": n + 1, "text": text, "ms": at.as_secs_f64() * 1000.0, "kind": cmd }));
                 }
-                "type" => d.send(unquote(rest).as_bytes())?,
+                "type" | "paste" => d.send(&keys::input(cmd, rest))?,
                 "click" => d.send(&keys::click(d.parser.screen(), &unquote(rest))?)?,
                 "key" => {
                     d.key(rest.trim())?;

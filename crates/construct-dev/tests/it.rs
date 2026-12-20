@@ -145,3 +145,5 @@ mod wake_tool;
 mod wakes;
 #[path = "webhook_wakes.rs"]
 mod webhook_wakes;
+#[path = "workspace.rs"]
+mod workspace;

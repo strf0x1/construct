@@ -63,7 +63,9 @@ This directory is the maintained source for the user-facing behavior of construc
 - [Reasoning visibility](./reasoning-visibility.md) — `[tui] reasoning`, `alt-t` and `/thinking` hide or show the model's thought; the journal keeps it either way
 - [Scroll and copy](./scroll-copy.md) — wheel and keys scroll the transcript; `/copy` puts the last reply on the clipboard
 - [Prompt composer](./composer.md) — the prompt wraps, caps its height, scrolls with the wheel and keeps the chrome on short terminals
+- [Paste blocks and images](./paste-blocks.md) — a large paste or clipboard image becomes a numbered palette block, expands with its number in prompt order
 - [Status line](./status-line.md) — the bottom row: model, cumulative in/out/cache, cost, context use, session id
+- [Workspace branch](./workspace.md) — the git branch centered on the status line between the model and billing
 - [Peers in the TUI](./peers.md) — the peer tile, approving a join by its code, answering a peer's permission question, `/peer`
 - [Peer sudo password dialog](./peer-sudo.md) — a peer's `sudo` opens a masked local TUI prompt; the password crosses the encrypted secret channel and is never stored
 - [Ambient right-side rail](./ambient-rail.md) — wide-terminal peers, MCP servers and active wakes/scripts with no background fill, `/rail` toggle

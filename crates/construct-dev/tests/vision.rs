@@ -81,6 +81,54 @@ fn a_vision_model_sees_the_image_and_the_journal_keeps_a_reference() {
 }
 
 #[test]
+fn a_vision_model_gets_prompt_images_on_the_first_turn_without_the_blind_reminder() {
+    // A prompt image (the clipboard / ACP path) reaches a vision model on the
+    // first turn: the reminder must come from the selected model, not from the
+    // tool context before its first request.
+    let env = Env::new("vision-prompt", json!({ "steps": [ { "text": "a red square" } ] }));
+    env.config("model = \"eye/vl\"\n[learn]\nenabled = false\n[models.\"eye/vl\"]\ntags = [\"vision\"]\n");
+    let png = hex_png();
+    let mut c = crate::acp::Client::start(&env);
+    let _ = c.call("initialize", json!({ "protocolVersion": 1, "clientCapabilities": {} }));
+    let (new, _) = c.call("session/new", json!({ "cwd": env.work.display().to_string(), "mcpServers": [] }));
+    let sid = new["result"]["sessionId"].as_str().unwrap().to_string();
+    let (done, _) = c.call(
+        "session/prompt",
+        json!({
+            "sessionId": sid,
+            "prompt": [
+                { "type": "text", "text": "what is this?" },
+                { "type": "image", "mimeType": "image/png", "data": construct_core::base64::encode(&png) }
+            ]
+        }),
+    );
+    assert_eq!(done["result"]["stopReason"], "end_turn", "{done}");
+    c.finish();
+
+    let req = env.requests().pop().unwrap();
+    let user = req["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "user").unwrap();
+    let texts: Vec<&str> = user["content"].as_array().unwrap().iter().filter_map(|p| p["text"].as_str()).collect();
+    let text = texts.join("\n");
+    assert!(text.contains("what is this?"), "{text}");
+    assert!(!text.contains("does not see images"), "vision model was told it cannot see: {text}");
+    let urls = image_urls(&req);
+    assert_eq!(urls.len(), 1, "{urls:?}");
+    let data = construct_core::base64::decode(urls[0].strip_prefix("data:image/png;base64,").unwrap()).unwrap();
+    assert_eq!(data.get(..8), Some(&b"\x89PNG\r\n\x1a\n"[..]), "the prompt's PNG reached the wire");
+}
+
+/// The 4×4 red PNG the clipboard test uses (75 bytes).
+fn hex_png() -> Vec<u8> {
+    const HEX: &str = "89504e470d0a1a0a0000000d4948445200000004000000040806000000a9f19e7e0000001249444154789c63f8cfc0f01f1933902e00003c401fe1e08177b40000000049454e44ae426082";
+    HEX.as_bytes()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| pair.iter().fold(0u8, |acc, b| (acc << 4) | (*b as char).to_digit(16).unwrap() as u8))
+        .collect()
+}
+
+#[test]
 fn a_model_without_vision_gets_words_only() {
     let (env, _) = read_png("vision-off", "");
     let after = env.requests().pop().unwrap();

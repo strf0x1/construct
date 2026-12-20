@@ -2,28 +2,46 @@
 //! invariant (always on a UTF-8 char boundary of `input`) so callers never
 //! reach into string offsets or palette state directly.
 
+mod blocks;
 mod line;
 mod palette;
 
+use crate::pastes::Attachment;
 use construct_core::config::Config;
 use construct_core::skills::Skill;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use palette::{Kind, Palette, Query};
 use ratatui::text::Line;
 
+/// One submitted draft: what the transcript shows (chips intact) and what
+/// the model receives (chips expanded).
+pub(crate) struct Submitted {
+    pub display: String,
+    pub text: String,
+    pub images: Vec<(String, Vec<u8>)>,
+}
+
+#[derive(Default, Clone)]
+struct History {
+    display: String,
+    attachments: Vec<Attachment>,
+}
+
 #[derive(Default)]
 pub(crate) struct Composer {
     input: String,
     cursor: usize,
-    history: Vec<String>,
+    history: Vec<History>,
     hist_pos: Option<usize>,
+    /// Pasted blocks and clipboard images hidden behind `#N` chips in the input.
+    attachments: Vec<Attachment>,
+    /// Last attachment id handed out; never reused, so every chip in a
+    /// session has one meaning.
+    next_attach: usize,
     /// The slash palette, while the input is a lone `/word` or `/model <word>`.
     palette: Option<Palette>,
     /// The input esc closed the palette on; it stays closed until that changes.
     palette_off: Option<String>,
-    /// Images the user attached from the clipboard, as `(mime, bytes)`, riding
-    /// the next prompt (issue #490). They are taken when the prompt is sent.
-    images: Vec<(String, Vec<u8>)>,
     /// The first wrapped input row shown in the composer viewport (#551).
     view_top: usize,
     /// True after the wheel scrolled the input view away from the cursor; an
@@ -43,7 +61,7 @@ impl Composer {
     pub(crate) fn clear(&mut self) {
         self.input.clear();
         self.cursor = 0;
-        self.images.clear();
+        self.attachments.clear();
         self.follow_input();
         self.view_top = 0;
     }
@@ -52,40 +70,6 @@ impl Composer {
         self.input.insert_str(self.cursor, s);
         self.cursor += s.len();
         self.follow_input();
-    }
-
-    /// Attach a clipboard image to the next prompt (issue #490).
-    pub(crate) fn attach_image(&mut self, mime: String, bytes: Vec<u8>) {
-        self.images.push((mime, bytes));
-        self.follow_input();
-    }
-
-    /// The attached images, and leave none behind: the prompt carries them.
-    pub(crate) fn take_images(&mut self) -> Vec<(String, Vec<u8>)> {
-        self.follow_input();
-        std::mem::take(&mut self.images)
-    }
-
-    /// How many clipboard images are attached, for the indicator line.
-    pub(crate) fn image_count(&self) -> usize {
-        self.images.len()
-    }
-
-    /// Replace history after a session restore. On the first session, anything
-    /// typed before initialization finished is preserved and appended.
-    pub(crate) fn replace_history(&mut self, mut restored: Vec<String>, keep_draft: bool) {
-        if keep_draft {
-            restored.extend(std::mem::take(&mut self.history));
-            self.history = restored;
-        } else {
-            self.input.clear();
-            self.cursor = 0;
-            self.history = restored;
-            self.hist_pos = None;
-            self.follow_input();
-            self.view_top = 0;
-        }
-        self.palette = None;
     }
 
     /// Open, narrow or close the palette to match the input. The skill library
@@ -167,8 +151,8 @@ impl Composer {
         true
     }
 
-    /// Apply a line-editing key; returns `Some(trimmed)` when Enter submits text.
-    pub(crate) fn edit_key(&mut self, k: KeyEvent) -> Option<String> {
+    /// Apply a line-editing key; returns the submission when Enter sends text.
+    pub(crate) fn edit_key(&mut self, k: KeyEvent) -> Option<Submitted> {
         self.follow_input();
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         let alt = k.modifiers.contains(KeyModifiers::ALT);
@@ -184,33 +168,34 @@ impl Composer {
                     self.insert("\n");
                     return None;
                 }
-                let text = self.input.trim().to_string();
-                if text.is_empty() {
-                    return None;
-                }
-                self.history.push(text.clone());
-                self.hist_pos = None;
-                self.input.clear();
-                self.cursor = 0;
-                return Some(text);
+                return self.submit();
             }
             KeyCode::Backspace if ctrl || alt => self.delete_word(),
             KeyCode::Char('w') if ctrl => self.delete_word(),
             KeyCode::Backspace => {
-                if self.cursor > 0 {
+                if let Some(t) = self.token_before_cursor() {
+                    self.input.replace_range(t.start..self.cursor, "");
+                    self.cursor = t.start;
+                } else if self.cursor > 0 {
                     let p = self.prev_boundary();
                     self.input.replace_range(p..self.cursor, "");
                     self.cursor = p;
                 }
             }
             KeyCode::Delete => {
-                if self.cursor < self.input.len() {
+                if let Some(t) = self.token_after_cursor() {
+                    self.input.replace_range(t.start..t.end, "");
+                } else if self.cursor < self.input.len() {
                     let n = self.next_boundary();
                     self.input.replace_range(self.cursor..n, "");
                 }
             }
-            KeyCode::Left => self.cursor = self.prev_boundary(),
-            KeyCode::Right => self.cursor = self.next_boundary(),
+            KeyCode::Left => {
+                self.cursor = self.token_before_cursor().map_or_else(|| self.prev_boundary(), |t| t.start);
+            }
+            KeyCode::Right => {
+                self.cursor = self.token_after_cursor().map_or_else(|| self.next_boundary(), |t| t.end);
+            }
             KeyCode::Home => self.cursor = self.before_cursor().rfind('\n').map(|i| i + 1).unwrap_or(0),
             KeyCode::End => {
                 self.cursor = self.after_cursor().find('\n').map(|i| self.cursor + i).unwrap_or(self.input.len());
@@ -231,20 +216,15 @@ impl Composer {
                     Some(i) => i - 1,
                     None => self.history.len() - 1,
                 };
-                self.hist_pos = Some(i);
-                self.input = self.history[i].clone();
-                self.cursor = self.input.len();
+                self.recall(Some(i));
             }
             KeyCode::Char('n') if ctrl && !self.input.contains('\n') => {
                 if let Some(i) = self.hist_pos {
                     if i + 1 < self.history.len() {
-                        self.hist_pos = Some(i + 1);
-                        self.input = self.history[i + 1].clone();
+                        self.recall(Some(i + 1));
                     } else {
-                        self.hist_pos = None;
-                        self.input.clear();
+                        self.recall(None);
                     }
-                    self.cursor = self.input.len();
                 }
             }
             KeyCode::Char(c) if !ctrl => {
@@ -254,6 +234,7 @@ impl Composer {
             KeyCode::Tab => self.insert("    "),
             _ => {}
         }
+        self.prune_attachments();
         None
     }
 
@@ -340,6 +321,105 @@ mod tests {
         assert_eq!(c.lines(40, false, None).1, (0, 3));
     }
 
+    fn line_text(lines: &[Line<'_>]) -> String {
+        lines
+            .iter()
+            .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect::<String>())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[test]
+    fn a_large_paste_becomes_a_chip_and_expands_on_submit() {
+        let mut c = Composer::default();
+        let body = "pasted body ".repeat(50);
+        c.insert("before ");
+        c.paste(&body);
+        c.insert(" after");
+        assert_eq!(c.attachments.len(), 1);
+        let (lines, cursor) = c.lines(80, false, None);
+        let shown = line_text(&lines);
+        assert!(shown.contains("▌ #1 pasted text"), "{shown}");
+        assert!(shown.contains("#1 after"), "{shown}");
+        assert!(!shown.contains("pasted body"), "the body should be behind the chip: {shown}");
+        assert_eq!(cursor.1, 2 + "before #1 after".len() as u16);
+        let sub = c.edit_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).unwrap();
+        assert_eq!(sub.display, format!("before {} after", crate::pastes::token(1)));
+        assert_eq!(sub.text, format!("before [Attachment #1: pasted text]\n{body}\n[/Attachment #1] after"));
+        assert!(sub.images.is_empty());
+        assert_eq!(c.attachments.len(), 0, "the sent draft leaves no attached block behind");
+    }
+
+    #[test]
+    fn a_paste_chip_moves_and_deletes_as_one_unit() {
+        let mut c = Composer::default();
+        let body = "x".repeat(450);
+        c.insert("a ");
+        c.paste(&body);
+        let start = 2;
+        let end = c.cursor;
+        c.insert("z");
+        c.edit_key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
+        c.edit_key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
+        assert_eq!(c.cursor, start, "left skips the whole chip");
+        c.edit_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(c.cursor, end, "right skips the whole chip");
+        c.edit_key(KeyEvent::new(KeyCode::Right, KeyModifiers::NONE));
+        assert_eq!(c.cursor, end + 1);
+        c.edit_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
+        assert_eq!(c.cursor, end);
+        assert_eq!(c.attachments.len(), 1, "deleting the typed z leaves the chip");
+        c.edit_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
+        assert_eq!(c.input, "a ");
+        assert!(c.attachments.is_empty(), "backspace deletes the whole chip");
+        let (lines, _) = c.lines(80, false, None);
+        assert!(!line_text(&lines).contains("pasted text"), "the attachment indicator disappears with the chip");
+    }
+
+    #[test]
+    fn small_pastes_stay_plain_text_and_history_keeps_chips() {
+        let mut c = Composer::default();
+        c.paste("a small paste");
+        assert_eq!(c.input, "a small paste");
+        assert!(c.attachments.is_empty());
+        c.clear();
+        let body = "history body ".repeat(40);
+        c.paste(&body);
+        let first = c.edit_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).unwrap();
+        assert!(first.text.starts_with("[Attachment #1: pasted text]\n"));
+        assert!(first.text.contains(&body));
+        c.paste(&body);
+        let second = c.edit_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).unwrap();
+        assert_eq!(second.display, crate::pastes::token(2));
+        c.edit_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL));
+        c.edit_key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL));
+        assert_eq!(c.attachments.len(), 1, "recalled history restores the chip");
+        let recalled = c.edit_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).unwrap();
+        assert_eq!(recalled.display, crate::pastes::token(1));
+        assert!(recalled.text.contains(&body));
+    }
+
+    #[test]
+    fn pasted_images_are_numbered_with_text_blocks_in_prompt_order() {
+        let mut c = Composer::default();
+        let body = "image neighbor ".repeat(40);
+        c.insert("look ");
+        c.attach_image("image/png".into(), vec![1, 2, 3]);
+        c.insert(" and ");
+        c.paste(&body);
+        let (lines, _) = c.lines(80, false, None);
+        let shown = line_text(&lines);
+        assert!(shown.contains("▌ #1 image · PNG · 3 B"), "{shown}");
+        assert!(shown.contains("▌ #2 pasted text"), "{shown}");
+        assert!(shown.contains("look #1 and #2"), "{shown}");
+        let sub = c.edit_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).unwrap();
+        assert_eq!(sub.display, format!("look {} and {}", crate::pastes::token(1), crate::pastes::token(2)));
+        assert!(sub.text.starts_with("look [Attachment #1: image] and [Attachment #2: pasted text]\n"));
+        assert!(sub.text.contains(&body));
+        assert_eq!(sub.images, vec![("image/png".to_string(), vec![1, 2, 3])]);
+        assert!(c.attachments.is_empty());
+    }
+
     #[test]
     fn the_input_viewport_follows_the_cursor_and_the_wheel_pins_it() {
         let mut c = Composer::default();
@@ -396,7 +476,7 @@ mod tests {
                     Act::Key(k, m) => {
                         c.edit_key(KeyEvent::new(k, m));
                     }
-                    Act::Paste(t) => c.insert(&t.replace("\r\n", "\n").replace('\r', "\n")),
+                    Act::Paste(t) => c.paste(&t.replace("\r\n", "\n").replace('\r', "\n")),
                 }
                 prop_assert!(c.input.is_char_boundary(c.cursor), "cursor {} in {:?}", c.cursor, c.input);
             }

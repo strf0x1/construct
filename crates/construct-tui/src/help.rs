@@ -44,6 +44,7 @@ const KEYS: &[Entry] = &[
     entry("enter", "", "send"),
     entry("/", "↑↓ tab", "commands and skills as you type; esc closes"),
     entry("alt+enter", "ctrl+j", "newline"),
+    entry("ctrl+v", "", "attach the clipboard image to the prompt"),
     entry("esc", "", "interrupt"),
     entry("ctrl+o", "alt+o", "inspect tool calls (alt+o expands all inline)"),
     entry("alt+t", "", "hide or show reasoning text"),

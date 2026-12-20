@@ -101,12 +101,6 @@ pub fn cols_after(prev: Option<char>, c: char) -> usize {
     pair.saturating_sub(p.width().unwrap_or(0))
 }
 
-/// Columns `s` takes on screen: its width without the control characters
-/// a terminal draws as nothing (a ZWJ emoji stays one two-column glyph).
-pub fn cols(s: &str) -> usize {
-    unicode_width::UnicodeWidthStr::width(s.replace(|c: char| c.is_control(), "").as_str())
-}
-
 /// `s` cut to `w` columns, ending in `…` when it was cut.
 pub fn fit(s: &str, w: usize) -> String {
     if unicode_width::UnicodeWidthStr::width(s) <= w {

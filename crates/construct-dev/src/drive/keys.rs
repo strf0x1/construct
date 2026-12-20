@@ -3,6 +3,18 @@
 
 use anyhow::{Result, bail};
 
+pub(super) fn encode(text: &str) -> Vec<u8> {
+    let mut out = b"\x1b[200~".to_vec();
+    out.extend_from_slice(text.as_bytes());
+    out.extend_from_slice(b"\x1b[201~");
+    out
+}
+
+pub(super) fn input(cmd: &str, rest: &str) -> Vec<u8> {
+    let text = super::args::unquote(rest);
+    if cmd == "paste" { encode(&text.replace("\\n", "\n")) } else { text.into_bytes() }
+}
+
 pub(super) fn bytes(name: &str) -> Result<Vec<u8>> {
     Ok(match name {
         "enter" => b"\r".to_vec(),

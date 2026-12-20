@@ -2,7 +2,6 @@
 source: crates/construct-dev/tests/snapshots.rs
 expression: "screen(&env, &d)"
 ---
-  ╭─ commands ─────────────────────────────────────────────────────────────────╮
   │ /resume [id]           browse saved sessions here, or resume by id         │
   │ /rename <title>        name the current session                            │
   │ /new                   fresh session (also /clear)                         │
@@ -32,6 +31,7 @@ expression: "screen(&env, &d)"
   │ enter               send                                                   │
   │ / ↑↓ tab            commands and skills as you type; esc closes            │
   │ alt+enter ctrl+j    newline                                                │
+  │ ctrl+v              attach the clipboard image to the prompt               │
   │ esc                 interrupt                                              │
   │ ctrl+o alt+o        inspect tool calls (alt+o expands all inline)          │
   │ alt+t               hide or show reasoning text                            │

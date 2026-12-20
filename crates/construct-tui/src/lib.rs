@@ -12,6 +12,7 @@ mod logo;
 mod markdown;
 mod motion;
 mod overlays;
+mod pastes;
 mod picture;
 mod syntax;
 mod table;

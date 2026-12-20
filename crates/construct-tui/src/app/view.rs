@@ -31,6 +31,7 @@ impl App {
         let area = Rect::new(0, 0, size.width, size.height);
         let width = area.width;
         self.prompts.prune();
+        self.refresh_branch();
         let peer_target = self.peers.focused().map(|f| (f.id.to_string(), f.lane.map(str::to_string), f.working));
         let (input, cursor) = match &peer_target {
             Some((id, lane, working)) => self.composer.lines(width as usize, *working, Some((id, lane.as_deref()))),

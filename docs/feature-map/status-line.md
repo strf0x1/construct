@@ -3,16 +3,17 @@ id: status-line
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/app/status.rs, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs, crates/construct-core/src/journal/totals.rs, crates/construct-core/src/journal/show.rs]
-verified_at: 576da82
-verified_deps: 6f091c7c4b8d1900
+verified_at: f210995b24563728b3d556e168947f5471f93ab9
+verified_deps: 0a84441ae720c7dc
 ---
 # Status line
 
-The bottom row of the TUI shows, left to right: a lavender `◆` and the current model (`provider/id` when a named provider serves it), then on the right any toast or learning notice, the enabled tool groups, the counters `ctx ▰▰▱▱▱ 37% · billed ↑487k ↓6.2k · cache 20% · $0.123`, a scroll marker (`scrolled N`) when scrolled up, and the short session id. `ctx` is how full the window is now (from the newest request; `<1%` for a tiny prompt, `~37%` for an OpenRouter router like `openrouter/free`, whose window is a guess); its meter is blue, soft amber from 50%, amber from 70%, red from 90%. `billed` is every token sent (↑) and received (↓) this session, compaction summaries included, so it grows well past the window. Cache turns cyan as the hit rate rises; cost (provider-reported, else the catalog price) is muted green. Labels are faint, numbers soft gray. A resumed session starts from what it already spent. The counters and id are never trimmed: at narrow widths the toast is cut first, then the groups, then the model name. `/status` draws a rounded `status` box (session id, journal path, model, endpoint (`name · url` for a named provider, else the url), context, requests, input/cached/output/cost, summed from the journal, with where the window came from (`· from the server's model list`), plus a `side calls` row for what summaries took) and `/copy status` copies it.
+The bottom row of the TUI shows, left to right: a lavender `◆` and the current model (`provider/id` when a named provider serves it), the git branch centered in the gap (`⎇ feat/ergonomics`, omitted outside a repository), then on the right any toast or learning notice, the enabled tool groups, the counters `ctx ▰▰▱▱▱ 37% · billed ↑487k ↓6.2k · cache 20% · $0.123`, a scroll marker (`scrolled N`) when scrolled up, and the short session id. `ctx` is how full the window is now (from the newest request; `<1%` for a tiny prompt, `~37%` for an OpenRouter router like `openrouter/free`, whose window is a guess); its meter is blue, soft amber from 50%, amber from 70%, red from 90%. `billed` is every token sent (↑) and received (↓) this session, compaction summaries included, so it grows well past the window. Cache turns cyan as the hit rate rises; cost (provider-reported, else the catalog price) is muted green. Labels are faint, numbers soft gray. A resumed session starts from what it already spent. The counters and id are never trimmed: at narrow widths the toast is cut first, then the groups, then the model name. `/status` draws a rounded `status` box (session id, journal path, model, endpoint (`name · url` for a named provider, else the url), context, requests, input/cached/output/cost, summed from the journal, with where the window came from (`· from the server's model list`), plus a `side calls` row for what summaries took) and `/copy status` copies it.
 
 ## Sub-features
 
 - `status-model` the current model next to a lavender `◆`.
+- `status-branch` the checked-out git branch centered between the model and the counters; see [Workspace branch](./workspace.md).
 - `status-tokens` the session's token total, updated after each request.
 - `status-reset` `/new` sets the total back to zero.
 
