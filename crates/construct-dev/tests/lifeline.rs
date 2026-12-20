@@ -37,7 +37,8 @@ fn hub_exits_on_lifeline_eof_and_releases_its_lock() {
 
 #[test]
 fn peer_exits_on_lifeline_eof_after_joining() {
-    let env = Env::new("lifeline-peer", json!({"steps": []}));
+    // Short name: the hub socket path must stay under 103 bytes on macOS.
+    let env = Env::new("lifeline-p", json!({"steps": []}));
     let mut hub = spawn_hub(&env);
     let s = wait_status(&env, "the hub to run", |s| s["running"] == true);
     let inv: Value =
