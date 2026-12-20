@@ -202,6 +202,7 @@ pub(super) async fn run(
     let outcome = tokio::select! {
         o = links => Some(o),
         () = stop_signal() => None,
+        () = lifeline_death() => None,
     };
     // Closing the agent's input cancels its turns and lets them drain.
     drop(to_agent);
@@ -227,6 +228,22 @@ pub(super) async fn run(
             gone(&home, &format!("the hub revoked {id}{why}; deleted {}", path.display()))
         }
     }
+}
+
+/// The spawner's death, if this peer was spawned with a lifeline (#449):
+/// EOF on the lifeline fd stops the peer like a signal. A peer started by
+/// hand or by a service manager has no lifeline and this never fires, so
+/// ADR 0076's stay-up behaviour is unchanged.
+async fn lifeline_death() {
+    #[cfg(unix)]
+    {
+        // `wait_for_death` returns false at once when there is no lifeline;
+        // only an EOF (true) may stop the peer.
+        if construct_core::lifeline::wait_for_death().await {
+            return;
+        }
+    }
+    std::future::pending::<()>().await;
 }
 
 /// SIGTERM or SIGINT: the explicit ways to stop a joined peer.

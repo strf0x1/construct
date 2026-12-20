@@ -68,6 +68,21 @@ pub async fn serve_managed(files: Files, cfg: Config) -> Result<()> {
     run(opts, Some(job), |_| {}).await
 }
 
+/// The spawner's death, if this hub was spawned with a lifeline (#449):
+/// EOF on the lifeline fd shuts the hub down like a signal. A hub started
+/// by hand or by a service manager has no lifeline and this never fires.
+async fn lifeline_death() {
+    #[cfg(unix)]
+    {
+        // `wait_for_death` returns false at once when there is no lifeline;
+        // only an EOF (true) may end the hub.
+        if construct_core::lifeline::wait_for_death().await {
+            return;
+        }
+    }
+    std::future::pending::<()>().await;
+}
+
 async fn run(opts: Options, job: Option<Installation>, ready: impl FnOnce(&Status)) -> Result<()> {
     let files = Files::new(&opts.home);
     let socket = files.checked_socket()?;
@@ -140,6 +155,7 @@ async fn run(opts: Options, job: Option<Installation>, ready: impl FnOnce(&Statu
     tokio::select! {
         () = listener::run(&hub, &mut peers, keypair, stop_rx.clone(), tcp, &opts.listen) => {}
         () = stopped(&mut stopping) => {}
+        () = lifeline_death() => {}
         _ = tokio::signal::ctrl_c() => {}
         _ = term.recv() => {}
     }

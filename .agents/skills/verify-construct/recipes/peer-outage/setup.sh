@@ -81,7 +81,7 @@ pport=$("$root/scripts/mock.sh" "$scratch/peer-mock" "$scratch/peer-model.json")
 printf '[learn]\nenabled = false\n' >"$ph/config.toml"
 (cd "$scratch/peer-work" && CONSTRUCT_HOME="$ph" CONSTRUCT_BASE_URL="http://127.0.0.1:$pport/v1" \
   OPENAI_API_KEY=x CONSTRUCT_MODEL= OPENROUTER_API_KEY= TYPESAFE_API_KEY= CONSTRUCT_JOIN="$(field token)" \
-  "$bin" peer --url "$(field url)" --hub-key "$(field key)" --id old-pc >"$scratch/peer.log" 2>&1 &
+  exec "$root/target/debug/construct-dev" lifeline -- "$bin" peer --url "$(field url)" --hub-key "$(field key)" --id old-pc >"$scratch/peer.log" 2>&1 &
   echo $! >"$scratch/peer.pid")
 for _ in $(seq 200); do grep -q "joined the hub as old-pc" "$scratch/peer.log" 2>/dev/null && break; sleep 0.05; done
 grep -q "joined the hub as old-pc" "$scratch/peer.log" || { cat "$scratch/peer.log" "$scratch/hub-managed.log"; exit 1; }

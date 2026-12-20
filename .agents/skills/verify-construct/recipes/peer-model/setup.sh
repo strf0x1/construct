@@ -27,7 +27,7 @@ hport=$("$root/scripts/mock.sh" "$scratch/hub-mock" "$scratch/hub-model.json" --
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 env -u CONSTRUCT_MODEL -u OPENROUTER_API_KEY -u TYPESAFE_API_KEY \
   CONSTRUCT_HOME="$CHOME" CONSTRUCT_BASE_URL="http://127.0.0.1:$hport/v1" OPENAI_API_KEY=hub-key \
-  "$bin" hub --listen "127.0.0.1:$port" >"$scratch/hub.log" 2>&1 &
+  "$root/target/debug/construct-dev" lifeline -- "$bin" hub --listen "127.0.0.1:$port" >"$scratch/hub.log" 2>&1 &
 echo $! >"$scratch/hub.pid"
 for _ in $(seq 100); do
   CONSTRUCT_HOME=$CHOME "$bin" hub status --json 2>/dev/null | grep -q '"running": true' && break
@@ -39,9 +39,9 @@ inv_hub=$(CONSTRUCT_HOME=$CHOME "$bin" hub invite hub-pc --json)
 tok_hub=$(printf '%s' "$inv_hub" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 key=$(printf '%s' "$inv_hub" | python3 -c 'import json,sys; print(json.load(sys.stdin)["key"])')
 printf 'llm = "hub"\nmodel = "big"\n[learn]\nenabled = false\n' >"$scratch/hub-peer-home/config.toml"
-(cd "$scratch/hub-peer-work" && env -u CONSTRUCT_MODEL -u OPENAI_API_KEY -u OPENROUTER_API_KEY -u TYPESAFE_API_KEY \
+(cd "$scratch/hub-peer-work" && exec env -u CONSTRUCT_MODEL -u OPENAI_API_KEY -u OPENROUTER_API_KEY -u TYPESAFE_API_KEY \
   CONSTRUCT_HOME="$scratch/hub-peer-home" CONSTRUCT_BASE_URL="http://127.0.0.1:9/v1" CONSTRUCT_JOIN="$tok_hub" \
-  "$bin" peer --url "ws://127.0.0.1:$port" --hub-key "$key" --id hub-pc >"$scratch/hub-peer.log" 2>&1 &
+  "$root/target/debug/construct-dev" lifeline -- "$bin" peer --url "ws://127.0.0.1:$port" --hub-key "$key" --id hub-pc >"$scratch/hub-peer.log" 2>&1 &
   echo $! >"$scratch/hub-peer.pid")
 for _ in $(seq 200); do grep -q "joined the hub as hub-pc" "$scratch/hub-peer.log" 2>/dev/null && break; sleep 0.05; done
 grep -q "joined the hub as hub-pc" "$scratch/hub-peer.log" || { cat "$scratch/hub-peer.log" "$scratch/hub.log"; exit 1; }
@@ -50,10 +50,10 @@ grep -q "joined the hub as hub-pc" "$scratch/hub-peer.log" || { cat "$scratch/hu
 inv_loc=$(CONSTRUCT_HOME=$CHOME "$bin" hub invite local-pc --json)
 tok_loc=$(printf '%s' "$inv_loc" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 printf 'llm = "local"\nmodel = "big"\n[learn]\nenabled = false\n' >"$scratch/local-peer-home/config.toml"
-(cd "$scratch/local-peer-work" && env -u CONSTRUCT_MODEL -u OPENROUTER_API_KEY -u TYPESAFE_API_KEY \
+(cd "$scratch/local-peer-work" && exec env -u CONSTRUCT_MODEL -u OPENROUTER_API_KEY -u TYPESAFE_API_KEY \
   CONSTRUCT_HOME="$scratch/local-peer-home" CONSTRUCT_BASE_URL="http://127.0.0.1:9/v1" \
   CONSTRUCT_JOIN="$tok_loc" OPENAI_API_KEY=local-key \
-  "$bin" peer --url "ws://127.0.0.1:$port" --hub-key "$key" --id local-pc >"$scratch/local-peer.log" 2>&1 &
+  "$root/target/debug/construct-dev" lifeline -- "$bin" peer --url "ws://127.0.0.1:$port" --hub-key "$key" --id local-pc >"$scratch/local-peer.log" 2>&1 &
   echo $! >"$scratch/local-peer.pid")
 for _ in $(seq 200); do grep -q "joined the hub as local-pc" "$scratch/local-peer.log" 2>/dev/null && break; sleep 0.05; done
 grep -q "joined the hub as local-pc" "$scratch/local-peer.log" || { cat "$scratch/local-peer.log" "$scratch/hub.log"; exit 1; }
