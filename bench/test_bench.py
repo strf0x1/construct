@@ -758,6 +758,25 @@ class Compaction(unittest.TestCase):
         self.assertEqual(cfg2.count("max_steps"), 1)
         self.assertIn("max_steps = 50", cfg2)
 
+    def test_construct_configure_sets_the_competitor_output_cap(self):
+        import bench
+        import tomllib
+
+        home = tmpdir(self)
+        h = bench.Construct(home)
+        h.configure("http://127.0.0.1:9/v1", "m")
+        cfg = tomllib.loads((home / "config.toml").read_text())
+        self.assertEqual(cfg["max_tokens"], bench.COMPETITOR_MAX_TOKENS)
+
+        home2 = tmpdir(self)
+        h2 = bench.Construct(home2)
+        h2.overlay = "max_tokens = 1234"
+        h2.configure("http://127.0.0.1:9/v1", "m")
+        cfg2_text = (home2 / "config.toml").read_text()
+        cfg2 = tomllib.loads(cfg2_text)
+        self.assertEqual(cfg2["max_tokens"], 1234)
+        self.assertEqual(cfg2_text.count("max_tokens"), 1)
+
     def test_unlink_dangling_target_cleans_evicted_mbx_symlink_only(self):
         work = tmpdir(self)
         dangling = work / "target"

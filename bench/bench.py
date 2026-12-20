@@ -351,7 +351,7 @@ class Construct(Harness):
             cfg += f"context_window = {self.window}\n"
         if self.max_steps and not _has_toml_key(self.overlay, "max_steps"):
             cfg += f"max_steps = {self.max_steps}\n"
-        if os.environ.get("BENCH_MAX_TOKENS"):
+        if not _has_toml_key(self.overlay, "max_tokens"):
             cfg += f"max_tokens = {COMPETITOR_MAX_TOKENS}\n"
         if self.overlay:
             cfg += tasklib.fill(self.overlay, self.vars) + "\n"
@@ -1325,6 +1325,7 @@ def suite_task(args):
                 "n_tools": first["n_tools"] if first else None,
                 "system_chars": first["system_chars"] if first else None,
                 "tools_chars": first["tools_chars"] if first else None,
+                "max_tokens": first.get("max_tokens") if first else None,
             },
             "side_requests_before_first_agent": sum(1 for x in recs[: recs.index(first)] if first) if first else None,
             "prompt_tokens": sum(usage_of(x, "prompt_tokens") for x in recs),

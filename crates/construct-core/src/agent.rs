@@ -168,6 +168,7 @@ impl Agent {
             steps += 1;
             let body = self.body(self.context.messages(), &defs);
             let (bytes, pictured) = (body.len() as u64, self.image_tokens(self.context.messages()));
+            let max_tokens = request::sent_max_tokens(&body);
             self.last_request_at = Some(Instant::now());
             let completion = match self.step(body, &defs, tx).await {
                 Ok(Some(mut c)) => {
@@ -212,7 +213,7 @@ impl Agent {
             }
             // A text round resets the loop guard; one that is not an answer is nudged.
             if !self.guard_loop(&mut guard, calls, tx)
-                || (calls.is_empty() && !self.nudge(&completion, &mut nudges, tx))
+                || (calls.is_empty() && !self.nudge(&completion, &mut nudges, max_tokens, tx))
             {
                 break;
             }
@@ -244,15 +245,7 @@ impl Agent {
     async fn step(&mut self, body: Vec<u8>, defs: &[Value], tx: &Events) -> Result<Option<llm::Completion>> {
         self.observe_prefix(defs);
         let (dtx, mut drx) = mpsc::unbounded_channel::<Delta>();
-        self.journal.emit(
-            Event::Request {
-                model: self.cfg.model.clone(),
-                bytes: body.len() as u64,
-                n_tools: defs.len() as u64,
-                tools: defs.iter().filter_map(|d| d["function"]["name"].as_str().map(String::from)).collect(),
-            },
-            tx,
-        );
+        self.journal.emit(self.request_event(&body, defs), tx);
         let out = {
             let fut = self.client.stream_body(self.blobs.inline(body), Some(&dtx), &mut self.notes);
             tokio::pin!(fut);

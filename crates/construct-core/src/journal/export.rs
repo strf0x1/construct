@@ -6,6 +6,7 @@
 
 use super::Entry;
 use crate::event::Event;
+use crate::event::payload;
 use serde_json::{Value, json};
 
 /// `state_tool` is the one tool whose end switches state, not the world: it
@@ -19,7 +20,7 @@ pub fn export(entries: &[Entry], state_tool: &str) -> Vec<Value> {
                 model = m.clone();
                 json!({ "type": "session", "id": id, "harness": harness, "version": version, "cwd": cwd, "model": m, "manifest": manifest, "at": at })
             }
-            Event::Request { model: m, .. } => {
+            Event::Request(payload::Request { model: m, .. }) => {
                 model = m.clone();
                 continue;
             }

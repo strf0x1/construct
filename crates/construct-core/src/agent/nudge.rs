@@ -43,7 +43,7 @@ impl State {
 
 /// Why an answer without tool calls should not end the turn, and what to
 /// tell the model. None for a real answer.
-fn why(c: &Completion) -> Option<(&'static str, &'static str)> {
+fn why(c: &Completion, max_tokens: Option<u64>) -> Option<(&'static str, &'static str)> {
     let content = c.message.content.as_deref().unwrap_or("").trim();
     let reasoning = c.message.reasoning.as_deref().unwrap_or("");
     let marked = |t: &str| {
@@ -56,10 +56,17 @@ fn why(c: &Completion) -> Option<(&'static str, &'static str)> {
             "Your reasoning got stuck in a repeating loop and was cut short. Do not repeat that thought. Act directly: call the next tool you need, or give a short final answer.",
         ))
     } else if c.finish_reason == "length" {
-        Some((
-            "length",
-            "Your last message was cut off at the output limit before it called a tool, so nothing in it ran. Do not repeat it. Go on from where it stopped: reason briefly, then call a tool or give a short final answer.",
-        ))
+        if max_tokens.is_none() && matches!(c.usage.completion_tokens, 4096 | 8192 | 16384) {
+            Some((
+                "server_default_cap",
+                "Your last message was cut off at a round output limit with no max_tokens sent, so the server's default output cap likely applied. Do not repeat it. Go on from where it stopped: reason briefly, then call a tool or give a short final answer.",
+            ))
+        } else {
+            Some((
+                "length",
+                "Your last message was cut off at the output limit before it called a tool, so nothing in it ran. Do not repeat it. Go on from where it stopped: reason briefly, then call a tool or give a short final answer.",
+            ))
+        }
     } else if c.finish_reason.is_empty() {
         Some((
             "truncated",
@@ -83,11 +90,16 @@ fn why(c: &Completion) -> Option<(&'static str, &'static str)> {
 impl Agent {
     /// After an answer with no tool calls: whether the loop should ask the
     /// model again.
-    pub(super) fn nudge(&mut self, c: &Completion, state: &mut State, tx: &Events) -> bool {
-        if let Some((why, text)) = why(c) {
+    pub(super) fn nudge(&mut self, c: &Completion, state: &mut State, max_tokens: Option<u64>, tx: &Events) -> bool {
+        if let Some((why, text)) = why(c, max_tokens) {
             if state.nudges >= MAX {
                 if why == "length" {
                     self.journal.emit(Event::Error { message: "the model hit its output limit mid-answer".into() }, tx);
+                } else if why == "server_default_cap" {
+                    self.journal.emit(
+                        Event::Error { message: "the model hit the server's default output cap mid-answer".into() },
+                        tx,
+                    );
                 } else if why == "truncated" {
                     self.journal
                         .emit(Event::Error { message: "the model's answer was cut off before it finished".into() }, tx);
@@ -133,13 +145,25 @@ mod tests {
 
     #[test]
     fn an_empty_finish_reason_is_a_cut_stream_not_an_answer() {
-        let (why, _) = why(&answer("", "Now add `tool_defs` to `agent/tools.rs`:")).unwrap();
+        let (why, _) = why(&answer("", "Now add `tool_defs` to `agent/tools.rs`:"), None).unwrap();
         assert_eq!(why, "truncated");
     }
 
     #[test]
     fn stop_is_an_answer_and_length_is_not() {
-        assert!(why(&answer("stop", "Changed x and y, and the tests pass.")).is_none());
-        assert_eq!(why(&answer("length", "half an answ")).unwrap().0, "length");
+        assert!(why(&answer("stop", "Changed x and y, and the tests pass."), None).is_none());
+        assert_eq!(why(&answer("length", "half an answ"), None).unwrap().0, "length");
+    }
+
+    #[test]
+    fn an_unset_cap_at_a_server_default_is_distinguished() {
+        let mut c = answer("length", "half an answ");
+        for tokens in [4096, 8192, 16384] {
+            c.usage.completion_tokens = tokens;
+            assert_eq!(why(&c, None).unwrap().0, "server_default_cap");
+            assert_eq!(why(&c, Some(tokens)).unwrap().0, "length");
+        }
+        c.usage.completion_tokens = 123;
+        assert_eq!(why(&c, None).unwrap().0, "length");
     }
 }

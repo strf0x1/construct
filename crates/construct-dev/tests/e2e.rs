@@ -1397,7 +1397,7 @@ fn journal_holds_a_turn_as_the_same_events_json_prints() {
         "journal",
         json!({ "steps": [ { "call": "read", "args": { "path": "a.txt" } }, { "text": "It says hello." } ] }),
     );
-    env.config("");
+    env.config("max_tokens = 1234");
     std::fs::write(env.work.join("a.txt"), "hello\n").unwrap();
     let out = env.run(&["run", "--json", "--no-learn", "what does a.txt say?"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -1412,10 +1412,12 @@ fn journal_holds_a_turn_as_the_same_events_json_prints() {
     let reqs = env.requests();
     let sent: Vec<&Row> = rows.iter().filter(|r| r.ty == "request").collect();
     assert_eq!(sent.len(), reqs.len());
+    assert_eq!(reqs[0]["max_tokens"], json!(1234));
     for (row, req) in sent.iter().zip(&reqs) {
         assert_eq!(row.payload["bytes"].as_u64().unwrap() as usize, serde_json::to_vec(req).unwrap().len());
         assert_eq!(row.payload["n_tools"].as_u64().unwrap() as usize, tool_names(req).len());
         assert_eq!(row.payload["tools"], json!(tool_names(req)));
+        assert_eq!(row.payload["max_tokens"], req["max_tokens"]);
     }
     // The message rows are what the model saw, verbatim.
     let messages: Vec<Value> =

@@ -69,12 +69,7 @@ pub enum Event {
     },
     /// One model request: what it cost to send. `bytes` and `n_tools` are the
     /// numbers the golden snapshots pin.
-    Request {
-        model: String,
-        bytes: u64,
-        n_tools: u64,
-        tools: Vec<String>,
-    },
+    Request(payload::Request),
     TurnStart,
     /// What is running: build, config hash, tools. Once, on the first turn.
     Manifest(Manifest),

@@ -46,7 +46,7 @@ impl App {
             | Event::Note { .. }
             | Event::DeckBoundary { .. }
             | Event::Nudge { .. }
-            | Event::Request { .. }
+            | Event::Request(_)
             | Event::ToolOutput { .. }
             | Event::Compacted { .. }
             // The turn it starts or joins says it.
