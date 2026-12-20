@@ -3,8 +3,8 @@ id: session-browser
 status: verified
 surfaces: [tui, cli]
 depends: [crates/construct-core/src/journal, crates/construct-core/src/agent/restore.rs, crates/construct-core/src/agent/user_turn.rs, crates/construct-tui/src/overlays/sessions, crates/construct-tui/src/app/restore.rs, crates/construct-tui/src/worker/mod.rs, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs, crates/construct/src/cli/resume.rs]
-verified_at: 4113b3014b8b4542a72622eece4a32ce5629fef2
-verified_deps: fc45643acb86d217
+verified_at: 6d79cc11
+verified_deps: f9e150e12963ec26
 ---
 # Resume saved sessions
 

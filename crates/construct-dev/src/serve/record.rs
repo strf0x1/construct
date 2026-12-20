@@ -25,6 +25,7 @@ pub(super) fn summarize(body: &Value) -> Value {
         .sum();
     json!({
         "model": body["model"],
+        "max_tokens": body["max_tokens"],
         "stream": body["stream"],
         "n_messages": msgs.len(),
         "last_role": msgs.last().map(|m| m["role"].clone()).unwrap_or(Value::Null),
@@ -84,5 +85,11 @@ mod tests {
             json!({ "messages": [{ "role": "assistant", "tool_calls": [call("read", r#"{"path":"a.rs"}"#)] }] });
         assert_eq!(summarize(&again)["prev_calls"][0], json!(sigs[0]), "the same call signs the same");
         assert_eq!(summarize(&json!({ "messages": [] }))["prev_calls"], json!([]));
+    }
+
+    #[test]
+    fn summarize_records_the_output_cap_sent() {
+        assert_eq!(summarize(&json!({ "max_tokens": 8192 }))["max_tokens"], json!(8192));
+        assert_eq!(summarize(&json!({}))["max_tokens"], json!(null));
     }
 }

@@ -5,7 +5,7 @@ The repo-wide rules are in `../AGENTS.md`, and the replay method is in `docs/rus
 ## Before a run
 
 - **The served window.** Ask the endpoint what it serves, and check that the engine itself loaded that window (its startup log). A 32K engine under a 247K profile turns every run into a context failure (#481).
-- **The output cap.** construct sends no `max_tokens` unless `BENCH_MAX_TOKENS` is set, so the server's default caps every reply silently (#468). Set it, or know the server's default.
+- **The output cap.** construct's bench config always sends the same `max_tokens` as the competitors (32,768 by default; `BENCH_MAX_TOKENS` overrides it). The recording proxy and construct journal record the value actually sent (#468).
 - **The wall cap.** Each turn may run for `timeout_s` seconds (task.toml; the rust-replay tasks use 3600). The fair limit is `[budget] max_requests`, which is the same for every model. The wall cap is only a safety net. For a slow model, pass `--timeout N` (seconds per turn) and say so in the note. A per-model `time_scale` is proposed in #481 and not implemented.
 - **Warm the fixtures** (`replay.py warm TASK ...`) so the first run doesn't pay for the build.
 

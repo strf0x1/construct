@@ -6,9 +6,13 @@
 
 use super::{Agent, Event, Events};
 use crate::config::Effort;
-use crate::event::payload::ModelSwitch;
+use crate::event::payload::{self, ModelSwitch};
 use crate::llm::{self, Message};
 use serde_json::Value;
+
+pub(super) fn sent_max_tokens(body: &[u8]) -> Option<u64> {
+    serde_json::from_slice::<Value>(body).ok()?.get("max_tokens")?.as_u64()
+}
 
 impl Agent {
     /// Ask for `effort` from the next request on; `Effort::Default` goes back
@@ -29,6 +33,17 @@ impl Agent {
         })
     }
 
+    /// The journal event for the serialized request body.
+    pub(super) fn request_event(&self, body: &[u8], defs: &[Value]) -> Event {
+        Event::Request(payload::Request {
+            model: self.cfg.model.clone(),
+            bytes: body.len() as u64,
+            n_tools: defs.len() as u64,
+            tools: defs.iter().filter_map(|d| d["function"]["name"].as_str().map(String::from)).collect(),
+            max_tokens: sent_max_tokens(body),
+        })
+    }
+
     /// The request body for `messages` with these tools, as sent, its images
     /// as placeholders (`Blobs::inline` fills them in). Whether the model sees
     /// images is read from its catalog here, before every request, and given
@@ -45,5 +60,16 @@ impl Agent {
     /// What the images `messages` sends cost, in estimated tokens.
     pub(super) fn image_tokens(&self, messages: &[Message]) -> u64 {
         llm::image::tokens(messages, self.cfg.sees_images())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sent_max_tokens;
+
+    #[test]
+    fn request_cap_is_read_from_the_serialized_body() {
+        assert_eq!(sent_max_tokens(br#"{"max_tokens":8192}"#), Some(8192));
+        assert_eq!(sent_max_tokens(br#"{"messages":[]}"#), None);
     }
 }

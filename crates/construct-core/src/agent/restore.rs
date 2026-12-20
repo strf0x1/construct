@@ -196,7 +196,7 @@ impl Agent {
         for e in &entries {
             match &e.event {
                 Event::Route { groups: saved, .. } => groups.extend(saved.iter().filter_map(|g| Group::parse(g))),
-                Event::Request { tools, .. } => groups.extend(tools.iter().filter_map(|name| catalog.group_of(name))),
+                Event::Request(r) => groups.extend(r.tools.iter().filter_map(|name| catalog.group_of(name))),
                 // A request names only what the model was shown; under a
                 // fronting tool (code mode's `only`) that hides the groups
                 // the model switched on.
@@ -284,7 +284,7 @@ fn learned_ratio(entries: &[journal::Entry]) -> Option<f64> {
     let mut ratio = None;
     for e in entries {
         match &e.event {
-            Event::Request { bytes: b, .. } => bytes = Some(*b),
+            Event::Request(r) => bytes = Some(r.bytes),
             Event::Usage { prompt, .. } => {
                 if let Some(b) = bytes.take() {
                     ratio = limits::ratio(b, *prompt).or(ratio);
@@ -318,13 +318,14 @@ fn spawn_blob_sweep(paths: Paths, cwd: std::path::PathBuf) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::event::payload;
 
     fn entry(seq: i64, event: Event) -> journal::Entry {
         journal::Entry { seq, at_ms: 0, event }
     }
 
     fn request(bytes: u64) -> Event {
-        Event::Request { model: "m".into(), bytes, n_tools: 0, tools: vec![] }
+        Event::Request(payload::Request { model: "m".into(), bytes, n_tools: 0, tools: vec![], max_tokens: None })
     }
 
     fn usage(prompt: u64) -> Event {

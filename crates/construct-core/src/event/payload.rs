@@ -53,6 +53,20 @@ pub struct ModelSwitch {
     pub effort: crate::llm::Effort,
 }
 
+/// One model request: the serialized body's output cap, with `None` when no
+/// `max_tokens` was sent. The event tag and fields retain the struct-variant
+/// JSON shape.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Request {
+    pub model: String,
+    pub bytes: u64,
+    pub n_tools: u64,
+    pub tools: Vec<String>,
+    /// The output cap in the serialized body; `None` means none was sent.
+    #[serde(default)]
+    pub max_tokens: Option<u64>,
+}
+
 /// One batch of wakes handed to the model at a turn boundary (`wakes_delivered`,
 /// ADR 0079). Carries the model-facing message verbatim for resume replay.
 #[derive(Debug, Clone, Serialize, Deserialize)]
