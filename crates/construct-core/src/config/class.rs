@@ -137,6 +137,9 @@ const KEYS: &[(&str, KeyClass)] = &[
     ("wake.default_ttl", INERT),
     ("wake.idle_evict", INERT),
     ("wake.max_concurrent_turns", INERT),
+    // A local webhook listener opens an inbound port; the operator's alone.
+    ("wake.webhooks_listen", LOCKED),
+    ("wake.webhooks.*", LOCKED),
     // A wake runs the agent with nobody at the keyboard.
     ("wakes", ALLOWS),
     // MCP servers: adding or changing one asks; removing one narrows.

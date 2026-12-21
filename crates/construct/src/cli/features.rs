@@ -30,4 +30,6 @@ pub(super) const FEATURES: &[&str] = &[
     "script",
     #[cfg(feature = "wakes")]
     "wakes",
+    #[cfg(feature = "webhooks")]
+    "webhooks",
 ];

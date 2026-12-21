@@ -5,9 +5,9 @@
 //! The design choice: a request is judged on what the route declares and
 //! nothing the sender says about itself. A Bearer token or an HMAC-SHA256
 //! signature of the exact body bytes, compared in constant time; a missing
-//! credential is `401`, a wrong one `403`, and neither ever reaches a peer.
+//! credential is `401`, a wrong one `403`, and neither ever reaches a handler.
 
-use construct_core::config::Webhook;
+use crate::route::Route;
 use hmac::{Hmac, Mac};
 use serde_json::{Map, Value, json};
 use sha2::Sha256;
@@ -31,44 +31,31 @@ const DELIVERY_HEADERS: &[&str] = &["x-github-delivery", "idempotency-key", "x-r
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Refusal {
     pub(crate) status: u16,
-    pub(crate) why: &'static str,
+    pub(crate) why: String,
 }
 
-const fn refuse(status: u16, why: &'static str) -> Refusal {
-    Refusal { status, why }
+fn refuse(status: u16, why: impl Into<String>) -> Refusal {
+    Refusal { status, why: why.into() }
 }
 
-/// A route with its secret's value, resolved when the hub started.
-pub(crate) struct Route {
-    pub(crate) name: String,
-    pub(crate) cfg: Webhook,
-    pub(crate) secret: String,
-}
-
-impl Route {
-    /// Check the credential in `header` (by lowercase name) against the body.
-    pub(crate) fn authorize(&self, header: &dyn Fn(&str) -> Option<String>, body: &[u8]) -> Result<(), Refusal> {
-        match self.cfg.auth.as_str() {
-            "bearer" => {
-                let Some(got) = header("authorization") else { return Err(refuse(401, "missing Authorization")) };
-                let token = got.strip_prefix("Bearer ").unwrap_or_default();
-                if token.as_bytes().ct_eq(self.secret.as_bytes()).into() {
-                    Ok(())
-                } else {
-                    Err(refuse(403, "bad token"))
-                }
-            }
-            _ => {
-                let name = self.cfg.signature_header.to_ascii_lowercase();
-                let Some(got) = header(&name) else { return Err(refuse(401, "missing signature")) };
-                let hex = got.trim().strip_prefix("sha256=").unwrap_or(got.trim());
-                let Some(sig) = unhex(hex) else { return Err(refuse(403, "bad signature")) };
-                let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(self.secret.as_bytes()) else {
-                    return Err(refuse(403, "bad signature"));
-                };
-                mac.update(body);
-                mac.verify_slice(&sig).map_err(|_| refuse(403, "bad signature"))
-            }
+/// Check the credential in `header` (by lowercase name) against the body.
+pub(crate) fn authorize(route: &Route, header: &dyn Fn(&str) -> Option<String>, body: &[u8]) -> Result<(), Refusal> {
+    match route.auth.as_str() {
+        "bearer" => {
+            let Some(got) = header("authorization") else { return Err(refuse(401, "missing Authorization")) };
+            let token = got.strip_prefix("Bearer ").unwrap_or_default();
+            if token.as_bytes().ct_eq(route.secret.as_bytes()).into() { Ok(()) } else { Err(refuse(403, "bad token")) }
+        }
+        _ => {
+            let name = route.signature_header.to_ascii_lowercase();
+            let Some(got) = header(&name) else { return Err(refuse(401, "missing signature")) };
+            let hex = got.trim().strip_prefix("sha256=").unwrap_or(got.trim());
+            let Some(sig) = unhex(hex) else { return Err(refuse(403, "bad signature")) };
+            let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(route.secret.as_bytes()) else {
+                return Err(refuse(403, "bad signature"));
+            };
+            mac.update(body);
+            mac.verify_slice(&sig).map_err(|_| refuse(403, "bad signature"))
         }
     }
 }
@@ -84,7 +71,7 @@ pub(crate) fn body(content_type: Option<&str>, bytes: &[u8]) -> Result<Value, Re
     }
 }
 
-/// The relayed event's summary, data and delivery id.
+/// The event's summary, data and delivery id.
 pub(crate) fn event(
     route: &str,
     header: &dyn Fn(&str) -> Option<String>,
@@ -117,14 +104,14 @@ mod tests {
     use super::*;
 
     fn route(auth: &str) -> Route {
-        let cfg = Webhook {
-            peer: "pi".into(),
-            wake: "ci".into(),
+        Route {
+            name: "ci".into(),
             auth: auth.into(),
-            secret: "CI".into(),
-            ..Webhook::default()
-        };
-        Route { name: "ci".into(), cfg, secret: "s3cret".into() }
+            secret: "s3cret".into(),
+            signature_header: "x-hub-signature-256".into(),
+            max_body: 64 << 10,
+            rate: 60,
+        }
     }
 
     fn sign(body: &[u8]) -> String {
@@ -140,21 +127,21 @@ mod tests {
         let body = b"{\"ref\":\"main\"}";
         let good = sign(body);
         let with = |v: Option<String>| move |h: &str| (h == "x-hub-signature-256").then(|| v.clone()).flatten();
-        assert_eq!(r.authorize(&with(Some(good.clone())), body), Ok(()));
-        assert_eq!(r.authorize(&with(Some(good.trim_start_matches("sha256=").into())), body), Ok(()), "bare hex");
-        assert_eq!(r.authorize(&with(None), body).unwrap_err().status, 401);
-        assert_eq!(r.authorize(&with(Some(good)), b"{\"ref\":\"evil\"}").unwrap_err().status, 403, "body changed");
-        assert_eq!(r.authorize(&with(Some("sha256=zz".into())), body).unwrap_err().status, 403);
+        assert_eq!(authorize(&r, &with(Some(good.clone())), body), Ok(()));
+        assert_eq!(authorize(&r, &with(Some(good.trim_start_matches("sha256=").into())), body), Ok(()), "bare hex");
+        assert_eq!(authorize(&r, &with(None), body).unwrap_err().status, 401);
+        assert_eq!(authorize(&r, &with(Some(good)), b"{\"ref\":\"evil\"}").unwrap_err().status, 403, "body changed");
+        assert_eq!(authorize(&r, &with(Some("sha256=zz".into())), body).unwrap_err().status, 403);
     }
 
     #[test]
     fn a_bearer_route_takes_only_its_token() {
         let r = route("bearer");
         let with = |v: &'static str| move |h: &str| (h == "authorization").then(|| v.to_string());
-        assert_eq!(r.authorize(&with("Bearer s3cret"), b""), Ok(()));
-        assert_eq!(r.authorize(&with("Bearer s3cre"), b"").unwrap_err().status, 403);
-        assert_eq!(r.authorize(&with("s3cret"), b"").unwrap_err().status, 403, "no scheme");
-        assert_eq!(r.authorize(&|_: &str| None, b"").unwrap_err().status, 401);
+        assert_eq!(authorize(&r, &with("Bearer s3cret"), b""), Ok(()));
+        assert_eq!(authorize(&r, &with("Bearer s3cre"), b"").unwrap_err().status, 403);
+        assert_eq!(authorize(&r, &with("s3cret"), b"").unwrap_err().status, 403, "no scheme");
+        assert_eq!(authorize(&r, &|_: &str| None, b"").unwrap_err().status, 401);
     }
 
     #[test]

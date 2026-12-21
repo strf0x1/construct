@@ -34,6 +34,8 @@ construct-wakes = { path = "crates/construct-wakes" }
 construct-peer = { path = "crates/construct-peer" }
 # The hub peers dial home to; the binary's `hub` feature wires it in (#360).
 construct-hub = { path = "crates/construct-hub" }
+# Authenticated webhook listener shared by the hub and standalone watch (#420, #548).
+construct-webhook = { path = "crates/construct-webhook" }
 anyhow = "1"
 # Both the engine and the TUI name async trait impls.
 async-trait = "0.1"

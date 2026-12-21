@@ -5,8 +5,9 @@
 //! and stamped peer binaries carry the exact same `[[wakes]]` schema in their
 //! `[config]` layer.
 
+use super::wake_webhook::WakeWebhook;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 /// One declarative `[[wakes]]` trigger entry in `config.toml` or a peer stamp.
@@ -136,11 +137,24 @@ pub struct WakeRuntimeConfig {
     pub idle_evict: String,
     /// Default expiry TTL for unconsumed wakes on restart so reboots do not stampede stale ticks.
     pub default_ttl: String,
+    /// Where standalone `construct watch` accepts local webhooks (`127.0.0.1:port`).
+    /// Unset, it opens no HTTP port; routes require it (#548).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub webhooks_listen: Option<String>,
+    /// Local webhook routes by name: `POST /hooks/<name>` (#548).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub webhooks: BTreeMap<String, WakeWebhook>,
 }
 
 impl Default for WakeRuntimeConfig {
     fn default() -> Self {
-        Self { max_concurrent_turns: 2, idle_evict: "5m".into(), default_ttl: "15m".into() }
+        Self {
+            max_concurrent_turns: 2,
+            idle_evict: "5m".into(),
+            default_ttl: "15m".into(),
+            webhooks_listen: None,
+            webhooks: BTreeMap::new(),
+        }
     }
 }
 
@@ -196,6 +210,7 @@ pub fn validate(runtime: &WakeRuntimeConfig, triggers: &[WakeTriggerConfig]) -> 
     }
     runtime.idle_evict_duration()?;
     let default_ttl = runtime.default_ttl_duration()?;
+    super::wake_webhook::validate(runtime, triggers)?;
     let mut names = BTreeSet::new();
     for (idx, t) in triggers.iter().enumerate() {
         let name = t.name.trim();

@@ -23,7 +23,7 @@
 # naming another workspace crate is a crate edge.
 
 [crates.construct]
-may_use_crates = ["construct-core", "construct-deck", "construct-hub", "construct-peer", "construct-script", "construct-tools-history", "construct-tools-jobs", "construct-tools-memory", "construct-tools-peers", "construct-tools-skills", "construct-tools-wake", "construct-tools-web", "construct-tui", "construct-wakes"]
+may_use_crates = ["construct-core", "construct-deck", "construct-hub", "construct-peer", "construct-script", "construct-tools-history", "construct-tools-jobs", "construct-tools-memory", "construct-tools-peers", "construct-tools-skills", "construct-tools-wake", "construct-tools-web", "construct-tui", "construct-wakes", "construct-webhook"]
 
 [crates.construct.modules.cli]
 may_use = []
@@ -196,7 +196,7 @@ may_use = []
 may_use = ["boundary", "control", "developer"]
 
 [crates.construct-hub]
-may_use_crates = ["construct-core", "construct-peer"]
+may_use_crates = ["construct-core", "construct-peer", "construct-webhook"]
 used_only_by = { crates = ["construct"], reason = "the host-only hub (#360): the binary's `hub` feature wires it in; a peer build, the engine and the TUI never name it (ADR 0069)" }
 must_not_use_crates = [
   { crate = "construct-tui", reason = "the hub runs headless and keeps running with no TUI; TUIs attach over its control socket (#360)" },
@@ -363,6 +363,22 @@ used_only_by = { crates = ["construct"], reason = "an optional tool crate (#271)
 
 [crates.construct-tools-history.modules.lib]
 may_use = []
+
+[crates.construct-webhook]
+may_use_crates = ["construct-core"]
+used_only_by = { crates = ["construct", "construct-hub"], reason = "the shared authenticated webhook listener (#420, #548): the hub and standalone watch use it; the engine never links an HTTP server (ADR 0079)" }
+
+[crates.construct-webhook.modules.lib]
+may_use = []
+
+[crates.construct-webhook.modules.route]
+may_use = []
+
+[crates.construct-webhook.modules.server]
+may_use = ["route", "verify"]
+
+[crates.construct-webhook.modules.verify]
+may_use = ["route"]
 
 [crates.construct-wakes]
 may_use_crates = ["construct-core"]

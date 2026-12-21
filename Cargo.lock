@@ -1000,6 +1000,7 @@ dependencies = [
  "construct-tools-web",
  "construct-tui",
  "construct-wakes",
+ "construct-webhook",
  "reqwest",
  "serde_json",
  "tokio",
@@ -1094,16 +1095,12 @@ dependencies = [
  "anyhow",
  "construct-core",
  "construct-peer",
+ "construct-webhook",
  "futures",
- "hmac 0.12.1",
- "http-body-util",
- "hyper",
- "hyper-util",
  "reqwest",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "subtle",
  "tokio",
  "toml",
 ]
@@ -1259,6 +1256,22 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "construct-webhook"
+version = "0.9.4"
+dependencies = [
+ "anyhow",
+ "construct-core",
+ "hmac 0.12.1",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "serde_json",
+ "sha2 0.10.9",
+ "subtle",
  "tokio",
 ]
 
