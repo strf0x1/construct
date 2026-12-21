@@ -78,8 +78,10 @@ impl GithubToken {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct GithubConfig {
+    /// How sandboxed shell commands reach GitHub credentials (`broker`, `read-only`, `direct`, `off`).
     #[serde(default, skip_serializing_if = "GithubMode::is_default")]
     pub mode: GithubMode,
+    /// Where the host broker (or `direct` mode) obtains a GitHub token.
     #[serde(default, skip_serializing_if = "GithubToken::is_default")]
     pub token: GithubToken,
     /// Allowed `owner/repo` entries (case-insensitive). Empty snapshots this

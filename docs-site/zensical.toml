@@ -10,6 +10,7 @@ nav = [
   { "Overview" = "index.md" },
   { "Install" = "install.md" },
   { "Quick start" = "quickstart.md" },
+  { "Configuration" = "configuration.md" },
   { "Providers" = "providers.md" },
   { "Secrets" = "secrets.md" },
   { "Permissions" = "permissions.md" },

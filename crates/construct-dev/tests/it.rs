@@ -40,6 +40,8 @@ mod deck;
 mod deck_control;
 #[path = "deck_github.rs"]
 mod deck_github;
+#[path = "docs.rs"]
+mod docs;
 #[path = "drive_frames.rs"]
 mod drive_frames;
 #[path = "e2e.rs"]

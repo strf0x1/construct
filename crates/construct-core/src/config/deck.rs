@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 /// and `/approvals/<id>`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DeckConfig {
+    /// Deck boundary status endpoint base URL.
     pub boundary_url: String,
 }
 

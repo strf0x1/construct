@@ -14,6 +14,7 @@ pub mod compact;
 pub mod config;
 pub mod config_edit;
 pub mod context;
+pub mod docs;
 pub mod endpoint;
 pub mod event;
 pub mod github;

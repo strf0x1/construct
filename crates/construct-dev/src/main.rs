@@ -123,6 +123,8 @@ enum Cmd {
     Fix,
     /// Re-record the golden snapshots (accepting an intended change) and list what changed.
     Snapshots,
+    /// Regenerate the config doc table and the docs-site configuration reference.
+    GenDocs,
 }
 
 fn main() -> Result<()> {
@@ -219,6 +221,7 @@ fn main() -> Result<()> {
         }
         Cmd::Fix => exit_with(xtask::fix()?),
         Cmd::Snapshots => exit_with(xtask::snapshots()?),
+        Cmd::GenDocs => exit_with(xtask::gen_docs()?),
         Cmd::Drive { script, cols, rows, env, cwd, metrics, cmd } => {
             let text = if script == "-" {
                 let mut s = String::new();

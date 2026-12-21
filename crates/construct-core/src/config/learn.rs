@@ -18,6 +18,7 @@ pub const SCRIPTS: &str = "scripts";
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LearnConfig {
+    /// Whether the background learning pass runs at all.
     pub enabled: bool,
     /// Review memory after this many user turns.
     pub memory_every_turns: u32,

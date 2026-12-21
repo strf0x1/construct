@@ -28,8 +28,11 @@ pub struct ToolsConfig {
     /// the schema or the description. A knob for measuring whether models
     /// reach for a tool by that name (docs/adr, issue #10).
     pub search_name: String,
+    /// Web tool backend selection (`[tools.web]`).
     pub web: WebConfig,
+    /// Shell tool limits (`[tools.shell]`).
     pub shell: super::ShellConfig,
+    /// Code-mode tool mode (`[tools.codemode]`).
     pub codemode: CodeModeConfig,
     /// Tool groups on from the first request instead of when asked for
     /// (`web`, `memory`, `history`, `skills`, `developer`, `jobs`, ...).

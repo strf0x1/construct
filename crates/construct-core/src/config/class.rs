@@ -9,9 +9,6 @@
 //! `Config` derive deserializes and fails on one this table does not name,
 //! so a new field breaks CI until someone classifies it.
 
-#[cfg(test)]
-mod trace;
-
 /// What one changed setting is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Class {
@@ -193,6 +190,23 @@ fn matches(pat: &[&str], path: &[&str]) -> bool {
     pat.len() == path.len() && pat.iter().zip(path).all(|(p, k)| *p == "*" || p == k)
 }
 
+/// The class of `path` by direction: the longest table entry matching the
+/// path or one of its ancestors. `None` when the table only classes its keys
+/// one by one (a table unit).
+pub fn class_for(path: &[&str]) -> Option<KeyClass> {
+    let mut found: Option<(usize, KeyClass)> = None;
+    for (key, class) in KEYS {
+        let pat: Vec<&str> = key.split('.').collect();
+        if let Some(prefix) = path.get(..pat.len())
+            && matches(&pat, prefix)
+            && found.is_none_or(|(len, _)| pat.len() > len)
+        {
+            found = Some((pat.len(), *class));
+        }
+    }
+    found.map(|(_, class)| class)
+}
+
 /// Where `path` (concrete keys, `["mcp", "cua"]`) stands.
 pub fn place(path: &[&str]) -> Place {
     let mut table = path.is_empty();
@@ -212,9 +226,18 @@ mod tests {
     use std::collections::BTreeSet;
 
     fn schema() -> BTreeSet<String> {
-        let (paths, done) = trace::paths::<crate::config::Config>();
+        let (paths, done) = crate::config::schema::paths::<crate::config::Config>();
         assert_eq!(done, Ok(()), "the schema walk stopped early");
         paths
+    }
+
+    #[test]
+    fn every_config_key_has_a_doc() {
+        let (nodes, done) = crate::config::schema::nodes::<crate::config::Config>();
+        assert_eq!(done, Ok(()), "the schema walk stopped early");
+        let missing: Vec<&String> =
+            nodes.keys().filter(|path| crate::config::schema::resolve(&nodes, path).is_none()).collect();
+        assert!(missing.is_empty(), "give these config keys a `///` doc comment: {missing:?}");
     }
 
     #[test]
@@ -242,6 +265,16 @@ mod tests {
                 "{key} is a fixed table: classify its keys one by one, not the whole table"
             );
         }
+    }
+
+    #[test]
+    fn class_for_walks_up_from_an_entry_field() {
+        assert_eq!(class_for(&["model"]), Some(INERT));
+        assert_eq!(class_for(&["mcp", "cua"]), Some(ALLOWS));
+        assert_eq!(class_for(&["mcp", "cua", "allow_read"]), Some(ALLOWS));
+        assert_eq!(class_for(&["sandbox", "mode"]), Some(LOCKED));
+        assert_eq!(class_for(&["sandbox"]), None);
+        assert_eq!(class_for(&["nope"]), None);
     }
 
     #[test]

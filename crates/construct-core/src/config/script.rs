@@ -123,8 +123,11 @@ impl ScriptCodeConfig {
 #[serde(default)]
 #[derive(Default)]
 pub struct ScriptConfig {
+    /// Wake-filter scripts (`$CONSTRUCT_HOME/scripts/wakes/`), per event.
     pub wakes: ScriptWakesConfig,
+    /// Tool scripts, per run.
     pub tools: ScriptToolsConfig,
+    /// Code-mode programs, per call.
     pub codemode: ScriptCodeConfig,
 }
 

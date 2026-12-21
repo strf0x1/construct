@@ -59,7 +59,9 @@ pub struct ModelEntry {
     pub base_url: String,
     /// The secret holding this model's endpoint key.
     pub api_key_secret: String,
+    /// Request dialect override for this model's endpoint.
     pub dialect: Option<Dialect>,
+    /// Prompt-cache breakpoint mode override for this model's endpoint.
     pub cache: Option<CacheMode>,
     /// Used for the cost figure when the provider reports none.
     pub pricing: Option<Pricing>,
@@ -70,7 +72,9 @@ pub struct ModelEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Pricing {
+    /// US dollars per million prompt tokens.
     pub prompt: f64,
+    /// US dollars per million completion tokens.
     pub completion: f64,
 }
 

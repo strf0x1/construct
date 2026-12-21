@@ -52,6 +52,7 @@ pub struct Webhook {
     /// With the peer offline: `"reject"` answers `503`, `"queue"` holds the
     /// webhook (at most 32 per peer) until the peer is back or `queue_ttl` ends.
     pub offline: String,
+    /// How long a queued webhook is kept while its peer is offline.
     pub queue_ttl: String,
 }
 

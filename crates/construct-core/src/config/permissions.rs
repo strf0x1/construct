@@ -82,6 +82,7 @@ pub const DEFAULT_CLASSIFIER_MAX_DENIALS: usize = 3;
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct PermissionsConfig {
+    /// Default permission mode for sessions (`default`, `auto`, `strict`).
     #[serde(default, skip_serializing_if = "PermissionMode::is_default")]
     pub mode: PermissionMode,
     /// Tier 2 Jev classifier mode (`off` | `shadow` | `enforce`), default `off`.

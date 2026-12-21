@@ -12,7 +12,9 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct McpServer {
+    /// Program to start (found on `PATH` inside the sandbox).
     pub command: String,
+    /// Arguments passed to `command`.
     pub args: Vec<String>,
     /// Literal variables set for the server.
     pub env: BTreeMap<String, String>,
