@@ -3,8 +3,8 @@ id: agent-wakes
 status: verified
 surfaces: [tui, cli]
 depends: [crates/construct-tools-wake/src, crates/construct-core/src/permission/persist.rs, crates/construct-tui/src/overlays/ask/draw.rs, crates/construct-dev/tests/wake_tool.rs]
-verified_at: b01ad73c
-verified_deps: 4ff376d71bc096e7
+verified_at: 3ed3070da9c529d5e7dcbf045d117775b3dee899
+verified_deps: 76a74e0eef8e0b54
 ---
 # Agent wakes
 

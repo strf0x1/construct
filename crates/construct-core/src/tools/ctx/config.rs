@@ -17,7 +17,7 @@ impl Ctx {
     }
 
     fn broker<'a>(&'a self, redact: &'a (dyn Fn(&str) -> String + Sync)) -> Broker<'a> {
-        Broker { paths: &self.paths, perms: &self.perms, cancel: self.cancel.clone(), redact }
+        Broker { paths: &self.paths, perms: &self.perms, cancel: self.cancel.clone(), cwd: &self.cwd, redact }
     }
 
     #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]

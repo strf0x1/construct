@@ -18,6 +18,7 @@ pub(super) fn lines(detail: &str, secrets: &[String], w: usize) -> Vec<Line<'sta
             Some("+ ") => theme::GREEN,
             Some("- ") => theme::RED,
             Some("! ") => theme::YELLOW,
+            Some("= ") => theme::ACCENT,
             _ => theme::DIM,
         };
         let base = Style::new().fg(color);
@@ -66,8 +67,11 @@ mod tests {
 
     #[test]
     fn lines_are_colored_by_what_they_do() {
-        let rows = lines("  [sandbox]\n- allow_read = []\n+ allow_read = [\"/srv\"]", &[], 80);
+        let rows = lines("  [sandbox]\n- allow_read = []\n+ allow_read = [\"/srv\"]\n= tools may read /srv", &[], 80);
         let fg = |i: usize| rows[i].spans.last().and_then(|s| s.style.fg);
-        assert_eq!((fg(0), fg(1), fg(2)), (Some(theme::DIM), Some(theme::RED), Some(theme::GREEN)));
+        assert_eq!(
+            (fg(0), fg(1), fg(2), fg(3)),
+            (Some(theme::DIM), Some(theme::RED), Some(theme::GREEN), Some(theme::ACCENT))
+        );
     }
 }

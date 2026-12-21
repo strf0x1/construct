@@ -20,7 +20,8 @@ impl Perms {
         let trimmed = command.trim();
         let cwd_str = cwd.display().to_string();
         let mut is_gray = false;
-        let (bucket, mut source, mut reason) = if let Some((outcome, rule)) = self.rules.check_shell(trimmed) {
+        let shell_rule = self.rules.lock().unwrap_or_else(|e| e.into_inner()).check_shell(trimmed);
+        let (bucket, mut source, mut reason) = if let Some((outcome, rule)) = shell_rule {
             match outcome {
                 RuleOutcome::Deny => {
                     self.record_cmd(trimmed, "auto_deny", Some(outcome.source()), Some(rule.clone()));

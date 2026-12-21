@@ -44,7 +44,7 @@ pub struct Perms {
     /// Active session permission mode (`default`, `auto`, `strict`), switchable via `/mode`.
     mode: Mutex<PermissionMode>,
     /// Deterministic allow/ask/deny rules compiled from `[permissions]`.
-    pub(super) rules: Rules,
+    pub(super) rules: Mutex<Rules>,
     /// Tier 2 Jev classifier mode (`off`, `shadow`, `enforce`) and per-turn denial cap (#451).
     pub(super) classifier: ClassifierMode,
     pub(super) classifier_max_denials: usize,
@@ -65,6 +65,8 @@ pub struct Perms {
     tools: super::PolicyTools,
     /// MCP entries the user approved in a `config.toml` edit (#555).
     pub(super) approved_mcp: Mutex<std::collections::BTreeMap<String, crate::config::McpServer>>,
+    /// MCP entries the user allowed for this session only in an edit (#580).
+    pub(super) session_mcp: Mutex<std::collections::BTreeMap<String, crate::config::McpServer>>,
 }
 
 /// `fut`, unless the turn is cancelled first.
@@ -94,7 +96,7 @@ impl Perms {
             operation_grants: Mutex::new(Vec::new()),
             commands: Mutex::new(Vec::new()),
             mode: Mutex::new(PermissionMode::Default),
-            rules: Rules::default(),
+            rules: Mutex::default(),
             classifier: ClassifierMode::Off,
             classifier_max_denials: DEFAULT_CLASSIFIER_MAX_DENIALS,
             jev: None,
@@ -107,6 +109,7 @@ impl Perms {
             sink: Mutex::new(None),
             tools: super::PolicyTools::default(),
             approved_mcp: Mutex::default(),
+            session_mcp: Mutex::default(),
         }
     }
 
@@ -124,7 +127,7 @@ impl Perms {
     /// Apply `[permissions]` mode, classifier settings, and deterministic rules (#451).
     pub fn with_permissions(mut self, cfg: &PermissionsConfig) -> Self {
         self.mode = Mutex::new(cfg.mode);
-        self.rules = Rules::from_config(cfg);
+        self.rules = Mutex::new(Rules::from_config(cfg));
         self.classifier = cfg.classifier;
         self.classifier_max_denials = cfg.max_denials();
         self

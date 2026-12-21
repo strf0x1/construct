@@ -72,6 +72,20 @@ const ENV_OVERRIDES: &[(&str, &str)] = &[
     ("CONSTRUCT_TOOLS_CODEMODE", "tools.codemode.mode"),
 ];
 
+/// Environment overrides applied after deserialization rather than as raw
+/// TOML, so the warning path can still name the variable that set the key.
+const EXTRA_ENV: &[(&str, &str)] = &[
+    ("CONSTRUCT_CONTEXT_STRATEGY", "context.strategy"),
+    ("CONSTRUCT_GITHUB_MODE", "github.mode"),
+    ("DECK_BOUNDARY_URL", "deck.boundary_url"),
+    ("DECK_GITHUB_URL", "github_gateway"),
+];
+
+/// The environment variable that can override `key`, if one can.
+pub(super) fn env_var(key: &str) -> Option<&'static str> {
+    ENV_OVERRIDES.iter().chain(EXTRA_ENV).find(|&&(_, k)| k == key).map(|&(var, _)| var)
+}
+
 /// Apply the `CONSTRUCT_*` env layer over `merged` and record `"env"` provenance.
 pub(super) fn apply_env(merged: &mut Merged) {
     apply_env_from(merged, |var| std::env::var(var).ok());

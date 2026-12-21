@@ -10,3 +10,4 @@ base_url = "https://work.example/v1"
 api_key_secret = "WORK_KEY"
 discover = "off"
 TOML
+ln -s "$OUTSIDE" "$WORK/link"

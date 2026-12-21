@@ -22,7 +22,7 @@ pub(super) fn read(ctx: &Ctx, a: &Value) -> Result<Output, ToolError> {
 /// The broker's report as a tool result: an error when nothing was written,
 /// so the model can't mistake a refusal for a change.
 pub(super) fn settled(report: Report) -> Result<Output, ToolError> {
-    if !report.written {
+    if !report.effective {
         return Err(ToolError::new("config", report.text));
     }
     let mut out = Output::plain(report.text);

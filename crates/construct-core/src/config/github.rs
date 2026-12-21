@@ -100,13 +100,14 @@ impl GithubConfig {
     }
 
     /// Apply `CONSTRUCT_GITHUB_MODE` for one run when set and non-empty.
-    pub fn apply_env(&mut self) -> Result<(), String> {
+    pub fn apply_env(&mut self) -> Result<bool, String> {
         if let Ok(raw) = std::env::var("CONSTRUCT_GITHUB_MODE")
             && !raw.trim().is_empty()
         {
             self.mode = GithubMode::parse(&raw)?;
+            return Ok(true);
         }
-        Ok(())
+        Ok(false)
     }
 
     pub fn validate(&self) -> Result<(), String> {
