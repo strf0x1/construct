@@ -25,6 +25,7 @@ use tokio::sync::watch;
 
 pub use ask::ShellReadSplit;
 pub(super) use unsandboxed::OPERATION as UNSANDBOXED;
+pub(crate) use unsandboxed::OWN_PERMISSIONS;
 
 #[derive(Default)]
 pub(super) struct TurnState {

@@ -5,6 +5,9 @@
 //! The design choice: both sides are what the model saw and wrote, never the
 //! file on disk, so a value hidden from the model stays hidden here too.
 
+/// Prefix for a panel line drawn red: a loosening's effect (#581).
+pub const DANGER_PREFIX: &str = "✗ ";
+
 /// A value in one short line: tables as `{…}`, long values cut.
 pub fn short(v: Option<&toml::Value>) -> String {
     match v {

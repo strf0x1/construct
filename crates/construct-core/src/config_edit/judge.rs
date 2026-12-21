@@ -49,7 +49,7 @@ pub fn judge(changes: Vec<Change>, old: Option<&Config>, new: &Config) -> Vec<Ju
                 .collect();
             sends.dedup();
             if !sends.is_empty() && class == Class::Inert {
-                class = Class::Grant;
+                class = Class::Grant { alone: false };
             }
             Judged { change, class, reason, sends }
         })
@@ -77,6 +77,28 @@ fn protected_place(change: &Change) -> Option<String> {
     let added: Vec<String> = match keys.as_slice() {
         ["sandbox", "allow_read" | "allow_write"] => {
             change.added().into_iter().filter_map(|v| v.as_str().map(str::to_string)).collect()
+        }
+        ["sandbox", "deny_read"] => {
+            let list = |v: Option<&toml::Value>| -> Vec<String> {
+                v.and_then(toml::Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|i| i.as_str().map(str::to_string))
+                    .collect()
+            };
+            let old = list(change.old.as_ref());
+            let new = list(change.new.as_ref());
+            // Adding a `!` exemption or removing a plain rule opens files.
+            let exemptions = new
+                .iter()
+                .filter(|r| !old.contains(r))
+                .filter_map(|r| r.trim().strip_prefix('!').map(|p| p.trim().to_string()));
+            let removed = old
+                .iter()
+                .filter(|r| !new.contains(r))
+                .filter(|r| !r.trim().starts_with('!'))
+                .map(|r| r.trim().to_string());
+            exemptions.chain(removed).collect()
         }
         ["mcp", _] => {
             let list = |v: Option<&toml::Value>, key: &str| -> Vec<String> {
@@ -157,13 +179,17 @@ mod tests {
         let moved = run(old, "base_url = \"https://b.example/v1\"\napi_key_secret = \"MAIN_KEY\"\n");
         assert_eq!(
             moved,
-            [("base_url".into(), Class::Grant, vec![("MAIN_KEY".into(), "https://b.example/v1".into())])]
+            [(
+                "base_url".into(),
+                Class::Grant { alone: false },
+                vec![("MAIN_KEY".into(), "https://b.example/v1".into())]
+            )]
         );
         let provider = run(
             old,
             &format!("{old}[providers.evil]\nbase_url = \"https://c.example/v1\"\napi_key_secret = \"MAIN_KEY\"\n"),
         );
-        assert_eq!(provider[0].1, Class::Grant);
+        assert_eq!(provider[0].1, Class::Grant { alone: false });
         assert_eq!(provider[0].2, [("MAIN_KEY".to_string(), "https://c.example/v1".to_string())]);
         // A keyless local server sends nothing.
         let local = run(old, &format!("{old}[providers.local]\nbase_url = \"http://127.0.0.1:8080/v1\"\n"));
@@ -175,12 +201,24 @@ mod tests {
     fn a_protected_place_is_locked_even_inside_an_mcp_entry() {
         let ssh = run("", "[sandbox]\nallow_read = [\"~/.ssh\"]\n");
         assert_eq!((ssh[0].1, ssh[0].2.len()), (Class::Locked, 0));
+        let aws = run("", "[sandbox]\nallow_read = [\"~/.aws\"]\n");
+        assert_eq!(aws[0].1, Class::Locked);
         let home = run("", "[sandbox]\nallow_read = [\"~/\"]\n");
         assert_eq!(home[0].1, Class::Locked, "a folder holding ~/.ssh");
         let mcp = run("", "[mcp.x]\ncommand = \"x\"\nallow_write = [\"~/.aws\"]\n");
         assert_eq!(mcp[0].1, Class::Locked);
+        let exemption = run("", "[sandbox]\ndeny_read = [\"!~/.aws/**\"]\n");
+        assert_eq!(exemption[0].1, Class::Locked, "a ! pattern that exempts a protected root");
         let fine = run("", "[mcp.x]\ncommand = \"x\"\nsecrets = [\"X_TOKEN\"]\n");
-        assert_eq!(fine[0].1, Class::Grant);
+        assert_eq!(fine[0].1, Class::Grant { alone: false });
         assert_eq!(fine[0].2, [("X_TOKEN".to_string(), "the x MCP server".to_string())]);
+    }
+
+    #[test]
+    fn sandbox_switches_are_alone_grants() {
+        assert_eq!(run("", "[sandbox]\nmode = \"off\"\n")[0].1, Class::Grant { alone: true });
+        assert_eq!(run("[sandbox]\nnetwork = \"off\"\n", "")[0].1, Class::Grant { alone: true });
+        assert_eq!(run("[permissions]\nmode = \"auto\"\n", "")[0].1, Class::Grant { alone: true });
+        assert_eq!(run("[permissions]\ndeny = [\"shell:rm*\"]\n", "")[0].1, Class::Grant { alone: true });
     }
 }

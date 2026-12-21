@@ -8,6 +8,7 @@ use super::diff::Change;
 use super::judge::Judged;
 use crate::config::Config;
 use crate::config::schema::{self, Node};
+use crate::permission::OWN_PERMISSIONS;
 use crate::sandbox::{Policy, expand_home};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -36,6 +37,49 @@ pub(super) fn effect(grant: &Judged, cwd: &Path, docs: &BTreeMap<String, Node>) 
             }
             let verb = if *list == "allow_write" { "write" } else { "read" };
             format!("tools may {verb} {}", displays(cwd, &paths))
+        }
+        ["sandbox", "mode"] => match change.new.as_ref().and_then(Value::as_str) {
+            Some("off") => format!("tools run with {OWN_PERMISSIONS}"),
+            Some(mode) => format!("sandbox mode becomes `{mode}`"),
+            None => "sandbox mode returns to `workspace`".into(),
+        },
+        ["sandbox", "fallback"] => match change.new.as_ref().and_then(Value::as_str) {
+            Some("off") => {
+                format!("shell commands run without a sandbox on a machine that has none, with {OWN_PERMISSIONS}")
+            }
+            Some("ask") => "shell commands ask before running without a sandbox on a machine that has none".into(),
+            Some("refuse") => "shell commands refuse to run on a machine that has none".into(),
+            Some(other) => format!("sandbox fallback becomes `{other}`"),
+            None => "sandbox fallback returns to `ask`".into(),
+        },
+        ["sandbox", "network"] => match change.new.as_ref().and_then(Value::as_str) {
+            Some("off") => "shell commands run without network access".into(),
+            _ => "shell commands may use the network".into(),
+        },
+        ["sandbox", "deny_read"] => {
+            let removed = removed_strings(change);
+            if removed.is_empty() {
+                generic(change, docs)
+            } else {
+                format!("no longer denies files matching {}", list(&removed))
+            }
+        }
+        ["permissions", "mode"] => match change.new.as_ref().and_then(Value::as_str) {
+            Some("auto") => {
+                "allows benign reads outside the workspace without asking; gates risky commands, external writes, and host operations".into()
+            }
+            Some("strict") => "asks before every non-fast shell command, outside path, and operation".into(),
+            _ => "asks before outside paths, host operations, and catastrophic shell commands".into(),
+        },
+        ["permissions", ask_or_deny @ ("ask" | "deny")] => {
+            let removed = removed_strings(change);
+            if removed.is_empty() {
+                generic(change, docs)
+            } else {
+                let what = if *ask_or_deny == "ask" { "always-ask" } else { "hard-deny" };
+                let plural = if removed.len() == 1 { "" } else { "s" };
+                format!("removes the {what} rule{plural} {}", list(&removed))
+            }
         }
         ["mcp", name] => {
             let mut line = format!("{} the {name} MCP server", if change.old.is_none() { "starts" } else { "reloads" });
@@ -166,6 +210,11 @@ fn added_strings(change: &Change) -> Vec<&str> {
     change.added().into_iter().filter_map(Value::as_str).collect()
 }
 
+fn removed_strings(change: &Change) -> Vec<&str> {
+    let after = strings(change.new.as_ref());
+    strings(change.old.as_ref()).into_iter().filter(|s| !after.contains(s)).collect()
+}
+
 fn displays(cwd: &Path, raws: &[&str]) -> String {
     raws.iter().map(|raw| resolve(cwd, raw).1).collect::<Vec<_>>().join(", ")
 }
@@ -250,6 +299,25 @@ mod tests {
         assert!(can_apply_live(&change("", "[permissions]\nallow = [\"read:/srv/**\"]\n")));
         assert!(!can_apply_live(&change("", "[providers.work]\nbase_url = \"https://x/v1\"\n")));
         assert!(!can_apply_live(&change("", "[github]\nmode = \"off\"\n")));
+    }
+
+    #[test]
+    fn sandbox_loosenings_state_their_effect() {
+        let docs = docs();
+        let judged = |old, new| {
+            let change = change(old, new);
+            let class = change.class();
+            Judged { change, class, reason: None, sends: vec![] }
+        };
+        let off = judged("[sandbox]\nmode = \"workspace\"\n", "[sandbox]\nmode = \"off\"\n");
+        assert_eq!(
+            effect(&off, Path::new("/tmp"), &docs),
+            "tools run with your own permissions: every file you can reach, the network, and construct's own keys"
+        );
+        let net = judged("", "[sandbox]\nnetwork = \"off\"\n");
+        assert_eq!(effect(&net, Path::new("/tmp"), &docs), "shell commands run without network access");
+        let deny = judged("[permissions]\ndeny = [\"shell:rm*\"]\n", "");
+        assert_eq!(effect(&deny, Path::new("/tmp"), &docs), "removes the hard-deny rule `shell:rm*`");
     }
 
     #[test]

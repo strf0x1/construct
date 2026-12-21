@@ -830,7 +830,7 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 
 - type: `Vec<String>`
 - default: `[]`
-- class: add applies; remove refused
+- class: add applies; remove asks
 - doc: Explicit always-ask rules (override `auto` mode and `allow` rules).
 - current: `[]` (default)
 
@@ -854,7 +854,7 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 
 - type: `Vec<String>`
 - default: `[]`
-- class: add applies; remove refused
+- class: add applies; remove asks
 - doc: Explicit hard-deny rules (beat `ask`, `allow`, and `auto` mode).
 - current: `[]` (default)
 
@@ -862,7 +862,7 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 
 - type: `PermissionMode`
 - default: `"default"`
-- class: add refused; remove refused
+- class: add asks; remove asks
 - doc: Default permission mode for sessions (`default`, `auto`, `strict`).
 - current: `"default"` (default)
 
@@ -1326,7 +1326,7 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 
 - type: `Vec<String>`
 - default: `[]`
-- class: add applies; remove refused
+- class: add applies; remove asks
 - doc: Extra glob patterns denied to file tools even inside allowed roots (layered over the built-in secret-file deny list; prefix `!` to exempt). Only read from `$CONSTRUCT_HOME/config.toml` (#450).
 - current: `[]` (default)
 
@@ -1334,7 +1334,7 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 
 - type: `Fallback`
 - default: `"ask"`
-- class: add refused; remove refused
+- class: add asks; remove asks
 - doc: What shell commands do when this machine can't sandbox them (ADR 0087).
 - current: `"ask"` (default)
 
@@ -1350,7 +1350,7 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 
 - type: `String`
 - default: `"workspace"`
-- class: add refused; remove refused
+- class: add asks; remove asks
 - doc: "workspace" (default): tools read and write the working directory and read system paths and toolchains, nothing else under $HOME. "read-only": no writes outside construct's temp dir. "off": no boundary.
 - current: `"workspace"` (default)
 
@@ -1358,7 +1358,7 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 
 - type: `String`
 - default: `"on"`
-- class: add refused; remove refused
+- class: add asks; remove asks
 - doc: "on" (default): shell calls keep network access (#451). "off": opt-in network block wired to `Policy.no_network`.
 - current: `"on"` (default)
 

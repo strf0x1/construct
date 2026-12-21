@@ -106,11 +106,11 @@ mod tests {
         let old = "model = \"a\"\n[sandbox]\nmode = \"workspace\"\nallow_read = [\"/a\"]\n[mcp.x]\ncommand = \"x\"\n";
         let new = "model = \"b\"\n[sandbox]\nmode = \"off\"\nallow_read = [\"/a\", \"/b\"]\n[mcp.x]\ncommand = \"y\"\n[mcp.\"new.one\"]\ncommand = \"z\"\n";
         let want = [
-            ("mcp.\"new.one\"", Class::Grant),
-            ("mcp.x", Class::Grant),
+            ("mcp.\"new.one\"", Class::Grant { alone: false }),
+            ("mcp.x", Class::Grant { alone: false }),
             ("model", Class::Inert),
-            ("sandbox.allow_read", Class::Grant),
-            ("sandbox.mode", Class::Locked),
+            ("sandbox.allow_read", Class::Grant { alone: false }),
+            ("sandbox.mode", Class::Grant { alone: true }),
         ];
         assert_eq!(diff(old, new), want.map(|(k, c)| (k.to_string(), c)));
     }
@@ -121,21 +121,24 @@ mod tests {
             diff(&format!("[sandbox]\nallow_read = [{a}]\n"), &format!("[sandbox]\nallow_read = [{b}]\n"))
         };
         assert_eq!(allow("\"/a\", \"/b\"", "\"/a\""), [("sandbox.allow_read".into(), Class::Inert)]);
-        assert_eq!(allow("\"/a\"", "\"/a\", \"/b\""), [("sandbox.allow_read".into(), Class::Grant)]);
+        assert_eq!(allow("\"/a\"", "\"/a\", \"/b\""), [("sandbox.allow_read".into(), Class::Grant { alone: false })]);
         let deny = |a: &str, b: &str| {
             diff(&format!("[permissions]\ndeny = [{a}]\n"), &format!("[permissions]\ndeny = [{b}]\n"))
         };
-        assert_eq!(deny("\"shell:rm*\"", ""), [("permissions.deny".into(), Class::Locked)]);
+        assert_eq!(deny("\"shell:rm*\"", ""), [("permissions.deny".into(), Class::Grant { alone: true })]);
         assert_eq!(deny("", "\"shell:rm*\""), [("permissions.deny".into(), Class::Inert)]);
         assert_eq!(diff("[mcp.x]\ncommand = \"x\"\n", ""), [("mcp.x".into(), Class::Inert)]);
-        assert_eq!(diff("[tools]\ndisabled = [\"web\"]\n", ""), [("tools.disabled".into(), Class::Grant)]);
+        assert_eq!(
+            diff("[tools]\ndisabled = [\"web\"]\n", ""),
+            [("tools.disabled".into(), Class::Grant { alone: false })]
+        );
     }
 
     #[test]
     fn an_unknown_key_is_a_grant_compared_whole() {
-        assert_eq!(diff("", "modle = \"x\"\n"), [("modle".into(), Class::Grant)]);
-        assert_eq!(diff("", "[sandbox.extra]\nx = 1\n"), [("sandbox.extra".into(), Class::Grant)]);
-        assert_eq!(diff("", "sandbox = 1\n"), [("sandbox".into(), Class::Grant)]);
+        assert_eq!(diff("", "modle = \"x\"\n"), [("modle".into(), Class::Grant { alone: false })]);
+        assert_eq!(diff("", "[sandbox.extra]\nx = 1\n"), [("sandbox.extra".into(), Class::Grant { alone: false })]);
+        assert_eq!(diff("", "sandbox = 1\n"), [("sandbox".into(), Class::Grant { alone: false })]);
         assert!(diff("model = \"a\" # x\n", "model = \"a\"\n").is_empty());
     }
 }

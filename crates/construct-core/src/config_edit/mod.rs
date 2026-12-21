@@ -10,17 +10,18 @@
 //! approval in construct, and each changed key gets its own answer.
 
 mod apply;
+mod ask;
 mod diff;
 mod effect;
 mod judge;
 mod show;
 mod view;
 
-use crate::config::class::Class;
 use crate::config::{Config, Paths, write_atomic};
-use crate::permission::{Access, OperationAsk, Perms, Verdict};
+use crate::permission::{Access, Perms};
 use crate::sandbox::Policy;
 use judge::Judged;
+pub use show::DANGER_PREFIX;
 use show::{fragment_diff, short};
 use std::path::Path;
 use tokio::sync::watch;
@@ -139,57 +140,6 @@ impl Broker<'_> {
             return Err("config.toml changed since you read it, so nothing was written; read it again.".into());
         }
         Ok(())
-    }
-
-    /// Each change's fate: inert applies, locked is refused, and the grants
-    /// share one question.
-    async fn decide(&self, judged: &[Judged], seen: &toml::Table, shown: &toml::Table, merged: &Config) -> Vec<Fate> {
-        let grants: Vec<&Judged> = judged.iter().filter(|j| j.class == Class::Grant).collect();
-        let answer = match grants.is_empty() {
-            true => None,
-            false => self.perms.config_grant(self.question(&grants, seen, shown, merged), self.cancel.clone()).await,
-        };
-        judged
-            .iter()
-            .map(|j| match (j.class, answer) {
-                (Class::Inert, _) => Fate::Applied,
-                (Class::Grant, Some(Verdict::Once)) => Fate::Approved,
-                (Class::Grant, Some(Verdict::Session)) => Fate::Session,
-                (Class::Grant, Some(_)) => Fate::Denied,
-                (Class::Grant, None) => Fate::Unanswered,
-                (Class::Locked, _) => Fate::Refused(j.reason.clone().unwrap_or_default()),
-            })
-            .collect()
-    }
-
-    /// The one question: the diff of what widens access, every secret it
-    /// starts sending somewhere new, what each unit will do, and any higher
-    /// layer that will hide it.
-    fn question(&self, grants: &[&Judged], seen: &toml::Table, shown: &toml::Table, merged: &Config) -> OperationAsk {
-        let mut lines: Vec<String> =
-            grants.iter().flat_map(|j| &j.sends).map(|(what, to)| format!("! sends {what} to {to}")).collect();
-        let docs = effect::docs();
-        for j in grants {
-            if !lines.is_empty() {
-                lines.push(String::new());
-            }
-            lines.push(fragment_diff(&j.change.path, seen, shown));
-            lines.push(format!("= {}", effect::effect(j, self.cwd, &docs)));
-            for warning in effect::override_warnings(&j.change, merged) {
-                lines.push(format!("! {warning}"));
-            }
-        }
-        let mut secrets: Vec<String> = grants.iter().flat_map(|j| &j.sends).map(|(what, _)| what.clone()).collect();
-        secrets.dedup();
-        let session = !grants.is_empty() && grants.iter().all(|j| effect::can_apply_live(&j.change));
-        OperationAsk {
-            scope: self.paths.config().display().to_string(),
-            headline: Some("The agent wants to change these settings, which widen what it can reach:".into()),
-            detail: lines.join("\n"),
-            secrets,
-            once_only: !session,
-            ..Default::default()
-        }
     }
 
     /// Write what was accepted: the whole edit when all of it was, else the
