@@ -242,7 +242,7 @@ fn a_grant_panel_shows_the_effect_and_the_resolved_path() {
     let name = "config-edit-effect";
     let cfg = config_of(name);
     let dir = Env::dir_for(name);
-    let target = dir.join("outside");
+    let target = std::path::Path::new("/tmp").join(format!("construct-e2e-580-effect-{}", std::process::id()));
     let link = dir.join("work").join("linked");
     let new = format!("[sandbox]\nallow_write = [\"{}\"]\n\n[learn]", link.display());
     let env = Env::new(
@@ -274,6 +274,7 @@ fn a_grant_panel_shows_the_effect_and_the_resolved_path() {
     quit(&mut d);
     let file = std::fs::read_to_string(&cfg).unwrap();
     assert!(file.contains(&format!("allow_write = [\"{}\"]", link.display())), "{file}");
+    let _ = std::fs::remove_dir_all(&target);
 }
 
 #[test]
