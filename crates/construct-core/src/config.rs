@@ -25,6 +25,7 @@ pub mod stamp;
 mod tools;
 mod tui;
 mod wake;
+mod wake_webhook;
 pub use budget::Budget;
 pub use github::{GithubConfig, GithubMode, GithubToken, valid_repo};
 pub use hub::{HubConfig, WEBHOOK_BODY_MAX, Webhook};
@@ -39,6 +40,7 @@ pub use script::{ScriptCodeConfig, ScriptConfig, ScriptToolsConfig, ScriptWakesC
 pub use tools::{CodeModeConfig, DEFAULT_INITIAL, SEARCH_TOOL, ToolsConfig, WebConfig};
 pub use tui::{ReasoningMode, TuiConfig};
 pub use wake::{WakeRuntimeConfig, WakeTriggerConfig, parse_duration, validate as validate_wakes};
+pub use wake_webhook::WakeWebhook;
 pub use {context::CompactionConfig, context::ContextConfig, deck::DeckConfig, learn::LearnConfig, mcp::McpServer};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

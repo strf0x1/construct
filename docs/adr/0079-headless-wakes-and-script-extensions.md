@@ -468,9 +468,18 @@ Webhooks terminated at the hub and relayed to peers as wakes.
   it to the link when the peer is next attached. Held webhooks die with the
   hub, by design. `construct hub status` shows the webhook address and each
   peer's held count.
-- **Not built:** the optional loopback listener for standalone `construct
-  watch`. A `webhook` trigger outside `construct peer` fails as an unknown
-  kind. `construct wake emit` on the box itself covers local scripts.
+- **Standalone loopback listener (#548).** `construct watch` opens a local
+  HTTP listener only when `[wake] webhooks_listen` is a loopback address.
+  Routes are `[wake.webhooks.<name>]` at `POST /hooks/<name>`, each naming a
+  `[[wakes]]` trigger of kind `webhook`, its `auth` and the *name* of its
+  `secret`; an unresolved secret or a non-loopback address stops startup.
+  `construct-webhook` is the one verification/server implementation (route,
+  `POST`, `max_body`, credential, content type, per-minute rate, no
+  keep-alive); the hub and standalone watch differ only in their handler
+  (peer relay vs. core's `RelaySource` channel, with a full queue answering
+  `503`). A `webhook` trigger still fails outside both without a configured
+  listener, and a build without the `webhooks` feature refuses to start if
+  one is configured.
 
 
 ## Slice 6, part 1 as built (#421)
@@ -508,7 +517,10 @@ scripts and approving agent-written scripts wait for the rest of #417.
   so the panel says what allowing does instead of the developer tool's
   "host authentication" line. The agent cannot pause or remove a persistent
   wake; `list` shows them as the operator's.
-- **Not built:** reading a fire's events without ending the job.
+- A fire ends its job with the events in its tail and hands over to the next
+  job while fires and time remain; reading those events is `job check` on the
+  ended job (or the turn-boundary delivery), so there is no separate
+  read-without-ending path.
 
 ### Amendment: live wake activation in a running watcher (#548)
 

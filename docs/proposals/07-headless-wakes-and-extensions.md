@@ -1,7 +1,7 @@
 # 07 — Headless Wakes, Multi-Session Lanes, and Shared QuickJS Extensions
 
-Status: Slice 1 (`#416`) implemented; Slices 2–6 open. Umbrella: `#391` (`#416`–`#421`). Decision
-record: `docs/adr/0079-headless-wakes-and-script-extensions.md`.
+Status: Slices 1–6 (`#416`–`#421`) implemented; follow-ups tracked under `#391`/`#548`. Umbrella:
+`#391` (`#416`–`#421`). Decision record: `docs/adr/0079-headless-wakes-and-script-extensions.md`.
 
 ## Problem
 

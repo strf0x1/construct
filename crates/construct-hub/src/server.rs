@@ -104,7 +104,7 @@ async fn run(opts: Options, job: Option<Installation>, ready: impl FnOnce(&Statu
     // Webhooks (#420): bound and their secrets resolved before anything is
     // reported ready, so a bad address or a missing secret stops the start.
     let hooks = match &opts.cfg.hub.webhooks_listen {
-        Some(addr) => Some((webhook::bind(addr).await?, webhook::Routes::resolve(&opts.cfg.hub)?)),
+        Some(addr) => Some((webhook::bind(addr).await?, webhook::Webhooks::resolve(&opts.cfg.hub)?)),
         None => None,
     };
     let webhooks = match &hooks {
@@ -145,7 +145,7 @@ async fn run(opts: Options, job: Option<Installation>, ready: impl FnOnce(&Statu
     let ctl_hub = hub.clone();
     let ctl_stop = stop_tx.clone();
     let ctl_task = tokio::spawn(control::serve(ctl, move |req: Request| hub_lock(&ctl_hub).handle(req, &ctl_stop)));
-    let hooks_task = hooks.map(|(tcp, routes)| tokio::spawn(webhook::serve(tcp, hub.clone(), routes, stop_rx.clone())));
+    let hooks_task = hooks.map(|(tcp, hooks)| hooks.serve(tcp, hub.clone(), stop_rx.clone()));
 
     ready(&hub_lock(&hub).status());
 
