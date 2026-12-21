@@ -330,11 +330,11 @@ fn a_session_answer_writes_nothing_and_keeps_the_place_reachable() {
     play(
         &mut d,
         &format!(
-            "wait \"ask construct\" {}\ntype allow that folder\nkey enter\nwait \"PERMISSION\" {}\nwait \"tools may write {}\" {}\nwait \"[s] session\" {}\nsleep 600\nkey right\nwait \"Apply these settings for this session\" {}\ntype s\nwait \"session granted\" {}\ngone \"PERMISSION\"\ntype write the note\nkey enter\nwait \"wrote it\" {}\n",
+            "wait \"ask construct\" {}\ntype allow that folder\nkey enter\nwait \"PERMISSION\" {}\nwait \"tools may write\" {}\nexpect \"{}\"\nwait \"[s] session\" {}\nsleep 600\nkey right\nwait \"Apply these settings for this session\" {}\ntype s\nwait \"session granted\" {}\ngone \"PERMISSION\"\ntype write the note\nkey enter\nwait \"wrote it\" {}\n",
             budget(3000),
             budget(8000),
-            real.display(),
             budget(4000),
+            real.display(),
             budget(4000),
             budget(2000),
             budget(8000),
@@ -423,10 +423,9 @@ fn a_session_answer_for_a_permission_allow_applies_now_and_writes_nothing() {
     play(
         &mut d,
         &format!(
-            "wait \"ask construct\" {}\ntype allow writes there\nkey enter\nwait \"PERMISSION\" {}\nwait \"tools may write {}/**\" {}\nwait \"[s] session\" {}\nsleep 600\ntype s\nwait \"session rule granted\" {}\ngone \"PERMISSION\"\ntype write the note\nkey enter\nwait \"wrote it\" {}\n",
+            "wait \"ask construct\" {}\ntype allow writes there\nkey enter\nwait \"PERMISSION\" {}\nwait \"tools may write\" {}\nexpect \"allowed/**\"\nwait \"[s] session\" {}\nsleep 600\ntype s\nwait \"session rule granted\" {}\ngone \"PERMISSION\"\ntype write the note\nkey enter\nwait \"wrote it\" {}\n",
             budget(3000),
             budget(8000),
-            allow.display(),
             budget(4000),
             budget(4000),
             budget(8000),
