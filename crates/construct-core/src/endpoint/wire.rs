@@ -88,8 +88,11 @@ pub enum CacheMode {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProviderConfig {
+    /// Request dialect: `auto`, `openai` or `openrouter`.
     pub dialect: Dialect,
+    /// Prompt-cache breakpoint mode: `auto` or `off`.
     pub cache: CacheMode,
+    /// How reasoning is sent back to the provider: `echo`, `current_turn` or `drop`.
     #[serde(skip_serializing_if = "Reasoning::is_echo")]
     pub reasoning: Reasoning,
     /// Cap echoed reasoning bytes per assistant message; messages above the
@@ -111,8 +114,10 @@ pub struct ProviderConfig {
     /// Optional sampling parameters forwarded when configured.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub top_p: Option<f32>,
+    /// Minimum probability sampling floor forwarded when set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub min_p: Option<f32>,
+    /// Presence penalty forwarded when set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub presence_penalty: Option<f32>,
     /// Whether to include `stream_options.include_usage` (default true).

@@ -12,14 +12,18 @@ mod budget;
 pub mod class;
 pub mod context;
 pub mod deck;
+mod doc_table;
 mod github;
 mod hub;
+mod jev;
 mod jobs;
 pub mod learn;
 mod llm;
 mod mcp;
+mod memory;
 mod permissions;
 mod sandbox;
+pub(crate) mod schema;
 mod script;
 pub mod stamp;
 mod tools;
@@ -29,8 +33,10 @@ mod wake_webhook;
 pub use budget::Budget;
 pub use github::{GithubConfig, GithubMode, GithubToken, valid_repo};
 pub use hub::{HubConfig, WEBHOOK_BODY_MAX, Webhook};
+pub use jev::JevConfig;
 pub use jobs::{JobsConfig, ShellConfig};
 pub use llm::{Llm, LlmGateway};
+pub use memory::MemoryConfig;
 pub use permissions::{ClassifierMode, DEFAULT_CLASSIFIER_MAX_DENIALS, PermissionMode, PermissionsConfig};
 pub use sandbox::{
     Fallback as SandboxFallback, PROBE_ENV as SANDBOX_PROBE_ENV, SandboxConfig, missing as sandbox_missing,
@@ -48,6 +54,7 @@ pub use {context::CompactionConfig, context::ContextConfig, deck::DeckConfig, le
 pub struct Config {
     /// Any OpenAI-compatible endpoint, up to and including `/v1`.
     pub base_url: String,
+    /// Model id selected in `config.toml`: a bare id or a `provider/id` selector.
     pub model: String,
     /// Name of the secret holding the endpoint key (resolved through secretspec).
     pub api_key_secret: String,
@@ -57,7 +64,9 @@ pub struct Config {
     /// The hub gateway `construct peer` runs for `llm = "hub"`; never in a file.
     #[serde(skip)]
     pub llm_gateway: Option<LlmGateway>,
+    /// Output cap per request; unset lets the model entry or provider default decide.
     pub max_tokens: Option<u32>,
+    /// Sampling temperature sent with model requests when set.
     pub temperature: Option<f32>,
     /// Tool-call rounds per user turn before the agent must stop.
     pub max_steps: u32,
@@ -74,11 +83,17 @@ pub struct Config {
     /// Whether the config file set `context_window` (the endpoint's list then supplies none).
     #[serde(skip)]
     pub window_pinned: bool,
+    /// History compaction policy (`[compaction]`).
     pub compaction: CompactionConfig,
+    /// Which context strategy owns the message list (`[context]`).
     pub context: ContextConfig,
+    /// Durable memory limits (`[memory]`).
     pub memory: MemoryConfig,
+    /// Background learning pass settings (`[learn]`).
     pub learn: LearnConfig,
+    /// TypeSafe Jev classifier and learning settings (`[jev]`).
     pub jev: JevConfig,
+    /// Tool sandbox boundary and memory ceiling (`[sandbox]`).
     pub sandbox: SandboxConfig,
     /// Permission mode and deterministic allow/ask/deny rules (#451). Skipped
     /// when default so an ordinary session's config hash stays unchanged.
@@ -88,6 +103,7 @@ pub struct Config {
     /// when default so an ordinary session's config hash stays unchanged.
     #[serde(default, skip_serializing_if = "GithubConfig::is_default")]
     pub github: GithubConfig,
+    /// Which tools exist this session and how they are grouped (`[tools]`).
     pub tools: ToolsConfig,
     /// How the TUI presents the run (`[tui]`, #522). Skipped when default so
     /// an ordinary session's config hash stays unchanged.
@@ -101,6 +117,7 @@ pub struct Config {
     /// Deck's GitHub gateway (`DECK_GITHUB_URL`); see `config/deck.rs`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub github_gateway: Option<String>,
+    /// Background job limits (`[jobs]`).
     pub jobs: JobsConfig,
     /// Declarative wake triggers (`[[wakes]]`, ADR 0079). Skipped when empty so
     /// an ordinary session's config hash stays unchanged.
@@ -121,9 +138,11 @@ pub struct Config {
     /// What a running `construct hub` applies to its peers (`[hub]`, #418).
     #[serde(default, skip_serializing_if = "HubConfig::is_default")]
     pub hub: HubConfig,
+    /// Stdio MCP servers, keyed by server name (`[mcp.<name>]`).
     pub mcp: BTreeMap<String, McpServer>,
     /// Extra headers sent with every model request.
     pub headers: BTreeMap<String, String>,
+    /// Wire-shaping knobs for the top-level endpoint (`[provider]`).
     pub provider: ProviderConfig,
     /// Named endpoints besides the top-level one (`providers.rs`, ADR 0027).
     pub providers: BTreeMap<String, crate::providers::Provider>,
@@ -141,27 +160,6 @@ pub struct Config {
     /// Which layer set each key (baked/stamped/file/env), for `construct config`.
     #[serde(skip)]
     pub provenance: baked::Sources,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
-pub struct MemoryConfig {
-    pub memory_chars: usize,
-    pub user_chars: usize,
-    /// Cap on the current repo's notes (`$CONSTRUCT_HOME/projects/<id>/NOTES.md`).
-    pub project_chars: usize,
-}
-
-/// Jev (TypeSafe's System One model), which only the learning pass asks
-/// (the per-turn router is gone, ADR 0081).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default)]
-pub struct JevConfig {
-    /// "auto" asks Jev when TYPESAFE_API_KEY resolves; "off" never does, and
-    /// the learning pass uses its local heuristics.
-    pub mode: String,
-    pub model: String,
-    pub url: String,
 }
 
 impl Default for Config {
@@ -206,19 +204,6 @@ impl Default for Config {
             discovered: BTreeMap::new(),
             provenance: BTreeMap::new(),
         }
-    }
-}
-
-impl Default for MemoryConfig {
-    fn default() -> Self {
-        // Hermes's defaults: small enough to stay in every prompt.
-        Self { memory_chars: 2200, user_chars: 1375, project_chars: 1500 }
-    }
-}
-
-impl Default for JevConfig {
-    fn default() -> Self {
-        Self { mode: "auto".into(), model: "jev-latest".into(), url: "https://api.typesafe.ai/v1/systemone".into() }
     }
 }
 

@@ -20,6 +20,7 @@ use std::process::Command;
 use std::time::Instant;
 
 mod affected;
+mod gen_docs;
 mod quick;
 
 pub use quick::Mode;
@@ -125,7 +126,7 @@ pub fn check(mode: Mode, skip: &[String]) -> Result<bool> {
         changed_since: &|sha, path| map::changed_since(&root, sha, path),
     };
     let in_process: [(&str, &dyn Fn() -> Vec<String>); 5] = [
-        ("docs", &|| [conventions(&root), crate::deps::unshared(&root)].concat()),
+        ("docs", &|| [conventions(&root), crate::deps::unshared(&root), gen_docs::problems(&root)].concat()),
         ("map", &|| crate::feature_map::problems(&root, &git)),
         ("contract", &|| crate::contract::problems(&root)),
         ("arch", &|| crate::arch::problems(&root)),
@@ -197,6 +198,12 @@ pub fn check(mode: Mode, skip: &[String]) -> Result<bool> {
 
 /// Re-record the golden snapshots and list the files that changed. Never edit
 /// a `.snap` by hand; this is the way to accept an intended change.
+/// Regenerate the config doc table and the docs-site configuration reference.
+pub fn gen_docs() -> Result<bool> {
+    let root = workspace_root()?;
+    gen_docs::write(&root)
+}
+
 pub fn snapshots() -> Result<bool> {
     let root = workspace_root()?;
     let ok = cargo()

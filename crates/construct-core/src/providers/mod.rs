@@ -55,29 +55,46 @@ pub struct Provider {
     /// The secret holding the key. Absent: the preset's, none for a loopback
     /// url, else `<NAME>_API_KEY`. `""` means keyless.
     pub api_key_secret: Option<String>,
+    /// Extra headers sent to this provider's endpoint.
     pub headers: BTreeMap<String, String>,
+    /// Overrides the endpoint's request dialect.
     pub dialect: Option<Dialect>,
+    /// Overrides the endpoint's prompt-cache breakpoint mode.
     pub cache: Option<CacheMode>,
+    /// Overrides how reasoning is sent back to the provider.
     pub reasoning: Option<Reasoning>,
     /// As `[provider]`'s (ADR 0082).
     pub reasoning_effort: Option<Effort>,
+    /// Whether an effort also toggles the server's thinking template switch.
     pub template_thinking: Option<bool>,
+    /// Whether the server pre-fills an inline thinking marker.
     pub prefilled_think: bool,
+    /// Cap echoed reasoning bytes per assistant message.
     pub reasoning_max_bytes: Option<usize>,
+    /// Top-p sampling override.
     pub top_p: Option<f32>,
+    /// Minimum-p sampling override.
     pub min_p: Option<f32>,
+    /// Presence-penalty override.
     pub presence_penalty: Option<f32>,
+    /// Whether to request stream usage on this provider.
     pub stream_usage: Option<bool>,
+    /// Whether to send a stable `prompt_cache_key` to this provider.
     pub prompt_cache_key: Option<bool>,
+    /// Whether to salvage XML/prose tool calls this server fails to parse.
     pub salvage_tool_calls: bool,
+    /// Extra top-level request body fields sent to this provider.
     pub extra_body: BTreeMap<String, serde_json::Value>,
+    /// Seconds the stream may go silent after starting before the call fails.
     pub idle_timeout: Option<u64>,
+    /// Seconds to wait for the response and its first bytes.
     pub first_byte_timeout: Option<u64>,
     /// How to learn its models and their windows; `off` asks nothing.
     pub discover: Discover,
     /// Defaults for this provider's models, under any model entry. A
     /// `context_window` here wins over a discovered one.
     pub context_window: Option<u32>,
+    /// Default output cap for this provider's models.
     pub max_tokens: Option<u32>,
     /// This provider's catalog. An entry here is served by the provider, so
     /// it names no `base_url` or `api_key_secret` of its own.

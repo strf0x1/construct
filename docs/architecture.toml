@@ -71,6 +71,10 @@ may_use = ["config", "endpoint", "jev", "permission", "sandbox", "text"]
 [crates.construct-core.modules.context]
 may_use = ["compact", "config", "event", "llm", "text"]
 
+# The reference `construct docs` prints; generated from `config` and `tools`.
+[crates.construct-core.modules.docs]
+may_use = ["config", "tools"]
+
 [crates.construct-core.modules.endpoint]
 may_use = ["secrets"]
 

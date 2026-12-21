@@ -4,6 +4,7 @@
 #[cfg(feature = "hub")]
 mod build;
 mod config_view;
+mod docs;
 mod evals;
 mod features;
 mod headless;
@@ -103,6 +104,8 @@ enum Cmd {
     Memory,
     /// Show the config path and current settings.
     Config,
+    /// Print a reference built from this binary: settings, tools or mcp (omit the topic for a list).
+    Docs { topic: Option<String> },
     /// Print what this build and config would run as JSON: git sha, binary
     /// and config hashes, tools. Benchmarks record it with every result.
     Manifest,
@@ -272,6 +275,7 @@ pub fn run() -> Result<()> {
         Some(Cmd::Gate) => rt.block_on(evals::gate(cfg)),
         Some(Cmd::PermEval) => rt.block_on(evals::perm_eval(cfg)),
         Some(Cmd::Config) => config_view::show(&cfg, &paths, &std::env::current_dir()?),
+        Some(Cmd::Docs { topic }) => docs::run(&cfg, topic.as_deref()),
         Some(Cmd::Manifest) => {
             let catalog =
                 tools::Catalog::build_extended(&cfg.tools, None, &tools::Deck::default(), &tool_sources(&cfg, None))?;
