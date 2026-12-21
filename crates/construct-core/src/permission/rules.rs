@@ -55,6 +55,15 @@ impl Rules {
         Self { deny: compile_list(&cfg.deny), ask: compile_list(&cfg.ask), allow: compile_list(&cfg.allow) }
     }
 
+    /// Add an `allow` rule approved for this session: the same parse as a
+    /// file rule, and no duplicate of one already loaded.
+    pub fn add_allow(&mut self, raw: &str) {
+        let Some(rule) = compile_one(raw) else { return };
+        if !self.allow.iter().any(|r| r.raw == rule.raw) {
+            self.allow.push(rule);
+        }
+    }
+
     /// Evaluate explicit path rules (`deny` > `ask` > `allow`).
     pub fn check_path(&self, access: Access, path: &Path) -> Option<(RuleOutcome, String)> {
         let real = Policy::real(path);

@@ -18,6 +18,8 @@ pub(super) struct McpReload {
     /// The MCP table the session last acted on, approved/denied/failed
     /// included, so an unchanged rejected or failed edit is not asked again.
     desired: BTreeMap<String, McpServer>,
+    /// The session-only entries layered over the file at the last reload.
+    session: BTreeMap<String, McpServer>,
     /// The last broken config text already reported, so a broken edit is
     /// surfaced once instead of every turn.
     reported: Option<String>,
@@ -25,7 +27,12 @@ pub(super) struct McpReload {
 
 impl McpReload {
     pub(super) fn new(cfg: &Config, paths: &Paths) -> Self {
-        Self { source: std::fs::read_to_string(paths.config()).ok(), desired: cfg.mcp.clone(), reported: None }
+        Self {
+            source: std::fs::read_to_string(paths.config()).ok(),
+            desired: cfg.mcp.clone(),
+            session: BTreeMap::new(),
+            reported: None,
+        }
     }
 }
 
@@ -66,11 +73,12 @@ impl Agent {
                 return;
             }
         };
-        if self.mcp_reload.source.as_deref() == Some(raw.as_str()) {
+        let session = self.perms.session_mcp();
+        if self.mcp_reload.source.as_deref() == Some(raw.as_str()) && self.mcp_reload.session == session {
             return;
         }
         self.mcp_reload.source = Some(raw.clone());
-        let desired = match Config::load_mcp(&self.paths) {
+        let mut desired = match Config::load_mcp(&self.paths) {
             Ok(desired) => desired,
             Err(e) => {
                 if self.mcp_reload.reported.as_deref() != Some(raw.as_str()) {
@@ -80,7 +88,11 @@ impl Agent {
                 return;
             }
         };
+        for (name, cfg) in &session {
+            desired.insert(name.clone(), cfg.clone());
+        }
         self.mcp_reload.reported = None;
+        self.mcp_reload.session = session;
         if desired == self.mcp_reload.desired {
             return;
         }
@@ -109,8 +121,10 @@ impl Agent {
                 }),
                 ..Default::default()
             };
-            // An entry the user just approved in a config.toml edit is not asked again (#555).
-            if !self.perms.take_approved_mcp(name, cfg) && !self.perms.operation(ask, self.ctx.cancel_signal()).await {
+            // An entry the user just approved in a config.toml edit is not asked again (#555);
+            // a session-only answer is already live for this session (#580).
+            let approved = self.perms.take_approved_mcp(name, cfg) || self.perms.session_mcp_matches(name, cfg);
+            if !approved && !self.perms.operation(ask, self.ctx.cancel_signal()).await {
                 continue;
             }
             let policy = crate::sandbox::Policy::for_mcp(&self.cfg.sandbox, cfg, self.ctx.cwd(), &self.paths);

@@ -207,6 +207,11 @@ impl Default for Config {
     }
 }
 
+/// The environment variable that can override config key `key`, if one does.
+pub(crate) fn env_var_for(key: &str) -> Option<&'static str> {
+    baked::env_var(key)
+}
+
 impl Config {
     pub fn load(paths: &Paths) -> Result<Self> {
         let stamped = stamp::current()?;
@@ -230,8 +235,12 @@ impl Config {
             .with_context(|| format!("in the merged config ({})", path.display()))?;
         cfg.window_pinned = merged.window_pinned;
         cfg.provenance = merged.provenance;
-        cfg.context.apply_env();
-        cfg.github.apply_env().map_err(anyhow::Error::msg).with_context(|| format!("in {}", path.display()))?;
+        if cfg.context.apply_env() {
+            cfg.provenance.insert("context.strategy".into(), "env");
+        }
+        if cfg.github.apply_env().map_err(anyhow::Error::msg).with_context(|| format!("in {}", path.display()))? {
+            cfg.provenance.insert("github.mode".into(), "env");
+        }
         cfg.apply_deck_env();
         cfg.base_url = cfg.base_url.trim_end_matches('/').to_string();
         cfg.load_catalog(&paths.models())?;

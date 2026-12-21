@@ -16,7 +16,8 @@ impl Perms {
     /// asks never reuse or store a grant.
     pub async fn operation(&self, req: OperationAsk, cancel: watch::Receiver<bool>) -> bool {
         let (mut source, mut reason) = (None, None);
-        if let Some((outcome, rule)) = self.rules.check_operation(&req.operation, &req.scope) {
+        let rule = self.rules.lock().unwrap_or_else(|e| e.into_inner()).check_operation(&req.operation, &req.scope);
+        if let Some((outcome, rule)) = rule {
             match outcome {
                 RuleOutcome::Deny => {
                     self.record(Event::Operation {

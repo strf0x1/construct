@@ -91,7 +91,8 @@ impl Perms {
         let (mut source, mut reason) = (None, None);
         // `~/.ssh` is offered only through the explicit prompt below: no rule,
         // `auto` mode, or classifier may open it without the user's answer.
-        if !ssh && let Some((outcome, rule)) = self.rules.check_path(access, &real) {
+        let rule = self.rules.lock().unwrap_or_else(|e| e.into_inner()).check_path(access, &real);
+        if !ssh && let Some((outcome, rule)) = rule {
             match outcome {
                 RuleOutcome::Deny => {
                     self.record(Event::Access {
@@ -223,7 +224,8 @@ impl Perms {
                 }
                 continue;
             }
-            if let Some((outcome, rule)) = self.rules.check_path(Access::Read, &real) {
+            let rule = self.rules.lock().unwrap_or_else(|e| e.into_inner()).check_path(Access::Read, &real);
+            if let Some((outcome, rule)) = rule {
                 match outcome {
                     RuleOutcome::Deny => {
                         self.record(Event::Access {

@@ -61,9 +61,11 @@ impl Config {
     pub(super) fn apply_deck_env(&mut self) {
         if let Some(boundary_url) = base_url("DECK_BOUNDARY_URL") {
             self.deck = Some(DeckConfig { boundary_url });
+            self.provenance.insert("deck.boundary_url".into(), "env");
         }
         if let Some(url) = base_url("DECK_GITHUB_URL") {
             self.github_gateway = Some(url);
+            self.provenance.insert("github_gateway".into(), "env");
         }
     }
 }

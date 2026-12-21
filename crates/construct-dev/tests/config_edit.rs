@@ -222,7 +222,7 @@ fn moving_a_providers_url_asks_naming_its_secret_and_a_denial_writes_nothing() {
     play(
         &mut d,
         &format!(
-            "wait \"ask construct\" {}\ntype move it\nkey enter\nwait \"PERMISSION\" {}\nwait \"sends WORK_KEY to https://elsewhere.example/v1\" {}\nsleep 600\ntype n\nwait \"asked\" {}\n",
+            "wait \"ask construct\" {}\ntype move it\nkey enter\nwait \"PERMISSION\" {}\nwait \"sends WORK_KEY to https://elsewhere.example/v1\" {}\ngone \"[s] session\"\nsleep 600\ntype n\nwait \"asked\" {}\n",
             budget(3000),
             budget(8000),
             budget(4000),
@@ -235,4 +235,209 @@ fn moving_a_providers_url_asks_naming_its_secret_and_a_denial_writes_nothing() {
     assert!(result.contains("- providers.work: denied by user"), "{result}");
     let ops = ops(&env);
     assert_eq!((ops[0]["scope"].as_str(), ops[0]["decision"].as_str()), (Some("providers.work"), Some("denied")));
+}
+
+#[test]
+fn a_grant_panel_shows_the_effect_and_the_resolved_path() {
+    let name = "config-edit-effect";
+    let cfg = config_of(name);
+    let dir = Env::dir_for(name);
+    let target = dir.join("outside");
+    let link = dir.join("work").join("linked");
+    let new = format!("[sandbox]\nallow_write = [\"{}\"]\n\n[learn]", link.display());
+    let env = Env::new(
+        name,
+        json!({ "steps": [
+            edit(&cfg, "[learn]", &new),
+            { "text": "path granted" }
+        ] }),
+    );
+    std::fs::create_dir_all(&target).unwrap();
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    env.config(BASE);
+    let mut d = tui(&env);
+    let real = target.canonicalize().unwrap_or(target.clone());
+    let effect = format!("tools may write {}", real.display());
+    play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" {}\ntype allow that folder\nkey enter\nwait \"PERMISSION\" {}\nwait \"{}\" {}\nexpect \"{} (written\"\nwait \"[s] session\" {}\nsleep 600\ntype y\nwait \"path granted\" {}\n",
+            budget(3000),
+            budget(8000),
+            effect,
+            budget(4000),
+            real.display(),
+            budget(4000),
+            budget(8000)
+        ),
+    );
+    quit(&mut d);
+    let file = std::fs::read_to_string(&cfg).unwrap();
+    assert!(file.contains(&format!("allow_write = [\"{}\"]", link.display())), "{file}");
+}
+
+#[test]
+fn a_grant_panel_warns_when_an_env_override_hides_the_edit() {
+    let name = "config-edit-env-override";
+    let cfg = config_of(name);
+    let base = "# my settings\nmodel = \"first-model\"\nbase_url = \"https://old.example/v1\"\napi_key_secret = \"MAIN_KEY\"\n\n[learn]\nenabled = false\n";
+    let env = Env::new(
+        name,
+        json!({ "steps": [
+            edit(&cfg, "https://old.example/v1", "https://new.example/v1"),
+            { "text": "asked" }
+        ] }),
+    );
+    env.config(base);
+    let mut d = tui(&env);
+    play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" {}\ntype move the endpoint\nkey enter\nwait \"PERMISSION\" {}\nwait \"sends MAIN_KEY to https://new.example/v1\" {}\nwait \"CONSTRUCT_BASE_URL sets base_url\" {}\nexpect \"won't take effect while it is set\"\nsleep 600\ntype n\nwait \"asked\" {}\n",
+            budget(3000),
+            budget(8000),
+            budget(4000),
+            budget(4000),
+            budget(8000)
+        ),
+    );
+    quit(&mut d);
+    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), base);
+    let result = result_after_edit(&env);
+    assert!(result.contains("- base_url: denied by user"), "{result}");
+}
+
+#[test]
+fn a_session_answer_writes_nothing_and_keeps_the_place_reachable() {
+    let name = "config-edit-session";
+    let cfg = config_of(name);
+    let allow = Env::dir_for(name).join("allowed");
+    let allowed_file = allow.join("note.txt");
+    let env = Env::new(
+        name,
+        json!({ "steps": [
+            edit(&cfg, "[learn]", &format!("[sandbox]\nallow_write = [\"{}\"]\n\n[learn]", allow.display())),
+            { "text": "session granted" },
+            { "call": "write", "args": { "path": allowed_file, "content": "ok" } },
+            { "text": "wrote it" }
+        ] }),
+    );
+    std::fs::create_dir_all(&allow).unwrap();
+    env.config(BASE);
+    let mut d = tui(&env);
+    let real = allow.canonicalize().unwrap_or(allow.clone());
+    play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" {}\ntype allow that folder\nkey enter\nwait \"PERMISSION\" {}\nwait \"tools may write {}\" {}\nwait \"[s] session\" {}\nsleep 600\nkey right\nwait \"Apply these settings for this session\" {}\ntype s\nwait \"session granted\" {}\ngone \"PERMISSION\"\ntype write the note\nkey enter\nwait \"wrote it\" {}\n",
+            budget(3000),
+            budget(8000),
+            real.display(),
+            budget(4000),
+            budget(4000),
+            budget(2000),
+            budget(8000),
+            budget(8000)
+        ),
+    );
+    quit(&mut d);
+    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), BASE, "session answer writes nothing");
+    assert_eq!(std::fs::read_to_string(&allowed_file).unwrap(), "ok", "the place stayed reachable");
+    assert!(
+        result_after_edit(&env).contains("- sandbox.allow_write: approved for this session (not written)"),
+        "{}",
+        result_after_edit(&env)
+    );
+    let ops = ops(&env);
+    assert_eq!(
+        (ops[0]["operation"].as_str(), ops[0]["scope"].as_str(), ops[0]["decision"].as_str()),
+        (Some("config.edit"), Some("sandbox.allow_write"), Some("approved"))
+    );
+    assert_eq!(ops[0]["reason"].as_str(), Some("session only; config.toml not written"));
+}
+
+#[test]
+fn a_session_answer_for_an_mcp_server_writes_nothing_and_starts_it_next_turn() {
+    let name = "config-edit-session-mcp";
+    let cfg = config_of(name);
+    let server = format!(
+        "[mcp.calc]\ncommand = \"{}\"\nargs = [\"mcp-fake\"]\ndescription = \"calculator\"\n\n[learn]",
+        dev_bin().display()
+    );
+    let env = Env::new(
+        name,
+        json!({ "steps": [
+            edit(&cfg, "[learn]", &server),
+            { "text": "server added" },
+            { "call": "enable_tools", "args": { "groups": ["mcp:calc"] } },
+            { "call": "mcp__calc__add", "args": { "a": 2, "b": 3 } },
+            { "text": "sum done" }
+        ] }),
+    );
+    env.config(BASE);
+    let mut d = tui(&env);
+    play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" {}\ntype add the calculator\nkey enter\nwait \"PERMISSION\" {}\nwait \"starts the calc MCP server\" {}\nwait \"[s] session\" {}\nsleep 600\ntype s\nwait \"server added\" {}\ntype use it\nkey enter\nwait \"sum done\" {}\n",
+            budget(3000),
+            budget(8000),
+            budget(4000),
+            budget(4000),
+            budget(8000),
+            budget(8000)
+        ),
+    );
+    quit(&mut d);
+    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), BASE, "session answer writes nothing");
+    let ops = ops(&env);
+    assert_eq!(
+        (ops[0]["operation"].as_str(), ops[0]["scope"].as_str(), ops[0]["decision"].as_str()),
+        (Some("config.edit"), Some("mcp.calc"), Some("approved"))
+    );
+    assert_eq!(ops[0]["reason"].as_str(), Some("session only; config.toml not written"));
+    let ends: Vec<Value> = env.journal().into_iter().filter(|r| r.ty == "tool_end").map(|r| r.payload).collect();
+    assert!(ends.iter().any(|e| e["name"] == "mcp__calc__add" && e["output"] == "5"), "{ends:?}");
+}
+
+#[test]
+fn a_session_answer_for_a_permission_allow_applies_now_and_writes_nothing() {
+    let name = "config-edit-session-perm";
+    let cfg = config_of(name);
+    let allow = Env::dir_for(name).join("allowed");
+    let allowed_file = allow.join("note.txt");
+    let new = format!("[permissions]\nallow = [\"write:{}/**\"]\n\n[learn]", allow.display());
+    let env = Env::new(
+        name,
+        json!({ "steps": [
+            edit(&cfg, "[learn]", &new),
+            { "text": "session rule granted" },
+            { "call": "write", "args": { "path": allowed_file, "content": "ok" } },
+            { "text": "wrote it" }
+        ] }),
+    );
+    std::fs::create_dir_all(&allow).unwrap();
+    env.config(BASE);
+    let mut d = tui(&env);
+    play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" {}\ntype allow writes there\nkey enter\nwait \"PERMISSION\" {}\nwait \"tools may write {}/**\" {}\nwait \"[s] session\" {}\nsleep 600\ntype s\nwait \"session rule granted\" {}\ngone \"PERMISSION\"\ntype write the note\nkey enter\nwait \"wrote it\" {}\n",
+            budget(3000),
+            budget(8000),
+            allow.display(),
+            budget(4000),
+            budget(4000),
+            budget(8000),
+            budget(8000)
+        ),
+    );
+    quit(&mut d);
+    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), BASE, "session answer writes nothing");
+    assert_eq!(std::fs::read_to_string(&allowed_file).unwrap(), "ok", "the rule applied live");
+    assert!(
+        result_after_edit(&env).contains("- permissions.allow: approved for this session (not written)"),
+        "{}",
+        result_after_edit(&env)
+    );
 }

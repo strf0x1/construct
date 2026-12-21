@@ -1,0 +1,268 @@
+//! What a grant will do, in construct's words: one line per changed unit,
+//! resolved paths, and a warning when a higher config layer will hide it.
+//!
+//! The design choice: every sentence comes from the key, the class table and
+//! the field's `///` doc; the model's edit text is never part of it.
+
+use super::diff::Change;
+use super::judge::Judged;
+use crate::config::Config;
+use crate::config::schema::{self, Node};
+use crate::sandbox::{Policy, expand_home};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use toml::Value;
+
+/// The schema docs, read once for a panel's grant lines.
+pub(super) fn docs() -> BTreeMap<String, Node> {
+    schema::nodes::<Config>().0
+}
+
+/// Whether an answer of `session` can make this unit live without writing it.
+pub(super) fn can_apply_live(change: &Change) -> bool {
+    let path: Vec<&str> = change.path.iter().map(String::as_str).collect();
+    matches!(path.as_slice(), ["sandbox", "allow_read" | "allow_write"] | ["mcp", _] | ["permissions", "allow"])
+}
+
+/// The effect of `grant` in construct's words, one line.
+pub(super) fn effect(grant: &Judged, cwd: &Path, docs: &BTreeMap<String, Node>) -> String {
+    let change = &grant.change;
+    let path: Vec<&str> = change.path.iter().map(String::as_str).collect();
+    match path.as_slice() {
+        ["sandbox", list @ ("allow_read" | "allow_write")] => {
+            let paths = added_strings(change);
+            if paths.is_empty() {
+                return generic(change, docs);
+            }
+            let verb = if *list == "allow_write" { "write" } else { "read" };
+            format!("tools may {verb} {}", displays(cwd, &paths))
+        }
+        ["mcp", name] => {
+            let mut line = format!("{} the {name} MCP server", if change.old.is_none() { "starts" } else { "reloads" });
+            let paths = mcp_paths(change, cwd);
+            if !paths.is_empty() {
+                line.push_str("; ");
+                line.push_str(&paths.join("; "));
+            }
+            line
+        }
+        ["permissions", "allow"] => {
+            let rules = added_strings(change);
+            if rules.is_empty() { generic(change, docs) } else { rule_effects(cwd, &rules) }
+        }
+        ["github", "allow"] => {
+            let items = added_strings(change);
+            format!("allows GitHub permission {}", list(&items))
+        }
+        ["github", "repos"] => format!("allows GitHub repositories {}", list(&added_strings(change))),
+        ["github", "mode"] => format!("sets GitHub mode to {}", short(change.new.as_ref())),
+        ["github", "token"] => "changes where GitHub tokens come from".into(),
+        ["permissions", "classifier"] => format!("sets the permission classifier to {}", short(change.new.as_ref())),
+        ["permissions", "classifier_max_denials"] => {
+            format!("sets the classifier denial limit to {}", short(change.new.as_ref()))
+        }
+        ["jev", "url"] => format!("sends TYPESAFE_API_KEY to {}", short(change.new.as_ref())),
+        ["tools", "disabled"] => {
+            let old = strings(change.old.as_ref());
+            let new = strings(change.new.as_ref());
+            let removed: Vec<&str> = old.into_iter().filter(|s| !new.contains(s)).collect();
+            if removed.is_empty() { generic(change, docs) } else { format!("re-enables {}", list(&removed)) }
+        }
+        ["wakes"] => {
+            let names = wake_names(change);
+            if names.is_empty() {
+                "adds a wake trigger that can run the agent unattended".into()
+            } else {
+                let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+                format!("adds wake trigger {}", list(&refs))
+            }
+        }
+        _ => generic(change, docs),
+    }
+}
+
+/// Lines saying a higher layer (environment, or a future project layer) sets
+/// a key inside `change`, so the edit will not take effect while it does.
+pub(super) fn override_warnings(change: &Change, merged: &Config) -> Vec<String> {
+    let path: Vec<&str> = change.path.iter().map(String::as_str).collect();
+    let mut out = Vec::new();
+    for (key, source) in &merged.provenance {
+        if !matches!(*source, "env" | "project") {
+            continue;
+        }
+        let set: Vec<&str> = key.split('.').collect();
+        if !overlaps(&path, &set) {
+            continue;
+        }
+        let warning = match *source {
+            "env" => {
+                let var = crate::config::env_var_for(key).unwrap_or(key.as_str());
+                format!("{var} sets {key}; this change won't take effect while it is set")
+            }
+            _ => format!("the project file sets {key}; this change won't take effect while it is set"),
+        };
+        if !out.contains(&warning) {
+            out.push(warning);
+        }
+    }
+    out
+}
+
+/// A configured path resolved for display: the real path, plus the written
+/// spelling when they differ (`~`, symlinks, relative paths).
+pub(super) fn resolve(cwd: &Path, raw: &str) -> (PathBuf, String) {
+    let raw = raw.trim();
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let path = match (raw, home) {
+        ("~", Some(home)) => home,
+        (_, _) if raw.starts_with("~/") => expand_home(raw),
+        (_, _) => PathBuf::from(raw),
+    };
+    let path = if path.is_absolute() { path } else { cwd.join(path) };
+    let real = Policy::real(&path);
+    let shown =
+        if real == Path::new(raw) { real.display().to_string() } else { format!("{} (written {raw})", real.display()) };
+    (real, shown)
+}
+
+fn generic(change: &Change, docs: &BTreeMap<String, Node>) -> String {
+    let key = change.key();
+    match doc_for(&change.path, docs) {
+        Some(doc) => format!("{key}: {}", brief(doc)),
+        None if change.new.is_none() => format!("removes {key}"),
+        None => format!("changes {key}"),
+    }
+}
+
+fn doc_for(path: &[String], docs: &BTreeMap<String, Node>) -> Option<&'static str> {
+    let mut best: Option<(usize, &'static str)> = None;
+    for pattern in docs.keys() {
+        let pat: Vec<&str> = pattern.split('.').collect();
+        if pat.len() > path.len() || !pat.iter().zip(path).all(|(p, k)| *p == "*" || *p == "[]" || *p == k.as_str()) {
+            continue;
+        }
+        if let Some((_, doc)) = schema::resolve(docs, pattern)
+            && best.is_none_or(|(len, _)| pat.len() > len)
+        {
+            best = Some((pat.len(), doc));
+        }
+    }
+    best.map(|(_, doc)| doc)
+}
+
+fn brief(doc: &str) -> &str {
+    doc.split(". ").next().unwrap_or(doc).trim_end_matches('.')
+}
+
+fn overlaps(a: &[&str], b: &[&str]) -> bool {
+    a.iter().zip(b).all(|(x, y)| x == y)
+}
+
+fn strings(v: Option<&Value>) -> Vec<&str> {
+    v.and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect()
+}
+
+fn added_strings(change: &Change) -> Vec<&str> {
+    change.added().into_iter().filter_map(Value::as_str).collect()
+}
+
+fn displays(cwd: &Path, raws: &[&str]) -> String {
+    raws.iter().map(|raw| resolve(cwd, raw).1).collect::<Vec<_>>().join(", ")
+}
+
+fn list(items: &[&str]) -> String {
+    items.iter().map(|s| format!("`{s}`")).collect::<Vec<_>>().join(", ")
+}
+
+fn rule_effects(cwd: &Path, rules: &[&str]) -> String {
+    rules.iter().map(|rule| permission_rule(cwd, rule)).collect::<Vec<_>>().join("; ")
+}
+
+fn permission_rule(cwd: &Path, rule: &str) -> String {
+    let Some((kind, pat)) = rule.split_once(':') else {
+        return format!("allows permission rule {rule}");
+    };
+    let pat = pat.trim();
+    let path = || {
+        if pat.contains(['*', '?', '[', '{']) { pat.to_string() } else { resolve(cwd, pat).1 }
+    };
+    match kind.trim().to_ascii_lowercase().as_str() {
+        "read" => format!("tools may read {}", path()),
+        "write" => format!("tools may write {}", path()),
+        "path" => format!("tools may read or write {}", path()),
+        "shell" | "bash" => format!("shell may run {pat}"),
+        "op" | "operation" => format!("operations matching {pat} may run"),
+        _ => format!("allows permission rule {rule}"),
+    }
+}
+
+fn mcp_paths(change: &Change, cwd: &Path) -> Vec<String> {
+    let old = change.old.as_ref().and_then(Value::as_table);
+    let new = change.new.as_ref().and_then(Value::as_table);
+    let mut out = Vec::new();
+    for (field, verb) in [("allow_read", "read"), ("allow_write", "write")] {
+        let before = strings(old.and_then(|t| t.get(field)));
+        let after = strings(new.and_then(|t| t.get(field)));
+        let added: Vec<&str> = after.into_iter().filter(|p| !before.contains(p)).collect();
+        if !added.is_empty() {
+            out.push(format!("tools may {verb} {}", displays(cwd, &added)));
+        }
+    }
+    out
+}
+
+fn wake_names(change: &Change) -> Vec<String> {
+    let old = change.old.as_ref().and_then(Value::as_array);
+    let new = change.new.as_ref().and_then(Value::as_array);
+    let mut out = Vec::new();
+    for entry in new.into_iter().flatten() {
+        if old.is_some_and(|old| old.contains(entry)) {
+            continue;
+        }
+        if let Some(name) = entry.get("name").and_then(Value::as_str) {
+            out.push(name.to_string());
+        }
+    }
+    out
+}
+
+fn short(v: Option<&Value>) -> String {
+    match v {
+        None => "nothing".into(),
+        Some(v) => crate::text::truncate(&v.to_string(), 60),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn change(old: &str, new: &str) -> Change {
+        let old: toml::Table = toml::from_str(old).unwrap();
+        let new: toml::Table = toml::from_str(new).unwrap();
+        super::super::diff::changes(&old, &new).remove(0)
+    }
+
+    #[test]
+    fn session_is_only_offered_for_live_units() {
+        assert!(can_apply_live(&change("", "[sandbox]\nallow_write = [\"/tmp/x\"]\n")));
+        assert!(can_apply_live(&change("", "[mcp.calc]\ncommand = \"x\"\n")));
+        assert!(can_apply_live(&change("", "[permissions]\nallow = [\"read:/srv/**\"]\n")));
+        assert!(!can_apply_live(&change("", "[providers.work]\nbase_url = \"https://x/v1\"\n")));
+        assert!(!can_apply_live(&change("", "[github]\nmode = \"off\"\n")));
+    }
+
+    #[test]
+    fn a_higher_layer_warns_when_it_sets_the_key() {
+        let mut merged = Config::default();
+        merged.provenance.insert("base_url".into(), "env");
+        assert_eq!(
+            override_warnings(&change("base_url = \"https://a/v1\"\n", "base_url = \"https://b/v1\"\n"), &merged),
+            vec!["CONSTRUCT_BASE_URL sets base_url; this change won't take effect while it is set"]
+        );
+        merged.provenance.clear();
+        merged.provenance.insert("sandbox.allow_write".into(), "project");
+        let warned = override_warnings(&change("", "[sandbox]\nallow_write = [\"/x\"]\n"), &merged);
+        assert!(warned.first().is_some_and(|w| w.contains("project file")), "{warned:?}");
+    }
+}

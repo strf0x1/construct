@@ -1,5 +1,5 @@
-# An inert edit applies with one notice line; a grant asks once with the diff
-# and the secret it would send, in bold.
+# An inert edit applies with one notice line; grants show their effect and
+# the secret they would send, and a live grant can be answered for the session.
 wait "ask construct" 5000
 type switch the model
 key enter
@@ -20,6 +20,7 @@ expect-style "! sends" fg=#e0af68 !bold
 expect-style "WORK_KEY" fg=#e0af68 bold underline
 expect-style "- base_url" fg=#f7768e
 expect-style "+ base_url" fg=#9ece6a
+expect "providers.work: Named endpoints"
 expect "Write these settings to config.toml"
 expect "[y] once"
 gone "[s] session"
@@ -27,4 +28,21 @@ image {evidence}/prompt.png
 type y
 wait "provider moved" 8000
 gone "PERMISSION" 500
-snap after
+type let tools write there
+key enter
+wait "PERMISSION" 8000
+wait "tools may write" 4000
+expect "{outside}"
+expect "written"
+wait "[s] session" 4000
+sleep 600
+key right
+wait "Apply these settings for this session" 2000
+image {evidence}/session-prompt.png
+type s
+wait "path granted for the session" 8000
+gone "PERMISSION" 500
+type write the note
+key enter
+wait "wrote through the session grant" 8000
+snap after-session

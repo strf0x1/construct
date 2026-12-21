@@ -84,10 +84,12 @@ impl Default for ContextConfig {
 
 impl ContextConfig {
     /// `CONSTRUCT_CONTEXT_STRATEGY` overrides the file for one run.
-    pub fn apply_env(&mut self) {
+    pub fn apply_env(&mut self) -> bool {
         if let Ok(v) = std::env::var("CONSTRUCT_CONTEXT_STRATEGY") {
             self.strategy = v;
+            return true;
         }
+        false
     }
 }
 

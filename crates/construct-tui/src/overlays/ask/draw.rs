@@ -51,6 +51,9 @@ impl Prompt {
             (Request::Path(_), Choice::Always) => "Always allow · saved to config.toml".into(),
             (Request::Operation(o), Choice::Once) if o.diff => "Write these settings to config.toml".into(),
             (Request::Operation(_), Choice::Once) => "Allow this operation".into(),
+            (Request::Operation(o), Choice::Session) if o.diff => {
+                "Apply these settings for this session · writes nothing".into()
+            }
             (Request::Operation(o), Choice::Session) if o.grant_key.is_some() => {
                 format!("Allow {} this session", o.scope)
             }

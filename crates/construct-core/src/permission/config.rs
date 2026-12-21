@@ -9,7 +9,7 @@
 //! at once, as an "always" answer to a path prompt makes them.
 
 use super::perms::raced;
-use super::{Access, OperationAsk, Perms, Request};
+use super::{Access, OperationAsk, Perms, Request, Verdict};
 use crate::config::McpServer;
 use crate::event::Event;
 use std::path::PathBuf;
@@ -19,16 +19,17 @@ use tokio::sync::watch;
 pub const CONFIG_EDIT: &str = "config.edit";
 
 impl Perms {
-    /// Put an edit's grants to the user: `Some(true)` approved, `Some(false)`
-    /// denied or interrupted, `None` when nobody can answer. Never a rule,
-    /// a mode or the classifier: only the person at the keyboard.
-    pub async fn config_grant(&self, ask: OperationAsk, cancel: watch::Receiver<bool>) -> Option<bool> {
+    /// Put an edit's grants to the user: `Some(Verdict::Once)` writes the
+    /// file, `Some(Verdict::Session)` applies live and writes nothing, and
+    /// `None` means nobody can answer. Never a rule, a mode or the classifier:
+    /// only the person at the keyboard.
+    pub async fn config_grant(&self, ask: OperationAsk, cancel: watch::Receiver<bool>) -> Option<Verdict> {
         let asker = self.asker();
         if !asker.interactive() {
             return None;
         }
-        let ask = OperationAsk { operation: CONFIG_EDIT.into(), once_only: true, diff: true, ..ask };
-        Some(raced(asker.ask(Request::Operation(ask)), cancel).await.verdict.allows())
+        let ask = OperationAsk { operation: CONFIG_EDIT.into(), diff: true, ..ask };
+        Some(raced(asker.ask(Request::Operation(ask)), cancel).await.verdict)
     }
 
     /// Journal one changed setting and what became of it.
@@ -66,5 +67,34 @@ impl Perms {
         for root in roots {
             grants.add(access, root);
         }
+    }
+
+    /// Add `[permissions] allow` rules approved for this session, reachable
+    /// now and in the file when the edit was written.
+    pub fn allow_config_rules(&self, rules: &[String]) {
+        let mut current = self.rules.lock().unwrap_or_else(|e| e.into_inner());
+        for raw in rules {
+            current.add_allow(raw);
+        }
+    }
+
+    /// An `[mcp.<name>]` entry the user allowed for this session only.
+    pub fn remember_session_mcp(&self, name: &str, server: McpServer) {
+        self.session_mcp.lock().unwrap_or_else(|e| e.into_inner()).insert(name.into(), server);
+    }
+
+    /// Drop a session-only MCP entry, when a written edit supersedes it.
+    pub fn forget_session_mcp(&self, name: &str) {
+        self.session_mcp.lock().unwrap_or_else(|e| e.into_inner()).remove(name);
+    }
+
+    /// The MCP entries allowed for this session only, for the turn's reload.
+    pub fn session_mcp(&self) -> std::collections::BTreeMap<String, McpServer> {
+        self.session_mcp.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Whether `server` is the MCP entry the user allowed for this session.
+    pub fn session_mcp_matches(&self, name: &str, server: &McpServer) -> bool {
+        self.session_mcp.lock().unwrap_or_else(|e| e.into_inner()).get(name) == Some(server)
     }
 }
