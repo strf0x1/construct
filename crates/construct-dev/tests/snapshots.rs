@@ -22,7 +22,11 @@ const PLAIN_LIMIT: usize = 10_000;
 /// Replace what legitimately varies between runs and machines: temp paths,
 /// session ids, the date and os lines of the system prompt.
 fn normalize(env: &Env, s: &str) -> String {
-    let mut s = s.replace(&env.work.display().to_string(), "[WORK]");
+    let mut s = String::from(s);
+    let paths = construct_core::config::Paths { home: env.home.clone() };
+    let project = construct_core::project::dir_for(&paths, &env.work);
+    s = s.replace(&project.display().to_string(), &format!("{}/projects/[PROJECT]", env.home.display()));
+    s = s.replace(&env.work.display().to_string(), "[WORK]");
     s = s.replace(&env.home.display().to_string(), "[HOME]");
     s = s.replace(&env.dir.display().to_string(), "[DIR]");
     s = s.replace(&format!("127.0.0.1:{}", env.port), "127.0.0.1:[PORT]");
