@@ -8,9 +8,12 @@
 //! pass and the prompt need either way.
 
 use construct_core::config::ToolsConfig;
+use construct_core::docs;
 use construct_core::permission::PolicyTools;
-use construct_core::skills::{MANAGE_TOOL, VIEW_TOOL};
-use construct_core::tools::{Ctx, Deck, Display, Group, Output, Tool, ToolError, ToolKind, ToolSource, def, obj};
+use construct_core::skills::{BUILTIN, MANAGE_TOOL, VIEW_TOOL};
+use construct_core::tools::{
+    Catalog, Ctx, Deck, Display, Group, Output, Tool, ToolError, ToolKind, ToolSource, def, obj,
+};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -78,8 +81,31 @@ impl Tool for SkillView {
                 format!("name is required; {} with action=list shows the available skills", SkillManage::NAME).into()
             );
         };
-        Ok(Output::plain(ctx.skills().load(n, a["file"].as_str())?))
+        let file = a["file"].as_str();
+        if n == BUILTIN
+            && let Some(path) = file
+            && let Some(topic) = path.strip_prefix("reference/")
+        {
+            return Ok(Output::plain(reference(ctx, topic)?));
+        }
+        Ok(Output::plain(ctx.skills().load(n, file)?))
     }
+}
+
+/// A built-in `reference/<topic>` is generated from the running binary when
+/// it is read, through the same function `construct docs` prints.
+fn reference(ctx: &Ctx, topic: &str) -> Result<String, ToolError> {
+    let built;
+    let catalog = if let Some(c) = ctx.catalog() {
+        Some(c.as_ref())
+    } else if topic == "tools" {
+        built = Catalog::build(&ctx.config().tools, None)
+            .map_err(|e| ToolError::new("docs", format!("the tools reference could not be built: {e:#}")))?;
+        Some(&built)
+    } else {
+        None
+    };
+    docs::topic(topic, ctx.config(), catalog, ctx.features()).map_err(|e| ToolError::new("docs", e))
 }
 
 pub struct SkillManage;
@@ -135,18 +161,17 @@ fn manage(ctx: &Ctx, a: &Value) -> Result<String, String> {
     if s("action") == Some("list") {
         let lines: Vec<String> = ctx
             .skills()
-            .libs()
+            .all()
             .into_iter()
-            .flat_map(|lib| {
-                lib.list()
-                    .into_iter()
-                    .map(move |k| format!("- {} ({}): {}", k.name, lib.locate(&k.name), k.description))
-            })
+            .map(|k| format!("- {} ({}): {}", k.name, ctx.skills().locate(&k.name), k.description))
             .collect();
         if lines.is_empty() {
             return Ok("the skill library is empty".into());
         }
         return Ok(lines.join("\n"));
+    }
+    if s("name") == Some(BUILTIN) {
+        return Err(format!("{BUILTIN} is built in and cannot be changed; load it with the {VIEW_TOOL} tool"));
     }
     // An existing skill is edited where it lives; a new one goes where `scope` says.
     let lib = ctx.skills().writable(s("name"), s("scope"))?;

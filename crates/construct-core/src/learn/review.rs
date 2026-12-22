@@ -82,7 +82,8 @@ async fn review_one(
         return Ok(Outcome { summary, actions: ledger_note });
     }
 
-    let lib = crate::skills::Library::new(paths).list();
+    let lib: Vec<_> =
+        crate::skills::Library::new(paths).list().into_iter().filter(|s| s.name != crate::skills::BUILTIN).collect();
     let mut task = String::new();
     let _ = writeln!(task, "<session>\n{}\n</session>\n", digest(messages, 60_000));
     let corrections = cfg.learn.strategy == super::CORRECTIONS;
@@ -93,7 +94,13 @@ async fn review_one(
         }
     }
     let _ = writeln!(task, "Current memory:{}", if mem_block.is_empty() { " (empty)" } else { &mem_block });
-    let project_lib = skills.kit().map(|k| k.list()).unwrap_or_default();
+    let project_lib: Vec<_> = skills
+        .kit()
+        .map(|k| k.list())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|s| s.name != crate::skills::BUILTIN)
+        .collect();
     if lib.is_empty() && project_lib.is_empty() {
         let _ = writeln!(task, "\nSkill library: empty.");
     } else {

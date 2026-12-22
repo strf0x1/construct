@@ -143,27 +143,42 @@ pub trait ToolSource: Send + Sync {
 
 /// The sources a session's catalog is built with. Cheap to clone and share.
 #[derive(Clone, Default)]
-pub struct ToolSources(Vec<Arc<dyn ToolSource>>);
+pub struct ToolSources {
+    sources: Vec<Arc<dyn ToolSource>>,
+    /// The binary's Cargo features, as `construct manifest` reports them, so
+    /// a reference read from the session says what this build has.
+    features: &'static [&'static str],
+}
 
 impl ToolSources {
     pub fn with(mut self, source: impl ToolSource + 'static) -> Self {
-        self.0.push(Arc::new(source));
+        self.sources.push(Arc::new(source));
         self
+    }
+
+    /// Record the binary's Cargo features for session references.
+    pub fn with_features(mut self, features: &'static [&'static str]) -> Self {
+        self.features = features;
+        self
+    }
+
+    pub fn features(&self) -> &'static [&'static str] {
+        self.features
     }
 
     /// The first source's boundary handle for `base_url`.
     pub fn boundary(&self, base_url: &str) -> Option<Arc<dyn BoundaryHost>> {
-        self.0.iter().find_map(|s| s.boundary(base_url))
+        self.sources.iter().find_map(|s| s.boundary(base_url))
     }
 
     /// The first source's note for a linked worktree out of reach.
     pub fn worktree_note(&self, git_dir: &Path, deck: &Deck) -> Option<String> {
-        self.0.iter().find_map(|s| s.worktree_note(git_dir, deck))
+        self.sources.iter().find_map(|s| s.worktree_note(git_dir, deck))
     }
 
     /// Every source's names for the sandbox's denials.
     pub fn policy_tools(&self, tools: &mut PolicyTools) {
-        for s in &self.0 {
+        for s in &self.sources {
             s.policy_tools(tools);
         }
     }
@@ -171,7 +186,7 @@ impl ToolSources {
     /// Install a learner-proposed tool script into `kit`: the source that owns
     /// learned tools validates and writes it (#186).
     pub fn install_learned_tool(&self, kit: &Path, name: &str, source: &str, covers: &[String]) -> Result<(), String> {
-        for s in &self.0 {
+        for s in &self.sources {
             if let Some(result) = s.install_learned_tool(kit, name, source, covers) {
                 return result;
             }
@@ -181,7 +196,7 @@ impl ToolSources {
 
     /// The learned tool scripts in `kit`, active and retired.
     pub fn learned_tools(&self, kit: &Path) -> Vec<LearnedTool> {
-        self.0.iter().flat_map(|s| s.learned_tools(kit)).collect()
+        self.sources.iter().flat_map(|s| s.learned_tools(kit)).collect()
     }
 
     /// The active learned tool script names in `kit`.
@@ -191,13 +206,13 @@ impl ToolSources {
 
     /// Advance probation for learned tools in `kit`; returns newly retired ones.
     pub fn prune_learned_tools(&self, kit: &Path) -> Vec<LearnedTool> {
-        self.0.iter().flat_map(|s| s.prune_learned_tools(kit)).collect()
+        self.sources.iter().flat_map(|s| s.prune_learned_tools(kit)).collect()
     }
 
     /// Rejected/empty proposal decisions for `kit`.
     pub fn learned_decisions(&self, kit: &Path) -> BTreeMap<String, LearnedDecision> {
         let mut out = BTreeMap::new();
-        for s in &self.0 {
+        for s in &self.sources {
             out.extend(s.learned_decisions(kit));
         }
         out
@@ -205,7 +220,7 @@ impl ToolSources {
 
     /// Remember a rejected/empty proposal for `family` in `kit`.
     pub fn record_learned_rejection(&self, kit: &Path, family: &str, decision: &LearnedDecision) -> Result<(), String> {
-        for s in &self.0 {
+        for s in &self.sources {
             if let Some(result) = s.record_learned_rejection(kit, family, decision) {
                 return result;
             }
@@ -214,12 +229,12 @@ impl ToolSources {
     }
 
     pub(super) fn live(&self, cfg: &ToolsConfig, kit: Option<&Path>) -> Vec<Arc<dyn LiveTools>> {
-        self.0.iter().filter_map(|s| s.live(cfg, kit)).collect()
+        self.sources.iter().filter_map(|s| s.live(cfg, kit)).collect()
     }
 
     pub(super) fn tools(&self, cfg: &ToolsConfig, deck: &Deck, jobs: &Jobs) -> Result<Vec<Arc<dyn Tool>>> {
         let mut out = Vec::new();
-        for s in &self.0 {
+        for s in &self.sources {
             out.extend(s.tools(cfg, deck, jobs)?);
         }
         Ok(out)

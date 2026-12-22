@@ -129,7 +129,7 @@ pub(super) fn tool_sources(cfg: &construct_core::config::Config, scripts: Option
         }
         Err(_) => sources,
     };
-    sources
+    sources.with_features(super::features::FEATURES)
 }
 
 /// The TUI's way to the hub's peers, when this build has a hub (#365).

@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+mod builtin;
 mod format;
 mod stack;
 mod write;
@@ -24,6 +25,10 @@ pub use write::Writer;
 /// (ADR 0064). The tools take their `NAME` from here.
 pub const VIEW_TOOL: &str = "skill";
 pub const MANAGE_TOOL: &str = "skill_manage";
+
+/// The reserved name of the built-in skill compiled into the binary (issue
+/// #582). `skill_manage` and the learning pass never write it.
+pub const BUILTIN: &str = "construct";
 
 /// `Usage::author` for a skill the agent wrote: the curator tends only
 /// those, and the splash counts only those as learned.

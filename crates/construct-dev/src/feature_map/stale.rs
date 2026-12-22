@@ -10,6 +10,10 @@
 use super::{Entry, MAP, RECIPES, listed, recipe_refs};
 use std::collections::BTreeSet;
 
+/// The built-in skill's guides: each names its `depends:` paths and the
+/// `verified_deps:` fingerprint it was reread against.
+const GUIDES: &str = "crates/construct-core/skills/construct/guides";
+
 /// The git questions the gate asks, injected so tests need no repository.
 pub struct Git<'a> {
     /// Whether a `verified_at` names a commit in this repo.
@@ -41,6 +45,60 @@ fn fingerprint(deps: &[String], object: impl Fn(&str) -> Option<String>) -> Stri
         }
     }
     format!("{h:016x}")
+}
+
+/// The built-in guides are tied to the code they describe by content: a
+/// dependency that moved since its guide was reread fails the gate until the
+/// new fingerprint is recorded (ADR 0031, issue #582).
+pub(super) fn guides(root: &std::path::Path, git: &Git, bad: &mut Vec<String>) {
+    let dir = root.join(GUIDES);
+    let mut files: Vec<_> = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "md"))
+        .collect();
+    files.sort();
+    for path in files {
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        let front = super::frontmatter(&text);
+        let at = |what: String| format!("{GUIDES}/{name}: {what}");
+        let deps = front.get("depends").map(|v| list_value(v)).unwrap_or_default();
+        let recorded = front.get("verified_deps").cloned().unwrap_or_default();
+        if deps.is_empty() {
+            bad.push(at("no `depends:` list; name the source paths this guide describes".into()));
+        }
+        if recorded.is_empty() {
+            bad.push(at("no `verified_deps:` fingerprint".into()));
+        }
+        for dep in &deps {
+            if !root.join(dep).exists() {
+                bad.push(at(format!("depends on `{dep}`, which does not exist")));
+            }
+        }
+        if deps.is_empty() || recorded.is_empty() {
+            continue;
+        }
+        let current = fingerprint(&deps, |p| (git.object)("HEAD", p));
+        if current != recorded {
+            bad.push(at(format!(
+                "verified_deps `{recorded}` is not its depends at HEAD, which is `{current}`; reread the guide and record `verified_deps: {current}`"
+            )));
+        }
+    }
+}
+
+fn list_value(value: &str) -> Vec<String> {
+    value
+        .trim()
+        .trim_matches(['[', ']'])
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 /// A `verified` entry whose dependencies at HEAD differ from what was driven
@@ -135,6 +193,32 @@ mod tests {
             .replace("verified_at: abc1234\n", "")
             .replace(&format!("verified_deps: {GOOD_DEPS}\n"), "");
         write(&root, &format!("{MAP}/turn.md"), &built);
+        assert_eq!(problems(&root, &git), Vec::<String>::new());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_stale_guide_names_its_new_fingerprint() {
+        use super::super::tests::{GOOD, tree, write};
+        use super::GUIDES;
+        let root = tree("guides");
+        write(&root, &format!("{MAP}/turn.md"), GOOD);
+        let object = |_: &str, p: &str| Some(format!("old {p}"));
+        let git = Git { is_commit: &|_| true, object: &object, changed_since: &|_, _| Vec::new() };
+        let dep = "crates/construct-tui/src/theme.rs";
+        let expected = super::fingerprint(&[dep.to_string()], |p: &str| object("HEAD", p));
+        std::fs::create_dir_all(root.join(GUIDES)).unwrap();
+        let guide = format!("{GUIDES}/turn.md");
+        write(&root, &guide, &format!("---\ndepends: [{dep}]\nverified_deps: 0000000000000000\n---\n# Guide\n"));
+        let bad = problems(&root, &git);
+        assert_eq!(bad.len(), 1, "{bad:#?}");
+        assert!(
+            bad[0].contains(&format!(
+                "{guide}: verified_deps `0000000000000000` is not its depends at HEAD, which is `{expected}`"
+            )),
+            "{bad:#?}"
+        );
+        write(&root, &guide, &format!("---\ndepends: [{dep}]\nverified_deps: {expected}\n---\n# Guide\n"));
         assert_eq!(problems(&root, &git), Vec::<String>::new());
         let _ = std::fs::remove_dir_all(&root);
     }

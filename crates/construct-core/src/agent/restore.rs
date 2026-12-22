@@ -172,6 +172,7 @@ impl Agent {
         let github = Arc::new(crate::github::Session::new(&cfg.github, &cwd, deck.github.is_some()));
         let ctx = Arc::new(
             Ctx::with_perms(cwd, paths.clone(), memory, cancel_rx, perms.clone())
+                .with_docs(cfg.clone(), catalog.clone(), sources.features())
                 .with_redactor(redactor)
                 .with_github(github),
         );
@@ -188,9 +189,8 @@ impl Agent {
         if deck.control.is_some() {
             groups.insert(Group::Coordinator);
         }
-        // The system prompt indexes every skill (kit and global), so the tool
-        // that loads them is on whenever one exists (ADR 0081).
-        if named.skill_view.is_some() && !ctx.skills().all().is_empty() {
+        // A library skill turns the skills group on from the first request (ADR 0081).
+        if named.skill_view.is_some() && ctx.skills().has_library_skills() {
             groups.insert(Group::Skills);
         }
         for e in &entries {

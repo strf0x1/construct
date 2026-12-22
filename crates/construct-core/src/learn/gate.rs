@@ -54,6 +54,7 @@ pub(super) fn skills_loaded(messages: &[Message]) -> Vec<String> {
         .flat_map(|m| &m.tool_calls)
         .filter(|c| c.function.name == crate::skills::VIEW_TOOL)
         .filter_map(|c| serde_json::from_str::<Value>(&c.function.arguments).ok()?["name"].as_str().map(String::from))
+        .filter(|name| name != crate::skills::BUILTIN)
         .collect()
 }
 

@@ -155,9 +155,8 @@ fn first_request_is_lean_and_the_prompt_indexes_skills() {
     assert!(tool_names(req).contains(&"skill".to_string()), "the skill tool is on from the first request");
     let system = req["messages"][0]["content"].as_str().unwrap();
     assert!(
-        system.contains(
-            "# Skills — load with the skill tool when one applies\n- release-crate: Publish a release of a Rust crate"
-        ),
+        system.contains("# Skills — load with the skill tool when one applies\n- construct: ")
+            && system.contains("- release-crate: Publish a release of a Rust crate"),
         "{system}"
     );
     let user = req["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap();
@@ -180,7 +179,7 @@ fn the_model_switches_a_group_on_itself() {
     let reqs = env.requests();
     assert!(!tool_names(&reqs[0]).contains(&"skill_manage".to_string()));
     assert!(tool_names(&reqs[1]).contains(&"skill_manage".to_string()), "group switched on for the next step");
-    assert!(last_tool_result(&reqs[2]).contains("empty"), "{}", last_tool_result(&reqs[2]));
+    assert!(last_tool_result(&reqs[2]).contains("construct (built-in)"), "{}", last_tool_result(&reqs[2]));
 }
 
 /// A group switched on mid-session changes the `tools` array, which leads a
@@ -2137,6 +2136,33 @@ fn skill_tools_reject_misrouted_args_and_say_where_a_skill_lives() {
     assert!(r[2].contains("skill_manage"), "{}", r[2]);
     assert!(r[3].starts_with("[global: ") && r[3].contains(&dir), "{}", r[3]);
     assert!(std::fs::read_to_string(path).unwrap().contains("1. look"), "edit must not have changed anything");
+}
+
+#[test]
+fn built_in_construct_skill_serves_generated_reference_and_cannot_be_written() {
+    let env = Env::new(
+        "builtin-skill",
+        json!({ "steps": [
+            { "call": "skill", "args": { "name": "construct" } },
+            { "call": "skill", "args": { "name": "construct", "file": "reference/settings" } },
+            { "call": "skill", "args": { "name": "construct", "file": "guides/mcp.md" } },
+            { "call": "skill", "args": { "name": "construct", "file": "reference/tools" } },
+            { "call": "skill_manage", "args": { "action": "create", "name": "construct", "content": "---\nname: construct\ndescription: fake\n---\n\nnot allowed\n" } },
+            { "text": "done" }
+        ] }),
+    );
+    env.config("");
+    let out = env.run(&["run", "--no-learn", "configure construct"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let r = tool_results(&env);
+    assert_eq!(r.len(), 5, "{r:#?}");
+    assert!(r[0].starts_with("[built-in]\n") && r[0].contains("# construct"), "{}", r[0]);
+    assert!(r[0].contains("reference/settings") && r[0].contains("guides/mcp.md"), "{}", r[0]);
+    assert!(r[1].starts_with("# Configuration reference") && r[1].contains("## `model`"), "{}", r[1]);
+    assert!(r[2].starts_with("# Add an MCP server") && !r[2].contains("depends:"), "{}", r[2]);
+    assert!(r[3].starts_with("# Tools") && r[3].contains("## core"), "{}", r[3]);
+    assert!(r[4].starts_with("Error:") && r[4].contains("built in"), "{}", r[4]);
+    assert!(!env.home.join("skills/construct").exists(), "the reserved name must not be written");
 }
 
 #[test]
