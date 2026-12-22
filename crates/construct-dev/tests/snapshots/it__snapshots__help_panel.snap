@@ -2,6 +2,7 @@
 source: crates/construct-dev/tests/snapshots.rs
 expression: "screen(&env, &d)"
 ---
+  │ /resume [id]           browse saved sessions here, or resume by id         │
   │ /rename <title>        name the current session                            │
   │ /new                   fresh session (also /clear)                         │
   │ /model [id]            pick from the catalog, or switch to any id          │
@@ -24,7 +25,6 @@ expression: "screen(&env, &d)"
   │ /quit                  exit (also /exit, /q)                               │
   ╰────────────────────────────────────────────────────────────────────────────╯
   ╭─ skills ───────────────────────────────────────────────────────────────────╮
-  │ /construct      Configure construct: settings, MCP, sandbox, scripts.      │
   │ /release-crate  Publish a release of a Rust crate                          │
   ╰────────────────────────────────────────────────────────────────────────────╯
   ╭─ keys ─────────────────────────────────────────────────────────────────────╮
