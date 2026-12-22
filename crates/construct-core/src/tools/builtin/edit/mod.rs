@@ -65,9 +65,9 @@ impl Tool for Edit {
         ))
     }
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
-        if arg(&a, "path").is_some_and(|p| ctx.is_config(&ctx.resolve_path(p))) {
+        if let Some(target) = arg(&a, "path").and_then(|p| ctx.config_target(&ctx.resolve_path(p))) {
             let edits = parse_edits(&a)?;
-            let report = ctx.edit_config(|view| replace::replace_batch(view, &edits)).await?;
+            let report = ctx.edit_config(&target, |view| replace::replace_batch(view, &edits)).await?;
             return super::config_file::settled(report);
         }
         let policy = ctx.can_write(Self::NAME, &a, "path").await?;

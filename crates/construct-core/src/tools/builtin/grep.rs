@@ -84,7 +84,7 @@ impl Tool for Grep {
         ))
     }
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
-        let config = arg(&a, "path").is_some_and(|p| ctx.is_config(&ctx.resolve_path(p)));
+        let config = arg(&a, "path").is_some_and(|p| ctx.config_target(&ctx.resolve_path(p)).is_some());
         let policy = if config { ctx.policy() } else { ctx.can_read(&self.name, &a, "path").await? };
         blocking_value(ctx, || run(ctx, &policy, &a))
     }
@@ -105,10 +105,10 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<(String, Value), ToolErr
         }
         None => None,
     };
-    let found = if ctx.is_config(&root) {
-        // construct's config: the view the model reads, secrets hidden (#555).
+    let found = if let Some(target) = ctx.config_target(&root) {
+        // construct's settings: the view the model reads, secrets hidden (#555).
         let mut found = Found::default();
-        found.add(&root, search_text(ctx, &matcher, &root, &ctx.config_view(false)?));
+        found.add(&root, search_text(ctx, &matcher, &root, &ctx.config_view(&target, false)?));
         found
     } else if open::metadata(policy, &root).is_ok_and(|m| m.is_file()) {
         let mut found = Found::default();

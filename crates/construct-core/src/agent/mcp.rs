@@ -13,8 +13,9 @@ use crate::tools::Group;
 use std::collections::BTreeMap;
 
 pub(super) struct McpReload {
-    /// Last config-file bytes looked at, so an unchanged file costs nothing.
-    source: Option<String>,
+    /// Last global and project file bytes looked at, so unchanged files cost
+    /// nothing.
+    source: Option<(String, String)>,
     /// The MCP table the session last acted on, approved/denied/failed
     /// included, so an unchanged rejected or failed edit is not asked again.
     desired: BTreeMap<String, McpServer>,
@@ -26,13 +27,11 @@ pub(super) struct McpReload {
 }
 
 impl McpReload {
-    pub(super) fn new(cfg: &Config, paths: &Paths) -> Self {
-        Self {
-            source: std::fs::read_to_string(paths.config()).ok(),
-            desired: cfg.mcp.clone(),
-            session: BTreeMap::new(),
-            reported: None,
-        }
+    pub(super) fn new(cfg: &Config, paths: &Paths, cwd: &std::path::Path) -> Self {
+        let read = |path: &std::path::Path| std::fs::read_to_string(path).ok();
+        let global = read(&paths.config());
+        let project = read(&crate::config::project_config(paths, cwd));
+        Self { source: global.zip(project), desired: cfg.mcp.clone(), session: BTreeMap::new(), reported: None }
     }
 }
 
@@ -54,35 +53,41 @@ impl Agent {
     /// join the catalog; removals drop their tools and group. Mistakes leave
     /// the previous config live and record a note.
     pub(super) async fn reload_mcp(&mut self, tx: &Events) {
-        let path = self.paths.config();
-        let raw = match std::fs::read_to_string(&path) {
-            Ok(raw) => raw,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(e) => {
-                let key = format!("read: {e}");
-                if self.mcp_reload.reported.as_deref() != Some(key.as_str()) {
-                    self.mcp_reload.reported = Some(key);
-                    self.note_mcp_failure(
-                        format!(
-                            "MCP config reload failed: reading {}: {e}; keeping the previous servers",
-                            path.display()
-                        ),
-                        tx,
-                    );
+        let paths = [self.paths.config(), crate::config::project_config(&self.paths, self.cwd())];
+        // Read both files (a missing one is empty), reporting the path that failed.
+        let mut texts: Vec<String> = Vec::with_capacity(2);
+        for path in &paths {
+            match std::fs::read_to_string(path) {
+                Ok(text) => texts.push(text),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => texts.push(String::new()),
+                Err(e) => {
+                    let key = format!("read:{}:{e}", path.display());
+                    if self.mcp_reload.reported.as_deref() != Some(key.as_str()) {
+                        self.mcp_reload.reported = Some(key);
+                        self.note_mcp_failure(
+                            format!(
+                                "MCP config reload failed: reading {}: {e}; keeping the previous servers",
+                                path.display()
+                            ),
+                            tx,
+                        );
+                    }
+                    return;
                 }
-                return;
             }
-        };
+        }
+        let source = (texts[0].clone(), texts[1].clone());
         let session = self.perms.session_mcp();
-        if self.mcp_reload.source.as_deref() == Some(raw.as_str()) && self.mcp_reload.session == session {
+        if self.mcp_reload.source.as_ref() == Some(&source) && self.mcp_reload.session == session {
             return;
         }
-        self.mcp_reload.source = Some(raw.clone());
-        let mut desired = match Config::load_mcp(&self.paths) {
+        self.mcp_reload.source = Some(source.clone());
+        let key = format!("{}\u{0}{}", source.0, source.1);
+        let mut desired = match Config::load_mcp_in(&self.paths, self.cwd()) {
             Ok(desired) => desired,
             Err(e) => {
-                if self.mcp_reload.reported.as_deref() != Some(raw.as_str()) {
-                    self.mcp_reload.reported = Some(raw);
+                if self.mcp_reload.reported.as_deref() != Some(key.as_str()) {
+                    self.mcp_reload.reported = Some(key);
                     self.note_mcp_failure(format!("MCP config reload failed: {e:#}; keeping the previous servers"), tx);
                 }
                 return;

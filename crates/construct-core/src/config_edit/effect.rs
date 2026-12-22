@@ -125,13 +125,18 @@ pub(super) fn effect(grant: &Judged, cwd: &Path, docs: &BTreeMap<String, Node>) 
     }
 }
 
-/// Lines saying a higher layer (environment, or a future project layer) sets
-/// a key inside `change`, so the edit will not take effect while it does.
-pub(super) fn override_warnings(change: &Change, merged: &Config) -> Vec<String> {
+/// Lines saying a higher layer (environment, or the project file for a global
+/// edit) sets a key inside `change`, so the edit will not take effect while it
+/// does. A project list union adds to the global list, so it cannot hide a
+/// global edit; a project edit is not hidden by its own layer (#583).
+pub(super) fn override_warnings(change: &Change, merged: &Config, layer: super::Layer) -> Vec<String> {
     let path: Vec<&str> = change.path.iter().map(String::as_str).collect();
     let mut out = Vec::new();
     for (key, source) in &merged.provenance {
         if !matches!(*source, "env" | "project") {
+            continue;
+        }
+        if *source == "project" && (layer == super::Layer::Project || crate::config::project_list_union(key)) {
             continue;
         }
         let set: Vec<&str> = key.split('.').collect();
@@ -325,12 +330,25 @@ mod tests {
         let mut merged = Config::default();
         merged.provenance.insert("base_url".into(), "env");
         assert_eq!(
-            override_warnings(&change("base_url = \"https://a/v1\"\n", "base_url = \"https://b/v1\"\n"), &merged),
+            override_warnings(
+                &change("base_url = \"https://a/v1\"\n", "base_url = \"https://b/v1\"\n"),
+                &merged,
+                super::super::Layer::Global
+            ),
             vec!["CONSTRUCT_BASE_URL sets base_url; this change won't take effect while it is set"]
         );
         merged.provenance.clear();
-        merged.provenance.insert("sandbox.allow_write".into(), "project");
-        let warned = override_warnings(&change("", "[sandbox]\nallow_write = [\"/x\"]\n"), &merged);
+        merged.provenance.insert("sandbox.mode".into(), "project");
+        let warned =
+            override_warnings(&change("", "[sandbox]\nmode = \"off\"\n"), &merged, super::super::Layer::Global);
         assert!(warned.first().is_some_and(|w| w.contains("project file")), "{warned:?}");
+        let project_edit =
+            override_warnings(&change("", "[sandbox]\nmode = \"off\"\n"), &merged, super::super::Layer::Project);
+        assert!(project_edit.is_empty(), "{project_edit:?}");
+        merged.provenance.clear();
+        merged.provenance.insert("sandbox.allow_write".into(), "project");
+        let union =
+            override_warnings(&change("", "[sandbox]\nallow_write = [\"/x\"]\n"), &merged, super::super::Layer::Global);
+        assert!(union.is_empty(), "{union:?}");
     }
 }

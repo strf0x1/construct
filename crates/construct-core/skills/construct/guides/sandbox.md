@@ -15,11 +15,12 @@ widen as little as possible.
    Prefer `session` over changing a setting when the user does not need it
    permanently.
 2. If the user wants it kept, read `reference/settings` with the `skill` tool
-   for the sandbox place fields and their edit classes. Read
-   `$CONSTRUCT_HOME/config.toml`, then use `edit` to add the **one folder** or
-   operation that was blocked. Adding a place asks the user again with the
-   diff; do not write a config line before the user has asked for it to
-   persist.
+   for the sandbox place fields and their edit classes. Read the settings
+   file for where the user wants it (global `$CONSTRUCT_HOME/config.toml` for
+   everywhere, or this project's `config.toml` for here), then use `edit` to
+   add the **one folder** or operation that was blocked. Adding a place asks
+   the user again with the diff; do not write a config line before the user
+   has asked for it to persist.
 3. Prefer a narrow folder over a broad root, and always prefer one folder
    over turning the sandbox off. Turning it off (or changing the sandbox
    fallback or network) is a separate grant asked alone, with no session

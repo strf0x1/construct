@@ -88,7 +88,7 @@ impl Broker<'_> {
             lines.push(fragment_diff(&j.change.path, seen, shown));
             let effect = effect::effect(j, self.cwd, &docs);
             lines.push(if alone { format!("{DANGER_PREFIX}{effect}") } else { format!("= {effect}") });
-            for warning in effect::override_warnings(&j.change, merged) {
+            for warning in effect::override_warnings(&j.change, merged, self.layer) {
                 lines.push(format!("! {warning}"));
             }
         }
@@ -96,7 +96,7 @@ impl Broker<'_> {
         secrets.dedup();
         let session = !alone && !grants.is_empty() && grants.iter().all(|j| effect::can_apply_live(&j.change));
         OperationAsk {
-            scope: self.paths.config().display().to_string(),
+            scope: self.target_path().display().to_string(),
             headline: Some("The agent wants to change these settings, which widen what it can reach:".into()),
             detail: lines.join("\n"),
             secrets,

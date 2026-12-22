@@ -65,7 +65,6 @@ impl Agent {
     ) -> Result<Self> {
         Self::build(cfg, paths, cwd, sources, opts)
     }
-
     fn build(
         mut cfg: Config,
         paths: Paths,
@@ -126,7 +125,7 @@ impl Agent {
         let kit = crate::project::dir_for(&paths, &cwd);
         let catalog =
             Arc::new(Catalog::build_session(&cfg.tools, Some(mcp.clone()), &deck, &jobs, sources, Some(&kit))?);
-        let mcp_reload = mcp::McpReload::new(&cfg, &paths);
+        let mcp_reload = mcp::McpReload::new(&cfg, &paths, &cwd);
         let manifest = Manifest::new(&cfg, catalog.names());
         let cwd_s = cwd.display().to_string();
         let mut unsent = vec![];
@@ -159,6 +158,7 @@ impl Agent {
             cfg.tools.search_tool(),
             &cfg.sandbox,
             &paths.config(),
+            &crate::config::project_config(&paths, &cwd),
             peer_id.as_deref(),
             git.wait().as_deref(),
         );

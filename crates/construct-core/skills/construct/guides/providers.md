@@ -17,10 +17,11 @@ memory.
    when it needs a key). It probes the server, writes the provider table and
    names the secret command instead of taking the value.
 3. If the server is unreachable or the user wants an explicit table, read
-   `$CONSTRUCT_HOME/config.toml` and edit it with the `edit` tool: add the
-   provider table under the name in `reference/settings`, using the fields
-   and class shown there. Never write a key value into the file; name the
-   secret instead.
+   the file the task calls for (`$CONSTRUCT_HOME/config.toml` for everywhere,
+   or this project's `config.toml` for here; see `reference/settings`) and
+   edit it with the `edit` tool: add the provider table under the name there,
+   using the fields and class shown. Never write a key value into the file;
+   name the secret instead.
 4. Tell the user how to store the key when one is needed
    (`construct secrets set <NAME>`), and how to select it:
    `model = "<name>/<model-id>"` in settings, `--model <name>/<model-id>` for

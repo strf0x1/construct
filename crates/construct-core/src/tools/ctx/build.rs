@@ -8,7 +8,7 @@ use super::{Ctx, OUTPUT_MAX};
 use crate::config::{Config, Paths};
 use crate::guard::Redactor;
 use crate::permission::{Perms, PolicyTools};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -50,7 +50,7 @@ impl Ctx {
             perms,
             github: Arc::new(crate::github::Session::off()),
             read_files: Mutex::new(HashSet::new()),
-            config_seen: Mutex::new(None),
+            config_seen: Mutex::new(HashMap::new()),
             shell_blocked: Default::default(),
             output_max: OUTPUT_MAX.into(),
             redactor,

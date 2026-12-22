@@ -22,7 +22,7 @@ use crate::guard::{Redacted, Redactor};
 use crate::permission::Perms;
 use crate::skills::Stack;
 use serde_json::{Value, json};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -56,8 +56,9 @@ pub struct Ctx {
     /// Session-scoped GitHub CLI broker policy (`github`, #496).
     github: Arc<crate::github::Session>,
     read_files: Mutex<HashSet<PathBuf>>,
-    /// `config.toml` as the model last read it, so a write is judged against it (#555).
-    config_seen: Mutex<Option<String>>,
+    /// Each settings file as the model last read it, so a write is judged
+    /// against it (#555, #583).
+    config_seen: Mutex<HashMap<PathBuf, String>>,
     /// Shell calls the sandbox blocked this turn (`shell::STOP_AFTER`).
     shell_blocked: AtomicUsize,
     /// What one result may hold now: `OUTPUT_MAX`, or less on a small

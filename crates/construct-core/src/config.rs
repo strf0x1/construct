@@ -3,7 +3,6 @@
 
 pub use crate::endpoint::{CacheMode, Dialect, Effort, ProviderConfig, Reasoning};
 pub use crate::home::{Paths, write_atomic};
-use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -19,6 +18,7 @@ mod jev;
 mod jobs;
 pub mod learn;
 mod llm;
+mod load;
 mod mcp;
 mod memory;
 mod permissions;
@@ -157,7 +157,8 @@ pub struct Config {
     /// Never written back, and `models` wins an id in both.
     #[serde(skip)]
     pub discovered: BTreeMap<String, crate::models::ModelEntry>,
-    /// Which layer set each key (baked/stamped/file/env), for `construct config`.
+    /// Which layer set each key (baked/stamped/file/project/env), for
+    /// `construct config`.
     #[serde(skip)]
     pub provenance: baked::Sources,
 }
@@ -212,68 +213,10 @@ pub(crate) fn env_var_for(key: &str) -> Option<&'static str> {
     baked::env_var(key)
 }
 
+pub use load::project_config;
+pub(crate) use load::project_list_union;
+
 impl Config {
-    pub fn load(paths: &Paths) -> Result<Self> {
-        let stamped = stamp::current()?;
-        Self::finish(paths, baked::load(&paths.config(), stamped.map(|s| &s.config))?)
-    }
-
-    /// `text` as `config.toml` would load at startup: every layer, check and
-    /// model lookup, nothing written. How an edit is judged first (#555).
-    pub fn load_text(paths: &Paths, text: &str) -> Result<Self> {
-        let stamped = stamp::current()?;
-        Self::finish(paths, baked::load_text(&paths.config(), text, stamped.map(|s| &s.config))?)
-    }
-
-    /// The layers merged; env overrides go over all three, then every check.
-    /// A broken stamp is an error before this, before anything runs.
-    fn finish(paths: &Paths, mut merged: baked::Merged) -> Result<Self> {
-        let path = paths.config();
-        baked::apply_env(&mut merged);
-        let mut cfg: Config = toml::Value::Table(merged.table)
-            .try_into()
-            .with_context(|| format!("in the merged config ({})", path.display()))?;
-        cfg.window_pinned = merged.window_pinned;
-        cfg.provenance = merged.provenance;
-        if cfg.context.apply_env() {
-            cfg.provenance.insert("context.strategy".into(), "env");
-        }
-        if cfg.github.apply_env().map_err(anyhow::Error::msg).with_context(|| format!("in {}", path.display()))? {
-            cfg.provenance.insert("github.mode".into(), "env");
-        }
-        cfg.apply_deck_env();
-        cfg.base_url = cfg.base_url.trim_end_matches('/').to_string();
-        cfg.load_catalog(&paths.models())?;
-        // The model's entry (limits, endpoint) is laid over the defaults here,
-        // so every consumer sees the resolved values.
-        cfg.check_providers().with_context(|| format!("in {}", path.display()))?;
-        cfg.select_model(&cfg.model.clone())?;
-        cfg.sandbox.memory_max_bytes().map_err(anyhow::Error::msg).with_context(|| format!("in {}", path.display()))?;
-        cfg.sandbox
-            .validate_deny_read()
-            .and_then(|()| cfg.sandbox.validate_network())
-            .and_then(|()| cfg.permissions.validate())
-            .and_then(|()| cfg.github.validate())
-            .map_err(anyhow::Error::msg)
-            .with_context(|| format!("in {}", path.display()))?;
-        for name in cfg.mcp.keys() {
-            mcp::check_server_name(name).with_context(|| format!("in {}", path.display()))?;
-        }
-        wake::validate(&cfg.wake, &cfg.wakes)
-            .and_then(|()| cfg.script.validate())
-            .and_then(|()| cfg.budget.check("budget"))
-            .and_then(|()| cfg.hub.check())
-            .map_err(anyhow::Error::msg)
-            .with_context(|| format!("in {}", path.display()))?;
-        Ok(cfg)
-    }
-
-    /// The `[mcp]` table as it is on disk now, through the same layers as
-    /// [`Config::load`] (#143).
-    pub fn load_mcp(paths: &Paths) -> Result<BTreeMap<String, McpServer>> {
-        mcp::load(paths)
-    }
-
     /// The top-level endpoint, as `config.toml` declares it.
     pub fn declared_endpoint(&self) -> crate::endpoint::Endpoint {
         crate::endpoint::Endpoint::declared(
