@@ -1,25 +1,31 @@
 //! A config edit's diff in the permission panel (#555, ADR 0098): added
-//! lines green, removed lines red, a secret's new destination amber, and
-//! every secret name in bold wherever it appears.
+//! lines green, removed lines and a loosening's effect red, a secret's new
+//! destination amber, and every secret name in bold wherever it appears.
 //!
 //! The design choice: the secret name is what the user must not miss, so it
 //! is styled on its own rather than left to the color of the line holding it.
 
 use crate::text::wrap;
 use crate::theme;
+use construct_core::config_edit::DANGER_PREFIX;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 
-/// `detail` (`+ `, `- `, `! ` and context lines) as panel rows `w` wide.
+/// `detail` (`+ `, `- `, `! `, `= `, a red effect line and context lines)
+/// as panel rows `w` wide.
 pub(super) fn lines(detail: &str, secrets: &[String], w: usize) -> Vec<Line<'static>> {
     let mut out = vec![];
     for line in detail.lines() {
-        let color = match line.get(..2) {
-            Some("+ ") => theme::GREEN,
-            Some("- ") => theme::RED,
-            Some("! ") => theme::YELLOW,
-            Some("= ") => theme::ACCENT,
-            _ => theme::DIM,
+        let color = if line.starts_with(DANGER_PREFIX) {
+            theme::RED
+        } else {
+            match line.get(..2) {
+                Some("+ ") => theme::GREEN,
+                Some("- ") => theme::RED,
+                Some("! ") => theme::YELLOW,
+                Some("= ") => theme::ACCENT,
+                _ => theme::DIM,
+            }
         };
         let base = Style::new().fg(color);
         out.extend(wrap(emphasized(line, secrets, base), w, vec![Span::raw("  ")], vec![Span::raw("    ")]));
@@ -67,11 +73,15 @@ mod tests {
 
     #[test]
     fn lines_are_colored_by_what_they_do() {
-        let rows = lines("  [sandbox]\n- allow_read = []\n+ allow_read = [\"/srv\"]\n= tools may read /srv", &[], 80);
+        let rows = lines(
+            "  [sandbox]\n- allow_read = []\n+ allow_read = [\"/srv\"]\n= tools may read /srv\n✗ tools run with your own permissions",
+            &[],
+            80,
+        );
         let fg = |i: usize| rows[i].spans.last().and_then(|s| s.style.fg);
         assert_eq!(
-            (fg(0), fg(1), fg(2), fg(3)),
-            (Some(theme::DIM), Some(theme::RED), Some(theme::GREEN), Some(theme::ACCENT))
+            (fg(0), fg(1), fg(2), fg(3), fg(4)),
+            (Some(theme::DIM), Some(theme::RED), Some(theme::GREEN), Some(theme::ACCENT), Some(theme::RED))
         );
     }
 }

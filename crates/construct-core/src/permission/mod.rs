@@ -28,6 +28,7 @@ pub use config::CONFIG_EDIT;
 pub use grants::{in_construct_home, protected, reaches_protected};
 pub use named::{Outside, PolicyTools, outside, settings};
 pub use paths::{NOT_WRITABLE, blocked_in};
+pub(crate) use perms::OWN_PERMISSIONS;
 pub use perms::{Perms, ShellReadSplit};
 pub use persist::add_wake;
 pub use risk::{Bucket, Risk};

@@ -42,7 +42,21 @@ image {evidence}/session-prompt.png
 type s
 wait "path granted for the session" 8000
 gone "PERMISSION" 500
-type write the note
-key enter
-wait "wrote through the session grant" 8000
-snap after-session
+ type write the note
+ key enter
+ wait "wrote through the session grant" 8000
+ snap after-session
+ type turn the sandbox off
+ key enter
+ wait "PERMISSION" 8000
+ wait "tools run with your own permissions" 4000
+ sleep 600
+ expect "every file you can reach"
+ expect-style "tools run with your own permissions" fg=#f7768e
+ expect "[y] once"
+ expect "[n] deny"
+ gone "[s] session"
+ image {evidence}/sandbox-off.png
+ type y
+ wait "sandbox disabled" 8000
+ gone "PERMISSION" 500

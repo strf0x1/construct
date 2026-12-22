@@ -13,6 +13,11 @@ use tokio::sync::watch;
 /// The operation the question is journaled as.
 pub(in crate::permission) const OPERATION: &str = "sandbox.off";
 
+/// What running without a sandbox means, in construct's words; shared with
+/// the `config.edit` panel for `[sandbox] mode = "off"` (#581).
+pub(crate) const OWN_PERMISSIONS: &str =
+    "your own permissions: every file you can reach, the network, and construct's own keys";
+
 impl Perms {
     /// Whether this shell command may run without a sandbox. An interrupted
     /// question is not an answer, so it is asked again next time.
@@ -25,7 +30,7 @@ impl Perms {
             operation: OPERATION.into(),
             scope: "shell commands".into(),
             detail: format!(
-                "{why}. A command allowed to run without one has your own permissions: every file you can reach, the network, and construct's own keys. Set [sandbox] fallback = \"off\" in config.toml to stop asking."
+                "{why}. A command allowed to run without one has {OWN_PERMISSIONS}. Set [sandbox] fallback = \"off\" in config.toml to stop asking."
             ),
             headline: Some("This computer can't sandbox shell commands. Run them without one?".into()),
             ..Default::default()

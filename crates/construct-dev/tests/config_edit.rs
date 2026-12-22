@@ -441,3 +441,117 @@ fn a_session_answer_for_a_permission_allow_applies_now_and_writes_nothing() {
         result_after_edit(&env)
     );
 }
+
+#[test]
+fn a_sandbox_mode_off_loosening_gets_its_own_red_panel_with_once_or_deny() {
+    let name = "config-edit-sandbox-off";
+    let cfg = config_of(name);
+    let base = format!("{BASE}\n[sandbox]\nmode = \"workspace\"\n");
+    let env = Env::new(
+        name,
+        json!({ "steps": [
+            edit(&cfg, "mode = \"workspace\"", "mode = \"off\""),
+            { "text": "sandbox off" }
+        ] }),
+    );
+    env.config(&base);
+    let mut d = tui(&env);
+    play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" {}\ntype turn the sandbox off\nkey enter\nwait \"PERMISSION\" {}\nwait \"tools run with your own permissions\" {}\nexpect \"every file you can reach, the network, and construct's own keys\"\nexpect-style \"tools run with your own permissions\" fg=#f7768e\nexpect \"- mode = \\\"workspace\\\"\"\nexpect \"+ mode = \\\"off\\\"\"\ngone \"[s] session\"\nexpect \"[y] once\"\nexpect \"[n] deny\"\nsleep 600\ntype y\nwait \"sandbox off\" {}\ngone \"PERMISSION\" 500\n",
+            budget(3000),
+            budget(8000),
+            budget(4000),
+            budget(8000)
+        ),
+    );
+    quit(&mut d);
+    let file = std::fs::read_to_string(&cfg).unwrap();
+    assert!(file.starts_with("# my settings\n") && file.contains("mode = \"off\""), "{file}");
+    let result = result_after_edit(&env);
+    assert!(result.contains("- sandbox.mode: approved (next session)"), "{result}");
+    let ops = ops(&env);
+    assert_eq!(ops.len(), 1, "{ops:?}");
+    assert_eq!(
+        (ops[0]["operation"].as_str(), ops[0]["scope"].as_str(), ops[0]["decision"].as_str()),
+        (Some("config.edit"), Some("sandbox.mode"), Some("approved"))
+    );
+}
+
+#[test]
+fn a_loosening_batched_with_an_inert_change_is_asked_alone_and_the_inert_applies() {
+    let name = "config-edit-batch-alone";
+    let cfg = config_of(name);
+    let old = "model = \"first-model\" # the one I like\n\n[learn]";
+    let new = "model = \"second-model\" # the one I like\n\n[sandbox]\nmode = \"off\"\n\n[learn]";
+    let env = Env::new(
+        name,
+        json!({ "steps": [
+            edit(&cfg, old, new),
+            { "text": "handled" }
+        ] }),
+    );
+    env.config(BASE);
+    let mut d = tui(&env);
+    play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" {}\ntype switch and loosen\nkey enter\nwait \"PERMISSION\" {}\nwait \"tools run with your own permissions\" {}\ngone \"second-model\"\ngone \"[s] session\"\nsleep 600\ntype n\nwait \"handled\" {}\ngone \"PERMISSION\" 500\n",
+            budget(3000),
+            budget(8000),
+            budget(4000),
+            budget(8000)
+        ),
+    );
+    quit(&mut d);
+    let file = std::fs::read_to_string(&cfg).unwrap();
+    assert!(file.starts_with("# my settings\n") && file.contains("model = \"second-model\""), "{file}");
+    assert!(!file.contains("mode = \"off\""), "the denied loosening was not written: {file}");
+    let result = result_after_edit(&env);
+    assert!(result.contains("- model: applied (next session)"), "{result}");
+    assert!(result.contains("- sandbox.mode: denied by user"), "{result}");
+    let ops = ops(&env);
+    assert_eq!(ops.len(), 2, "{ops:?}");
+    assert_eq!((ops[0]["scope"].as_str(), ops[0]["decision"].as_str()), (Some("model"), Some("applied")));
+    assert_eq!((ops[1]["scope"].as_str(), ops[1]["decision"].as_str()), (Some("sandbox.mode"), Some("denied")));
+}
+
+#[test]
+fn a_sandbox_loosening_in_a_headless_run_is_refused_and_nothing_is_written() {
+    let name = "config-edit-headless-sandbox-off";
+    let cfg = config_of(name);
+    let base = format!("{BASE}\n[sandbox]\nmode = \"workspace\"\n");
+    let env = Env::new(
+        name,
+        json!({ "steps": [ edit(&cfg, "mode = \"workspace\"", "mode = \"off\""), { "text": "tried" } ] }),
+    );
+    env.config(&base);
+    headless(&env);
+    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), base, "nothing was written");
+    let result = result_after_edit(&env);
+    assert!(result.contains("- sandbox.mode: refused: it widens access and nobody is here to approve it"), "{result}");
+    let ops = ops(&env);
+    assert_eq!((ops[0]["scope"].as_str(), ops[0]["decision"].as_str()), (Some("sandbox.mode"), Some("refused")));
+}
+
+#[test]
+fn a_protected_aws_path_stays_locked_without_a_panel() {
+    let name = "config-edit-aws";
+    let cfg = config_of(name);
+    let env = Env::new(
+        name,
+        json!({ "steps": [
+            edit(&cfg, "[learn]", "[sandbox]\nallow_read = [\"~/.aws\"]\n\n[learn]"),
+            { "text": "tried" }
+        ] }),
+    );
+    env.config(BASE);
+    headless(&env);
+    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), BASE);
+    let result = result_after_edit(&env);
+    assert!(result.contains("- sandbox.allow_read: refused: ~/.aws is or holds a protected place"), "{result}");
+    assert!(!result.contains("nobody is here"), "{result}");
+    let ops = ops(&env);
+    assert_eq!(ops[0]["decision"].as_str(), Some("refused"));
+}

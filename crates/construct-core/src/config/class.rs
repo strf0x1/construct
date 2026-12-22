@@ -1,8 +1,11 @@
 //! What an agent's edit to `config.toml` may change by itself (#555, ADR
 //! 0098). Every key path has a class: inert settings apply, grants (anything
 //! that widens what the agent reaches) ask the user with the diff, and
-//! locked ones (the sandbox's own switches, refusals, hub and peer wiring)
-//! are refused whatever the mode.
+//! locked ones (hub and peer wiring, webhook listeners, Deck's runtime, and
+//! any protected place) are refused whatever the mode.
+//!
+//! A grant that loosens the sandbox or a refusal is marked `alone` (#581): it
+//! is asked by itself, once or deny only, with a red effect line.
 //!
 //! The design choice: the classes are code beside the config types, and an
 //! unlisted key is a grant (fails closed). A test walks every key path the
@@ -14,10 +17,19 @@
 pub enum Class {
     /// Applied without asking.
     Inert,
-    /// Widens access: written only if the user approves the diff.
-    Grant,
+    /// Widens access: written only if the user approves the diff. `alone`
+    /// marks a loosening of the sandbox or a refusal, asked by itself, once
+    /// or deny only (#581).
+    Grant { alone: bool },
     /// The user's alone to change: refused with the reason.
     Locked,
+}
+
+impl Class {
+    /// Whether this is a loosening asked on its own, once or deny only.
+    pub fn alone(self) -> bool {
+        matches!(self, Class::Grant { alone: true })
+    }
 }
 
 /// A key's class by direction: what growing it is (setting a value, adding
@@ -31,14 +43,15 @@ pub struct KeyClass {
 }
 
 const INERT: KeyClass = KeyClass { add: Class::Inert, remove: Class::Inert };
-const GRANT: KeyClass = KeyClass { add: Class::Grant, remove: Class::Grant };
+const GRANT: KeyClass = KeyClass { add: Class::Grant { alone: false }, remove: Class::Grant { alone: false } };
+const ALONE: KeyClass = KeyClass { add: Class::Grant { alone: true }, remove: Class::Grant { alone: true } };
 const LOCKED: KeyClass = KeyClass { add: Class::Locked, remove: Class::Locked };
 /// Places, rules or servers allowed: adding one widens, removing one narrows.
-const ALLOWS: KeyClass = KeyClass { add: Class::Grant, remove: Class::Inert };
-/// Refusals: adding one narrows, removing one is the user's to do.
-const DENIES: KeyClass = KeyClass { add: Class::Inert, remove: Class::Locked };
+const ALLOWS: KeyClass = KeyClass { add: Class::Grant { alone: false }, remove: Class::Inert };
+/// Refusals: adding one narrows, removing one loosens and is asked on its own.
+const DENIES: KeyClass = KeyClass { add: Class::Inert, remove: Class::Grant { alone: true } };
 /// Things switched off: switching one back on widens.
-const DISABLES: KeyClass = KeyClass { add: Class::Inert, remove: Class::Grant };
+const DISABLES: KeyClass = KeyClass { add: Class::Inert, remove: Class::Grant { alone: false } };
 
 /// A key path the table doesn't reach: a grant both ways.
 pub const UNKNOWN: KeyClass = GRANT;
@@ -141,19 +154,20 @@ const KEYS: &[(&str, KeyClass)] = &[
     ("wakes", ALLOWS),
     // MCP servers: adding or changing one asks; removing one narrows.
     ("mcp.*", ALLOWS),
-    // The sandbox: extra places widen; its switches are the user's.
+    // The sandbox: extra places widen; its switches loosen the boundary, so
+    // each is asked on its own.
     ("sandbox.allow_read", ALLOWS),
     ("sandbox.allow_write", ALLOWS),
     ("sandbox.deny_read", DENIES),
     ("sandbox.memory_max", INERT),
-    ("sandbox.mode", LOCKED),
-    ("sandbox.fallback", LOCKED),
-    ("sandbox.network", LOCKED),
+    ("sandbox.mode", ALONE),
+    ("sandbox.fallback", ALONE),
+    ("sandbox.network", ALONE),
     // Permissions.
     ("permissions.allow", ALLOWS),
     ("permissions.ask", DENIES),
     ("permissions.deny", DENIES),
-    ("permissions.mode", LOCKED),
+    ("permissions.mode", ALONE),
     ("permissions.classifier", GRANT),
     ("permissions.classifier_max_denials", GRANT),
     // The GitHub broker.
@@ -272,9 +286,45 @@ mod tests {
         assert_eq!(class_for(&["model"]), Some(INERT));
         assert_eq!(class_for(&["mcp", "cua"]), Some(ALLOWS));
         assert_eq!(class_for(&["mcp", "cua", "allow_read"]), Some(ALLOWS));
-        assert_eq!(class_for(&["sandbox", "mode"]), Some(LOCKED));
+        assert_eq!(class_for(&["sandbox", "mode"]), Some(ALONE));
+        assert_eq!(class_for(&["sandbox", "deny_read"]), Some(DENIES));
+        assert_eq!(class_for(&["permissions", "mode"]), Some(ALONE));
         assert_eq!(class_for(&["sandbox"]), None);
         assert_eq!(class_for(&["nope"]), None);
+    }
+
+    #[test]
+    fn sandbox_and_refusal_loosenings_are_alone_grants_and_wiring_stays_locked() {
+        for path in
+            [&["sandbox", "mode"][..], &["sandbox", "fallback"], &["sandbox", "network"], &["permissions", "mode"]]
+        {
+            let class = class_for(path).unwrap_or_else(|| panic!("{path:?} has no class"));
+            assert_eq!(
+                (class.add, class.remove),
+                (Class::Grant { alone: true }, Class::Grant { alone: true }),
+                "{path:?}"
+            );
+        }
+        for path in [&["sandbox", "deny_read"][..], &["permissions", "deny"], &["permissions", "ask"]] {
+            let class = class_for(path).unwrap_or_else(|| panic!("{path:?} has no class"));
+            assert_eq!(class.add, Class::Inert, "{path:?} adding refuses");
+            assert_eq!(class.remove, Class::Grant { alone: true }, "{path:?} removing asks alone");
+        }
+        for path in [
+            &["llm"][..],
+            &["hub", "budgets", "main"],
+            &["hub", "webhooks", "ci"],
+            &["hub", "webhooks_listen"],
+            &["wake", "webhooks_listen"],
+            &["wake", "webhooks", "ci"],
+            &["deck", "boundary_url"],
+            &["github_gateway"],
+        ] {
+            assert_eq!(class_for(path), Some(LOCKED), "{path:?} must stay locked");
+        }
+        // Ordinary grants are still batched into one question.
+        assert_eq!(class_for(&["mcp", "cua"]).map(|k| k.add.alone()), Some(false));
+        assert_eq!(class_for(&["sandbox", "allow_read"]).map(|k| k.add.alone()), Some(false));
     }
 
     #[test]
@@ -282,7 +332,7 @@ mod tests {
         assert_eq!(place(&["mcp", "cua"]), Place::Unit(ALLOWS));
         assert_eq!(place(&["mcp"]), Place::Table);
         assert_eq!(place(&[]), Place::Table);
-        assert_eq!(place(&["sandbox", "mode"]), Place::Unit(LOCKED));
+        assert_eq!(place(&["sandbox", "mode"]), Place::Unit(ALONE));
         assert_eq!(place(&["sandbox"]), Place::Table);
         assert_eq!(place(&["sandbox", "nope"]), Place::Unknown);
         assert_eq!(place(&["modle"]), Place::Unknown);

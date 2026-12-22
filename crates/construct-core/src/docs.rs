@@ -173,7 +173,7 @@ fn class_line(path: &str) -> String {
 fn verb(class: Class) -> &'static str {
     match class {
         Class::Inert => "applies",
-        Class::Grant => "asks",
+        Class::Grant { .. } => "asks",
         Class::Locked => "refused",
     }
 }
