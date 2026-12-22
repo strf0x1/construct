@@ -6,16 +6,19 @@ use construct_core::config::Config;
 use construct_core::{docs, tools};
 
 pub(super) fn run(cfg: &Config, topic: Option<&str>) -> Result<()> {
-    match topic {
-        None => print!("{}", docs::index()),
-        Some("settings") => print!("{}", docs::settings(cfg)),
-        Some("tools") => {
-            let catalog =
-                tools::Catalog::build_extended(&cfg.tools, None, &tools::Deck::default(), &tool_sources(cfg, None))?;
-            print!("{}", docs::tools(cfg, &catalog, features::FEATURES));
-        }
-        Some("mcp") => print!("{}", docs::mcp()),
-        Some(other) => bail!("unknown docs topic {other:?}; choose one of settings, tools or mcp"),
+    let Some(topic) = topic else {
+        print!("{}", docs::index());
+        return Ok(());
+    };
+    if !docs::TOPICS.contains(&topic) {
+        bail!("unknown docs topic {topic:?}; choose one of settings, tools or mcp");
     }
+    let catalog = if topic == "tools" {
+        Some(tools::Catalog::build_extended(&cfg.tools, None, &tools::Deck::default(), &tool_sources(cfg, None))?)
+    } else {
+        None
+    };
+    let text = docs::topic(topic, cfg, catalog.as_ref(), features::FEATURES).map_err(anyhow::Error::msg)?;
+    print!("{text}");
     Ok(())
 }

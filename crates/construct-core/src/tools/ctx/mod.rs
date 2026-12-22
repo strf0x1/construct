@@ -9,16 +9,17 @@
 //! gateway) live on their own tools and on `Agent` instead of bloating `Ctx`.
 
 mod access;
+mod build;
 mod config;
 mod display;
 mod knowledge;
 
 pub(in crate::tools) use access::SHELL_STOP_AFTER;
 
-use super::{Call, Output, SHELL_NAME, ToolError};
-use crate::config::Paths;
+use super::{Call, Catalog, Output, ToolError};
+use crate::config::{Config, Paths};
 use crate::guard::{Redacted, Redactor};
-use crate::permission::{Perms, PolicyTools};
+use crate::permission::Perms;
 use crate::skills::Stack;
 use serde_json::{Value, json};
 use std::collections::HashSet;
@@ -43,6 +44,13 @@ pub struct Ctx {
     memory: crate::memory::Store,
     /// The repo's kit skills over the global library.
     skills: Stack,
+    /// The session's config, for the generated reference the skill tool serves.
+    config: Config,
+    /// The session's catalog, when this context belongs to a session that has
+    /// one, for `reference/tools`.
+    catalog: Option<Arc<Catalog>>,
+    /// The binary's Cargo features, for `reference/tools`.
+    features: &'static [&'static str],
     /// Who may be asked, and what has been approved (`permission`).
     perms: Arc<Perms>,
     /// Session-scoped GitHub CLI broker policy (`github`, #496).
@@ -66,53 +74,6 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    pub fn new(
-        cwd: PathBuf,
-        paths: Paths,
-        memory: crate::memory::Store,
-        cancel: watch::Receiver<bool>,
-        sandbox: crate::sandbox::Policy,
-    ) -> Self {
-        let tools = PolicyTools { shell: SHELL_NAME, ..Default::default() };
-        let perms = Arc::new(Perms::new(&paths, sandbox).with_tools(tools));
-        Self::with_perms(cwd, paths, memory, cancel, perms)
-    }
-
-    /// Construct a `Ctx` sharing an existing session `Perms` handle.
-    pub(crate) fn with_perms(
-        cwd: PathBuf,
-        paths: Paths,
-        memory: crate::memory::Store,
-        cancel: watch::Receiver<bool>,
-        perms: Arc<Perms>,
-    ) -> Self {
-        let skills = memory.skills(&paths);
-        let redactor = Arc::new(Redactor::for_workspace(cwd.clone()));
-        Self {
-            cwd,
-            paths,
-            cancel,
-            memory,
-            skills,
-            perms,
-            github: Arc::new(crate::github::Session::off()),
-            read_files: Mutex::new(HashSet::new()),
-            config_seen: Mutex::new(None),
-            shell_blocked: Default::default(),
-            output_max: OUTPUT_MAX.into(),
-            redactor,
-            spill_redacted: AtomicUsize::new(0),
-            shows_images: Default::default(),
-            sees_images: Default::default(),
-        }
-    }
-
-    /// Share one session `Redactor` with the background jobs registry (#450).
-    pub(crate) fn with_redactor(mut self, redactor: Arc<Redactor>) -> Self {
-        self.redactor = redactor;
-        self
-    }
-
     /// Scrub secrets from `text` using this session's redactor (#450).
     pub fn redact(&self, text: &str) -> Redacted {
         self.redactor.redact(text)
@@ -177,6 +138,21 @@ impl Ctx {
     /// The construct home directory (`$CONSTRUCT_HOME`).
     pub fn home(&self) -> &Path {
         &self.paths.home
+    }
+
+    /// The session's config, for generated references.
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+
+    /// The session's catalog, when this context has one.
+    pub fn catalog(&self) -> Option<&Arc<Catalog>> {
+        self.catalog.as_ref()
+    }
+
+    /// The binary's Cargo features.
+    pub fn features(&self) -> &'static [&'static str] {
+        self.features
     }
 
     /// Resolve a tool path argument against `cwd`, expanding a leading `~/`.

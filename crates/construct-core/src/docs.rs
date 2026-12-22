@@ -14,6 +14,20 @@ use serde_json::Value as JsonValue;
 /// The topic names `construct docs` accepts.
 pub const TOPICS: &[&str] = &["settings", "tools", "mcp"];
 
+/// One topic's output, shared by `construct docs` and the built-in skill's
+/// `reference/<topic>`. `catalog` is needed only for `tools`.
+pub fn topic(topic: &str, cfg: &Config, catalog: Option<&Catalog>, features: &[&str]) -> Result<String, String> {
+    match topic {
+        "settings" => Ok(settings(cfg)),
+        "mcp" => Ok(mcp()),
+        "tools" => {
+            let catalog = catalog.ok_or_else(|| "the tools reference needs the session's tool catalog".to_string())?;
+            Ok(tools(cfg, catalog, features))
+        }
+        other => Err(format!("unknown docs topic {other:?}; choose one of settings, tools or mcp")),
+    }
+}
+
 /// The short index `construct docs` prints with no topic.
 pub fn index() -> String {
     let mut out = String::from("# construct docs\n\n");

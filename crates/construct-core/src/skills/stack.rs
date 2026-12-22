@@ -69,8 +69,12 @@ impl Stack {
 
     /// The library a `skill_manage` mutation targets: an existing kit skill
     /// stays in the kit; a new `"project"` skill goes to the kit (touching it
-    /// first); everything else goes to the global library.
+    /// first); everything else goes to the global library. The built-in skill
+    /// is read-only.
     pub fn writable(&self, name: Option<&str>, scope: Option<&str>) -> Result<Writer<'_>, String> {
+        if name == Some(super::BUILTIN) {
+            return Err(format!("{} is built in and cannot be changed", super::BUILTIN));
+        }
         let kit = self.kit.as_ref();
         match (scope, name.and_then(|n| kit.filter(|k| k.get(n).is_some()))) {
             (_, Some(k)) => Ok(Writer::new(&k.lib)),
@@ -86,15 +90,27 @@ impl Stack {
     /// linked files (or the one `file`). The `skill` tool and a user's
     /// `/<skill>` both load through here, so the model sees the same text.
     pub fn load(&self, name: &str, file: Option<&str>) -> Result<String, String> {
+        if name == super::BUILTIN {
+            let body = super::builtin::view(file)?;
+            let head = if file.is_none() { "[built-in]\n".to_string() } else { String::new() };
+            return Ok(format!("{head}{body}"));
+        }
         let lib = self.find(name).unwrap_or(&self.global);
         let body = lib.view(name, file)?;
         let head = if file.is_none() { format!("[{}]\n", lib.locate(name)) } else { String::new() };
         Ok(format!("{head}{body}"))
     }
 
-    /// Every reachable skill, sorted by name, read from disk now. A kit skill
-    /// hides a global one of the same name.
-    pub fn all(&self) -> Vec<Skill> {
+    /// Whether the kit or global library has a skill (the built-in one alone
+    /// does not turn the skills tool group on from the first request).
+    pub fn has_library_skills(&self) -> bool {
+        self.libs().into_iter().any(|lib| !lib.list().is_empty())
+    }
+
+    /// Every library skill (kit over global, a kit skill hiding a global one
+    /// of the same name), sorted by name, without the built-in skill. This is
+    /// what the TUI lists as slash commands.
+    pub fn library(&self) -> Vec<Skill> {
         let mut out: Vec<Skill> = Vec::new();
         for lib in self.libs() {
             for s in lib.list() {
@@ -105,5 +121,22 @@ impl Stack {
         }
         out.sort_by(|a, b| a.name.cmp(&b.name));
         out
+    }
+
+    /// Every reachable skill, sorted by name: the built-in skill plus the
+    /// library, with the built-in winning a name collision.
+    pub fn all(&self) -> Vec<Skill> {
+        let mut out: Vec<Skill> = vec![super::builtin::skill()];
+        out.extend(self.library().into_iter().filter(|s| s.name != super::BUILTIN));
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out
+    }
+
+    /// Where a reachable skill lives, for `skill_manage list` and results.
+    pub fn locate(&self, name: &str) -> String {
+        if name == super::BUILTIN {
+            return "built-in".into();
+        }
+        self.find(name).map(|l| l.locate(name)).unwrap_or_else(|| self.global.locate(name))
     }
 }

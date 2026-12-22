@@ -67,6 +67,7 @@ pub fn problems(root: &Path, git: &Git) -> Vec<String> {
     claims(root, &entries, &mut bad);
     coverage(root, &entries, &mut bad);
     stale::stale(&entries, git, &mut bad);
+    stale::guides(root, git, &mut bad);
     bad
 }
 

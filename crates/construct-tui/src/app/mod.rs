@@ -298,5 +298,5 @@ fn load_skills(skills: &mut Option<Stack>) -> Vec<Skill> {
         let cwd = std::env::current_dir().unwrap_or_default();
         *skills = Some(Stack::new(&paths, construct_core::project::detect(&paths, &cwd).as_ref()));
     }
-    skills.as_ref().map(Stack::all).unwrap_or_default()
+    skills.as_ref().map(Stack::library).unwrap_or_default()
 }

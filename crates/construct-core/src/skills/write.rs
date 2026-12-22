@@ -20,6 +20,15 @@ impl<'a> Writer<'a> {
         Self { lib }
     }
 
+    /// The built-in skill is compiled into the binary; neither `skill_manage`
+    /// nor the learning pass may write it.
+    fn fixed(name: &str) -> Result<(), String> {
+        if name == super::BUILTIN {
+            return Err(format!("{} is built in and cannot be changed", super::BUILTIN));
+        }
+        Ok(())
+    }
+
     /// Where a skill lives, for results the model reads back.
     pub fn locate(&self, name: &str) -> String {
         self.lib.locate(name)
@@ -28,6 +37,7 @@ impl<'a> Writer<'a> {
     /// A new skill, `author` recorded for the curator (`AGENT` for skills the
     /// agent wrote).
     pub fn create(&self, name: &str, content: &str, author: &str) -> Result<String, String> {
+        Self::fixed(name)?;
         if !valid_name(name) {
             return Err("skill names are lowercase letters, digits and dashes, at most 64 chars".into());
         }
@@ -47,6 +57,7 @@ impl<'a> Writer<'a> {
 
     /// Rewrite a skill's SKILL.md whole.
     pub fn edit(&self, name: &str, content: &str) -> Result<String, String> {
+        Self::fixed(name)?;
         let skill = self.lib.get(name).ok_or_else(|| self.lib.not_found(name))?;
         let content = normalize(name, content)?;
         write_atomic(&skill.dir.join("SKILL.md"), content.as_bytes()).map_err(|e| e.to_string())?;
@@ -65,6 +76,7 @@ impl<'a> Writer<'a> {
         new: &str,
         apply: impl FnOnce(&str) -> Result<String, String>,
     ) -> Result<String, String> {
+        Self::fixed(name)?;
         let skill = self.lib.get(name).ok_or_else(|| self.lib.not_found(name))?;
         let path = safe_join(&skill.dir, file.unwrap_or("SKILL.md"))?;
         if let Some(why) = crate::guard::check(new) {
@@ -79,6 +91,7 @@ impl<'a> Writer<'a> {
 
     /// Add or replace a support file under references/, templates/ or scripts/.
     pub fn write_file(&self, name: &str, file: &str, content: &str) -> Result<String, String> {
+        Self::fixed(name)?;
         let skill = self.lib.get(name).ok_or_else(|| self.lib.not_found(name))?;
         if !["references/", "templates/", "scripts/"].iter().any(|p| file.starts_with(p)) {
             return Err("support files go under references/, templates/ or scripts/".into());
@@ -94,6 +107,7 @@ impl<'a> Writer<'a> {
 
     /// Remove one support file; a whole skill is archived instead.
     pub fn remove_file(&self, name: &str, file: &str) -> Result<String, String> {
+        Self::fixed(name)?;
         let skill = self.lib.get(name).ok_or_else(|| self.lib.not_found(name))?;
         if file == "SKILL.md" {
             return Err("use delete to remove a whole skill".into());
@@ -105,6 +119,7 @@ impl<'a> Writer<'a> {
     /// Move a skill to .archive/. `absorbed_into` names the skill that took
     /// over its content, which must already exist.
     pub fn archive(&self, name: &str, absorbed_into: Option<&str>) -> Result<String, String> {
+        Self::fixed(name)?;
         let skill = self.lib.get(name).ok_or_else(|| self.lib.not_found(name))?;
         if self.lib.usage().get(name).is_some_and(|u| u.pinned) {
             return Err(format!("{name} is pinned"));
@@ -126,6 +141,7 @@ impl<'a> Writer<'a> {
 
     /// Pin or unpin a skill: the curator never archives a pinned one.
     pub fn pin(&self, name: &str, pinned: bool) -> Result<(), String> {
+        Self::fixed(name)?;
         self.lib.get(name).ok_or_else(|| self.lib.not_found(name))?;
         self.lib.touch(name, |u| u.pinned = pinned);
         Ok(())
