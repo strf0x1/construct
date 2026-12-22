@@ -107,11 +107,11 @@ impl Stack {
         self.libs().into_iter().any(|lib| !lib.list().is_empty())
     }
 
-    /// Every reachable skill, sorted by name: the built-in skill first in
-    /// lookup order, then the kit over the global library. A kit skill hides a
-    /// global one of the same name.
-    pub fn all(&self) -> Vec<Skill> {
-        let mut out: Vec<Skill> = vec![super::builtin::skill()];
+    /// Every library skill (kit over global, a kit skill hiding a global one
+    /// of the same name), sorted by name, without the built-in skill. This is
+    /// what the TUI lists as slash commands.
+    pub fn library(&self) -> Vec<Skill> {
+        let mut out: Vec<Skill> = Vec::new();
         for lib in self.libs() {
             for s in lib.list() {
                 if !out.iter().any(|o| o.name == s.name) {
@@ -119,6 +119,15 @@ impl Stack {
                 }
             }
         }
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out
+    }
+
+    /// Every reachable skill, sorted by name: the built-in skill plus the
+    /// library, with the built-in winning a name collision.
+    pub fn all(&self) -> Vec<Skill> {
+        let mut out: Vec<Skill> = vec![super::builtin::skill()];
+        out.extend(self.library().into_iter().filter(|s| s.name != super::BUILTIN));
         out.sort_by(|a, b| a.name.cmp(&b.name));
         out
     }
