@@ -16,6 +16,11 @@ impl App {
             // otherwise sit in plain text in the input line, sendable to the
             // model (#519). The queue itself decides what a paste means.
             self.prompts.paste(&s);
+        } else if let Some(setup) = self.setup.as_mut() {
+            // The setup box takes every key while open (input.rs), so it takes
+            // the paste too: a pasted server url must not land in the hidden
+            // composer behind it.
+            setup.paste(&s);
         } else if self.peers.paste(&s) {
             // The peer popup owns the paste: a peer sudo dialog takes a
             // password, any other popup ignores it, and nothing leaks to the composer.

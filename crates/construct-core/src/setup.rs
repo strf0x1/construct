@@ -122,30 +122,60 @@ pub async fn add_provider(
         "{name} is already a provider; edit it in {}",
         file.display()
     );
-    let base_url = url.trim_end_matches('/').to_string();
-    let decl = Provider { base_url: base_url.clone(), api_key_secret: key_secret.clone(), ..Provider::default() };
-    decl.check(name)?;
-    let ep = decl.endpoint(name);
-    let key = ep.key();
-    let client = Client::new(&ep, key.clone())?;
-    let how = match discover {
-        Some(d) => serde_json::from_value(json!(d))
-            .map_err(|_| anyhow!("discover {d:?}: one of openai, vllm, llama.cpp, ollama, off"))?,
-        None => llm::discover::guess(&client).await,
+    let asked: Option<Discover> = match discover {
+        Some(d) => Some(
+            serde_json::from_value(json!(d))
+                .map_err(|_| anyhow!("discover {d:?}: one of openai, vllm, llama.cpp, ollama, off"))?,
+        ),
+        None => None,
     };
-    let listed = match how {
-        Discover::Off => vec![],
-        _ => llm::discover::fetch(&client, how).await.map_err(|e| match (&key, ep.key_secret()) {
+    let mut urls = url_candidates(url);
+    // The first url whose server lists its models is the one written.
+    // Unprobed, the url is taken as typed (with a scheme).
+    if asked == Some(Discover::Off) {
+        urls = urls.split_off(urls.len() - 1);
+    }
+    let mut first_err = None;
+    let mut found = None;
+    for base_url in &urls {
+        let decl = Provider { base_url: base_url.clone(), api_key_secret: key_secret.clone(), ..Provider::default() };
+        decl.check(name)?;
+        let ep = decl.endpoint(name);
+        let key = ep.key();
+        let client = Client::new(&ep, key.clone())?;
+        let how = match asked {
+            Some(how) => how,
+            None => llm::discover::guess(&client).await,
+        };
+        let listed = match how {
+            Discover::Off => Ok(vec![]),
+            _ => llm::discover::fetch(&client, how).await,
+        };
+        match listed {
+            Ok(listed) => {
+                found = Some((ep, key, how, listed));
+                break;
+            }
+            Err(e) => {
+                first_err.get_or_insert((ep, key, e));
+            }
+        }
+    }
+    let Some((ep, key, how, listed)) = found else {
+        let Some((ep, key, e)) = first_err else { bail!("{name}: no url to add") };
+        return Err(match (&key, ep.key_secret()) {
             (None, Some(secret)) => {
                 anyhow!("{name}: {e:#}; it may want its key: construct secrets set {secret}, then add it again")
             }
             _ => anyhow!(
                 "{name}: {e:#}; check --url (up to and including /v1), or pass --discover off to add it unprobed"
             ),
-        })?,
+        });
     };
+    let keyless = proven_keyless(name, key_secret.is_some(), key.is_some(), how, &ep);
+    let key_secret = if keyless { Some(String::new()) } else { key_secret };
     let base_url = ep.base_url.clone();
-    let secret_name = ep.key_secret().map(str::to_string);
+    let secret_name = if keyless { None } else { ep.key_secret().map(str::to_string) };
     let before = std::fs::read_to_string(&file).unwrap_or_default();
     write_atomic(&file, with_table(&before, name, &base_url, key_secret.as_deref(), how)?.as_bytes())?;
     if let Err(e) = Config::load(paths) {
@@ -188,6 +218,34 @@ pub fn name_for(url: &str, taken: &[String]) -> String {
         n += 1;
     }
     name
+}
+
+/// Whether a provider just probed is keyless, and should be written with
+/// `api_key_secret = ""` (ADR 0103): its server listed models with no key
+/// sent, the user named no key, and without one the name-derived secret it
+/// would wait on never resolves, so setup would open on every run. A preset
+/// and OpenRouter keep their key: OpenRouter's list is public, its chat is
+/// not. An unprobed add proves nothing.
+fn proven_keyless(name: &str, key_named: bool, key_sent: bool, how: Discover, ep: &Endpoint) -> bool {
+    !key_named
+        && !key_sent
+        && how != Discover::Off
+        && ep.key_secret().is_some()
+        && !crate::providers::is_preset(name)
+        && !endpoint::is_openrouter(&ep.base_url)
+}
+
+/// The urls to try for what the user typed or pasted, best first: trimmed,
+/// `http://` added when no scheme is given (a bare `host:port` is a local
+/// server more often than not), and `/v1` tried before the url as typed when
+/// it does not already end there. `/v1` goes first because Ollama and
+/// llama.cpp answer their own discovery at the root, but serve chat only
+/// under `/v1`; the url as typed stays for a server whose OpenAI path is
+/// elsewhere. Unprobed (`discover off`), only the url as typed is used.
+fn url_candidates(typed: &str) -> Vec<String> {
+    let t = typed.trim().trim_end_matches('/');
+    let url = if t.contains("://") { t.to_string() } else { format!("http://{t}") };
+    if url.ends_with("/v1") { vec![url] } else { vec![format!("{url}/v1"), url] }
 }
 
 /// `text` with `[providers.<name>]` added, everything else as it was.
@@ -237,6 +295,32 @@ mod tests {
     }
 
     #[test]
+    fn only_a_probe_that_answered_keyless_on_a_keyed_name_records_keyless() {
+        let ep = |name: &str, url: &str| Provider { base_url: url.into(), ..Provider::default() }.endpoint(name);
+        let host = ep("gpubox", "http://gpubox:8000/v1");
+        assert_eq!(host.key_secret(), Some("GPUBOX_API_KEY"));
+        assert!(proven_keyless("gpubox", false, false, Discover::Openai, &host), "listed with no key: keyless");
+        assert!(!proven_keyless("gpubox", true, false, Discover::Openai, &host), "the user named a key");
+        assert!(!proven_keyless("gpubox", false, true, Discover::Openai, &host), "a key was sent and served");
+        assert!(!proven_keyless("gpubox", false, false, Discover::Off, &host), "unprobed proves nothing");
+        // Nothing to record where no key is derived: a local address.
+        assert!(!proven_keyless("lan", false, false, Discover::Openai, &ep("lan", "http://192.168.1.5:8000/v1")));
+        // OpenRouter lists models publicly but its chat wants the key.
+        let or = ep("openrouter", "");
+        assert!(!proven_keyless("openrouter", false, false, Discover::Openai, &or));
+        let or2 = ep("openrouter-2", "https://openrouter.ai/api/v1");
+        assert!(!proven_keyless("openrouter-2", false, false, Discover::Openai, &or2));
+    }
+
+    #[test]
+    fn url_candidates_forgive_a_missing_scheme_and_v1() {
+        assert_eq!(url_candidates(" 192.168.1.5:8000 "), ["http://192.168.1.5:8000/v1", "http://192.168.1.5:8000"]);
+        assert_eq!(url_candidates("https://box.example/v1/"), ["https://box.example/v1"]);
+        let gemini = "https://generativelanguage.googleapis.com/v1beta/openai";
+        assert_eq!(url_candidates(gemini), [format!("{gemini}/v1"), gemini.to_string()]);
+    }
+
+    #[test]
     fn name_for_avoids_the_default_name() {
         assert_eq!(name_for("https://default.example.com/v1", &[]), "default-2");
     }
@@ -270,6 +354,9 @@ mod tests {
         // machine has no key for it — but the keyless provider can, so the
         // machine is set up and the setup box stays shut (#563).
         assert!(!needs_setup(&cfg(KEYLESS_LAN)));
+        // What the box wrote for a LAN url before ADR 0103: no key line. A LAN
+        // server needs no key, so this machine is set up too.
+        assert!(!needs_setup(&cfg("[providers.local]\nbase_url = \"http://192.168.1.5:8000/v1\"\n")));
         // A fresh machine: nothing declared, the default endpoint needs a key.
         assert!(needs_setup(&cfg("")));
         // A provider whose declared key does not resolve is no way to reach a

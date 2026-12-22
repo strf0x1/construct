@@ -451,7 +451,7 @@ fn a_sandbox_mode_off_loosening_gets_its_own_red_panel_with_once_or_deny() {
         name,
         json!({ "steps": [
             edit(&cfg, "mode = \"workspace\"", "mode = \"off\""),
-            { "text": "sandbox off" }
+            { "text": "the sandbox is now off" }
         ] }),
     );
     env.config(&base);
@@ -459,7 +459,7 @@ fn a_sandbox_mode_off_loosening_gets_its_own_red_panel_with_once_or_deny() {
     play(
         &mut d,
         &format!(
-            "wait \"ask construct\" {}\ntype turn the sandbox off\nkey enter\nwait \"PERMISSION\" {}\nwait \"tools run with your own permissions\" {}\nexpect \"every file you can reach, the network, and construct's own keys\"\nexpect-style \"tools run with your own permissions\" fg=#f7768e\nexpect \"- mode = \\\"workspace\\\"\"\nexpect \"+ mode = \\\"off\\\"\"\ngone \"[s] session\"\nexpect \"[y] once\"\nexpect \"[n] deny\"\nsleep 600\ntype y\nwait \"sandbox off\" {}\ngone \"PERMISSION\" 500\n",
+            "wait \"ask construct\" {}\ntype turn the sandbox off\nkey enter\nwait \"PERMISSION\" {}\nwait \"tools run with your own permissions\" {}\nexpect \"every file you can reach, the network, and construct's own keys\"\nexpect-style \"tools run with your own permissions\" fg=#f7768e\nexpect \"- mode = \\\"workspace\\\"\"\nexpect \"+ mode = \\\"off\\\"\"\ngone \"[s] session\"\nexpect \"[y] once\"\nexpect \"[n] deny\"\nsleep 600\ntype y\nwait \"the sandbox is now off\" {}\ngone \"PERMISSION\" 500\n",
             budget(3000),
             budget(8000),
             budget(4000),
