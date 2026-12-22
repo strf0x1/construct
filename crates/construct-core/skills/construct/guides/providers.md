@@ -1,6 +1,6 @@
 ---
 depends: [crates/construct-core/src/providers/, crates/construct-core/src/setup.rs, crates/construct-core/src/config.rs]
-verified_deps: d030d6e800c4dda5
+verified_deps: 7f59e1337412ba6c
 ---
 # Add a provider
 

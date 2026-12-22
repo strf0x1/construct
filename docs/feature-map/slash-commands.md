@@ -3,8 +3,8 @@ id: slash-commands
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/help.rs, crates/construct-tui/src/composer, crates/construct-tui/src/app/input.rs, crates/construct-tui/src/app/commands.rs, crates/construct-tui/src/app/listing.rs, crates/construct-tui/src/boxed.rs, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs, crates/construct-core/src/skills.rs, crates/construct-tui/src/lib.rs, crates/construct-tui/src/worker/mod.rs]
-verified_at: 0c9bc48039fbb0fc4bdf9d952a086a2007fa0e24
-verified_deps: da1e6e72d822e966
+verified_at: 83739b082115c75ae36c45f4e213419627e1174f
+verified_deps: 5730cb1867561a79
 ---
 # Slash commands
 
