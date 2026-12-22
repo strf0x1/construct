@@ -244,14 +244,18 @@ fn providers_add_probes_writes_one_table_in_place_and_refuses_what_would_break()
     assert!(String::from_utf8_lossy(&bad.stderr).contains("one of openai, vllm, llama.cpp, ollama, off"));
     assert_eq!(std::fs::read_to_string(a.home.join("config.toml")).unwrap(), written, "refusals write nothing");
 
-    let off = a.run(&["providers", "add", "lan", "--url", "http://10.255.255.1:8000/v1", "--discover", "off"]);
+    // Unprobed, a hostname proves nothing about a key: it gets the name's.
+    let off = a.run(&["providers", "add", "lan", "--url", "http://gpubox.invalid:8000/v1", "--discover", "off"]);
     let text = stdout(&off);
     assert!(text.contains("LAN_API_KEY, not set yet: construct secrets set LAN_API_KEY"), "{text}");
     assert!(
         std::fs::read_to_string(a.home.join("config.toml"))
             .unwrap()
-            .ends_with("[providers.lan]\nbase_url = \"http://10.255.255.1:8000/v1\"\ndiscover = \"off\"\n")
+            .ends_with("[providers.lan]\nbase_url = \"http://gpubox.invalid:8000/v1\"\ndiscover = \"off\"\n")
     );
+    // A LAN address is local, like loopback: no key (ADR 0103).
+    let lan = a.run(&["providers", "add", "lan2", "--url", "http://10.255.255.1:8000/v1", "--discover", "off"]);
+    assert!(stdout(&lan).contains("key       none"), "{}", stdout(&lan));
 }
 
 /// Startup discovery is slower than a user: the list lands while `/model`
@@ -493,4 +497,57 @@ fn adding_a_provider_from_the_box_lands_the_session_on_it() {
     assert_eq!(a.requests()[0]["model"], "mock");
     let head = a.journal().into_iter().find(|r| r.ty == "head").unwrap();
     assert_eq!(head.payload["model"], "local/mock");
+}
+
+/// The setup box's three rough edges (ADR 0103): a pasted url reaches the box
+/// (not the composer hidden behind it), a bare `host:port` is enough (scheme
+/// and `/v1` are found by probing), and once a provider serves, the next
+/// launch opens no box.
+#[test]
+fn a_bare_address_pasted_into_the_box_is_added_and_the_box_stays_shut_after() {
+    let a =
+        Env::new("providers-box-paste", json!({ "steps": [{ "text": "first-reply" }, { "text": "second-reply" }] }));
+    a.config("# fresh\n[learn]\nenabled = false\n");
+    let mut env = a.env();
+    for (k, v) in &mut env {
+        if k == "CONSTRUCT_BASE_URL" || k == "OPENAI_API_KEY" {
+            *v = String::new();
+        }
+    }
+    let spawn = || {
+        drive::Driver::spawn(&[construct().display().to_string()], &env, Some(a.work.to_str().unwrap()), 120, 34)
+            .unwrap()
+    };
+    let (short, long) = (budget(3000), budget(8000));
+    let mut d = spawn();
+    let mut log = Vec::new();
+    run(&mut d, &mut log, &format!("wait \"type a url\" {short}\npaste 127.0.0.1:{}\n", a.port));
+    run(&mut d, &mut log, &format!("wait \"127.0.0.1:{}\" {short}\nsnap pasted\nkey enter\n", a.port));
+    run(
+        &mut d,
+        &mut log,
+        &format!("wait \"added local\" {long}\ntype hello\nkey enter\nwait \"first-reply\" {long}\n"),
+    );
+    d.kill();
+    let text = String::from_utf8_lossy(&log);
+    assert!(!text.contains("no API key"), "{text}");
+    let written = std::fs::read_to_string(a.home.join("config.toml")).unwrap();
+    assert!(
+        written.contains(&format!("[providers.local]\nbase_url = \"http://127.0.0.1:{}/v1\"\n", a.port)),
+        "scheme and /v1 found by probing:\n{written}"
+    );
+    assert_eq!(a.requests()[0]["messages"].as_array().unwrap().last().unwrap()["content"], "hello");
+
+    // The second launch is set up: no box, and the prompt reaches the provider.
+    let mut d = spawn();
+    let mut log = Vec::new();
+    run(
+        &mut d,
+        &mut log,
+        &format!("wait \"ask construct\" {short}\ntype again\nkey enter\nwait \"second-reply\" {long}\n"),
+    );
+    d.kill();
+    let text = String::from_utf8_lossy(&log);
+    assert!(!text.contains("add a provider"), "the box stays shut once a provider serves:\n{text}");
+    assert_eq!(a.auth_seen(), vec![Value::Null, Value::Null], "a local server gets no key");
 }

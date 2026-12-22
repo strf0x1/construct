@@ -1,5 +1,6 @@
 # The screen showed the toast; this checks what the harness did: config.toml
-# gained [providers.local] pointing at the box, keyless (no api_key_secret —
+# gained [providers.local] pointing at the box, with the scheme and /v1 the
+# pasted bare address lacked, keyless (no api_key_secret —
 # a loopback server needs none, #516), and the box's model list was cached so
 # a model switch can resolve it without another round trip.
 set -e

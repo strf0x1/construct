@@ -52,8 +52,9 @@ impl Discover {
 pub struct Provider {
     /// Up to and including `/v1`. A preset knows its own.
     pub base_url: String,
-    /// The secret holding the key. Absent: the preset's, none for a loopback
-    /// url, else `<NAME>_API_KEY`. `""` means keyless.
+    /// The secret holding the key. Absent: the preset's, none for a local
+    /// address (loopback, LAN, tailnet), else `<NAME>_API_KEY`. `""` means
+    /// keyless.
     pub api_key_secret: Option<String>,
     /// Extra headers sent to this provider's endpoint.
     pub headers: BTreeMap<String, String>,
@@ -142,6 +143,11 @@ fn preset(name: &str) -> Option<&'static Preset> {
     PRESETS.iter().find(|p| p.name == name)
 }
 
+/// Whether `name` is a built-in preset, whose key name is the preset's own.
+pub(crate) fn is_preset(name: &str) -> bool {
+    preset(name).is_some()
+}
+
 impl Provider {
     /// The endpoint `name`'s requests go to.
     pub fn endpoint(&self, name: &str) -> Endpoint {
@@ -150,7 +156,9 @@ impl Provider {
         let secret = match (&self.api_key_secret, p) {
             (Some(s), _) => s.clone(),
             (None, Some(p)) => p.secret.to_string(),
-            (None, None) if endpoint::loopback(base_url) => String::new(),
+            // A server on this machine or the LAN usually takes no key: the
+            // same rule as the local default endpoint (ADR 0103).
+            (None, None) if endpoint::local(base_url) => String::new(),
             (None, None) => format!("{}_API_KEY", name.to_uppercase().replace('-', "_")),
         };
         let provider = ProviderConfig {
@@ -262,17 +270,23 @@ mod tests {
     }
 
     #[test]
-    fn keys_default_by_preset_by_loopback_and_by_name() {
+    fn keys_default_by_preset_by_local_address_and_by_name() {
         let c = cfg(TWO);
         let ep = |n: &str| c.providers[n].endpoint(n);
         assert_eq!(ep("openrouter").base_url, "https://openrouter.ai/api/v1");
         assert_eq!(ep("openrouter").key_secret(), Some("OPENROUTER_API_KEY"));
         assert_eq!(ep("openrouter").wire_dialect().0, Dialect::OpenRouter);
         assert_eq!(ep("local").key_secret(), None, "a loopback server is keyless unless it says so");
-        assert_eq!(ep("gpubox").key_secret(), Some("GPUBOX_API_KEY"));
+        assert_eq!(ep("gpubox").key_secret(), None, "a LAN server is keyless unless it says so (ADR 0103)");
         let keyless = cfg("[providers.lan-box]\nbase_url = \"http://10.0.0.9/v1\"\napi_key_secret = \"\"\n");
         assert_eq!(keyless.providers["lan-box"].endpoint("lan-box").key_secret(), None);
-        let named = cfg("[providers.lan-box]\nbase_url = \"http://10.0.0.9/v1\"\n");
+        // A LAN, tailnet or link-local address is local like loopback (ADR 0103).
+        for url in ["http://10.0.0.9/v1", "http://192.168.1.5:8000/v1", "http://100.84.116.80:8888/v1"] {
+            let lan = cfg(&format!("[providers.lan-box]\nbase_url = \"{url}\"\n"));
+            assert_eq!(lan.providers["lan-box"].endpoint("lan-box").key_secret(), None, "{url}");
+        }
+        // A hostname is never guessed local: it takes the name's key unless it says otherwise.
+        let named = cfg("[providers.lan-box]\nbase_url = \"http://gpubox.lan:8000/v1\"\n");
         assert_eq!(named.providers["lan-box"].endpoint("lan-box").key_secret(), Some("LAN_BOX_API_KEY"));
     }
 

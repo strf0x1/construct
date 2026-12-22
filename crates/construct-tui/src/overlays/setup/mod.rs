@@ -98,6 +98,22 @@ impl Setup {
         }
     }
 
+    /// A paste goes into the url line, starting it if it is not open yet: a
+    /// url is what anyone pastes here. Line breaks and surrounding space are
+    /// dropped, so a url copied with its newline does not add itself.
+    pub(crate) fn paste(&mut self, s: &str) {
+        let text: String = s.chars().filter(|c| !c.is_control()).collect();
+        let text = text.trim();
+        if text.is_empty() {
+            return;
+        }
+        if !self.typing {
+            self.typing = true;
+            self.query.clear();
+        }
+        self.query.push_str(text);
+    }
+
     pub(crate) fn key(&mut self, k: KeyEvent) -> Outcome {
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         if self.typing {
@@ -182,6 +198,20 @@ mod tests {
             s.key(key(KeyCode::Char(c)));
         }
         assert_eq!(s.key(key(KeyCode::Enter)), Outcome::Add { url: "http://10.0.0.5:8000/v1".into(), name: None });
+    }
+
+    #[test]
+    fn a_paste_opens_the_url_line_and_enter_adds_it() {
+        let mut s = Setup::open(&probed(), false);
+        s.paste("http://192.168.1.5:8000/v1\n");
+        assert!(s.typing);
+        assert_eq!(s.key(key(KeyCode::Enter)), Outcome::Add { url: "http://192.168.1.5:8000/v1".into(), name: None });
+        // Pasting while typing appends; whitespace alone changes nothing.
+        let mut s = Setup::open(&[], false);
+        s.key(key(KeyCode::Char('h')));
+        s.paste("ttp://box:8080");
+        s.paste(" \r\n");
+        assert_eq!(s.query, "http://box:8080");
     }
 
     #[test]

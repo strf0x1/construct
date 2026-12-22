@@ -1015,7 +1015,7 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - type: `Option<String>`
 - default: —
 - class: add applies; remove applies
-- doc: The secret holding the key. Absent: the preset's, none for a loopback url, else `<NAME>_API_KEY`. `""` means keyless.
+- doc: The secret holding the key. Absent: the preset's, none for a local address (loopback, LAN, tailnet), else `<NAME>_API_KEY`. `""` means keyless.
 - current: — (per entry)
 
 ## `providers.*.base_url`
