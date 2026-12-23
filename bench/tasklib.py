@@ -226,6 +226,14 @@ def export_tree(rev: str, dest: Path):
     subprocess.run(["tar", "-x", "-m", "-C", str(dest)], input=archive, check=True)
 
 
+def _reflink_cmd(src: Path, dst: Path, platform: str = sys.platform) -> list[str]:
+    """Copy-on-write recursive copy command for the host OS (APFS `-c` on macOS,
+    GNU `--reflink=always` on Linux)."""
+    if platform == "darwin":
+        return ["cp", "-ca", str(src), str(dst)]
+    return ["cp", "-a", "--reflink=always", str(src), str(dst)]
+
+
 def seed_target(task: Task, dest: Path):
     """Reflink the task's warm cargo target into the work dir, so the agent's
     first build compiles only the workspace crates. Copy-on-write only: a full
@@ -233,7 +241,7 @@ def seed_target(task: Task, dest: Path):
     warm = WARM / task.name / "target"
     if not warm.exists() or (dest / "target").exists():
         return
-    r = subprocess.run(["cp", "-a", "--reflink=always", str(warm), str(dest / "target")], capture_output=True)
+    r = subprocess.run(_reflink_cmd(warm, dest / "target"), capture_output=True)
     if r.returncode != 0:
         shutil.rmtree(dest / "target", ignore_errors=True)
         print(f"  {task.name}: no reflink from {warm} (put BENCH_WORK on its filesystem); the first build is cold", file=sys.stderr)
@@ -272,6 +280,20 @@ def unlink_dangling_target(work: Path) -> bool:
     target = work / "target"
     if target.is_symlink() and not target.exists():
         target.unlink()
+        return True
+    return False
+
+
+def prune_target(work: Path) -> bool:
+    """Remove `work/target` after scoring so multi-round Cargo runs do not keep
+    gigabytes of compiled artifacts per run while source diffs remain (#452).
+    Unlinks symlinks without touching their backing store."""
+    target = work / "target"
+    if target.is_symlink() or target.is_file():
+        target.unlink()
+        return True
+    if target.is_dir():
+        shutil.rmtree(target)
         return True
     return False
 

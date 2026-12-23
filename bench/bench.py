@@ -1284,6 +1284,10 @@ def suite_task(args):
         # work dir (the curriculum suite already reads BENCH_VAR_* the same way).
         checks, report = tasklib.check_report(task, work, {f"BENCH_VAR_{k}": v for k, v in vars.items()})
         unintended = tasklib.unintended(task, work)
+        # Drop compiled Cargo artifacts once scored so multi-round replay runs
+        # do not exhaust disk, while leaving source diffs in `work` intact (#452).
+        if (work / "Cargo.toml").exists():
+            tasklib.prune_target(work)
         main = [x for x in recs if not is_side(x)]
         requests, agent_requests = request_counts(recs)
         failed = run_provider_failures(main, turns)

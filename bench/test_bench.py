@@ -794,6 +794,37 @@ class Compaction(unittest.TestCase):
         self.assertFalse(tasklib.unlink_dangling_target(work))
         self.assertTrue(dangling.is_dir())
 
+    def test_reflink_cmd_uses_apfs_clone_on_macos_and_gnu_reflink_elsewhere(self):
+        src, dst = Path("/warm/target"), Path("/work/target")
+        self.assertEqual(tasklib._reflink_cmd(src, dst, platform="darwin"), ["cp", "-ca", str(src), str(dst)])
+        self.assertEqual(tasklib._reflink_cmd(src, dst, platform="linux"), ["cp", "-a", "--reflink=always", str(src), str(dst)])
+
+    def test_prune_target_removes_dir_or_unlinks_symlink_without_touching_store(self):
+        work = tmpdir(self)
+        self.assertFalse(tasklib.prune_target(work))
+
+        # Real directory is removed, sibling source files remain intact.
+        (work / "src.rs").write_text("fn main() {}\n")
+        target = work / "target"
+        (target / "debug").mkdir(parents=True)
+        (target / "debug" / "bin").write_text("x")
+        self.assertTrue(tasklib.prune_target(work))
+        self.assertFalse(target.exists())
+        self.assertTrue((work / "src.rs").exists())
+
+        # Symlink is unlinked without removing the external store it points to.
+        store = tmpdir(self)
+        (store / "keep").write_text("ok")
+        target.symlink_to(store)
+        self.assertTrue(tasklib.prune_target(work))
+        self.assertFalse(target.is_symlink())
+        self.assertTrue((store / "keep").exists())
+
+        # Dangling symlink is unlinked cleanly too.
+        target.symlink_to(work / "missing")
+        self.assertTrue(tasklib.prune_target(work))
+        self.assertFalse(target.is_symlink())
+
     def test_a_timeout_kill_is_the_bench_and_an_in_stream_error_is_the_provider(self):
         import bench
 
@@ -838,6 +869,7 @@ class Compaction(unittest.TestCase):
             ("usage", {"prompt": 600, "completion": 10, "cached": 0}),
             ("tool_start", {"id": "c2", "name": "read", "args": '{"path":"a"}'}),
             ("compacted", {"before": 9, "after": 4, "mode": "summarize", "reason": "overflow", "reached": False, "ms": 50, "summary_prompt": 300, "summary_completion": 100}),
+            ("compacted", {"before": 12, "after": 5, "mode": "digest", "reason": "threshold", "reached": True, "ms": 2, "fallback": "summary backoff"}),
             ("compacted", {"before": 20, "after": 6}),
         ]
         for i, (t, p) in enumerate(rows):
@@ -850,12 +882,15 @@ class Compaction(unittest.TestCase):
             {"n_tools": 0, "side": True, "usage": {"prompt_tokens": 300}},
         ]
         m = compaction.metrics(home, 1, recs, 20000)
-        self.assertEqual((m["cuts"], m["cuts_elide"], m["cuts_summarize"], m["cuts_legacy"]), (3, 1, 1, 1))
-        self.assertEqual((m["cuts_overflow"], m["cuts_unreached"], m["overflows"]), (1, 1, 1))
-        self.assertEqual((m["peak_fill"], m["compact_ms"], m["summary_tokens"], m["stub_reruns"]), (0.75, 53, 400, 1))
+        self.assertEqual((m["cuts"], m["cuts_elide"], m["cuts_summarize"], m["cuts_digest"], m["cuts_legacy"]), (4, 1, 1, 1, 1))
+        self.assertEqual((m["cuts_overflow"], m["cuts_unreached"], m["summary_fallbacks"], m["overflows"]), (1, 1, 1, 1))
+        self.assertEqual((m["peak_fill"], m["compact_ms"], m["summary_tokens"], m["stub_reruns"]), (0.75, 55, 400, 1))
         self.assertAlmostEqual(m["cache_hit"], 900 / 1600)
         self.assertEqual(m["cache_hit_after_cut"], 0.0)
-        self.assertIn("cuts=3", compaction.line(m))
+        self.assertIn("cuts=4(e1/s1/d1/l1/o1)", compaction.line(m))
+        # Legacy scorecards saved before `cuts_digest` still format cleanly.
+        legacy = {k: v for k, v in m.items() if k != "cuts_digest"}
+        self.assertIn("d0/", compaction.line(legacy))
 
 
 class RunEnd(unittest.TestCase):
