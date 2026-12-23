@@ -1,6 +1,6 @@
 ---
 depends: [crates/construct-core/src/config/mcp.rs, crates/construct-core/src/mcp/, crates/construct-core/src/config/class.rs]
-verified_deps: bca1def49ad12a37
+verified_deps: 271762ed05a0753f
 ---
 # Add an MCP server
 
