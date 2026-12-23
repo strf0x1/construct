@@ -71,6 +71,7 @@ def metrics(home: Path, since: float, recs: list, window: int) -> dict:
         "cuts": len(cuts),
         "cuts_elide": sum(c.get("mode") == "elide" for c in cuts),
         "cuts_summarize": sum(c.get("mode") == "summarize" for c in cuts),
+        "cuts_digest": sum(c.get("mode") == "digest" for c in cuts),
         # Journals from before the planner: `compacted` with no mode.
         "cuts_legacy": sum(not c.get("mode") for c in cuts),
         "cuts_overflow": sum(c.get("reason") == "overflow" for c in cuts),
@@ -91,7 +92,7 @@ def metrics(home: Path, since: float, recs: list, window: int) -> dict:
 def line(m: dict) -> str:
     """The scorecard in one line, for the bench's progress output."""
     return (
-        f"cuts={m['cuts']}(e{m['cuts_elide']}/s{m['cuts_summarize']}/l{m['cuts_legacy']}/o{m['cuts_overflow']}) "
+        f"cuts={m['cuts']}(e{m['cuts_elide']}/s{m['cuts_summarize']}/d{m.get('cuts_digest', 0)}/l{m['cuts_legacy']}/o{m['cuts_overflow']}) "
         f"overflows={m['overflows']} fatal={m['overflow_errors']} peak={m['peak_fill']:.2f} "
         f"reruns={m['stub_reruns']} sum_tok={m['summary_tokens']} cache={m['cache_hit']:.2f}/{m['cache_hit_after_cut']:.2f}"
     )
