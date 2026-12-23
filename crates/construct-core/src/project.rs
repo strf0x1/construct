@@ -2,6 +2,7 @@
 //! `$CONSTRUCT_HOME/projects/<id>/` (never in the repo itself):
 //! - NOTES.md: capped `§` notes on how this repo works (memory target "project");
 //! - skills/: procedures that only make sense here (skill_manage scope "project");
+//! - config.toml: settings for this project, layered over the global file (#583);
 //! - journal.sqlite: every session run here (see `journal`).
 //!
 //! In that repo the notes and a one-line index of its skills are always in the
@@ -43,6 +44,13 @@ pub fn dir_for(paths: &Paths, cwd: &Path) -> PathBuf {
     }
     let name = cwd.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     paths.home.join("projects").join(format!("{}-{:08x}", slug(&name), fnv(&cwd.display().to_string()) as u32))
+}
+
+/// This project's settings file: `$CONSTRUCT_HOME/projects/<id>/config.toml`,
+/// using the same id as the journal and the script kit. Never the repository's
+/// own `.construct/config.toml` (#583).
+pub fn config_path(paths: &Paths, cwd: &Path) -> PathBuf {
+    dir_for(paths, cwd).join("config.toml")
 }
 
 impl Project {

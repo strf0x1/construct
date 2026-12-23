@@ -1,6 +1,6 @@
 ---
 depends: [crates/construct-core/src/config/mcp.rs, crates/construct-core/src/mcp/, crates/construct-core/src/config/class.rs]
-verified_deps: 95bc641bd0512abf
+verified_deps: bca1def49ad12a37
 ---
 # Add an MCP server
 
@@ -12,7 +12,10 @@ environment:
 { "mcpServers": { "example": { "command": "npx", "args": ["-y", "pkg"], "env": {} } } }
 ```
 
-Translate it to construct's settings file in `$CONSTRUCT_HOME/config.toml`:
+Translate it to the settings file the task calls for: `$CONSTRUCT_HOME/config.toml`
+for everywhere, or the current project's `config.toml` for this project only
+(the project file wins over the global one for the same server fields; see
+`guides/project-vs-global.md`):
 
 1. Read `reference/mcp` with the `skill` tool for every field construct
    accepts and what each one opens. Copy the JSON entry's name to the table

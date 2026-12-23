@@ -13,9 +13,11 @@ describes the running version.
 ## Settings and edits
 
 - Settings live in `$CONSTRUCT_HOME/config.toml` (default
-  `~/.construct/config.toml`). A per-project file, when a build has one, lives
-  under the project's kit at `$CONSTRUCT_HOME/projects/<id>/config.toml` and
-  wins over the global file; the environment overrides both. A repository's
+  `~/.construct/config.toml`) and in the current project's kit at
+  `$CONSTRUCT_HOME/projects/<id>/config.toml`. The project file wins over the
+  global one for scalars, and its allow/deny lists add to the global lists so
+  it cannot erase a global refusal; the environment overrides both. Use the
+  global file for "everywhere" and the project file for "here". A repository's
   `.construct/config.toml` is never loaded as settings.
 - Edit the file with the `edit` tool at its path (read it first), never by
   writing a snippet into the repository or redirecting a shell command into

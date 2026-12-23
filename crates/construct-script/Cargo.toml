@@ -27,7 +27,7 @@ futures.workspace = true
 # QuickJS (a C library) behind the binary's `script` feature only: `lean` and
 # bare peers never compile it (ADR 0079). No `futures`, `loader` or `full`:
 # scripts get no module loader and no host futures, only the bridge in `bridge.rs`.
-rquickjs = { version = "0.14", default-features = false, features = ["std"] }
+rquickjs = { version = "0.15", default-features = false, features = ["std"] }
 rusqlite.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "macros"] }

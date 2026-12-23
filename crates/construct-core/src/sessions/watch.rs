@@ -176,7 +176,8 @@ fn reload_triggers(
     triggers: &wake::socket::Triggers,
     cancel: &watch::Receiver<bool>,
 ) -> std::result::Result<(Vec<String>, Vec<String>), String> {
-    let cfg = Config::load(paths).map_err(|e| format!("reading config: {e:#}"))?;
+    let cfg = Config::load_in(paths, &std::env::current_dir().unwrap_or_default())
+        .map_err(|e| format!("reading config: {e:#}"))?;
     let mut added = Vec::new();
     for t in cfg.wakes {
         if active.iter().any(|a| a.name == t.name) {

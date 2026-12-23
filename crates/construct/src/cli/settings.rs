@@ -13,7 +13,7 @@ pub(super) fn load(cli: &Cli, paths: &Paths) -> Result<Config> {
     {
         return Ok(Config::default());
     }
-    let mut cfg = Config::load(paths)?;
+    let mut cfg = Config::load_in(paths, &std::env::current_dir().unwrap_or_default())?;
     if let Some(m) = &cli.model {
         cfg.select_model(m).context("--model")?;
     }

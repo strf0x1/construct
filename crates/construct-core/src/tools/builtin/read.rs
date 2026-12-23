@@ -61,8 +61,8 @@ impl Tool for Read {
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
         if let Some(raw) = arg(&a, "path").filter(|p| !p.trim().is_empty()) {
             let path = ctx.resolve_path(raw);
-            if ctx.is_config(&path) {
-                return super::config_file::read(ctx, &a);
+            if let Some(target) = ctx.config_target(&path) {
+                return super::config_file::read(ctx, &a, &target);
             }
             let policy = ctx.policy();
             if policy.is_dotenv_denied(&path) {

@@ -15,15 +15,17 @@ mod diff;
 mod effect;
 mod judge;
 mod show;
+mod target;
 mod view;
+
+pub use target::{Layer, Target, is_config, target};
 
 use crate::config::{Config, Paths, write_atomic};
 use crate::permission::{Access, Perms};
-use crate::sandbox::Policy;
 use judge::Judged;
 pub use show::DANGER_PREFIX;
 use show::{fragment_diff, short};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tokio::sync::watch;
 use toml_edit::DocumentMut;
 
@@ -32,11 +34,6 @@ pub use view::HIDDEN;
 /// The key a brokered edit's tool result data carries its one-line notice
 /// under, for the front end to show (`Report::notice`).
 pub const NOTICE: &str = "config_notice";
-
-/// Whether `p` is the config file construct brokers.
-pub fn is_config(paths: &Paths, p: &Path) -> bool {
-    Policy::real(p) == Policy::real(&paths.config())
-}
 
 /// What one brokered edit did.
 #[derive(Debug, Clone)]
@@ -85,16 +82,38 @@ pub struct Broker<'a> {
     pub cancel: watch::Receiver<bool>,
     pub cwd: &'a Path,
     pub redact: &'a (dyn Fn(&str) -> String + Sync),
+    /// Which file this edit writes: the global one or this project's (#583).
+    pub layer: Layer,
 }
 
 impl Broker<'_> {
-    /// The file on disk, empty when there is none yet.
-    pub fn disk(&self) -> Result<String, String> {
-        match std::fs::read_to_string(self.paths.config()) {
+    /// The file on disk this broker edits.
+    pub(super) fn target_path(&self) -> PathBuf {
+        match self.layer {
+            Layer::Global => self.paths.config(),
+            Layer::Project => crate::config::project_config(self.paths, self.cwd),
+        }
+    }
+
+    fn read_path(&self, path: &Path) -> Result<String, String> {
+        match std::fs::read_to_string(path) {
             Ok(text) => Ok(text),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-            Err(e) => Err(format!("couldn't read {}: {e}", self.paths.config().display())),
+            Err(e) => Err(format!("couldn't read {}: {e}", path.display())),
         }
+    }
+
+    fn load_text(&self, text: &str) -> Result<Config, String> {
+        match self.layer {
+            Layer::Global => Config::load_text_global(self.paths, self.cwd, text),
+            Layer::Project => Config::load_text_project(self.paths, self.cwd, text),
+        }
+        .map_err(|e| format!("config.toml would not load like that, so nothing was written: {e:#}"))
+    }
+
+    /// The file on disk, empty when there is none yet.
+    pub fn disk(&self) -> Result<String, String> {
+        self.read_path(&self.target_path())
     }
 
     /// `disk` as the model may see it.
@@ -113,20 +132,28 @@ impl Broker<'_> {
         let mut doc: DocumentMut = proposed.parse().map_err(|e| format!("That isn't valid TOML: {e}"))?;
         view::restore(&mut doc, &seen, &disk)?;
         let text = doc.to_string();
-        let merged = Config::load_text(self.paths, &text)
-            .map_err(|e| format!("config.toml would not load like that, so nothing was written: {e:#}"))?;
+        let merged = self.load_text(&text)?;
         let new: toml::Table = toml::from_str(&text).map_err(|e| e.to_string())?;
         let changes = diff::changes(&disk, &new);
         if changes.is_empty() {
             if text == base {
                 return Err("That changes nothing in config.toml.".into());
             }
-            write_atomic(&self.paths.config(), text.as_bytes()).map_err(|e| format!("{e:#}"))?;
+            write_atomic(&self.target_path(), text.as_bytes()).map_err(|e| format!("{e:#}"))?;
             let text = "config.toml: comments and layout only, no setting changed; written.".into();
             return Ok(Report { text, written: true, effective: true, notice: None });
         }
-        let file_cfg = |t: &toml::Table| toml::Value::Table(t.clone()).try_into::<Config>();
-        let judged = judge::judge(changes, file_cfg(&disk).ok().as_ref(), &file_cfg(&new).map_err(|e| e.to_string())?);
+        let global_disk = self.read_path(&self.paths.config())?;
+        let project_path = crate::config::project_config(self.paths, self.cwd);
+        let project_disk = self.read_path(&project_path)?;
+        let (old_g, old_p, new_g, new_p) = match self.layer {
+            Layer::Global => (base.to_string(), project_disk.clone(), text.clone(), project_disk),
+            Layer::Project => (global_disk.clone(), base.to_string(), global_disk, text.clone()),
+        };
+        let old_cfg = Config::file_config(&old_g, &old_p).ok();
+        let new_cfg = Config::file_config(&new_g, &new_p)
+            .map_err(|e| format!("config.toml would not load like that, so nothing was written: {e:#}"))?;
+        let judged = judge::judge(changes, old_cfg.as_ref(), &new_cfg);
         let fates = self.decide(&judged, &seen, &shown, &merged).await;
         self.unchanged(base)?;
         let fates = self.write(base, &doc, &text, &judged, fates)?;
@@ -160,14 +187,14 @@ impl Broker<'_> {
             n if n == judged.len() => text.to_string(),
             _ => apply::accepted(base, doc, &accepted)?,
         };
-        if let Err(e) = Config::load_text(self.paths, &out) {
+        if let Err(e) = self.load_text(&out) {
             let why = format!("it doesn't load without the changes that weren't accepted ({e:#})");
             for f in fates.iter_mut().filter(|f| f.written()) {
                 *f = Fate::Refused(why.clone());
             }
             return Ok(fates);
         }
-        write_atomic(&self.paths.config(), out.as_bytes()).map_err(|e| format!("{e:#}"))?;
+        write_atomic(&self.target_path(), out.as_bytes()).map_err(|e| format!("{e:#}"))?;
         Ok(fates)
     }
 

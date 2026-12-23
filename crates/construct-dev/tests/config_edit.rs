@@ -52,6 +52,96 @@ fn quit(d: &mut drive::Driver) {
 const BASE: &str = "# my settings\nmodel = \"first-model\" # the one I like\n\n[learn]\nenabled = false\n";
 
 #[test]
+fn a_project_edit_applies_only_in_that_project() {
+    let name = "config-edit-project-scope";
+    let work = Env::dir_for(name).join("work");
+    let paths = construct_core::config::Paths { home: Env::dir_for(name).join("home") };
+    let project_cfg = construct_core::project::config_path(&paths, &work);
+    let env = Env::new(
+        name,
+        json!({ "steps": [
+            { "call": "write", "args": { "path": project_cfg, "content": "model = \"project-model\"\n\n[learn]\nenabled = false\n" } },
+            { "text": "project set" }
+        ] }),
+    );
+    env.config("model = \"global-model\"\n\n[learn]\nenabled = false\n");
+    headless(&env);
+    assert!(std::fs::read_to_string(&project_cfg).unwrap().contains("project-model"));
+    assert!(result_after_edit(&env).contains("- model: applied"), "{}", result_after_edit(&env));
+    let here = text(&env.run_in(&env.work, &[], &["docs", "settings"]));
+    let here_model = here.split("## `model`").nth(1).unwrap_or_default().split("## ").next().unwrap_or_default();
+    assert!(here_model.contains("- current: `\"project-model\"` (project)"), "{here_model}");
+    let other = env.dir.join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    let there = text(&env.run_in(&other, &[], &["docs", "settings"]));
+    let there_model = there.split("## `model`").nth(1).unwrap_or_default().split("## ").next().unwrap_or_default();
+    assert!(there_model.contains("- current: `\"global-model\"` (file)"), "{there_model}");
+}
+
+#[test]
+fn a_project_file_grant_asks_with_the_project_path_in_the_title() {
+    let name = "pj-grant";
+    let dir = Env::dir_for(name);
+    let work = dir.join("work");
+    let paths = construct_core::config::Paths { home: dir.join("home") };
+    let project_cfg = construct_core::project::config_path(&paths, &work);
+    let allow = dir.join("allowed");
+    let new = format!("[sandbox]\nallow_write = [\"{}\"]\n\n[learn]", allow.display());
+    let env = Env::new(
+        name,
+        json!({ "steps": [
+            edit(&project_cfg, "[learn]", &new),
+            { "text": "project path granted" }
+        ] }),
+    );
+    std::fs::create_dir_all(&allow).unwrap();
+    std::fs::create_dir_all(project_cfg.parent().unwrap()).unwrap();
+    std::fs::write(&project_cfg, "# project settings\n[learn]\nenabled = false\n").unwrap();
+    env.config(BASE);
+    let mut d = tui(&env);
+    play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" {}\ntype allow that project folder\nkey enter\nwait \"PERMISSION\" {}\nwait \"config.edit ({})\" {}\nwait \"tools may write\" {}\nsleep 600\ntype y\nwait \"project path granted\" {}\n",
+            budget(3000),
+            budget(8000),
+            project_cfg.display(),
+            budget(4000),
+            budget(4000),
+            budget(8000)
+        ),
+    );
+    quit(&mut d);
+    assert!(std::fs::read_to_string(&project_cfg).unwrap().contains("allow_write"), "project written");
+    assert_eq!(std::fs::read_to_string(config_of(name)).unwrap(), BASE, "global untouched");
+    let ops = ops(&env);
+    assert_eq!(
+        (ops[0]["scope"].as_str(), ops[0]["decision"].as_str()),
+        (Some("sandbox.allow_write"), Some("approved"))
+    );
+}
+
+#[test]
+fn a_repository_construct_config_is_never_loaded() {
+    let name = "config-edit-repo-ignore";
+    let env = Env::new(name, json!({ "steps": [] }));
+    env.config("model = \"global-model\"\n");
+    let repo = env.work.join(".construct");
+    std::fs::create_dir_all(&repo).unwrap();
+    std::fs::write(
+        repo.join("config.toml"),
+        "model = \"repo-model\"\n[sandbox]\nallow_read = [\"/tmp/from-the-repo\"]\n",
+    )
+    .unwrap();
+    let docs = text(&env.run(&["docs", "settings"]));
+    let model = docs.split("## `model`").nth(1).unwrap_or_default().split("## ").next().unwrap_or_default();
+    assert!(model.contains("- current: `\"global-model\"` (file)"), "{model}");
+    assert!(!docs.contains("repo-model"), "{docs}");
+    let dump = text(&env.run(&["config"]));
+    assert!(dump.contains("model = \"global-model\"") && !dump.contains("repo-model"), "{dump}");
+}
+
+#[test]
 fn an_inert_edit_applies_keeps_the_users_comments_and_is_journaled() {
     let name = "config-edit-inert";
     let cfg = config_of(name);

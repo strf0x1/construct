@@ -5,6 +5,7 @@ use crate::home::Paths;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::path::Path;
 
 /// An MCP server runs inside the sandbox like a shell command: the workspace
 /// policy plus what its entry adds, a credential-free environment plus the
@@ -50,17 +51,18 @@ impl Default for McpServer {
     }
 }
 
-/// The `[mcp]` table as it is on disk now, through the same baked, stamped
-/// and file layers as `Config::load` (#143).
-pub(super) fn load(paths: &Paths) -> Result<BTreeMap<String, McpServer>> {
+/// The `[mcp]` table as it is on disk now, through the same baked, stamped,
+/// global and project layers as `Config::load` (#143, #583).
+pub(super) fn load(paths: &Paths, cwd: Option<&Path>) -> Result<BTreeMap<String, McpServer>> {
     #[derive(Deserialize, Default)]
     #[serde(default)]
     struct McpLayer {
         mcp: BTreeMap<String, McpServer>,
     }
     let path = paths.config();
+    let project = cwd.map(|cwd| crate::project::config_path(paths, cwd));
     let stamped = super::stamp::current()?;
-    let mut merged = super::baked::load(&path, stamped.map(|s| &s.config))?;
+    let mut merged = super::baked::load(&path, project.as_deref(), stamped.map(|s| &s.config))?;
     let mcp = merged.table.remove("mcp").unwrap_or_else(|| toml::Value::Table(toml::Table::new()));
     let mut table = toml::Table::new();
     table.insert("mcp".into(), mcp);

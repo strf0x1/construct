@@ -62,7 +62,7 @@ may_use = ["config", "event", "llm", "text"]
 # config <-> models and config <-> providers are intended pairs (ADR 0057).
 # config names no type from jobs (ADR 0060).
 [crates.construct-core.modules.config]
-may_use = ["endpoint", "home", "models", "providers"]
+may_use = ["endpoint", "home", "models", "project", "providers"]
 
 # An agent's edit to config.toml, judged key by key and brokered (#555, ADR 0098).
 [crates.construct-core.modules.config_edit]

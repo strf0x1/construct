@@ -169,7 +169,7 @@ pub(crate) async fn agent_task(
                         // Reload so the new provider is in this run's config, and
                         // lay its cached list under the catalog so a model switch
                         // can resolve it without another round trip.
-                        if let Ok(fresh) = Config::load(&paths) {
+                        if let Ok(fresh) = Config::load_in(&paths, &cwd) {
                             cfg = fresh;
                         }
                         construct_core::llm::overlay::lay_lists(&mut cfg, &paths);

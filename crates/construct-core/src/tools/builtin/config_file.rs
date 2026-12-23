@@ -6,13 +6,13 @@
 //! setting (applied, approved, denied, refused and why), which is how the
 //! model learns what it may change: from the system, not a list in a prompt.
 
-use crate::config_edit::{NOTICE, Report};
+use crate::config_edit::{NOTICE, Report, Target};
 use crate::tools::{Ctx, Output, ToolError};
 use serde_json::{Value, json};
 
-/// `read` of the config file: the view, with line numbers.
-pub(super) fn read(ctx: &Ctx, a: &Value) -> Result<Output, ToolError> {
-    let view = ctx.config_view(true)?;
+/// `read` of a settings file: the view, with line numbers.
+pub(super) fn read(ctx: &Ctx, a: &Value, target: &Target) -> Result<Output, ToolError> {
+    let view = ctx.config_view(target, true)?;
     if view.is_empty() {
         return Ok(Output::plain("(empty file: config.toml doesn't exist yet; write it to create it)"));
     }

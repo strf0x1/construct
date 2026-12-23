@@ -110,8 +110,12 @@ pub(crate) fn drive<'js>(
         if let Some(settled) = promise.result::<Value>() {
             return settled;
         }
-        if ctx.execute_pending_job() {
-            continue;
+        if let Err(err) = ctx.drain_jobs() {
+            let value = err.into_value(ctx)?;
+            return Err(ctx.throw(value));
+        }
+        if let Some(settled) = promise.result::<Value>() {
+            return settled;
         }
         if !inflight.waiting() {
             return Err(rquickjs::Error::WouldBlock);

@@ -38,7 +38,7 @@ impl App {
         match result {
             Ok((name, models)) => {
                 if let Ok(paths) = construct_core::config::Paths::resolve()
-                    && let Ok(mut fresh) = Config::load(&paths)
+                    && let Ok(mut fresh) = Config::load_in(&paths, &self.cwd)
                 {
                     construct_core::llm::overlay::lay_lists(&mut fresh, &paths);
                     // The reload is for the picker's lists, not the selection:

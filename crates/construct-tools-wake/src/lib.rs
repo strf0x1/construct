@@ -51,7 +51,8 @@ impl WakeTool {
 
     fn config(ctx: &Ctx) -> Result<(Paths, Config), ToolError> {
         let paths = Paths { home: ctx.home().to_path_buf() };
-        let cfg = Config::load(&paths).map_err(|e| ToolError::new("config", format!("reading config: {e:#}")))?;
+        let cfg = Config::load_in(&paths, ctx.cwd())
+            .map_err(|e| ToolError::new("config", format!("reading config: {e:#}")))?;
         Ok((paths, cfg))
     }
 
