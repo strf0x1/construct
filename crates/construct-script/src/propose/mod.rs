@@ -22,7 +22,9 @@ mod source;
 use crate::sandbox::Limits;
 use crate::tool::{self, ToolScripts, plain};
 use crate::wake;
+use construct_core::docs::REFERENCE_SCRIPTS;
 use construct_core::permission::OperationAsk;
+use construct_core::skills::{BUILTIN as CONSTRUCT_SKILL, VIEW_TOOL};
 use construct_core::tools::{Call, Ctx, Display, Group, Output, Tool, ToolError, arg, def, obj};
 use files::{Place, install, list_all, read};
 use serde_json::{Value, json};
@@ -162,7 +164,10 @@ impl Propose {
         self.dry_run(kind, name, &source, &place.kit).map_err(|e| {
             ToolError::new(
                 "invalid",
-                format!("{rel} does not load, so nothing was asked: {e}. Fix it and propose it again."),
+                format!(
+                    "{rel} does not load, so nothing was asked: {e}. Fix it and propose it again \
+                     (read `{REFERENCE_SCRIPTS}` with `{VIEW_TOOL}` on `{CONSTRUCT_SKILL}` for the ctx API and tool schemas)."
+                ),
             )
         })?;
         let approved = place.approved(kind, name);

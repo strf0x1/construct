@@ -8,23 +8,35 @@
 use crate::config::Config;
 use crate::config::class::{Class, Place, UNKNOWN, class_for, place};
 use crate::config::schema;
-use crate::tools::{Catalog, Group};
+use crate::tools::{Catalog, Group, ToolSources};
 use serde_json::Value as JsonValue;
 
+/// The topic name for the generated scripts reference (#584).
+pub const TOPIC_SCRIPTS: &str = "scripts";
+/// The built-in skill `file` path for the generated scripts reference (#584).
+pub const REFERENCE_SCRIPTS: &str = "reference/scripts";
+
 /// The topic names `construct docs` accepts.
-pub const TOPICS: &[&str] = &["settings", "tools", "mcp"];
+pub const TOPICS: &[&str] = &["settings", "tools", "mcp", TOPIC_SCRIPTS];
 
 /// One topic's output, shared by `construct docs` and the built-in skill's
-/// `reference/<topic>`. `catalog` is needed only for `tools`.
-pub fn topic(topic: &str, cfg: &Config, catalog: Option<&Catalog>, features: &[&str]) -> Result<String, String> {
+/// `reference/<topic>`. `catalog` is needed for `tools` and `scripts`.
+pub fn topic(topic: &str, cfg: &Config, catalog: Option<&Catalog>, sources: &ToolSources) -> Result<String, String> {
     match topic {
         "settings" => Ok(settings(cfg)),
         "mcp" => Ok(mcp()),
         "tools" => {
             let catalog = catalog.ok_or_else(|| "the tools reference needs the session's tool catalog".to_string())?;
-            Ok(tools(cfg, catalog, features))
+            Ok(tools(cfg, catalog, sources.features()))
         }
-        other => Err(format!("unknown docs topic {other:?}; choose one of settings, tools or mcp")),
+        TOPIC_SCRIPTS => {
+            let catalog =
+                catalog.ok_or_else(|| "the scripts reference needs the session's tool catalog".to_string())?;
+            sources
+                .script_docs(&cfg.tools, catalog)
+                .ok_or_else(|| "the scripts reference needs a build with the `script` feature".to_string())
+        }
+        other => Err(format!("unknown docs topic {other:?}; choose one of {}", TOPICS.join(", "))),
     }
 }
 
@@ -35,6 +47,7 @@ pub fn index() -> String {
     out.push_str("- `settings` — every config key, type, default, doc, class and current value\n");
     out.push_str("- `tools` — the tools and groups this build and config provide\n");
     out.push_str("- `mcp` — the `[mcp.<name>]` fields and what each one opens\n");
+    out.push_str("- `scripts` — the `ctx` API and reachable tool schemas as TypeScript declarations\n");
     out
 }
 

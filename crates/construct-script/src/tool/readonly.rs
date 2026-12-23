@@ -13,7 +13,7 @@
 
 use super::host::{self, PARALLEL_MAX};
 use super::{Host, serve_on};
-use construct_core::config::{Config, Paths, parse_duration};
+use construct_core::config::{Config, Paths, ToolsConfig, parse_duration};
 use construct_core::event::payload::ChildTool;
 use construct_core::tools::{Call, Catalog, Ctx, program_definition};
 use serde_json::Value;
@@ -43,6 +43,21 @@ struct Inner {
     tool_time: Duration,
 }
 
+/// The engine's read-only tools a wake script may call for `cfg`.
+pub(crate) fn callable_names(cfg: &ToolsConfig) -> Vec<String> {
+    Catalog::build(cfg, None)
+        .map(|catalog| {
+            catalog
+                .names()
+                .into_iter()
+                .filter_map(|n| catalog.get(&n))
+                .filter(|t| t.readonly() && host::reachable(t.as_ref(), ""))
+                .map(|t| t.name().to_string())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 impl WakeTools {
     /// The engine's read-only tools from `cfg`'s `[tools]`, run in `cwd`
     /// under `cfg`'s `[sandbox]`, with no one to ask.
@@ -56,11 +71,9 @@ impl WakeTools {
         if tool_time.is_zero() {
             anyhow::bail!("script.wakes.tool_time must be positive");
         }
-        let callable = catalog
-            .names()
+        let callable = callable_names(&cfg.tools)
             .into_iter()
             .filter_map(|n| catalog.get(&n))
-            .filter(|t| t.readonly() && host::reachable(t.as_ref(), ""))
             .map(|t| (t.name().to_string(), program_definition(t.as_ref())))
             .collect();
         let (cancel, rx) = watch::channel(false);

@@ -172,7 +172,7 @@ impl Agent {
         let github = Arc::new(crate::github::Session::new(&cfg.github, &cwd, deck.github.is_some()));
         let ctx = Arc::new(
             Ctx::with_perms(cwd, paths.clone(), memory, cancel_rx, perms.clone())
-                .with_docs(cfg.clone(), catalog.clone(), sources.features())
+                .with_docs(cfg.clone(), catalog.clone(), sources.clone())
                 .with_redactor(redactor)
                 .with_github(github),
         );

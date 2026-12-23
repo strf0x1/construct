@@ -21,7 +21,12 @@ const DEPTH_MAX: usize = 4;
 /// `interface Tools { ... }` for these program definitions
 /// (`tools::program_definition`).
 pub(crate) fn interface(defs: &[Value]) -> String {
-    let mut out = String::from("interface Tools {\n");
+    format!("interface Tools {{\n{}}}", methods(defs))
+}
+
+/// Method declarations for `defs`, indented one level for an `interface` body.
+pub(crate) fn methods(defs: &[Value]) -> String {
+    let mut out = String::new();
     for d in defs {
         let Some(f) = d.get("function") else { continue };
         let Some(name) = f.get("name").and_then(Value::as_str) else { continue };
@@ -31,7 +36,6 @@ pub(crate) fn interface(defs: &[Value]) -> String {
         let args = f.get("parameters").map(|p| ty(p, 1, 0)).unwrap_or_else(|| "{}".into());
         let _ = writeln!(out, "  {}(args: {args}): Promise<{}>;", key(name), returns(d));
     }
-    out.push('}');
     out
 }
 

@@ -54,7 +54,7 @@ pub(super) fn run(
         let inflight = Rc::new(Inflight::new());
         let _clear = inflight.clear_on_drop();
         let c = bridge::wake_ctx(ctx, &call)?;
-        c.set("tools", tool::tools_obj(ctx, host.clone(), &inflight)?)?;
+        c.set(bridge::WAKE_CTX_MEMBERS[3].name, tool::tools_obj(ctx, host.clone(), &inflight)?)?;
         tool::drive(ctx, on_event.call((ev, c))?, &inflight, &host.answers, &host.clock)?;
         Ok(())
     })?;

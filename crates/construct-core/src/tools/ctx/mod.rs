@@ -16,7 +16,7 @@ mod knowledge;
 
 pub(in crate::tools) use access::SHELL_STOP_AFTER;
 
-use super::{Call, Catalog, Output, ToolError};
+use super::{Call, Catalog, Output, ToolError, ToolSources};
 use crate::config::{Config, Paths};
 use crate::guard::{Redacted, Redactor};
 use crate::permission::Perms;
@@ -47,10 +47,11 @@ pub struct Ctx {
     /// The session's config, for the generated reference the skill tool serves.
     config: Config,
     /// The session's catalog, when this context belongs to a session that has
-    /// one, for `reference/tools`.
+    /// one, for `reference/tools` and `reference/scripts`.
     catalog: Option<Arc<Catalog>>,
-    /// The binary's Cargo features, for `reference/tools`.
-    features: &'static [&'static str],
+    /// The binary's registered tool sources and features, for generated
+    /// references (`reference/tools`, `reference/scripts`).
+    sources: ToolSources,
     /// Who may be asked, and what has been approved (`permission`).
     perms: Arc<Perms>,
     /// Session-scoped GitHub CLI broker policy (`github`, #496).
@@ -153,7 +154,12 @@ impl Ctx {
 
     /// The binary's Cargo features.
     pub fn features(&self) -> &'static [&'static str] {
-        self.features
+        self.sources.features()
+    }
+
+    /// The binary's registered tool sources, for generated references.
+    pub fn sources(&self) -> &ToolSources {
+        &self.sources
     }
 
     /// Resolve a tool path argument against `cwd`, expanding a leading `~/`.

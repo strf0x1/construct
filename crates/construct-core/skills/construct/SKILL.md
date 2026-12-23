@@ -30,6 +30,8 @@ describes the running version.
     current value with the layer that set it.
   - `reference/tools` — this build's tools and groups.
   - `reference/mcp` — every `[mcp.<name>]` field and what it opens.
+  - `reference/scripts` — the `ctx` API and reachable tool schemas as TypeScript
+    declarations.
 - Do not rely on remembered key names, defaults or tool names from another
   version: read the reference topic.
 

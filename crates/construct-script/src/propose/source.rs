@@ -7,7 +7,7 @@ use crate::tool::{self, ToolScripts};
 use construct_core::config::ToolsConfig;
 use construct_core::jobs::Jobs;
 use construct_core::tools::live::LiveTools;
-use construct_core::tools::{Deck, Tool, ToolSource};
+use construct_core::tools::{Catalog, Deck, Tool, ToolSource};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -59,5 +59,9 @@ impl ToolSource for ToolScripts {
         decision: &construct_core::tools::LearnedDecision,
     ) -> Option<Result<(), String>> {
         Some(tool::record_learned_rejection(kit, family, decision))
+    }
+
+    fn script_docs(&self, cfg: &ToolsConfig, catalog: &Catalog) -> Option<String> {
+        Some(crate::docs::render(cfg, catalog))
     }
 }

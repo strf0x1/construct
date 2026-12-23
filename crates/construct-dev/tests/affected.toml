@@ -153,7 +153,7 @@ tests = ["peer_wakes", "rail", "script_wakes", "wakes"]
 [[area]]
 name = "script"
 paths = ["crates/construct-script/"]
-tests = ["code_mode", "hub_scripts", "script_tools", "script_wakes"]
+tests = ["code_mode", "docs", "e2e", "hub_scripts", "script_tools", "script_wakes"]
 
 # `file` and `log` wake sources (#419): the optional crate, and the
 # `[[wakes]]` schema its triggers are validated by.

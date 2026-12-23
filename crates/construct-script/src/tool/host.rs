@@ -45,7 +45,7 @@ pub(crate) fn reachable(tool: &dyn Tool, caller: &str) -> bool {
 /// What `ctx.tools` offers a call of `caller`, each tool with its
 /// `returns`. A child call carries no catalog, so nothing it runs could run
 /// tools in turn.
-fn callable(catalog: Option<&Catalog>, caller: &str) -> Vec<(String, Value)> {
+pub(crate) fn callable(catalog: Option<&Catalog>, caller: &str) -> Vec<(String, Value)> {
     let Some(c) = catalog else { return Vec::new() };
     c.names()
         .into_iter()

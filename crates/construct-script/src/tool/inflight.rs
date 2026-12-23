@@ -12,6 +12,7 @@
 //! QuickJS values held from Rust, out of the garbage collector's sight:
 //! `Clear` drops them before the runtime goes, on every path.
 
+use crate::bridge::Member;
 use crate::sandbox::Clock;
 use rquickjs::{Ctx, Exception, Function, Promise, Value};
 use std::cell::{Cell, RefCell};
@@ -127,13 +128,22 @@ pub(crate) fn drive<'js>(
     }
 }
 
+/// Properties set on `ToolCallError`, bound by `tool_error` and rendered by
+/// `docs` (#584).
+pub(crate) const TOOL_CALL_ERROR_MEMBERS: &[Member] = &[
+    Member { name: "name", signature: "name: \"ToolCallError\"", doc: "Always `\"ToolCallError\"`." },
+    Member { name: "message", signature: "message: string", doc: "Error detail prefixed with the tool name." },
+    Member { name: "code", signature: "code: string", doc: "Machine-readable tool error code." },
+    Member { name: "tool", signature: "tool: string", doc: "Name of the tool that failed." },
+];
+
 /// A `ToolCallError`: `name`, `code`, `tool` and a message that starts with
 /// the tool's name.
-fn tool_error<'js>(ctx: &Ctx<'js>, tool: &str, code: &str, text: &str) -> rquickjs::Result<Value<'js>> {
+pub(crate) fn tool_error<'js>(ctx: &Ctx<'js>, tool: &str, code: &str, text: &str) -> rquickjs::Result<Value<'js>> {
     let e = Exception::from_message(ctx.clone(), &format!("{tool}: {text}"))?;
     let o = e.as_object();
-    o.set("name", "ToolCallError")?;
-    o.set("code", code)?;
-    o.set("tool", tool)?;
+    o.set(TOOL_CALL_ERROR_MEMBERS[0].name, "ToolCallError")?;
+    o.set(TOOL_CALL_ERROR_MEMBERS[2].name, code)?;
+    o.set(TOOL_CALL_ERROR_MEMBERS[3].name, tool)?;
     Ok(e.into_value())
 }
