@@ -1,6 +1,6 @@
 ---
 depends: [crates/construct-script/src/propose/, crates/construct-script/src/bridge.rs, crates/construct-script/src/docs.rs, crates/construct-script/src/lib.rs]
-verified_deps: dbf29a1d3d37d844
+verified_deps: c8a91e4d0c9bc30f
 ---
 # Write and propose a script
 
