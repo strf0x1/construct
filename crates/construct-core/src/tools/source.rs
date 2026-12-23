@@ -139,6 +139,13 @@ pub trait ToolSource: Send + Sync {
     ) -> Option<Result<(), String>> {
         None
     }
+
+    /// Generated TypeScript reference for scripts (`construct docs scripts`,
+    /// `reference/scripts`, #584), built from the bridge and `catalog`. `None`
+    /// when this source does not provide scripts.
+    fn script_docs(&self, _cfg: &ToolsConfig, _catalog: &super::Catalog) -> Option<String> {
+        None
+    }
 }
 
 /// The sources a session's catalog is built with. Cheap to clone and share.
@@ -226,6 +233,12 @@ impl ToolSources {
             }
         }
         Ok(())
+    }
+
+    /// Generated script reference (`construct docs scripts`, #584), when a
+    /// registered source provides scripts.
+    pub fn script_docs(&self, cfg: &ToolsConfig, catalog: &super::Catalog) -> Option<String> {
+        self.sources.iter().find_map(|s| s.script_docs(cfg, catalog))
     }
 
     pub(super) fn live(&self, cfg: &ToolsConfig, kit: Option<&Path>) -> Vec<Arc<dyn LiveTools>> {

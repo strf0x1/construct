@@ -3,7 +3,7 @@
 //! references. Kept apart from the fields and helpers in `mod.rs` so the
 //! struct's surface stays one screen.
 
-use super::super::{Catalog, SHELL_NAME};
+use super::super::{Catalog, SHELL_NAME, ToolSources};
 use super::{Ctx, OUTPUT_MAX};
 use crate::config::{Config, Paths};
 use crate::guard::Redactor;
@@ -46,7 +46,7 @@ impl Ctx {
             skills,
             config: Config::default(),
             catalog: None,
-            features: &[],
+            sources: ToolSources::default(),
             perms,
             github: Arc::new(crate::github::Session::off()),
             read_files: Mutex::new(HashSet::new()),
@@ -66,17 +66,12 @@ impl Ctx {
         self
     }
 
-    /// Attach the session's config, catalog and build features for generated
-    /// skill references.
-    pub(crate) fn with_docs(
-        mut self,
-        config: Config,
-        catalog: Arc<Catalog>,
-        features: &'static [&'static str],
-    ) -> Self {
+    /// Attach the session's config, catalog and registered tool sources for
+    /// generated skill references.
+    pub(crate) fn with_docs(mut self, config: Config, catalog: Arc<Catalog>, sources: ToolSources) -> Self {
         self.config = config;
         self.catalog = Some(catalog);
-        self.features = features;
+        self.sources = sources;
         self
     }
 }

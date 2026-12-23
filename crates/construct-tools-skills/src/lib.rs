@@ -98,14 +98,14 @@ fn reference(ctx: &Ctx, topic: &str) -> Result<String, ToolError> {
     let built;
     let catalog = if let Some(c) = ctx.catalog() {
         Some(c.as_ref())
-    } else if topic == "tools" {
+    } else if matches!(topic, "tools" | docs::TOPIC_SCRIPTS) {
         built = Catalog::build(&ctx.config().tools, None)
-            .map_err(|e| ToolError::new("docs", format!("the tools reference could not be built: {e:#}")))?;
+            .map_err(|e| ToolError::new("docs", format!("the {topic} reference could not be built: {e:#}")))?;
         Some(&built)
     } else {
         None
     };
-    docs::topic(topic, ctx.config(), catalog, ctx.features()).map_err(|e| ToolError::new("docs", e))
+    docs::topic(topic, ctx.config(), catalog, ctx.sources()).map_err(|e| ToolError::new("docs", e))
 }
 
 pub struct SkillManage;

@@ -185,6 +185,7 @@ fn a_proposed_script_nobody_approves_never_runs_and_a_broken_one_is_not_asked_ab
     assert!(refused.contains("was not approved, so it will not run"), "{refused}");
     let broken = last_tool_result(&reqs[2]);
     assert!(broken.contains("does not load, so nothing was asked"), "{broken}");
+    assert!(broken.contains("reference/scripts"), "propose error must point to the scripts reference: {broken}");
     let list = last_tool_result(&reqs[3]);
     assert!(list.contains("ver (.construct/scripts/tools): not approved"), "{list}");
     assert!(approved(&env, "ver").is_empty() && approved(&env, "broken").is_empty());

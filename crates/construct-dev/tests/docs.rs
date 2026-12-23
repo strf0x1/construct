@@ -53,3 +53,21 @@ fn docs_mcp_lists_the_entry_fields_and_what_they_open() {
     assert!(section.contains("- class: add asks; remove applies"), "{section}");
     assert!(section.contains("- doc: Extra paths this server may read"), "{section}");
 }
+
+#[test]
+fn docs_scripts_renders_the_ctx_api_and_reachable_tool_schemas() {
+    let env = Env::new("docs-scripts", json!({ "steps": [] }));
+    let out = env.run(&["docs", "scripts"]);
+    let body = text(&out);
+    assert!(out.status.success(), "{body}");
+    assert!(body.starts_with("# Scripts reference"), "{body}");
+    assert!(body.contains("interface ToolCtx {"), "{body}");
+    assert!(body.contains("interface WakeCtx {"), "{body}");
+    assert!(body.contains("interface State {"), "{body}");
+    assert!(body.contains("interface Tools {"), "{body}");
+    assert!(body.contains("read(args: {"), "{body}");
+    assert!(body.contains("path: string;"), "{body}");
+    assert!(body.contains("type WakeTools = Pick<Tools,"), "{body}");
+    assert!(!body.contains("enable_tools("), "{body}");
+    assert!(!body.contains("script(args:"), "{body}");
+}

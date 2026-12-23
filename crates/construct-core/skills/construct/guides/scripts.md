@@ -1,6 +1,6 @@
 ---
-depends: [crates/construct-script/src/propose/, crates/construct-script/src/bridge.rs, crates/construct-script/src/lib.rs]
-verified_deps: 993a1b8693347ebb
+depends: [crates/construct-script/src/propose/, crates/construct-script/src/bridge.rs, crates/construct-script/src/docs.rs, crates/construct-script/src/lib.rs]
+verified_deps: dbf29a1d3d37d844
 ---
 # Write and propose a script
 
@@ -13,10 +13,9 @@ source first.
    scripts instead of writing files that will not run.
 2. Write the proposed file inside the project: a tool at
    `.construct/scripts/tools/<name>.js`, or a wake filter at
-   `.construct/scripts/wakes/<name>.js`. The tool's own schema, its
-   description, the `ctx` API and the shape of each kind are in the
-   `script` tool's definition (visible in `reference/tools`); read it before
-   writing the file rather than guessing the exports.
+   `.construct/scripts/wakes/<name>.js`. Read `reference/scripts` with the
+   `skill` tool first for the exact `ctx` API, export shapes and reachable
+   tool schemas as TypeScript declarations rather than guessing them.
 3. Propose it with the scripting tool's `propose` action and the matching
    `kind` (`tool` or `wake`). The proposal dry-runs the script; if it does
    not load, fix the error and propose again. If it loads, the user sees the

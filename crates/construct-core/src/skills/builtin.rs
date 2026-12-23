@@ -17,7 +17,7 @@ const GUIDES: &[(&str, &str)] = &[
 ];
 
 /// The reference topics served by the `skill` tool from `docs::TOPICS`.
-const REFERENCES: &[&str] = &["reference/settings", "reference/tools", "reference/mcp"];
+const REFERENCES: &[&str] = &["reference/settings", "reference/tools", "reference/mcp", "reference/scripts"];
 
 /// The `construct` skill as the index and listings read it.
 pub(super) fn skill() -> Skill {
@@ -46,7 +46,7 @@ pub(super) fn view(file: Option<&str>) -> Result<String, String> {
     }
     if path.starts_with("reference/") {
         return Err(format!(
-            "{path}: generated from the running binary; the skill tool serves it from reference/settings, reference/tools or reference/mcp"
+            "{path}: generated from the running binary; the skill tool serves it from reference/settings, reference/tools, reference/mcp or reference/scripts"
         ));
     }
     Err(format!("{path}: no such file in the built-in construct skill; available: {}", files().join(", ")))

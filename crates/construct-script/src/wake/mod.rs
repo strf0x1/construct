@@ -22,7 +22,7 @@
 //! are read: a project's `.construct/scripts/` is writable by the agent, so
 //! its scripts load only from the kit a proposal installs them in (#436).
 
-mod event;
+pub(crate) mod event;
 mod project;
 mod run;
 

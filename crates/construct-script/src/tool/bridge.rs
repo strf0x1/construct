@@ -19,7 +19,7 @@
 //! unprompted.
 
 use super::inflight::{Answer, Inflight};
-use crate::bridge::{self, Call};
+use crate::bridge::{self, Call, LOG_MEMBER, Member};
 use crate::sandbox::Clock;
 use rquickjs::function::Opt;
 use rquickjs::{Ctx, Function, Object, Promise, Value};
@@ -29,8 +29,41 @@ use std::rc::Rc;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
-/// What `ctx.tools` itself answers to, so no tool's method can hide them.
-const OWN: [&str; 3] = ["list", "describe", "call"];
+/// Built-in methods on `ctx.tools`, bound by `tools_obj` and rendered by `docs`.
+/// No tool's method may hide these.
+pub(crate) const TOOLS_OWN_MEMBERS: &[Member] = &[
+    Member { name: "list", signature: "list(): string[]", doc: "Names of the tools this script may call." },
+    Member {
+        name: "describe",
+        signature: "describe(name: string): ToolDefinition",
+        doc: "Full JSON definition (parameters and optional `returns` schema) of a callable tool.",
+    },
+    Member {
+        name: "call",
+        signature: "call(name: string, args?: Record<string, unknown>): Promise<unknown>",
+        doc: "Invoke a callable tool by name; resolves to its typed `returns` value or text output, and rejects with `ToolCallError` on failure.",
+    },
+];
+
+/// Members of `ctx` for a tool script (`tool_ctx`), rendered by `docs`.
+pub(crate) const TOOL_CTX_MEMBERS: &[Member] = &[
+    Member {
+        name: "state",
+        signature: "state: State",
+        doc: "Per-script persistent JSON state; commits only on a clean return.",
+    },
+    LOG_MEMBER,
+    Member {
+        name: "tools",
+        signature: "tools: Tools",
+        doc: "Callable tools in this session; each tool is also a method on `ctx.tools`.",
+    },
+];
+
+/// Whether `name` is one of `ctx.tools`'s own built-in methods.
+pub(crate) fn is_own_tool_method(name: &str) -> bool {
+    TOOLS_OWN_MEMBERS.iter().any(|m| m.name == name)
+}
 
 /// One `ctx.tools.call` for the async side to run; its answer comes back
 /// on `Host::answers` under the same `id`.
@@ -69,9 +102,9 @@ pub fn tool_ctx<'js>(
     inflight: &Rc<Inflight<'js>>,
 ) -> rquickjs::Result<Object<'js>> {
     let obj = Object::new(ctx.clone())?;
-    obj.set("state", bridge::state_obj(ctx, call)?)?;
-    obj.set("log", bridge::log_fn(ctx, call)?)?;
-    obj.set("tools", tools_obj(ctx, host, inflight)?)?;
+    obj.set(TOOL_CTX_MEMBERS[0].name, bridge::state_obj(ctx, call)?)?;
+    obj.set(TOOL_CTX_MEMBERS[1].name, bridge::log_fn(ctx, call)?)?;
+    obj.set(TOOL_CTX_MEMBERS[2].name, tools_obj(ctx, host, inflight)?)?;
     Ok(obj)
 }
 
@@ -87,7 +120,7 @@ pub(crate) fn tools_obj<'js>(
         let names: Vec<&str> = h.callable.iter().map(|(n, _)| n.as_str()).collect();
         ctx.json_parse(serde_json::to_string(&names).unwrap_or_else(|_| "[]".into()))
     })?;
-    tools.set("list", list)?;
+    tools.set(TOOLS_OWN_MEMBERS[0].name, list)?;
 
     let h = host.clone();
     let describe = Function::new(ctx.clone(), move |ctx: Ctx<'js>, name: String| -> rquickjs::Result<Value<'js>> {
@@ -96,7 +129,7 @@ pub(crate) fn tools_obj<'js>(
             None => Err(unknown(&ctx, &h, &name)),
         }
     })?;
-    tools.set("describe", describe)?;
+    tools.set(TOOLS_OWN_MEMBERS[1].name, describe)?;
 
     let call = {
         let (host, inflight) = (host.clone(), inflight.clone());
@@ -107,8 +140,8 @@ pub(crate) fn tools_obj<'js>(
             },
         )?
     };
-    tools.set("call", call)?;
-    for (name, _) in host.callable.iter().filter(|(n, _)| !OWN.contains(&n.as_str())) {
+    tools.set(TOOLS_OWN_MEMBERS[2].name, call)?;
+    for (name, _) in host.callable.iter().filter(|(n, _)| !is_own_tool_method(n)) {
         let (host, inflight, tool) = (host.clone(), inflight.clone(), name.clone());
         let method = Function::new(ctx.clone(), move |ctx: Ctx<'js>, args: Opt<Value<'js>>| {
             invoke(&ctx, &host, &inflight, &tool, args.0)

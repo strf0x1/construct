@@ -15,6 +15,64 @@ use rquickjs::{Ctx, Exception, Function, Object, Value};
 use std::cell::RefCell;
 use std::rc::Rc;
 
+/// One property or method registered on a bridge object: the name the runtime
+/// binds in QuickJS, its TypeScript signature, and its doc line (#584).
+#[derive(Clone, Copy)]
+pub(crate) struct Member {
+    pub(crate) name: &'static str,
+    pub(crate) signature: &'static str,
+    pub(crate) doc: &'static str,
+}
+
+/// Members of `ctx.state`, bound by `state_obj` and rendered by `docs`.
+pub(crate) const STATE_MEMBERS: &[Member] = &[
+    Member {
+        name: "get",
+        signature: "get(key: string): unknown",
+        doc: "Read a JSON value saved under `key`, or `undefined` when unset.",
+    },
+    Member {
+        name: "set",
+        signature: "set(key: string, value: unknown): void",
+        doc: "Save a JSON-serializable value under `key`; committed only on a clean return.",
+    },
+    Member {
+        name: "delete",
+        signature: "delete(key: string): void",
+        doc: "Remove `key` from this script's state; committed only on a clean return.",
+    },
+];
+
+/// `ctx.log`, bound by `wake_ctx` and `tool_ctx` and rendered by `docs`.
+pub(crate) const LOG_MEMBER: Member = Member {
+    name: "log",
+    signature: "log(...args: unknown[]): void",
+    doc: "Record a log line (up to 20 lines, 500 bytes each; arguments joined by spaces).",
+};
+
+/// `ctx.wake`, bound by `wake_ctx` and rendered by `docs`.
+pub(crate) const WAKE_MEMBER: Member = Member {
+    name: "wake",
+    signature: "wake(opts?: WakeOptions): void",
+    doc: "Pass the event on to a session (at most once per event); returning without calling it drops the event.",
+};
+
+/// Members of `ctx` for a wake script (`wake_ctx` plus `tools` attached in `wake::run`).
+pub(crate) const WAKE_CTX_MEMBERS: &[Member] = &[
+    Member {
+        name: "state",
+        signature: "state: State",
+        doc: "Per-script persistent JSON state; commits only on a clean return.",
+    },
+    WAKE_MEMBER,
+    LOG_MEMBER,
+    Member {
+        name: "tools",
+        signature: "tools: WakeTools",
+        doc: "Read-only tools this wake filter may call before deciding.",
+    },
+];
+
 /// The most `ctx.log` lines one call keeps, and the longest, in bytes.
 const LOG_LINES: usize = 20;
 const LOG_LINE_MAX: usize = 500;
@@ -39,7 +97,7 @@ impl Call {
 /// `ctx` for a wake script: `state.get/set/delete`, `wake(opts)`, `log(msg)`.
 pub fn wake_ctx<'js>(ctx: &Ctx<'js>, call: &Rc<RefCell<Call>>) -> rquickjs::Result<Object<'js>> {
     let obj = Object::new(ctx.clone())?;
-    obj.set("state", state_obj(ctx, call)?)?;
+    obj.set(WAKE_CTX_MEMBERS[0].name, state_obj(ctx, call)?)?;
 
     let c = call.clone();
     let wake = Function::new(ctx.clone(), move |ctx: Ctx<'js>, opts: Value<'js>| -> rquickjs::Result<()> {
@@ -62,9 +120,9 @@ pub fn wake_ctx<'js>(ctx: &Ctx<'js>, call: &Rc<RefCell<Call>>) -> rquickjs::Resu
         call.wake = Some(v);
         Ok(())
     })?;
-    obj.set("wake", wake)?;
+    obj.set(WAKE_MEMBER.name, wake)?;
 
-    obj.set("log", log_fn(ctx, call)?)?;
+    obj.set(LOG_MEMBER.name, log_fn(ctx, call)?)?;
     Ok(obj)
 }
 
@@ -93,7 +151,7 @@ pub fn state_obj<'js>(ctx: &Ctx<'js>, call: &Rc<RefCell<Call>>) -> rquickjs::Res
             None => Ok(Value::new_undefined(ctx.clone())),
         }
     })?;
-    state.set("get", get)?;
+    state.set(STATE_MEMBERS[0].name, get)?;
 
     let c = call.clone();
     let set =
@@ -103,7 +161,7 @@ pub fn state_obj<'js>(ctx: &Ctx<'js>, call: &Rc<RefCell<Call>>) -> rquickjs::Res
             let txn = call.state.as_mut().map_err(|e| throw(&ctx, &format!("ctx.state is unavailable: {e}")))?;
             txn.set(&key, json).map_err(|e| throw(&ctx, &e))
         })?;
-    state.set("set", set)?;
+    state.set(STATE_MEMBERS[1].name, set)?;
 
     let c = call.clone();
     let delete = Function::new(ctx.clone(), move |ctx: Ctx<'js>, key: String| -> rquickjs::Result<()> {
@@ -111,7 +169,7 @@ pub fn state_obj<'js>(ctx: &Ctx<'js>, call: &Rc<RefCell<Call>>) -> rquickjs::Res
         let txn = call.state.as_mut().map_err(|e| throw(&ctx, &format!("ctx.state is unavailable: {e}")))?;
         txn.delete(&key).map_err(|e| throw(&ctx, &e))
     })?;
-    state.set("delete", delete)?;
+    state.set(STATE_MEMBERS[2].name, delete)?;
     Ok(state)
 }
 

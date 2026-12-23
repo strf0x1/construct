@@ -420,6 +420,10 @@ used_only_by = { crates = ["construct"], reason = "the QuickJS layer (#417, ADR 
 [crates.construct-script.modules.bridge]
 may_use = ["state"]
 
+# Generated TypeScript reference for `construct docs scripts` and `reference/scripts` (#584).
+[crates.construct-script.modules.docs]
+may_use = ["bridge", "tool", "wake"]
+
 [crates.construct-script.modules.lib]
 may_use = []
 
@@ -427,7 +431,7 @@ may_use = []
 # Sits above both `tool` and `wake` (and implements `ToolSource` for
 # `ToolScripts`) so `construct-script` stays acyclic.
 [crates.construct-script.modules.propose]
-may_use = ["reload", "sandbox", "tool", "wake"]
+may_use = ["docs", "reload", "sandbox", "tool", "wake"]
 
 # Pushing, listing and removing wake scripts from the hub (#421).
 [crates.construct-script.modules.push]

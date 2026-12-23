@@ -32,16 +32,23 @@ mod script;
 mod signature;
 mod stats;
 
-pub(crate) use bridge::{Host, tools_obj};
+#[cfg(test)]
+pub(crate) use bridge::tool_ctx;
+pub(crate) use bridge::{Host, TOOL_CTX_MEMBERS, TOOLS_OWN_MEMBERS, is_own_tool_method, tools_obj};
 pub use host::PARALLEL_MAX;
+pub(crate) use host::callable as callable_tools;
 use host::serve_on;
-pub(crate) use inflight::{Inflight, drive};
+#[cfg(test)]
+pub(crate) use inflight::tool_error;
+pub(crate) use inflight::{Inflight, TOOL_CALL_ERROR_MEMBERS, drive};
 pub(crate) use learned::{
     learned_decisions, prune_unused as prune_learned_tools, record_rejection as record_learned_rejection,
     tool_infos as learned_tools,
 };
 pub(crate) use live::report;
 pub use readonly::WakeTools;
+pub(crate) use readonly::callable_names as wake_tool_names;
+pub(crate) use signature::methods as tool_methods;
 
 use crate::reload::Library;
 use crate::sandbox::Limits;

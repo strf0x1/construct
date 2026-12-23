@@ -195,6 +195,7 @@ fn a_proposed_wake_filter_nobody_approves_never_runs_and_a_broken_one_is_not_ask
     assert!(refused.contains("was not approved, so it will not run"), "{refused}");
     let broken = last_tool_result(&reqs[2]);
     assert!(broken.contains("does not load, so nothing was asked"), "{broken}");
+    assert!(broken.contains("reference/scripts"), "propose error must point to the scripts reference: {broken}");
     let shadow = last_tool_result(&reqs[3]);
     assert!(shadow.contains("already has a wake script named \"op\""), "{shadow}");
     let missing = last_tool_result(&reqs[4]);

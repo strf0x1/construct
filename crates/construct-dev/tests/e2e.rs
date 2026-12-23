@@ -2147,6 +2147,7 @@ fn built_in_construct_skill_serves_generated_reference_and_cannot_be_written() {
             { "call": "skill", "args": { "name": "construct", "file": "reference/settings" } },
             { "call": "skill", "args": { "name": "construct", "file": "guides/mcp.md" } },
             { "call": "skill", "args": { "name": "construct", "file": "reference/tools" } },
+            { "call": "skill", "args": { "name": "construct", "file": "reference/scripts" } },
             { "call": "skill_manage", "args": { "action": "create", "name": "construct", "content": "---\nname: construct\ndescription: fake\n---\n\nnot allowed\n" } },
             { "text": "done" }
         ] }),
@@ -2155,13 +2156,24 @@ fn built_in_construct_skill_serves_generated_reference_and_cannot_be_written() {
     let out = env.run(&["run", "--no-learn", "configure construct"]);
     assert!(out.status.success(), "{}", text(&out));
     let r = tool_results(&env);
-    assert_eq!(r.len(), 5, "{r:#?}");
+    assert_eq!(r.len(), 6, "{r:#?}");
     assert!(r[0].starts_with("[built-in]\n") && r[0].contains("# construct"), "{}", r[0]);
-    assert!(r[0].contains("reference/settings") && r[0].contains("guides/mcp.md"), "{}", r[0]);
+    assert!(
+        r[0].contains("reference/settings") && r[0].contains("reference/scripts") && r[0].contains("guides/mcp.md"),
+        "{}",
+        r[0]
+    );
     assert!(r[1].starts_with("# Configuration reference") && r[1].contains("## `model`"), "{}", r[1]);
     assert!(r[2].starts_with("# Add an MCP server") && !r[2].contains("depends:"), "{}", r[2]);
     assert!(r[3].starts_with("# Tools") && r[3].contains("## core"), "{}", r[3]);
-    assert!(r[4].starts_with("Error:") && r[4].contains("built in"), "{}", r[4]);
+    assert!(
+        r[4].starts_with("# Scripts reference")
+            && r[4].contains("interface ToolCtx {")
+            && r[4].contains("read(args: {"),
+        "{}",
+        r[4]
+    );
+    assert!(r[5].starts_with("Error:") && r[5].contains("built in"), "{}", r[5]);
     assert!(!env.home.join("skills/construct").exists(), "the reserved name must not be written");
 }
 
