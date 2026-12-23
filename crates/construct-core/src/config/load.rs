@@ -96,8 +96,9 @@ impl Config {
             .and_then(|()| cfg.github.validate())
             .map_err(anyhow::Error::msg)
             .with_context(|| format!("in {}", path.display()))?;
-        for name in cfg.mcp.keys() {
+        for (name, server) in &cfg.mcp {
             mcp::check_server_name(name).with_context(|| format!("in {}", path.display()))?;
+            server.validate(name).with_context(|| format!("in {}", path.display()))?;
         }
         wake::validate(&cfg.wake, &cfg.wakes)
             .and_then(|()| cfg.script.validate())

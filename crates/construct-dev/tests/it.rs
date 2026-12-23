@@ -68,6 +68,8 @@ mod join;
 mod lifeline;
 #[path = "mcp.rs"]
 mod mcp;
+#[path = "mcp_http.rs"]
+mod mcp_http;
 #[path = "models.rs"]
 mod models;
 #[path = "notes.rs"]

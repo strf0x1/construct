@@ -1,63 +1,58 @@
-//! One running MCP server over stdio: spawn it under the sandbox, initialize,
-//! list its tools, and multiplex requests by id.
+//! One live MCP server connection: stdio (`conn/stdio.rs`) or Streamable HTTP
+//! with legacy HTTP+SSE fallback (`conn/http.rs`).
 //!
-//! The design choice a reader must know: one reader task owns the server's
-//! stdout. It delivers responses, answers the server's own requests (`ping`
-//! with `{}`, anything else with "method not found"), and when stdout ends it
-//! marks the connection dead and fails every pending request at once, so a
-//! crashed server costs a call an error, not a timeout. `dead` lives under
-//! the same lock as `pending`, so no request can slip in after the drain.
+//! The design choice: both transports share the same handshake, `tools/list`
+//! pagination, protocol-version negotiation (`2025-11-25` down to
+//! `2024-11-05`), and a `tools_dirty` flag set on
+//! `notifications/tools/list_changed` so `Manager` refreshes tools only at
+//! turn boundaries (ADR 0063, never mid-step).
 
 use crate::config::McpServer;
 use crate::sandbox::Policy;
-use anyhow::{Context, Result, anyhow, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
-use std::collections::{HashMap, VecDeque};
-use std::process::Stdio;
-use std::sync::atomic::AtomicU64;
-use std::sync::{Arc, Weak};
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
-use tokio::process::{Child, ChildStdin};
-use tokio::sync::{Mutex, Notify, oneshot};
+use tokio::sync::{Notify, oneshot};
 
+mod http;
 mod request;
-use request::write;
+mod sse;
+mod stdio;
 
 /// Protocol versions this client speaks; it asks for the first.
-const VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
+pub(super) const VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 /// Startup requests (initialize, tools/list) get this long.
-const START_TIMEOUT: Duration = Duration::from_secs(30);
+pub(super) const START_TIMEOUT: Duration = Duration::from_secs(30);
 /// `tools/list` pages followed before giving up on a server that never ends.
-const MAX_PAGES: usize = 100;
-/// The tail of the server's stderr kept for a startup error.
-const STDERR_TAIL: usize = 4096;
-/// After stdin closes, how long a server gets to exit before SIGTERM.
-const GRACE: Duration = Duration::from_secs(2);
+pub(super) const MAX_PAGES: usize = 100;
+/// Bound on best-effort `notifications/cancelled` writes.
+pub(super) const CANCEL_WRITE_TIMEOUT: Duration = Duration::from_millis(500);
 
-type Stdin = Arc<Mutex<ChildStdin>>;
-
-struct Waiter {
-    tx: oneshot::Sender<Value>,
-    progress: Arc<Notify>,
+pub(super) struct Waiter {
+    pub tx: oneshot::Sender<Value>,
+    pub progress: Arc<Notify>,
 }
 
 #[derive(Default)]
-struct Inner {
-    pending: HashMap<u64, Waiter>,
-    dead: bool,
+pub(super) struct Inner {
+    pub pending: HashMap<u64, Waiter>,
+    pub dead: bool,
 }
 
 #[derive(Default)]
-struct State(std::sync::Mutex<Inner>);
+pub(super) struct State(std::sync::Mutex<Inner>);
 
 impl State {
-    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
+    pub(super) fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         // A poisoned lock means a panic mid-insert; the map is still usable.
         self.0.lock().unwrap_or_else(|e| e.into_inner())
     }
+
     /// False once the server is gone: the caller must not wait.
-    fn insert(&self, id: u64, w: Waiter) -> bool {
+    pub(super) fn insert(&self, id: u64, w: Waiter) -> bool {
         let mut s = self.lock();
         if s.dead {
             return false;
@@ -65,227 +60,167 @@ impl State {
         s.pending.insert(id, w);
         true
     }
-    fn take(&self, id: u64) -> Option<Waiter> {
+
+    pub(super) fn take(&self, id: u64) -> Option<Waiter> {
         self.lock().pending.remove(&id)
     }
-    fn progress(&self, id: u64) {
+
+    pub(super) fn progress(&self, id: u64) {
         if let Some(w) = self.lock().pending.get(&id) {
             w.progress.notify_one();
         }
     }
-    /// The server's stdout ended: dropping every sender fails every waiter.
-    fn close(&self) {
+
+    /// The server stream ended: dropping every sender fails every waiter.
+    pub(super) fn close(&self) {
         let mut s = self.lock();
         s.dead = true;
         s.pending.clear();
     }
 }
 
+enum Transport {
+    Stdio(stdio::StdioConn),
+    Http(http::HttpConn),
+}
+
 pub(super) struct Conn {
-    stdin: Stdin,
-    state: Arc<State>,
-    next: AtomicU64,
-    pub tools: Vec<Value>,
-    child: Option<Child>,
-    stderr: Arc<std::sync::Mutex<VecDeque<u8>>>,
-    stderr_done: Option<tokio::task::JoinHandle<()>>,
+    transport: Transport,
+    tools_dirty: Arc<AtomicBool>,
+    tools: std::sync::Mutex<Vec<Value>>,
 }
 
 impl Conn {
     pub fn alive(&self) -> bool {
-        !self.state.lock().dead
-    }
-
-    /// `e` with the tail of the server's stderr, once the server has exited
-    /// or half a second has passed.
-    async fn with_stderr(&mut self, e: anyhow::Error) -> anyhow::Error {
-        if let Some(h) = self.stderr_done.take() {
-            let _ = tokio::time::timeout(Duration::from_millis(500), h).await;
-        }
-        let tail = self.stderr.lock().map(|mut b| String::from_utf8_lossy(b.make_contiguous()).into_owned());
-        match tail {
-            Ok(t) if !t.trim().is_empty() => anyhow!("{e:#}\nserver stderr:\n{}", t.trim_end()),
-            _ => e,
+        match &self.transport {
+            Transport::Stdio(s) => s.alive(),
+            Transport::Http(h) => h.alive(),
         }
     }
 
-    /// Close this connection the way an end of run should: release stdin so
-    /// the server drains what is still buffered - a `notifications/cancelled`
-    /// for a call that timed out, say - reads EOF after it, and exits; then
-    /// wait for the process. Without this a run can exit first and the sandbox
-    /// helper sweep the server before it has read the notification.
-    pub async fn shutdown(mut self) {
-        let mut child = match self.child.take() {
-            Some(c) => c,
-            None => return,
-        };
-        // Consuming `self` releases this Conn's stdin reference; once that is
-        // the last one the pipe's write end closes. `Conn::drop` is a no-op
-        // here because the child was already taken.
-        drop(self);
-        if tokio::time::timeout(GRACE, child.wait()).await.is_err() {
-            if let Some(pid) = child.id() {
-                // SAFETY: a plain kill(2) on our own unreaped child.
-                unsafe { libc::kill(pid as i32, libc::SIGTERM) };
-            }
-            let _ = child.wait().await;
+    pub fn tools(&self) -> Vec<Value> {
+        self.tools.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn set_tools(&self, tools: Vec<Value>) {
+        *self.tools.lock().unwrap_or_else(|e| e.into_inner()) = tools;
+    }
+
+    /// Whether the server emitted `notifications/tools/list_changed` (or
+    /// re-initialized after an expired HTTP session) since the last refresh.
+    pub fn take_tools_dirty(&self) -> bool {
+        self.tools_dirty.swap(false, Ordering::AcqRel)
+    }
+
+    pub async fn request(&self, method: &str, params: Value, idle: Duration) -> Result<Value> {
+        match &self.transport {
+            Transport::Stdio(s) => s.request(method, params, idle).await,
+            Transport::Http(h) => h.request(method, params, idle).await,
         }
     }
-}
 
-impl Drop for Conn {
-    /// The spec's order: close stdin, give the server a moment to exit, then
-    /// SIGTERM. SIGTERM, not SIGKILL, because the sandbox helper sweeps the
-    /// server's whole tree (npx, node, …) on SIGTERM and could not if killed.
-    /// `stdin` closes when this struct's fields drop, right after this.
-    fn drop(&mut self) {
-        let Some(mut child) = self.child.take() else { return };
-        let term = |c: &Child| {
-            if let Some(pid) = c.id() {
-                // SAFETY: a plain kill(2) on our own unreaped child.
-                unsafe { libc::kill(pid as i32, libc::SIGTERM) };
+    async fn notify(&self, method: &str) -> Result<()> {
+        match &self.transport {
+            Transport::Stdio(s) => s.notify(method).await,
+            Transport::Http(h) => h.notify(method).await,
+        }
+    }
+
+    /// Fetch every page of `tools/list`.
+    pub async fn list_tools(&self) -> Result<Vec<Value>> {
+        let mut tools = Vec::new();
+        let mut cursor: Option<String> = None;
+        for _ in 0..MAX_PAGES {
+            let params = cursor.as_ref().map_or(json!({}), |c| json!({ "cursor": c }));
+            let res = self.request("tools/list", params, START_TIMEOUT).await.context("listing tools")?;
+            tools.extend(res["tools"].as_array().cloned().unwrap_or_default());
+            let next = res["nextCursor"].as_str().map(String::from);
+            if next.is_none() || next == cursor {
+                return Ok(tools);
             }
-        };
-        match tokio::runtime::Handle::try_current() {
-            Ok(h) => {
-                h.spawn(async move {
-                    if tokio::time::timeout(GRACE, child.wait()).await.is_err() {
-                        term(&child);
-                        let _ = child.wait().await;
-                    }
-                });
-            }
-            Err(_) => term(&child),
+            cursor = next;
+        }
+        bail!("tools/list did not end after {MAX_PAGES} pages")
+    }
+
+    pub async fn shutdown(self) {
+        match self.transport {
+            Transport::Stdio(s) => s.shutdown().await,
+            Transport::Http(h) => h.shutdown().await,
         }
     }
 }
 
 pub(super) async fn start(cfg: &McpServer, policy: &Policy) -> Result<Conn> {
-    let mut cmd = policy.spawn(&cfg.command, &cfg.args);
-    cmd.envs(&cfg.env).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    // A named secret that isn't set is left out: many keys are optional
-    // (Context7 works without one, with lower rate limits).
-    for name in &cfg.secrets {
-        if let Some(v) = crate::secrets::optional(name) {
-            cmd.env(name, v);
+    let tools_dirty = Arc::new(AtomicBool::new(false));
+    if cfg.is_http() {
+        let (http_conn, has_tools) = http::start(cfg, tools_dirty.clone()).await?;
+        let conn = Conn { transport: Transport::Http(http_conn), tools_dirty, tools: std::sync::Mutex::new(vec![]) };
+        if has_tools {
+            conn.set_tools(conn.list_tools().await?);
         }
+        return Ok(conn);
     }
-    let mut child =
-        cmd.spawn().map_err(|e| crate::sandbox::binary_gone(&e).map_or_else(|| anyhow!(e), |why| anyhow!(why)))?;
-    let (Some(stdin), Some(stdout), Some(mut stderr)) = (child.stdin.take(), child.stdout.take(), child.stderr.take())
-    else {
-        bail!("no stdio pipes");
-    };
-    let stdin: Stdin = Arc::new(Mutex::new(stdin));
-    let state = Arc::new(State::default());
-    tokio::spawn(read(stdout, Arc::downgrade(&stdin), state.clone()));
-    // Drained continuously, or a chatty server would block on a full pipe.
-    let tail = Arc::new(std::sync::Mutex::new(VecDeque::with_capacity(STDERR_TAIL)));
-    let t = tail.clone();
-    let stderr_done = tokio::spawn(async move {
-        let mut buf = [0u8; 1024];
-        while let Ok(n) = stderr.read(&mut buf).await
-            && n > 0
-        {
-            if let Ok(mut q) = t.lock() {
-                q.extend(&buf[..n]);
-                let over = q.len().saturating_sub(STDERR_TAIL);
-                q.drain(..over);
-            }
-        }
-    });
-    let mut conn = Conn {
-        stdin,
-        state,
-        next: AtomicU64::new(1),
-        tools: vec![],
-        child: Some(child),
-        stderr: tail,
-        stderr_done: Some(stderr_done),
-    };
+    let stdio_conn = stdio::start(cfg, policy, tools_dirty.clone()).await?;
+    let mut conn = Conn { transport: Transport::Stdio(stdio_conn), tools_dirty, tools: std::sync::Mutex::new(vec![]) };
     match handshake(&conn).await {
         Ok(tools) => {
-            conn.tools = tools;
+            conn.set_tools(tools);
             Ok(conn)
         }
-        Err(e) => Err(conn.with_stderr(e).await),
+        Err(e) => match &mut conn.transport {
+            Transport::Stdio(s) => Err(s.with_stderr(e).await),
+            Transport::Http(_) => Err(e),
+        },
     }
+}
+
+/// Parameters for `initialize`.
+pub(super) fn initialize_params() -> Value {
+    json!({
+        "protocolVersion": VERSIONS[0],
+        "capabilities": {},
+        "clientInfo": { "name": "construct", "version": env!("CARGO_PKG_VERSION") }
+    })
+}
+
+/// Validate the server's `initialize` result and return `(version, has_tools)`.
+pub(super) fn check_initialize(init: &Value) -> Result<(String, bool)> {
+    let v = init["protocolVersion"].as_str().unwrap_or_default();
+    ensure!(VERSIONS.contains(&v), "unsupported MCP protocol version {v:?} (construct speaks {})", VERSIONS.join(", "));
+    Ok((v.to_string(), init["capabilities"].get("tools").is_some()))
+}
+
+/// Standard JSON-RPC reply to a server-initiated request (`ping` or `-32601`).
+pub(super) fn server_reply(method: &str, id: &Value) -> Value {
+    if method == "ping" {
+        json!({ "jsonrpc": "2.0", "id": id, "result": {} })
+    } else {
+        json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "error": { "code": -32601, "message": format!("method not found: {method}") }
+        })
+    }
+}
+
+/// `notifications/cancelled` message for an interrupted or timed-out request.
+pub(super) fn cancel_msg(id: u64) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "method": "notifications/cancelled",
+        "params": { "requestId": id, "reason": "timed out or interrupted" }
+    })
 }
 
 /// initialize, check the version, initialized, then every page of tools/list
 /// if the server says it has tools.
 async fn handshake(conn: &Conn) -> Result<Vec<Value>> {
-    let init = conn
-        .request(
-            "initialize",
-            json!({
-                "protocolVersion": VERSIONS[0],
-                "capabilities": {},
-                "clientInfo": { "name": "construct", "version": env!("CARGO_PKG_VERSION") }
-            }),
-            START_TIMEOUT,
-        )
-        .await?;
-    let v = init["protocolVersion"].as_str().unwrap_or_default();
-    ensure!(VERSIONS.contains(&v), "unsupported MCP protocol version {v:?} (construct speaks {})", VERSIONS.join(", "));
+    let init = conn.request("initialize", initialize_params(), START_TIMEOUT).await?;
+    let (_, has_tools) = check_initialize(&init)?;
     conn.notify("notifications/initialized").await?;
-    let mut tools = Vec::new();
-    if init["capabilities"].get("tools").is_none() {
-        return Ok(tools);
+    if !has_tools {
+        return Ok(Vec::new());
     }
-    let mut cursor: Option<String> = None;
-    for _ in 0..MAX_PAGES {
-        let params = cursor.as_ref().map_or(json!({}), |c| json!({ "cursor": c }));
-        let res = conn.request("tools/list", params, START_TIMEOUT).await.context("listing tools")?;
-        tools.extend(res["tools"].as_array().cloned().unwrap_or_default());
-        let next = res["nextCursor"].as_str().map(String::from);
-        if next.is_none() || next == cursor {
-            return Ok(tools);
-        }
-        cursor = next;
-    }
-    bail!("tools/list did not end after {MAX_PAGES} pages")
-}
-
-/// The reader task. Lines are read as bytes, so one that isn't UTF-8 (or
-/// isn't JSON) is skipped rather than ending the connection.
-async fn read(stdout: tokio::process::ChildStdout, stdin: Weak<Mutex<ChildStdin>>, state: Arc<State>) {
-    let mut r = BufReader::new(stdout);
-    let mut line = Vec::new();
-    loop {
-        line.clear();
-        match r.read_until(b'\n', &mut line).await {
-            Ok(0) | Err(_) => break,
-            Ok(_) => {}
-        }
-        let Ok(v) = serde_json::from_slice::<Value>(&line) else { continue };
-        match (v.get("method").and_then(Value::as_str), v.get("id")) {
-            // A request from the server.
-            (Some(method), Some(id)) => {
-                let reply = if method == "ping" {
-                    json!({ "jsonrpc": "2.0", "id": id, "result": {} })
-                } else {
-                    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": format!("method not found: {method}") } })
-                };
-                if let Some(stdin) = stdin.upgrade() {
-                    let _ = write(&stdin, &state, &reply, START_TIMEOUT).await;
-                }
-            }
-            (Some("notifications/progress"), None) => {
-                if let Some(id) = v["params"]["progressToken"].as_u64() {
-                    state.progress(id);
-                }
-            }
-            // Other notifications (tools/list_changed among them) are not
-            // acted on: tools are listed once per start.
-            (Some(_), None) => {}
-            (None, Some(id)) => {
-                if let Some(w) = id.as_u64().and_then(|id| state.take(id)) {
-                    let _ = w.tx.send(v);
-                }
-            }
-            (None, None) => {}
-        }
-    }
-    state.close();
+    conn.list_tools().await
 }

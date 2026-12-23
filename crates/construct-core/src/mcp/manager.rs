@@ -110,7 +110,7 @@ impl Manager {
         match conn::start(&cfg, &policy).await.with_context(|| format!("starting MCP server {name}")) {
             Ok(c) => {
                 let c = Arc::new(c);
-                let tools = c.tools.len();
+                let tools = c.tools().len();
                 *slot = Some(c.clone());
                 self.set_status(name, McpStatus::Connected { tools });
                 Ok(c)
@@ -191,6 +191,38 @@ impl Manager {
         }
     }
 
+    /// Refresh any live server that emitted `notifications/tools/list_changed`
+    /// (or re-initialized after an expired HTTP session) since the last turn
+    /// boundary (#520, ADR 0063). Returns each refreshed server's new tool list
+    /// or its error; a failed refresh leaves the previous tools intact.
+    pub async fn refresh_dirty(&self) -> Vec<(String, Result<Vec<RemoteTool>, String>)> {
+        let slots: Vec<(String, Slot)> =
+            self.inner().entries.iter().map(|(name, e)| (name.clone(), e.slot.clone())).collect();
+        let mut refreshed = Vec::new();
+        for (name, slot) in slots {
+            let conn = {
+                let g = slot.lock().await;
+                g.as_ref().filter(|c| c.alive()).cloned()
+            };
+            let Some(conn) = conn else { continue };
+            if !conn.take_tools_dirty() {
+                continue;
+            }
+            match conn.list_tools().await {
+                Ok(raw) => {
+                    conn.set_tools(raw);
+                    let listed = remote_tools(&conn);
+                    self.set_status(&name, McpStatus::Connected { tools: listed.len() });
+                    refreshed.push((name, Ok(listed)));
+                }
+                Err(e) => {
+                    refreshed.push((name, Err(format!("{e:#}"))));
+                }
+            }
+        }
+        refreshed
+    }
+
     pub async fn call(&self, server: &str, tool: &str, args: Value) -> Result<Called, String> {
         let conn = self.conn(server).await.map_err(|e| format!("{e:#}"))?;
         let timeout = self.server(server).map_or(300, |s| s.timeout.max(1));
@@ -211,8 +243,8 @@ impl Manager {
 }
 
 fn remote_tools(conn: &Conn) -> Vec<RemoteTool> {
-    conn.tools
-        .iter()
+    conn.tools()
+        .into_iter()
         .map(|t| {
             let mut schema = t.get("inputSchema").cloned().unwrap_or(json!({ "type": "object" }));
             // Some providers reject a request whose schema names a dialect.

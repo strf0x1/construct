@@ -90,7 +90,8 @@ pub fn settings(cfg: &Config) -> String {
 pub fn mcp() -> String {
     let mut out = String::from("# MCP reference\n\n");
     out.push_str(
-        "Each `[mcp.<name>]` entry starts a stdio MCP server inside the tool sandbox. \
+        "Each `[mcp.<name>]` entry configures either a stdio MCP server (`command`, started inside \
+         the tool sandbox) or a remote Streamable HTTP / SSE MCP server (`url`). \
          Adding or changing an entry asks the user; removing one applies.\n\n",
     );
     let (nodes, _) = schema::nodes::<Config>();

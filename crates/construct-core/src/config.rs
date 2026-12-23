@@ -138,7 +138,7 @@ pub struct Config {
     /// What a running `construct hub` applies to its peers (`[hub]`, #418).
     #[serde(default, skip_serializing_if = "HubConfig::is_default")]
     pub hub: HubConfig,
-    /// Stdio MCP servers, keyed by server name (`[mcp.<name>]`).
+    /// MCP servers (stdio via `command` or remote HTTP via `url`), keyed by server name (`[mcp.<name>]`).
     pub mcp: BTreeMap<String, McpServer>,
     /// Extra headers sent with every model request.
     pub headers: BTreeMap<String, String>,

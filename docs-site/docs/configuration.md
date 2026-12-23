@@ -583,7 +583,7 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - type: `BTreeMap<String, McpServer>`
 - default: `{}`
 - class: table (set its keys individually)
-- doc: Stdio MCP servers, keyed by server name (`[mcp.<name>]`).
+- doc: MCP servers (stdio via `command` or remote HTTP via `url`), keyed by server name (`[mcp.<name>]`).
 - current: `{}` (default)
 
 ## `mcp.*.allow_read`
@@ -610,12 +610,20 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - doc: Arguments passed to `command`.
 - current: — (per entry)
 
+## `mcp.*.bearer_secret`
+
+- type: `Option<String>`
+- default: —
+- class: add asks; remove applies
+- doc: Secret name resolved like construct's own (environment, then keyring) and sent as `Authorization: Bearer <value>` to a remote `url` server.
+- current: — (per entry)
+
 ## `mcp.*.command`
 
 - type: `String`
 - default: `""`
 - class: add asks; remove applies
-- doc: Program to start (found on `PATH` inside the sandbox).
+- doc: Program to start for a stdio server (found on `PATH` inside the sandbox). Mutually exclusive with `url`.
 - current: — (per entry)
 
 ## `mcp.*.description`
@@ -631,7 +639,15 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - type: `BTreeMap<String, String>`
 - default: `{}`
 - class: add asks; remove applies
-- doc: Literal variables set for the server.
+- doc: Literal variables set for a stdio server.
+- current: — (per entry)
+
+## `mcp.*.headers`
+
+- type: `BTreeMap<String, String>`
+- default: `{}`
+- class: add asks; remove applies
+- doc: Extra HTTP headers sent to a remote `url` server. Values are hidden from the model; prefer `bearer_secret` for tokens.
 - current: — (per entry)
 
 ## `mcp.*.network`
@@ -656,6 +672,14 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - default: `300`
 - class: add asks; remove applies
 - doc: Seconds a tool call may go without a response or a progress notification before it is cancelled.
+- current: — (per entry)
+
+## `mcp.*.url`
+
+- type: `String`
+- default: `""`
+- class: add asks; remove applies
+- doc: Remote MCP endpoint URL (`http://` or `https://`) for Streamable HTTP (with legacy HTTP+SSE fallback). Mutually exclusive with `command`.
 - current: — (per entry)
 
 ## `memory`

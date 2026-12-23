@@ -48,11 +48,29 @@ impl Agent {
         );
     }
 
-    /// Re-read the config's MCP table at this turn's start. New or edited
-    /// servers ask for approval and start once to validate before their tools
-    /// join the catalog; removals drop their tools and group. Mistakes leave
-    /// the previous config live and record a note.
+    /// Re-read the config's MCP table at this turn's start and refresh any
+    /// live server that signalled `notifications/tools/list_changed`. New or
+    /// edited servers ask for approval and start once to validate before their
+    /// tools join the catalog; removals drop their tools and group. Mistakes
+    /// leave the previous config live and record a note.
     pub(super) async fn reload_mcp(&mut self, tx: &Events) {
+        self.reload_mcp_config(tx).await;
+        self.refresh_dirty_mcp(tx).await;
+    }
+
+    async fn refresh_dirty_mcp(&mut self, tx: &Events) {
+        for (name, outcome) in self.mcp.refresh_dirty().await {
+            match outcome {
+                Ok(tools) => self.catalog.replace_mcp_tools(&name, tools),
+                Err(error) => self.note_mcp_failure(
+                    format!("MCP server {name} failed to refresh tools after list_changed; keeping the previous tools: {error}"),
+                    tx,
+                ),
+            }
+        }
+    }
+
+    async fn reload_mcp_config(&mut self, tx: &Events) {
         let paths = [self.paths.config(), crate::config::project_config(&self.paths, self.cwd())];
         // Read both files (a missing one is empty), reporting the path that failed.
         let mut texts: Vec<String> = Vec::with_capacity(2);

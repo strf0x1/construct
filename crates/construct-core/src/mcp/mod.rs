@@ -1,18 +1,20 @@
-//! A minimal MCP client over stdio (protocol 2025-06-18): initialize,
-//! tools/list, tools/call, ping, progress and cancellation, with
-//! newline-delimited JSON-RPC. Servers start lazily the first time the model
-//! switches their group on, so an unused server costs nothing at startup.
+//! A minimal MCP client over stdio and Streamable HTTP (+ legacy HTTP+SSE
+//! fallback), speaking protocol 2025-11-25 down to 2024-11-05: initialize,
+//! tools/list, tools/call, ping, progress, cancellation, and turn-boundary
+//! `notifications/tools/list_changed` refresh. Servers start lazily the first
+//! time the model switches their group on, so an unused server costs nothing
+//! at startup.
 //!
-//! The design choice a reader must know: a server is a model-chosen action
-//! like a shell command, so it runs the same way, under `construct __sandbox`
-//! with the workspace policy plus what its entry adds, a scrubbed environment
-//! plus the secrets it names, and the helper sweeping whatever it started.
-//! Each server has its own slot, so one slow start never blocks another, and
-//! a server that died is started again on its next call.
+//! The design choice a reader must know: a stdio server is a model-chosen
+//! action like a shell command, so it runs under `construct __sandbox` with
+//! the workspace policy plus what its entry adds, a scrubbed environment plus
+//! the secrets it names, and the helper sweeping whatever it started. A remote
+//! HTTP server connects over `crate::http` with optional headers and
+//! `bearer_secret` resolved via `secretspec`. Each server has its own slot, so
+//! one slow start never blocks another, and a dead server restarts on its next
+//! call.
 //!
-//! Not supported: resources, prompts, sampling, the HTTP transports, and
-//! `notifications/tools/list_changed` (tools are listed once per start, and
-//! groups only grow, ADR 0005).
+//! Not supported: resources, prompts, sampling and elicitation.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

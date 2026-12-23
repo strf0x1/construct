@@ -150,11 +150,15 @@ fn routes(cfg: &Config) -> Vec<Route> {
     }
     out.push(Route { pair: (crate::jev::SECRET.into(), cfg.jev.url.clone()), from: vec![keys(&["jev", "url"])] });
     for (name, s) in &cfg.mcp {
+        let dest = if s.is_http() { s.url.clone() } else { format!("the {name} MCP server") };
         for secret in &s.secrets {
-            out.push(Route {
-                pair: (secret.clone(), format!("the {name} MCP server")),
-                from: vec![keys(&["mcp", name])],
-            });
+            out.push(Route { pair: (secret.clone(), dest.clone()), from: vec![keys(&["mcp", name])] });
+        }
+        if let Some(secret) = s.bearer_secret.as_deref().filter(|v| !v.trim().is_empty()) {
+            out.push(Route { pair: (secret.to_string(), dest.clone()), from: vec![keys(&["mcp", name])] });
+        }
+        for header in s.headers.keys() {
+            out.push(Route { pair: (format!("header {header}"), dest.clone()), from: vec![keys(&["mcp", name])] });
         }
     }
     out
@@ -212,6 +216,18 @@ mod tests {
         let fine = run("", "[mcp.x]\ncommand = \"x\"\nsecrets = [\"X_TOKEN\"]\n");
         assert_eq!(fine[0].1, Class::Grant { alone: false });
         assert_eq!(fine[0].2, [("X_TOKEN".to_string(), "the x MCP server".to_string())]);
+        let http = run(
+            "",
+            "[mcp.remote]\nurl = \"https://mcp.example/mcp\"\nbearer_secret = \"MCP_TOK\"\nheaders = { X-Org = \"acme\" }\n",
+        );
+        assert_eq!(http[0].1, Class::Grant { alone: false });
+        assert_eq!(
+            http[0].2,
+            [
+                ("MCP_TOK".to_string(), "https://mcp.example/mcp".to_string()),
+                ("header X-Org".to_string(), "https://mcp.example/mcp".to_string()),
+            ]
+        );
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! What the model reads of `config.toml`, and putting back what it couldn't
-//! see. Literal `[mcp.*].env` values are hidden, and every other string
-//! passes through the session's redactor, so a credential typed into the
-//! file never reaches the model.
+//! see. Literal `[mcp.*].env` and `[mcp.*].headers` values are hidden, and
+//! every other string passes through the session's redactor, so a credential
+//! typed into the file never reaches the model.
 //!
 //! The design choice: the model's edit is made to this view, and a hidden or
 //! redacted value it left alone is found again by its key path and written
@@ -34,9 +34,10 @@ pub fn view(text: &str, redact: &dyn Fn(&str) -> String) -> String {
     doc.to_string()
 }
 
-/// Whether the value at `path` is one the model never sees: `[mcp.<name>].env.<VAR>`.
+/// Whether the value at `path` is one the model never sees:
+/// `[mcp.<name>].env.<VAR>` or `[mcp.<name>].headers.<NAME>`.
 fn hidden_at(path: &[Seg]) -> bool {
-    matches!(path, [Seg::Key(m), Seg::Key(_), Seg::Key(e), Seg::Key(_)] if m == "mcp" && e == "env")
+    matches!(path, [Seg::Key(m), Seg::Key(_), Seg::Key(e), Seg::Key(_)] if m == "mcp" && (e == "env" || e == "headers"))
 }
 
 /// Put the values the model saw as placeholders back into `doc`, its edit
@@ -167,12 +168,15 @@ mod tests {
     const DISK: &str = "# mine\nmodel = \"m\" # keep\n[headers]\nAuthorization = \"Bearer sk-live\"\n[mcp.calc]\ncommand = \"calc\"\nenv = { TOKEN = \"t0p\", MODE = \"x\" }\n";
 
     #[test]
-    fn hides_env_values_and_redacts_the_rest_keeping_comments() {
-        let v = view(DISK, &upper);
+    fn hides_env_and_mcp_header_values_and_redacts_the_rest_keeping_comments() {
+        let disk =
+            format!("{DISK}[mcp.remote]\nurl = \"https://mcp.example/mcp\"\nheaders = {{ X-Api-Key = \"top-hdr\" }}\n");
+        let v = view(&disk, &upper);
         assert!(v.starts_with("# mine\nmodel = \"m\" # keep\n"), "{v}");
         assert!(v.contains("Authorization = \"Bearer [REDACTED:API_KEY]\""), "{v}");
         assert!(v.contains("TOKEN = \"<hidden>\"") && v.contains("MODE = \"<hidden>\""), "{v}");
-        assert!(!v.contains("t0p") && !v.contains("sk-live"), "{v}");
+        assert!(v.contains("X-Api-Key = \"<hidden>\""), "{v}");
+        assert!(!v.contains("t0p") && !v.contains("top-hdr") && !v.contains("sk-live"), "{v}");
     }
 
     fn restored(edited: &str) -> Result<String, String> {

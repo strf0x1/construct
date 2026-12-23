@@ -2,7 +2,8 @@
 //! Cancelling a partial write retires the connection before its stdin lock
 //! is released, so another message cannot extend an unfinished JSON line.
 
-use super::{Conn, START_TIMEOUT, State, Stdin, Waiter};
+use super::stdio::{Stdin, StdioConn};
+use super::{CANCEL_WRITE_TIMEOUT, START_TIMEOUT, State, Waiter, cancel_msg};
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -11,13 +12,13 @@ use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::{Notify, oneshot};
 
-impl Conn {
+impl StdioConn {
     /// Send `method` and wait for its response. The wait is `idle` long, and
     /// starts over on every progress notification for this request. A request
     /// that times out or is dropped (the turn was interrupted) leaves no
     /// pending entry and tells the server with `notifications/cancelled`.
     /// A write gets the same timeout; an incomplete write retires the connection.
-    pub async fn request(&self, method: &str, mut params: Value, idle: Duration) -> Result<Value> {
+    pub(super) async fn request(&self, method: &str, mut params: Value, idle: Duration) -> Result<Value> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (tx, mut rx) = oneshot::channel();
         let progress = Arc::new(Notify::new());
@@ -68,18 +69,6 @@ impl Conn {
         write(&self.stdin, &self.state, &json!({ "jsonrpc": "2.0", "method": method }), START_TIMEOUT).await
     }
 }
-
-/// The `notifications/cancelled` that retires a request the server never
-/// answered. Written inline on the timeout path and spawned by `Guard::drop`
-/// for an interrupted request; an empty `method` means it completed.
-fn cancel_msg(id: u64) -> Value {
-    json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": { "requestId": id, "reason": "timed out or interrupted" } })
-}
-
-/// Bound on the inline cancel write. The stdin lock is free in practice and
-/// the line is short, so this only fires when the server has stopped reading
-/// its stdin; the request bails with its timeout error either way.
-const CANCEL_WRITE_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// Undoes a request that did not complete: the pending entry goes, and the
 /// server is told to stop (except for `initialize`, which must not be
