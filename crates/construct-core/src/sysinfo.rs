@@ -80,6 +80,7 @@ fn collect() -> Specs {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn read(path: &str) -> Option<String> {
     std::fs::read_to_string(path).ok()
 }
@@ -182,7 +183,10 @@ fn collect_macos() -> Specs {
 }
 
 mod parsers;
-use parsers::*;
+#[cfg(target_os = "macos")]
+use parsers::parse_macos_displays;
+#[cfg(target_os = "linux")]
+use parsers::{combine_dmi, parse_lspci, parse_meminfo, parse_nvidia_smi, parse_os_release};
 
 #[cfg(test)]
 mod tests {

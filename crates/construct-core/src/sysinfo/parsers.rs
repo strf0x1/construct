@@ -1,5 +1,6 @@
 //! Pure parsers for the host specs in `sysinfo`: OS-release, memory, DMI, and GPU output.
 
+#[cfg(any(test, target_os = "linux"))]
 fn strip_quotes(v: &str) -> &str {
     let v = v.trim();
     let b = v.as_bytes();
@@ -10,6 +11,7 @@ fn strip_quotes(v: &str) -> &str {
     }
 }
 
+#[cfg(any(test, target_os = "linux"))]
 fn os_release_values(content: &str) -> Vec<(String, String)> {
     content
         .lines()
@@ -24,6 +26,7 @@ fn os_release_values(content: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+#[cfg(any(test, target_os = "linux"))]
 pub(super) fn parse_os_release(content: &str) -> Option<String> {
     let values = os_release_values(content);
     let get =
@@ -38,6 +41,7 @@ pub(super) fn parse_os_release(content: &str) -> Option<String> {
     Some(name)
 }
 
+#[cfg(any(test, target_os = "linux"))]
 pub(super) fn parse_meminfo(content: &str) -> Option<u64> {
     content
         .lines()
@@ -49,6 +53,7 @@ pub(super) fn parse_meminfo(content: &str) -> Option<u64> {
         .map(|kb| kb.saturating_mul(1024))
 }
 
+#[cfg(any(test, target_os = "linux"))]
 const PLACEHOLDERS: &[&str] = &[
     "system product name",
     "to be filled by o.e.m.",
@@ -61,11 +66,13 @@ const PLACEHOLDERS: &[&str] = &[
     "system manufacturer",
 ];
 
+#[cfg(any(test, target_os = "linux"))]
 fn clean(value: Option<&str>) -> Option<String> {
     let v = value?.trim();
     if v.is_empty() || PLACEHOLDERS.contains(&v.to_ascii_lowercase().as_str()) { None } else { Some(v.to_string()) }
 }
 
+#[cfg(any(test, target_os = "linux"))]
 pub(super) fn combine_dmi(
     sys_vendor: Option<&str>,
     product_name: Option<&str>,
@@ -89,12 +96,14 @@ pub(super) fn combine_dmi(
     }
 }
 
+#[cfg(any(test, target_os = "linux"))]
 fn push_unique(out: &mut Vec<String>, value: String) {
     if !value.is_empty() && !out.iter().any(|x| x == &value) {
         out.push(value);
     }
 }
 
+#[cfg(any(test, target_os = "linux"))]
 pub(super) fn parse_nvidia_smi(output: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in output.lines() {
@@ -125,6 +134,7 @@ pub(super) fn parse_nvidia_smi(output: &str) -> Vec<String> {
     out
 }
 
+#[cfg(any(test, target_os = "linux"))]
 pub(super) fn parse_lspci(output: &str) -> Vec<String> {
     const MARKERS: &[&str] = &["VGA compatible controller: ", "3D controller: ", "Display controller: "];
     let mut out = Vec::new();
@@ -143,10 +153,7 @@ pub(super) fn parse_lspci(output: &str) -> Vec<String> {
     out
 }
 
-#[cfg_attr(
-    all(not(target_os = "macos"), not(test)),
-    expect(dead_code, reason = "only the macOS collector calls it; unit tests cover it on every OS")
-)]
+#[cfg(any(test, target_os = "macos"))]
 pub(super) fn parse_macos_displays(output: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in output.lines() {
