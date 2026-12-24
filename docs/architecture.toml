@@ -143,7 +143,11 @@ may_use = ["config", "event", "home", "http", "jev", "journal", "sandbox", "text
 may_use = ["home"]
 
 [crates.construct-core.modules.prompt]
-may_use = ["config", "journal", "learn", "memory", "skills", "text"]
+may_use = ["config", "journal", "learn", "memory", "skills", "sysinfo", "text"]
+
+# Host make/model, memory, GPU and OS line for the system prompt (#536).
+[crates.construct-core.modules.sysinfo]
+may_use = ["text"]
 
 [crates.construct-core.modules.providers]
 may_use = ["config", "endpoint", "models"]

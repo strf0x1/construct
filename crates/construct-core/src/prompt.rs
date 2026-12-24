@@ -97,13 +97,50 @@ pub fn build(
     peer_id: Option<&str>,
     git: Option<&str>,
 ) -> String {
+    build_with_specs(
+        cwd,
+        memory,
+        skills,
+        strategy,
+        names,
+        search,
+        sandbox,
+        config,
+        project_config,
+        peer_id,
+        git,
+        crate::sysinfo::cached(),
+    )
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "prompt assembly takes the session's environment, stores, tool names, sandbox, optional peer id, git state and host specs"
+)]
+fn build_with_specs(
+    cwd: &Path,
+    memory: &memory::Store,
+    skills: &crate::skills::Stack,
+    strategy: &str,
+    names: ToolNames,
+    search: Option<&str>,
+    sandbox: &SandboxConfig,
+    config: &Path,
+    project_config: &Path,
+    peer_id: Option<&str>,
+    git: Option<&str>,
+    specs: &crate::sysinfo::Specs,
+) -> String {
     let mut s = base(names, search);
     s.push_str("\n\n# Environment\n");
     if let Some(id) = peer_id {
         s.push_str(&format!("- peer: {id} (remote construct connected to a hub)\n"));
     }
     s.push_str(&format!("- cwd: {}\n", cwd.display()));
-    s.push_str(&format!("- os: {} {}\n", std::env::consts::OS, std::env::consts::ARCH));
+    s.push_str(&format!("- os: {}\n", specs.os_line()));
+    if let Some(hw) = specs.hardware_line() {
+        s.push_str(&format!("- hardware: {hw}\n"));
+    }
     // The state line (`gitstate`) says more than "is a repo"; the bare marker
     // stays for when git could not be asked.
     match git {
@@ -407,5 +444,55 @@ mod tests {
         assert!(with.contains("\n- git: main, no upstream, clean\n") && !with.contains("git repo: yes"), "{with}");
         // Git could not be asked, but the directory is a repo.
         assert!(p(None).contains("- git repo: yes"));
+    }
+
+    #[test]
+    fn the_environment_includes_os_and_hardware_specs_when_present() {
+        let dir = std::env::temp_dir().join(format!("construct-prompt-specs-{}", std::process::id()));
+        let paths = crate::config::Paths { home: dir.clone() };
+        let mem = memory::Store::new(&paths, &crate::config::MemoryConfig::default());
+        let skills = crate::skills::Stack::new(&paths, None);
+        let project = crate::config::project_config(&paths, &dir);
+        let specs = crate::sysinfo::Specs {
+            os: Some("Omarchy 4.6.1".into()),
+            machine: Some("ASUS PRIME Z790-A WIFI".into()),
+            memory_bytes: Some(128 << 30),
+            gpus: vec!["NVIDIA GeForce RTX 4090 (24 GiB)".into()],
+        };
+        let full = build_with_specs(
+            &dir,
+            &mem,
+            &skills,
+            "hybrid",
+            NAMES,
+            Some("grep"),
+            &sandbox("workspace"),
+            &dir,
+            &project,
+            None,
+            None,
+            &specs,
+        );
+        assert!(full.contains("- os: Omarchy 4.6.1 ("), "{full}");
+        assert!(
+            full.contains("- hardware: ASUS PRIME Z790-A WIFI, 128 GiB RAM, GPU: NVIDIA GeForce RTX 4090 (24 GiB)\n"),
+            "{full}"
+        );
+        let empty = build_with_specs(
+            &dir,
+            &mem,
+            &skills,
+            "hybrid",
+            NAMES,
+            Some("grep"),
+            &sandbox("workspace"),
+            &dir,
+            &project,
+            None,
+            None,
+            &crate::sysinfo::Specs::default(),
+        );
+        assert!(empty.contains(&format!("- os: {} {}\n", std::env::consts::OS, std::env::consts::ARCH)), "{empty}");
+        assert!(!empty.contains("- hardware:"), "{empty}");
     }
 }
