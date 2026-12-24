@@ -20,6 +20,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+mod report;
+
 /// A query running longer than this is interrupted.
 const TIMEOUT: Duration = Duration::from_secs(5);
 /// Rows and bytes of result text returned; past either, the result is cut
@@ -126,11 +128,15 @@ impl Tool for JournalQuery {
         def(
             Self::NAME,
             "Read-only SQLite over this project's journal: every past session's messages and tool calls. One SELECT (or WITH) statement; at most 200 rows / 16 KB come back, and a query is stopped after 5 s.\n\
+             Or pass report=\"usage\" (with optional session_id) for a canned spend, cache, repeated-call and context report.\n\
              Table events(seq INTEGER PRIMARY KEY, session_id TEXT, type TEXT, v INT, at_ms INT unix ms, payload TEXT JSON).\n\
              type and its payload fields: head (cwd, model; a session's first row), user / assistant (message.content; assistant also message.tool_calls), tool_start (id, name, args), tool_end (id, name, ok, ms, code, output), tool_result (id, message.content), route (groups, skills), request, usage, turn_start, turn_end, compacted, error.\n\
              Read a field with json_extract(payload, '$.name'), e.g. WHERE type = 'tool_end' AND json_extract(payload, '$.ok') = 0.\n\
              Keyword search over user, assistant and tool_result text: SELECT e.session_id, e.type, snippet(events_fts, 0, '[', ']', '…', 12) FROM events_fts JOIN events e ON e.seq = events_fts.rowid WHERE events_fts MATCH 'word' ORDER BY rank LIMIT 20.",
-            obj(json!({ "sql": { "type": "string" } }), &["sql"]),
+            obj(
+                json!({ "sql": { "type": "string" }, "report": { "type": "string", "enum": ["usage"] }, "session_id": { "type": "string" } }),
+                &[],
+            ),
         )
     }
     fn readonly(&self) -> bool {
@@ -140,8 +146,22 @@ impl Tool for JournalQuery {
         Display { primary_arg: "sql", ..Display::default() }
     }
     async fn call(&self, ctx: &Ctx, a: Value) -> Result<Output, ToolError> {
-        let sql = a["sql"].as_str().ok_or("sql is required")?.to_string();
         let file = construct_core::journal::path(&Paths { home: ctx.home().to_path_buf() }, ctx.cwd());
+        if let Some(report) = a["report"].as_str() {
+            if report != "usage" {
+                return Err(ToolError::new("invalid", format!("unknown report {report:?}; supported: usage")));
+            }
+            let session_id = a["session_id"].as_str().map(str::to_string);
+            return blocking(move || {
+                let conn = open(file)?;
+                report::run(&conn, session_id.as_deref())
+            })
+            .await;
+        }
+        let Some(sql) = a["sql"].as_str() else {
+            return Err(ToolError::from("provide either sql or report"));
+        };
+        let sql = sql.to_string();
         let cancel = ctx.cancel_signal();
         blocking(move || {
             let mut conn = open(file)?;
