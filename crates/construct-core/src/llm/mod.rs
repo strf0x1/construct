@@ -252,9 +252,6 @@ impl Client {
             let (mut deadline, mut started) = (first_deadline, false);
             let done = 'read: loop {
                 let Ok(next) = tokio::time::timeout_at(deadline, stream.next()).await else {
-                    if !started && !acc.has_output() && retry::stream_retry(&mut stream_retries, notes).await {
-                        continue 'outer;
-                    }
                     let (what, knob) =
                         if !started { (self.first_byte, "first_byte_timeout") } else { (self.idle, "idle_timeout") };
                     bail!("{}model stream stalled: nothing for {}s ([provider] {knob})", self.prefix, what.as_secs());
