@@ -7,6 +7,7 @@ use construct_core::tools::OutputKind;
 pub(crate) enum Status {
     Running,
     Ok,
+    Exit(i32),
     Err,
 }
 

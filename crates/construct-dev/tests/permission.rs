@@ -908,3 +908,61 @@ wait "all done" {}
     let config = std::fs::read_to_string(env.home.join("config.toml")).unwrap_or_default();
     assert!(!config.contains("allow_write"), "{config}");
 }
+
+/// Non-filesystem sandbox denials (`launchctl`, `kill`, macOS setuid `/bin/ps`)
+/// get direct hints instead of filesystem/write-to-`/bin/bash` misdiagnoses.
+#[test]
+fn non_filesystem_shell_denials_give_direct_hints_and_never_blame_bin_paths() {
+    let env = Env::new(
+        "perm-non-fs-hints",
+        json!({ "steps": [
+            shell("echo '/bin/bash: line 1: /bin/ps: Operation not permitted' >&2; echo ok".into()),
+            shell("echo '/bin/bash: line 1: kill: (31861) - Operation not permitted' >&2; exit 1".into()),
+            shell("echo 'Could not kickstart service \"construct.hub.abc\": 1: Operation not permitted' >&2; exit 1".into()),
+            { "text": "done" }
+        ] }),
+    );
+    let out = env.run(&["run", "--json", "--no-learn", "check daemon"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let got = results(&env);
+    assert!(got[0].contains("pgrep -lf"), "ps denial should suggest pgrep -lf: {}", got[0]);
+    assert!(!got[0].contains("couldn't write to it"), "ps must not be misdiagnosed as a write denial: {}", got[0]);
+    assert!(got[1].contains("signaling processes"), "kill denial should explain signal block: {}", got[1]);
+    assert!(!got[1].contains("/bin/bash is outside"), "kill must not blame /bin/bash: {}", got[1]);
+    assert!(got[2].contains("launchctl/systemctl"), "launchctl denial should explain service block: {}", got[2]);
+    assert!(!got[2].contains("Stop searching outside"), "ps must not trip the 3-block circuit breaker: {}", got[2]);
+}
+
+/// Routine non-zero shell exit codes render in amber with `exit N` and dimmed
+/// output, visually distinct from real red sandbox/tool failures.
+#[test]
+fn tui_distinguishes_non_zero_shell_exit_from_sandbox_error() {
+    let env = Env::new(
+        "perm-tui-exit-style",
+        json!({ "steps": [
+            shell("echo probe-miss && false".into()),
+            shell("echo 'Could not kickstart service \"x\": 1: Operation not permitted' >&2; exit 1".into()),
+            { "text": "finished" }
+        ] }),
+    );
+    let mut d = tui(&env, &[]);
+    play(
+        &mut d,
+        &format!(
+            r#"
+wait "ask construct" {}
+type check
+key enter
+wait "finished" {}
+settle 200 2000
+expect "exit 1"
+expect-style "exit 1" fg=#e0af68
+expect-style "probe-miss" fg=#6e7696
+expect-style "launchctl/systemctl" fg=#f7768e
+"#,
+            budget(3000),
+            budget(8000),
+        ),
+    );
+    quit(&mut d);
+}

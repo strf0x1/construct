@@ -16,6 +16,7 @@ pub(super) fn status_icon(it: &Item) -> (&'static str, Color) {
     match it.status {
         Status::Running => ("◐", theme::YELLOW),
         Status::Ok => ("✓", theme::GREEN),
+        Status::Exit(_) => ("✗", theme::YELLOW),
         Status::Err => ("✗", theme::RED),
     }
 }
@@ -39,6 +40,9 @@ pub(super) fn format_preview(item: &Item, show_args: bool, width: usize) -> Vec<
         head.push(Span::styled(format!(" +{add}"), Style::new().fg(theme::GREEN)));
         head.push(Span::styled(format!(" −{rem}"), Style::new().fg(theme::RED)));
     }
+    if let Status::Exit(code) = item.status {
+        head.push(Span::styled(format!(" exit {code}"), Style::new().fg(theme::YELLOW)));
+    }
     head.push(Span::styled(format!("  {}", fmt_ms(item.ms)), theme::faint()));
     if item.pinned {
         head.push(Span::styled("  ◈ pinned", Style::new().fg(theme::ACCENT2)));
@@ -61,6 +65,7 @@ pub(super) fn format_preview(item: &Item, show_args: bool, width: usize) -> Vec<
             let (ci, cc) = match c.status {
                 Status::Running => ("◐", theme::YELLOW),
                 Status::Ok => ("✓", theme::GREEN),
+                Status::Exit(_) => ("✗", theme::YELLOW),
                 Status::Err => ("✗", theme::RED),
             };
             out.push(Line::from(vec![

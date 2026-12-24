@@ -75,14 +75,17 @@ pub fn blocked_in(policy: &Policy, command: &str, output: &str) -> Option<(Acces
 }
 
 /// The path-like words on `line`, less the program reporting the refusal
-/// ("/bin/bash: line 1: /x: Permission denied") when another path follows it.
+/// ("/bin/bash: line 1: /x: Permission denied", or "/bin/bash: line 1: kill:
+/// (31861) - Operation not permitted" where no other path appears on the line).
 fn places(line: &str) -> Vec<&str> {
     let mut out: Vec<&str> = line
         .split(|c: char| c.is_whitespace() || matches!(c, ':' | '\'' | '"' | '`' | '(' | ')' | ',' | ';' | '='))
         .filter(|t| t.starts_with('/') || t.starts_with("~/"))
         .collect();
-    let program = line.split_once(": ").map(|(p, _)| p);
-    if out.len() > 1 && out.first().copied() == program {
+    if let Some((program, rest)) = line.split_once(": ")
+        && out.first().copied() == Some(program)
+        && (out.len() > 1 || rest.contains(": "))
+    {
         out.remove(0);
     }
     out
@@ -102,6 +105,9 @@ fn made_in(real: PathBuf) -> PathBuf {
 /// so reading can't be what failed (brew's lock file under a readable
 /// `/opt`). A file only the host can't read is the OS's refusal, not ours.
 fn refused(policy: &Policy, real: &Path, said: Option<Access>) -> Option<Access> {
+    if said.is_none() && (is_os_bin(real) || is_setuid(real)) {
+        return None;
+    }
     let readable = policy.check_read(real).is_ok();
     let access = match said {
         Some(access) => access,
@@ -113,6 +119,23 @@ fn refused(policy: &Policy, real: &Path, said: Option<Access>) -> Option<Access>
         Access::Write => policy.check_write(real).is_ok(),
     };
     (!allowed).then_some(access)
+}
+
+/// Read-only OS binary roots where an unqualified EPERM is an exec or OS
+/// denial (e.g. Seatbelt blocking setuid `/bin/ps`), never a write attempt.
+fn is_os_bin(real: &Path) -> bool {
+    ["/bin", "/sbin", "/usr/bin", "/usr/sbin", "/System"].iter().any(|root| real.starts_with(root))
+}
+
+#[cfg(unix)]
+fn is_setuid(real: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(real).is_ok_and(|m| m.is_file() && (m.permissions().mode() & 0o6000) != 0)
+}
+
+#[cfg(not(unix))]
+fn is_setuid(_real: &Path) -> bool {
+    false
 }
 
 /// Whether construct, outside the sandbox, can read `real`. A path that
@@ -288,5 +311,22 @@ mod tests {
         let wide = p.widened(std::slice::from_ref(&app), &[]);
         assert_eq!(unfound(&wide, "tool-553", out, &path), Vec::<PathBuf>::new());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn shell_signal_and_os_binary_eperm_are_not_write_denials() {
+        let mut p = policy();
+        p.system.push("/bin".into());
+        assert_eq!(blocked_in(&p, "", "/bin/bash: line 1: kill: (31861) - Operation not permitted"), None);
+        assert_eq!(blocked_in(&p, "", "/bin/bash: line 1: /bin/ps: Operation not permitted"), None);
+        assert_eq!(
+            blocked_in(&p, "", "Could not kickstart service \"construct.hub.abc\": 1: Operation not permitted"),
+            None
+        );
+        // An explicit write verb against a read-only OS path is still detected as a write denial.
+        assert_eq!(
+            blocked_in(&p, "", "touch: cannot touch '/bin/ps': Permission denied"),
+            Some((Access::Write, vec![Policy::real(Path::new("/bin/ps"))]))
+        );
     }
 }

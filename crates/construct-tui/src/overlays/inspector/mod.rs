@@ -82,7 +82,7 @@ impl Inspector {
             .enumerate()
             .filter(|(_, it)| self.scope == Scope::Session || it.turn == self.active_turn)
             .filter(|(_, it)| self.show_reasoning || !it.is_reasoning())
-            .filter(|(_, it)| !self.errors_only || it.status == Status::Err)
+            .filter(|(_, it)| !self.errors_only || matches!(it.status, Status::Err | Status::Exit(_)))
             .filter(|(_, it)| it.matches(&needle))
             .map(|(i, _)| i)
             .collect();

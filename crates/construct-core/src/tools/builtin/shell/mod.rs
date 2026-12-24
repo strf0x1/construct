@@ -178,7 +178,10 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
         None => named,
     };
     match r {
-        Ok(out) => {
+        Ok(mut out) => {
+            if let Some(hint) = exit::non_fs_hint(&policy, &out) {
+                out.push_str(hint);
+            }
             let value = json!({ "output": out, "exit": 0 });
             let (text, data) = ctx.annotate_shell_sandbox(out, &named, &policy, false);
             let o = Output::plain(text).with_value(value);
@@ -188,7 +191,7 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
             })
         }
         Err(mut e) => {
-            let hinted = e.message.contains("[sandbox:");
+            let hinted = e.message.contains("[sandbox:") && !exit::is_ps_only_hint(&e.message);
             let (text, data) = ctx.annotate_shell_sandbox(std::mem::take(&mut e.message), &named, &policy, hinted);
             e.message = text;
             e.data = data.map(Box::new).or(e.data);

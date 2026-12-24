@@ -21,6 +21,19 @@ const DENIED: &str = "\n[sandbox: commands can only reach the workspace, system 
 /// but the user's system. Names no command, so a weak model has none to relay.
 const NOT_OWNERSHIP: &str = "\n[sandbox: the sandbox blocked this write, not file ownership or permissions: do not suggest changing owners or modes. Ask the user to run the command in their own shell, or to approve the write when they are asked.]";
 
+/// Service manager mutations (`launchctl` on macOS, `systemctl` on Linux) fail
+/// inside the sandbox with EPERM or launchd EIO; a filesystem hint sends the
+/// model on a fruitless hunt for config paths instead of telling the user.
+const SERVICE_DENIED: &str = "\n[sandbox: the sandbox blocks managing system or user services (launchctl/systemctl). Do not retry or work around it; give the user the command to run in their own shell.]";
+
+/// Cross-sandbox process signals (`kill`, `pkill`, `killall`) are blocked by
+/// Seatbelt (`signal (target same-sandbox)`) and Landlock.
+const SIGNAL_DENIED: &str = "\n[sandbox: the sandbox blocks signaling processes started outside this command. Do not retry; ask the user to stop or restart that process in their own shell.]";
+
+/// `/bin/ps` is setuid root on macOS, so Seatbelt refuses `execve("/bin/ps")`
+/// even with a permissive profile; `pgrep -lf` is non-setuid and works.
+const PS_DENIED: &str = "\n[sandbox: /bin/ps is setuid on macOS and cannot run inside Seatbelt. Use pgrep -lf to inspect running processes instead.]";
+
 /// The note for a command run in `cwd` that exited non-zero with `out`, or
 /// an empty string when the sandbox has nothing to do with it.
 pub(super) fn hint(policy: &Policy, cwd: &Path, sources: &ToolSources, deck: &Deck, out: &str) -> String {
@@ -37,10 +50,74 @@ pub(super) fn hint(policy: &Policy, cwd: &Path, sources: &ToolSources, deck: &De
     if out.to_ascii_lowercase().contains(NOT_WRITABLE) {
         return NOT_OWNERSHIP.into();
     }
+    if let Some(note) = non_fs_hint(policy, out) {
+        return note.into();
+    }
     if out.contains("Permission denied") || out.contains("Operation not permitted") {
         return DENIED.into();
     }
     String::new()
+}
+
+/// Non-filesystem sandbox denials (service managers, process signals, macOS
+/// setuid `/bin/ps`) matched strictly by stderr line shape so they also work
+/// when masked behind a compound command's exit 0 without false-matching code.
+pub(super) fn non_fs_hint(policy: &Policy, out: &str) -> Option<&'static str> {
+    if policy.off {
+        return None;
+    }
+    if service_denied(out) {
+        return Some(SERVICE_DENIED);
+    }
+    if signal_denied(out) {
+        return Some(SIGNAL_DENIED);
+    }
+    if ps_denied(out) {
+        return Some(PS_DENIED);
+    }
+    None
+}
+
+/// True when `out` only carries the `/bin/ps` Seatbelt hint, which has an
+/// in-sandbox replacement (`pgrep -lf`) and should not trip the file-search
+/// circuit breaker (`SHELL_STOP_AFTER`).
+pub(super) fn is_ps_only_hint(out: &str) -> bool {
+    out.contains(PS_DENIED.trim_start())
+}
+
+fn service_denied(out: &str) -> bool {
+    out.lines().any(|line| {
+        let l = line.trim();
+        (l.starts_with("Could not kickstart service ") && l.contains("Operation not permitted"))
+            || (l.starts_with("Boot-out failed:") && l.contains("Operation not permitted"))
+            || l.starts_with("Bootstrap failed: 5:")
+            || l.starts_with("Load failed: 5:")
+            || l.starts_with("Unload failed: 5:")
+            || (l.starts_with("Failed to connect to bus:")
+                && (l.contains("Permission denied") || l.contains("Operation not permitted")))
+    })
+}
+
+fn signal_denied(out: &str) -> bool {
+    out.lines().any(|line| {
+        let l = line.trim();
+        l.ends_with("Operation not permitted")
+            && (l.starts_with("kill: ")
+                || l.starts_with("pkill: ")
+                || l.starts_with("killall: ")
+                || l.contains(": kill: ")
+                || l.contains(": pkill: ")
+                || l.contains(": killall: "))
+    })
+}
+
+fn ps_denied(out: &str) -> bool {
+    out.lines().any(|line| {
+        let l = line.trim();
+        l == "/bin/ps: Operation not permitted"
+            || l.ends_with(": /bin/ps: Operation not permitted")
+            || l.ends_with(": ps: Operation not permitted")
+    })
 }
 
 /// Git's errors when the gitdir a `.git` file names can't be read.
@@ -139,5 +216,40 @@ mod tests {
         let off = Policy { off: true, ..Policy::default() };
         assert_eq!(hint(&off, &linked, &ToolSources::default(), &deck, "Permission denied"), "");
         std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn non_filesystem_sandbox_denials_get_specific_hints() {
+        let policy = Policy { read: vec!["/work".into()], write: vec!["/work".into()], ..Policy::default() };
+        let sources = ToolSources::default();
+        let deck = Deck::default();
+        let cwd = Path::new("/work");
+
+        for out in [
+            "Could not kickstart service \"construct.hub.abc\": 1: Operation not permitted",
+            "Boot-out failed: 1: Operation not permitted",
+            "Bootstrap failed: 5: Input/output error\nTry re-running the command as root for richer errors.",
+            "Failed to connect to bus: Permission denied",
+        ] {
+            let note = hint(&policy, cwd, &sources, &deck, out);
+            assert_eq!(note, SERVICE_DENIED, "{out}");
+            assert_eq!(non_fs_hint(&policy, out), Some(SERVICE_DENIED), "{out}");
+            assert!(!is_ps_only_hint(&note));
+        }
+
+        let kill_out = "/bin/bash: line 1: kill: (31861) - Operation not permitted";
+        assert_eq!(hint(&policy, cwd, &sources, &deck, kill_out), SIGNAL_DENIED);
+        assert_eq!(non_fs_hint(&policy, kill_out), Some(SIGNAL_DENIED));
+
+        let ps_out = "/bin/bash: line 1: /bin/ps: Operation not permitted";
+        let ps_note = hint(&policy, cwd, &sources, &deck, ps_out);
+        assert_eq!(ps_note, PS_DENIED);
+        assert!(is_ps_only_hint(&ps_note));
+        assert_eq!(non_fs_hint(&policy, ps_out), Some(PS_DENIED));
+
+        // Reading or grepping source code that mentions these strings must not false-match.
+        assert_eq!(non_fs_hint(&policy, "exit.rs:78: l.starts_with(\"Bootstrap failed: 5:\")"), None);
+        assert_eq!(non_fs_hint(&policy, "const X: &str = \"/bin/ps: Operation not permitted\";"), None);
+        assert_eq!(non_fs_hint(&Policy { off: true, ..policy }, ps_out), None);
     }
 }
