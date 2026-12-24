@@ -179,6 +179,8 @@ fn a_submitted_prompt_with_no_user_row_is_recovered() {
         parent_session: None,
         parent_call_id: None,
         origin: None,
+        fork_of: None,
+        fork_seq: None,
     })
     .unwrap();
     w.record(&Event::TurnStart);
@@ -210,6 +212,8 @@ fn recovered_jobs_wait_for_user_and_completed_results_are_delivered_once() {
         parent_session: None,
         parent_call_id: None,
         origin: None,
+        fork_of: None,
+        fork_seq: None,
     })
     .unwrap();
     w.record(&Event::TurnStart);

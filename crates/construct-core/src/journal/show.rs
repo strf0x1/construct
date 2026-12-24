@@ -94,7 +94,7 @@ pub fn find(paths: &Paths, id: &str) -> Result<(PathBuf, Vec<Entry>)> {
         let Ok(db) = Journal::read_only(&f) else { continue };
         let entries = db.since(id, 0)?;
         if !entries.is_empty() {
-            return Ok((f, entries));
+            return Ok((f, db.chain(id)?));
         }
     }
     bail!("no session {id} in any project under {}", paths.home.display())
@@ -106,10 +106,20 @@ pub fn transcript(entries: &[Entry]) -> String {
     let mut out = String::new();
     for Entry { event, .. } in entries {
         match event {
-            Event::Head { id, cwd, model, version, parent_session, origin, .. } => {
+            Event::Head { id, cwd, model, version, parent_session, origin, fork_of, fork_seq, .. } => {
                 let _ = writeln!(out, "# session {id}\n# cwd {cwd}\n# model {model} · construct {version}");
                 if let Some(p) = parent_session {
                     let _ = writeln!(out, "# child of {p}");
+                }
+                if let Some(p) = fork_of {
+                    match fork_seq {
+                        Some(s) => {
+                            let _ = writeln!(out, "# forked from {p} at seq {s}");
+                        }
+                        None => {
+                            let _ = writeln!(out, "# forked from {p}");
+                        }
+                    }
                 }
                 if let Some(crate::event::SessionOrigin::Wake { source, trigger }) = origin.as_deref() {
                     let _ = writeln!(out, "# origin wake:{source}/{trigger}");

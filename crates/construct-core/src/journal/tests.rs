@@ -138,6 +138,8 @@ fn latest_is_the_newest_head_in_this_directory() {
             parent_session: None,
             parent_call_id: None,
             origin: None,
+            fork_of: None,
+            fork_seq: None,
         }
     };
     let (a, _) = Writer::create(&f, head("/a")).unwrap();
@@ -146,4 +148,57 @@ fn latest_is_the_newest_head_in_this_directory() {
     assert_eq!(db.latest("/a").unwrap(), Some(a.session));
     assert_eq!(db.latest("/b").unwrap(), Some(b.session));
     assert_eq!(db.latest("/c").unwrap(), None);
+}
+
+fn test_manifest() -> crate::manifest::Manifest {
+    serde_json::from_value(serde_json::json!({
+        "version": "0", "git_sha": "x", "git_dirty": false, "config_sha256": "", "tools": [],
+        "editor": "replace", "model": "m", "router_mode": "local"
+    }))
+    .unwrap()
+}
+
+#[test]
+fn fork_head_is_additive_and_old_readers_ignore_new_fields() {
+    let head = fork_head("child".into(), "/a".into(), "m".into(), test_manifest(), "parent".into(), 7);
+    let json = serde_json::to_string(&head).unwrap();
+    assert!(json.contains("\"fork_of\":\"parent\""), "{json}");
+    assert!(json.contains("\"fork_seq\":7"), "{json}");
+    assert!(!json.contains("parent_session"), "{json}");
+    #[derive(serde::Deserialize)]
+    #[serde(tag = "event", rename_all = "snake_case")]
+    #[expect(dead_code, reason = "old-reader shape: fields exist only to prove deserialization")]
+    enum Old {
+        Head {
+            id: String,
+            harness: String,
+            version: String,
+            cwd: String,
+            model: String,
+            manifest: crate::manifest::Manifest,
+            #[serde(default)]
+            parent_session: Option<String>,
+            #[serde(default)]
+            parent_call_id: Option<String>,
+        },
+    }
+    let _: Old = serde_json::from_str(&json).unwrap();
+    // Legacy JSON without fork fields deserializes with None/None.
+    let legacy = serde_json::json!({
+        "event": "head", "id": "old", "harness": "construct", "version": "0", "cwd": "/a", "model": "m",
+        "manifest": test_manifest()
+    });
+    match serde_json::from_value::<Event>(legacy).unwrap() {
+        Event::Head { fork_of, fork_seq, .. } => assert_eq!((fork_of, fork_seq), (None, None)),
+        _ => panic!("expected head"),
+    }
+}
+
+#[test]
+fn chain_rejects_a_fork_cycle() {
+    let f = tmp("cycle");
+    let db = Journal::open(&f).unwrap();
+    db.append("a", &fork_head("a".into(), "/a".into(), "m".into(), test_manifest(), "b".into(), 1)).unwrap();
+    db.append("b", &fork_head("b".into(), "/a".into(), "m".into(), test_manifest(), "a".into(), 1)).unwrap();
+    assert!(db.chain_strict("a").is_err());
 }
