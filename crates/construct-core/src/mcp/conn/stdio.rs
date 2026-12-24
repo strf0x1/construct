@@ -8,7 +8,8 @@
 //! connection dead and fails every pending request at once.
 
 use super::request::write;
-use super::{START_TIMEOUT, State, server_reply};
+use super::roots;
+use super::{Root, START_TIMEOUT, State};
 use crate::config::McpServer;
 use crate::sandbox::Policy;
 use anyhow::{Result, anyhow, bail};
@@ -96,7 +97,12 @@ impl Drop for StdioConn {
     }
 }
 
-pub(super) async fn start(cfg: &McpServer, policy: &Policy, tools_dirty: Arc<AtomicBool>) -> Result<StdioConn> {
+pub(super) async fn start(
+    cfg: &McpServer,
+    policy: &Policy,
+    tools_dirty: Arc<AtomicBool>,
+    roots: Arc<Vec<Root>>,
+) -> Result<StdioConn> {
     let mut cmd = policy.spawn(&cfg.command, &cfg.args);
     cmd.envs(&cfg.env).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     // A named secret that isn't set is left out: many keys are optional
@@ -114,7 +120,7 @@ pub(super) async fn start(cfg: &McpServer, policy: &Policy, tools_dirty: Arc<Ato
     };
     let stdin: Stdin = Arc::new(Mutex::new(stdin));
     let state = Arc::new(State::default());
-    tokio::spawn(read(stdout, Arc::downgrade(&stdin), state.clone(), tools_dirty));
+    tokio::spawn(read(stdout, Arc::downgrade(&stdin), state.clone(), tools_dirty, roots));
     // Drained continuously, or a chatty server would block on a full pipe.
     let tail = Arc::new(std::sync::Mutex::new(VecDeque::with_capacity(STDERR_TAIL)));
     let t = tail.clone();
@@ -147,6 +153,7 @@ async fn read(
     stdin: Weak<Mutex<ChildStdin>>,
     state: Arc<State>,
     tools_dirty: Arc<AtomicBool>,
+    roots: Arc<Vec<Root>>,
 ) {
     let mut r = BufReader::new(stdout);
     let mut line = Vec::new();
@@ -159,7 +166,7 @@ async fn read(
         let Ok(v) = serde_json::from_slice::<Value>(&line) else { continue };
         match (v.get("method").and_then(Value::as_str), v.get("id")) {
             (Some(method), Some(id)) => {
-                let reply = server_reply(method, id);
+                let reply = roots::server_reply(method, id, &roots);
                 if let Some(stdin) = stdin.upgrade() {
                     let _ = write(&stdin, &state, &reply, START_TIMEOUT).await;
                 }

@@ -372,6 +372,9 @@ used_only_by = { crates = ["construct"], reason = "an optional tool crate (#271)
 [crates.construct-tools-history.modules.lib]
 may_use = []
 
+[crates.construct-tools-history.modules.report]
+may_use = []
+
 [crates.construct-webhook]
 may_use_crates = ["construct-core"]
 used_only_by = { crates = ["construct", "construct-hub"], reason = "the shared authenticated webhook listener (#420, #548): the hub and standalone watch use it; the engine never links an HTTP server (ADR 0079)" }

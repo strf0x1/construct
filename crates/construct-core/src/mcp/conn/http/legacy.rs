@@ -9,9 +9,11 @@
 
 use super::ACCEPT_SSE;
 use super::stream::{extract_result, http_error, is_event_stream, read_error_body};
+use crate::mcp::conn::roots;
 use crate::mcp::conn::sse::SseDecoder;
 use crate::mcp::conn::{
-    CANCEL_WRITE_TIMEOUT, START_TIMEOUT, State, Waiter, cancel_msg, check_initialize, initialize_params, server_reply,
+    CANCEL_WRITE_TIMEOUT, Root, START_TIMEOUT, ServerCaps, State, Waiter, cancel_msg, check_initialize,
+    initialize_params,
 };
 use anyhow::{Context, Result, anyhow, bail};
 use futures::StreamExt;
@@ -48,7 +50,8 @@ pub(super) async fn connect(
     url: String,
     headers: HeaderMap,
     tools_dirty: Arc<AtomicBool>,
-) -> Result<(LegacySse, bool)> {
+    roots: Arc<Vec<Root>>,
+) -> Result<(LegacySse, ServerCaps)> {
     let base = reqwest::Url::parse(&url).with_context(|| format!("parsing MCP URL {url:?}"))?;
     let res = tokio::time::timeout(
         START_TIMEOUT,
@@ -95,24 +98,24 @@ pub(super) async fn connect(
             (client.clone(), post_url.clone(), headers.clone(), state.clone(), tools_dirty);
         tokio::spawn(async move {
             for ev in early_events {
-                dispatch_event(&client, &post_url, &headers, &state, &tools_dirty, &ev.data);
+                dispatch_event(&client, &post_url, &headers, &state, &tools_dirty, &roots, &ev.data);
             }
             while let Some(Ok(chunk)) = stream.next().await {
                 for ev in dec.push(&chunk) {
-                    dispatch_event(&client, &post_url, &headers, &state, &tools_dirty, &ev.data);
+                    dispatch_event(&client, &post_url, &headers, &state, &tools_dirty, &roots, &ev.data);
                 }
             }
             for ev in dec.finish() {
-                dispatch_event(&client, &post_url, &headers, &state, &tools_dirty, &ev.data);
+                dispatch_event(&client, &post_url, &headers, &state, &tools_dirty, &roots, &ev.data);
             }
             state.close();
         })
     };
     let conn = LegacySse { client, post_url, headers, state, next: AtomicU64::new(1), reader: Some(reader) };
     let init = conn.request("initialize", initialize_params(), START_TIMEOUT).await?;
-    let (_, has_tools) = check_initialize(&init)?;
+    let (_, caps) = check_initialize(&init)?;
     conn.notify("notifications/initialized").await?;
-    Ok((conn, has_tools))
+    Ok((conn, caps))
 }
 
 fn dispatch_event(
@@ -121,6 +124,7 @@ fn dispatch_event(
     headers: &HeaderMap,
     state: &Arc<State>,
     tools_dirty: &Arc<AtomicBool>,
+    roots: &Arc<Vec<Root>>,
     data: &str,
 ) {
     let Ok(payload) = serde_json::from_str::<Value>(data) else { return };
@@ -131,7 +135,7 @@ fn dispatch_event(
     for v in items {
         match (v.get("method").and_then(Value::as_str), v.get("id")) {
             (Some(method), Some(id)) => {
-                let reply = server_reply(method, id);
+                let reply = roots::server_reply(method, id, roots);
                 let (c, u, h) = (client.clone(), post_url.to_string(), headers.clone());
                 tokio::spawn(async move {
                     let _ = post_msg(&c, &u, &h, &reply, START_TIMEOUT).await;

@@ -19,8 +19,11 @@ use tokio::sync::{Notify, oneshot};
 
 mod http;
 mod request;
+pub(super) mod roots;
 mod sse;
 mod stdio;
+
+pub(super) use roots::Root;
 
 /// Protocol versions this client speaks; it asks for the first.
 pub(super) const VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -84,13 +87,25 @@ enum Transport {
     Http(http::HttpConn),
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct ServerCaps {
+    pub tools: bool,
+    pub resources: bool,
+    pub prompts: bool,
+}
+
 pub(super) struct Conn {
     transport: Transport,
     tools_dirty: Arc<AtomicBool>,
     tools: std::sync::Mutex<Vec<Value>>,
+    caps: ServerCaps,
 }
 
 impl Conn {
+    pub fn caps(&self) -> ServerCaps {
+        self.caps
+    }
+
     pub fn alive(&self) -> bool {
         match &self.transport {
             Transport::Stdio(s) => s.alive(),
@@ -151,20 +166,27 @@ impl Conn {
     }
 }
 
-pub(super) async fn start(cfg: &McpServer, policy: &Policy) -> Result<Conn> {
+pub(super) async fn start(cfg: &McpServer, policy: &Policy, roots: Arc<Vec<Root>>) -> Result<Conn> {
     let tools_dirty = Arc::new(AtomicBool::new(false));
     if cfg.is_http() {
-        let (http_conn, has_tools) = http::start(cfg, tools_dirty.clone()).await?;
-        let conn = Conn { transport: Transport::Http(http_conn), tools_dirty, tools: std::sync::Mutex::new(vec![]) };
-        if has_tools {
+        let (http_conn, caps) = http::start(cfg, tools_dirty.clone(), roots).await?;
+        let conn =
+            Conn { transport: Transport::Http(http_conn), tools_dirty, tools: std::sync::Mutex::new(vec![]), caps };
+        if caps.tools {
             conn.set_tools(conn.list_tools().await?);
         }
         return Ok(conn);
     }
-    let stdio_conn = stdio::start(cfg, policy, tools_dirty.clone()).await?;
-    let mut conn = Conn { transport: Transport::Stdio(stdio_conn), tools_dirty, tools: std::sync::Mutex::new(vec![]) };
+    let stdio_conn = stdio::start(cfg, policy, tools_dirty.clone(), roots).await?;
+    let mut conn = Conn {
+        transport: Transport::Stdio(stdio_conn),
+        tools_dirty,
+        tools: std::sync::Mutex::new(vec![]),
+        caps: ServerCaps::default(),
+    };
     match handshake(&conn).await {
-        Ok(tools) => {
+        Ok((caps, tools)) => {
+            conn.caps = caps;
             conn.set_tools(tools);
             Ok(conn)
         }
@@ -179,29 +201,17 @@ pub(super) async fn start(cfg: &McpServer, policy: &Policy) -> Result<Conn> {
 pub(super) fn initialize_params() -> Value {
     json!({
         "protocolVersion": VERSIONS[0],
-        "capabilities": {},
+        "capabilities": { "roots": { "listChanged": false } },
         "clientInfo": { "name": "construct", "version": env!("CARGO_PKG_VERSION") }
     })
 }
 
-/// Validate the server's `initialize` result and return `(version, has_tools)`.
-pub(super) fn check_initialize(init: &Value) -> Result<(String, bool)> {
+/// Validate the server's `initialize` result and return `(version, caps)`.
+pub(super) fn check_initialize(init: &Value) -> Result<(String, ServerCaps)> {
     let v = init["protocolVersion"].as_str().unwrap_or_default();
     ensure!(VERSIONS.contains(&v), "unsupported MCP protocol version {v:?} (construct speaks {})", VERSIONS.join(", "));
-    Ok((v.to_string(), init["capabilities"].get("tools").is_some()))
-}
-
-/// Standard JSON-RPC reply to a server-initiated request (`ping` or `-32601`).
-pub(super) fn server_reply(method: &str, id: &Value) -> Value {
-    if method == "ping" {
-        json!({ "jsonrpc": "2.0", "id": id, "result": {} })
-    } else {
-        json!({
-            "jsonrpc": "2.0",
-            "id": id,
-            "error": { "code": -32601, "message": format!("method not found: {method}") }
-        })
-    }
+    let caps = |name: &str| init["capabilities"].get(name).is_some();
+    Ok((v.to_string(), ServerCaps { tools: caps("tools"), resources: caps("resources"), prompts: caps("prompts") }))
 }
 
 /// `notifications/cancelled` message for an interrupted or timed-out request.
@@ -215,12 +225,12 @@ pub(super) fn cancel_msg(id: u64) -> Value {
 
 /// initialize, check the version, initialized, then every page of tools/list
 /// if the server says it has tools.
-async fn handshake(conn: &Conn) -> Result<Vec<Value>> {
+async fn handshake(conn: &Conn) -> Result<(ServerCaps, Vec<Value>)> {
     let init = conn.request("initialize", initialize_params(), START_TIMEOUT).await?;
-    let (_, has_tools) = check_initialize(&init)?;
+    let (_, caps) = check_initialize(&init)?;
     conn.notify("notifications/initialized").await?;
-    if !has_tools {
-        return Ok(Vec::new());
+    if !caps.tools {
+        return Ok((caps, Vec::new()));
     }
-    conn.list_tools().await
+    Ok((caps, conn.list_tools().await?))
 }
