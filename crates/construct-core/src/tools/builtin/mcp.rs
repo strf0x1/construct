@@ -85,7 +85,7 @@ impl Tool for McpTool {
 /// is sniffed before it is decided; only a model that sees images pays the
 /// prepare decode. The words follow `read`'s: the model is never told it
 /// sees what was not sent.
-fn attach(ctx: &Ctx, out: &mut Output, images: Vec<RawImage>) {
+pub(super) fn attach(ctx: &Ctx, out: &mut Output, images: Vec<RawImage>) {
     let sees = ctx.sees_images();
     let mut kept = vec![];
     let mut skipped = vec![];
