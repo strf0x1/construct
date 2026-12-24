@@ -49,7 +49,7 @@ pub(super) fn wrap(command: &str, capture: Option<&Path>) -> String {
     match capture {
         None => format!("exec 2>&1\n{command}"),
         Some(_) => format!(
-            "exec 2>&1\n{command}\n__construct_ps=(\"${{PIPESTATUS[@]}}\")\nprintf '%s\\n' \"${{__construct_ps[*]}}\" > \"${{{CAPTURE_ENV}}}\" 2>/dev/null || true\nexit \"${{__construct_ps[-1]:-0}}\""
+            "exec 2>&1\n{command}\n__construct_ps=(\"${{PIPESTATUS[@]}}\")\nprintf '%s\\n' \"${{__construct_ps[*]}}\" > \"${{{CAPTURE_ENV}}}\" 2>/dev/null || true\n__construct_n=${{#__construct_ps[@]}}\nif (( __construct_n == 0 )); then exit 0; fi\nexit \"${{__construct_ps[$((__construct_n - 1))]}}\""
         ),
     }
 }
@@ -277,7 +277,8 @@ mod tests {
         let script = wrap("false | tail -1", Some(Path::new("/tmp/capture")));
         assert!(script.contains("exec 2>&1\nfalse | tail -1\n"), "{script}");
         assert!(script.contains("__construct_ps=(\"${PIPESTATUS[@]}\")"), "{script}");
-        assert!(script.contains("exit \"${__construct_ps[-1]:-0}\""), "{script}");
+        assert!(script.contains("if (( __construct_n == 0 )); then exit 0; fi"), "{script}");
+        assert!(script.contains("exit \"${__construct_ps[$((__construct_n - 1))]}\""), "{script}");
         assert_eq!(wrap("echo hi", None), "exec 2>&1\necho hi");
     }
 }
