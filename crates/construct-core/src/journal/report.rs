@@ -268,6 +268,8 @@ mod tests {
             parent_session: None,
             parent_call_id: None,
             origin: None,
+            fork_of: None,
+            fork_seq: None,
         }
     }
     fn usage(prompt: u64, completion: u64, cached: u64, cost: Option<f64>, served: Option<&str>) -> Event {

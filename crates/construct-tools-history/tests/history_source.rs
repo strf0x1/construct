@@ -68,6 +68,8 @@ async fn journal_query_usage_report_summarizes_latest_and_named_session() {
         parent_session: None,
         parent_call_id: None,
         origin: None,
+        fork_of: None,
+        fork_seq: None,
     };
     db.append("s1", &head("s1")).unwrap();
     db.append("s1", &Event::System { message: Message::system("sys") }).unwrap();
