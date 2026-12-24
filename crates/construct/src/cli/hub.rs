@@ -9,6 +9,7 @@ mod invite;
 mod model;
 mod probe;
 mod script;
+mod service;
 mod session;
 pub(super) mod tool;
 pub(super) mod tui;
@@ -23,7 +24,7 @@ use construct_hub::invite::parse_span;
 use construct_hub::registry::State;
 use construct_hub::server::{DEFAULT_LISTEN, DEFAULT_PORT};
 use construct_hub::tailnet;
-use construct_hub::{Files, Options, offline, service};
+use construct_hub::{Files, Options, offline};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(clap::Args)]
@@ -47,6 +48,8 @@ enum HubCmd {
     Uninstall,
     /// Enable and start the installed hub service.
     Start,
+    /// Restart the installed hub service (or start it if stopped).
+    Restart,
     /// Entry point for the service manager.
     #[command(hide = true, long_flag = "managed")]
     Managed,
@@ -168,7 +171,10 @@ impl HubArgs {
     /// A broken model or webhook config must not prevent shutting down or
     /// inspecting the service.
     pub(super) fn local_control(&self) -> bool {
-        matches!(self.cmd, Some(HubCmd::Stop | HubCmd::Status { .. } | HubCmd::Uninstall))
+        matches!(
+            self.cmd,
+            Some(HubCmd::Stop | HubCmd::Restart | HubCmd::Status { .. } | HubCmd::Uninstall | HubCmd::Key)
+        )
     }
 }
 
@@ -187,18 +193,10 @@ pub(super) async fn run(cfg: Config, paths: &Paths, args: HubArgs) -> Result<()>
         .await;
     };
     match cmd {
-        HubCmd::Install => {
-            let previous = service::Installation::load(&files)?.map(|job| job.listen);
-            service::install(&files, listen.or(previous).unwrap_or_else(|| DEFAULT_LISTEN.into()))?;
-        }
-        HubCmd::Uninstall => service::uninstall(&files)?,
-        HubCmd::Start => {
-            let current = status(&files).await?;
-            if current.running && !current.readiness.is_some_and(|r| r.managed) {
-                bail!("stop the foreground hub before starting the service");
-            }
-            service::start(&files)?;
-        }
+        HubCmd::Install => service::install(&files, listen).await?,
+        HubCmd::Uninstall => service::uninstall(&files).await?,
+        HubCmd::Start => service::start(&files).await?,
+        HubCmd::Restart => service::restart(&files).await?,
         HubCmd::Managed => construct_hub::server::serve_managed(files, cfg).await?,
         HubCmd::Key => println!("{}", files.keypair()?.public().to_hex()),
         HubCmd::Status { json } => {
@@ -209,14 +207,7 @@ pub(super) async fn run(cfg: Config, paths: &Paths, args: HubArgs) -> Result<()>
                 print!("{}", status.render(now()));
             }
         }
-        HubCmd::Stop => {
-            if status(&files).await?.readiness.is_some_and(|r| r.managed) {
-                service::stop(&files)?;
-            } else {
-                expect_ok(ask(&files, &Request::Stop).await?)?;
-            }
-            println!("hub: stopping");
-        }
+        HubCmd::Stop => service::stop(&files).await?,
         HubCmd::Invite { id, expires, url, json } => {
             let reply = invite(&files, &id, expires, url, listen).await?;
             invite::print_invite(&reply, expires, json)?;
@@ -274,7 +265,7 @@ pub(super) async fn run(cfg: Config, paths: &Paths, args: HubArgs) -> Result<()>
     Ok(())
 }
 
-fn expect_ok(resp: Option<Response>) -> Result<()> {
+pub(super) fn expect_ok(resp: Option<Response>) -> Result<()> {
     match resp {
         Some(r) if r.ok => Ok(()),
         Some(r) => bail!("hub: {}", r.error.unwrap_or_default()),
@@ -288,7 +279,7 @@ fn now() -> u64 {
 
 /// Ask the running hub, if any. A home too deep for a unix socket can have no
 /// running hub, so it reads as "not running" rather than a connect error.
-async fn ask(files: &Files, req: &Request) -> Result<Option<Response>> {
+pub(super) async fn ask(files: &Files, req: &Request) -> Result<Option<Response>> {
     match files.checked_socket() {
         Ok(socket) => control::request(&socket, req).await,
         Err(_) => Ok(None),

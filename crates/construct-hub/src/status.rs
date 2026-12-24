@@ -26,6 +26,9 @@ pub struct Status {
     pub running: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pid: Option<u32>,
+    /// The running hub's construct version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
     /// The URL peers dial (`ws://host:port`), when running.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub listen: Option<String>,
@@ -185,6 +188,7 @@ mod tests {
         Status {
             running: true,
             pid: Some(42),
+            version: Some("0.9.5".into()),
             readiness: None,
             listen: Some("ws://127.0.0.1:9443".into()),
             hub: HubView {
@@ -257,12 +261,22 @@ mod tests {
         let none = Status {
             running: false,
             pid: None,
+            version: None,
             listen: None,
             hub: HubView { state: HubState::NoPeers, ..HubView::default() },
             key: None,
             peers: vec![],
-            ..s
+            ..s.clone()
         };
         assert!(none.render(0).contains("hub: not running") && none.render(0).contains("peers: none"));
+        assert!(s.render(220).contains("version: 0.9.5"), "{}", s.render(220));
+        assert!(!none.render(0).contains("version:"), "{}", none.render(0));
+        // Backward compatibility: missing `version` deserializes as None and
+        // a None version is omitted from JSON.
+        let mut json = serde_json::to_value(&s).unwrap();
+        json.as_object_mut().unwrap().remove("version");
+        assert_eq!(serde_json::from_value::<Status>(json).unwrap().version, None);
+        let json = serde_json::to_value(&none).unwrap();
+        assert!(json.get("version").is_none(), "{json}");
     }
 }

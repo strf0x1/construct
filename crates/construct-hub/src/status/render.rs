@@ -29,6 +29,9 @@ impl Status {
                 let _ = writeln!(out, "hub: not running");
             }
         }
+        if let Some(version) = &self.version {
+            let _ = writeln!(out, "version: {version}");
+        }
         if let Some(mode) = view.mode {
             let _ = writeln!(out, "mode: {}", mode.label());
         }

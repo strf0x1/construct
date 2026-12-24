@@ -16,10 +16,26 @@ impl Status {
     /// itself was unavailable (#529). `socket_error` is a short, secret-free
     /// reason (a path and an OS error).
     pub fn offline_with(files: &Files, socket_error: Option<String>) -> Result<Self> {
-        let key = files.public_key()?;
-        let registry = Registry::load(&files.registry())?;
-        let readiness = Readiness::offline(files)?;
-        let has_service = Installation::load(files)?.is_some();
+        let key = match files.public_key() {
+            Ok(key) => key,
+            Err(err) if is_permission_denied(&err) => None,
+            Err(err) => return Err(err),
+        };
+        let registry = match Registry::load(&files.registry()) {
+            Ok(registry) => registry,
+            Err(err) if is_permission_denied(&err) => Registry::default(),
+            Err(err) => return Err(err),
+        };
+        let readiness = match Readiness::offline(files) {
+            Ok(readiness) => readiness,
+            Err(err) if is_permission_denied(&err) => None,
+            Err(err) => return Err(err),
+        };
+        let has_service = match Installation::load(files) {
+            Ok(install) => install.is_some(),
+            Err(err) if is_permission_denied(&err) => false,
+            Err(err) => return Err(err),
+        };
         let record = load_record(files);
         let phase = readiness.as_ref().map(|r| match r.phase {
             Phase::Stopped => ReadinessPhase::Stopped,
@@ -58,6 +74,7 @@ impl Status {
         Ok(Self {
             running: false,
             pid: None,
+            version: None,
             listen: None,
             readiness,
             hub,
@@ -112,6 +129,12 @@ fn route_health(route: Route) -> RouteHealth {
     }
 }
 
+fn is_permission_denied(err: &anyhow::Error) -> bool {
+    err.chain().any(|cause| {
+        cause.downcast_ref::<std::io::Error>().is_some_and(|io| io.kind() == std::io::ErrorKind::PermissionDenied)
+    })
+}
+
 fn record_path(files: &Files) -> std::path::PathBuf {
     files.home.join("hub/state.json")
 }
@@ -134,5 +157,51 @@ pub(crate) fn save_record(files: &Files, view: &HubView) {
             }
         }
         Err(e) => eprintln!("construct hub: cannot encode state: {e:#}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn test_home(name: &str) -> (std::path::PathBuf, Files) {
+        let dir = std::env::temp_dir().join(format!("construct-hub-offline-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("hub")).unwrap();
+        let files = Files::new(&dir);
+        (dir, files)
+    }
+
+    fn set_mode(path: &std::path::Path, mode: u32) {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    #[test]
+    fn offline_degrades_on_permission_denied_and_propagates_corrupt_registry() {
+        let (dir, files) = test_home("denied");
+        std::fs::write(dir.join("hub.key"), b"key").unwrap();
+        std::fs::write(dir.join("hub/peers.json"), br#"{"version":1,"peers":[]}"#).unwrap();
+        std::fs::write(dir.join("hub/service.json"), br#"{"listen":"127.0.0.1:9443","key":"00"}"#).unwrap();
+        for name in ["hub.key", "hub/peers.json", "hub/service.json"] {
+            set_mode(&dir.join(name), 0o000);
+        }
+        if std::fs::read(dir.join("hub.key")).is_ok() {
+            // Running as root: permission bits do not deny access.
+            for name in ["hub.key", "hub/peers.json", "hub/service.json"] {
+                set_mode(&dir.join(name), 0o600);
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+        let s = Status::offline(&files).unwrap();
+        assert!(!s.running && s.key.is_none() && s.peers.is_empty() && s.readiness.is_none() && s.version.is_none());
+        assert!(s.render(0).contains("hub: not running"), "{}", s.render(0));
+        for name in ["hub.key", "hub/peers.json", "hub/service.json"] {
+            set_mode(&dir.join(name), 0o600);
+        }
+        std::fs::write(dir.join("hub/peers.json"), b"{not json").unwrap();
+        assert!(Status::offline(&files).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -195,6 +195,7 @@ impl Shared {
         Status {
             running: true,
             pid: Some(std::process::id()),
+            version: Some(env!("CARGO_PKG_VERSION").into()),
             listen: self.listen.clone(),
             readiness: Some(self.readiness.clone()),
             hub: self.current_view(now()),
