@@ -96,7 +96,7 @@ pub(super) fn combine_dmi(
     }
 }
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, target_os = "linux", target_os = "macos"))]
 fn push_unique(out: &mut Vec<String>, value: String) {
     if !value.is_empty() && !out.iter().any(|x| x == &value) {
         out.push(value);
