@@ -151,10 +151,10 @@ impl Conn {
     }
 }
 
-pub(super) async fn start(cfg: &McpServer, policy: &Policy) -> Result<Conn> {
+pub(super) async fn start(name: &str, cfg: &McpServer, policy: &Policy) -> Result<Conn> {
     let tools_dirty = Arc::new(AtomicBool::new(false));
     if cfg.is_http() {
-        let (http_conn, has_tools) = http::start(cfg, tools_dirty.clone()).await?;
+        let (http_conn, has_tools) = http::start(name, cfg, tools_dirty.clone()).await?;
         let conn = Conn { transport: Transport::Http(http_conn), tools_dirty, tools: std::sync::Mutex::new(vec![]) };
         if has_tools {
             conn.set_tools(conn.list_tools().await?);

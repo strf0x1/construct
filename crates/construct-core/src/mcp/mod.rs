@@ -22,6 +22,7 @@ use serde_json::Value;
 mod conn;
 pub(crate) mod content;
 mod manager;
+pub mod oauth;
 pub use manager::Manager;
 
 /// The note class a failed hot reload journals under.
