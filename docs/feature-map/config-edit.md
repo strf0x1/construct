@@ -3,8 +3,8 @@ id: config-edit
 status: verified
 surfaces: [tui, cli]
 depends: [crates/construct-core/src/config_edit, crates/construct-core/src/config/class.rs, crates/construct-core/src/config/baked.rs, crates/construct-core/src/config.rs, crates/construct-core/src/permission/config.rs, crates/construct-core/src/permission/perms/unsandboxed.rs, crates/construct-core/src/permission/rules.rs, crates/construct-core/src/agent/mcp.rs, crates/construct-core/src/tools/ctx/config.rs, crates/construct-core/src/tools/builtin/config_file.rs, crates/construct-tui/src/overlays/ask/diff.rs, crates/construct-tui/src/overlays/ask/draw.rs, crates/construct-tui/src/app/events.rs, crates/construct-dev/tests/config_edit.rs]
-verified_at: a7ae04be
-verified_deps: c99c1f247f14a2ba
+verified_at: 05c78c3d
+verified_deps: 2328162c98314d1c
 ---
 # Editing construct's settings
 
