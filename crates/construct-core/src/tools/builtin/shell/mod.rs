@@ -212,14 +212,9 @@ async fn run_once(
 ) -> Result<String, ToolError> {
     let gh = github_env::prepare(ctx, policy, cwd, ctx.cancel_signal(), true)?;
     let shell = if std::path::Path::new("/bin/bash").exists() { "/bin/bash" } else { "/bin/sh" };
-    // Bash-only: capture `PIPESTATUS` to a $TMPDIR file so a failed stage hidden by `| tail` can be named (#262).
-    let capture = (shell == "/bin/bash").then(|| pipeline::capture_file(&policy.tmp));
-    let mut cmd = pipeline::command(&gh.policy, shell, command, capture.as_deref());
+    let (mut cmd, capture) = pipeline::build(&gh.policy, shell, command, &gh.env);
     cmd.current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     cmd.env("CONSTRUCT", "1").env("GIT_PAGER", "cat").env("PAGER", "cat").process_group(0);
-    for (k, v) in &gh.env {
-        cmd.env(k, v);
-    }
     let started = Instant::now();
     let mut child = cmd.spawn().map_err(|e| crate::sandbox::spawn_error(&e))?;
     let mut guard = StopOnDrop(child.id());

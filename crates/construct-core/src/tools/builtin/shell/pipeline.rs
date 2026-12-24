@@ -20,14 +20,25 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// The env var the wrapper writes the captured `PIPESTATUS` to.
 pub(super) const CAPTURE_ENV: &str = "CONSTRUCT_PIPELINE_FILE";
 
-/// The sandboxed `shell -c` command for a command, with the capture file
-/// wired into the environment when one is being taken.
-pub(super) fn command(policy: &Policy, shell: &str, command: &str, capture: Option<&Path>) -> tokio::process::Command {
-    let mut cmd = policy.command(shell, &wrap(command, capture));
-    if let Some(path) = capture {
+/// The sandboxed `shell -c` command for a command, plus the `PIPESTATUS`
+/// capture file it writes when `shell` is bash — so a failed stage hidden
+/// by a later `| tail` can be named (#262). `/bin/sh` has no `PIPESTATUS`,
+/// so it gets no capture file.
+pub(super) fn build(
+    policy: &Policy,
+    shell: &str,
+    command: &str,
+    env: &[(String, String)],
+) -> (tokio::process::Command, Option<PathBuf>) {
+    let capture = (shell == "/bin/bash").then(|| capture_file(&policy.tmp));
+    let mut cmd = policy.command(shell, &wrap(command, capture.as_deref()));
+    if let Some(path) = &capture {
         cmd.env(CAPTURE_ENV, path);
     }
-    cmd
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    (cmd, capture)
 }
 
 /// The script for a command: the command itself, then capture of its
