@@ -3,7 +3,7 @@ source: crates/construct-dev/tests/snapshots.rs
 expression: "shaped(&env, &req)"
 ---
 {
-  "bytes": 9370,
+  "bytes": 9554,
   "n_tools": 13,
   "request": {
     "model": "openrouter/free",
@@ -326,17 +326,24 @@ expression: "shaped(&env, &req)"
         "type": "function",
         "function": {
           "name": "journal_query",
-          "description": "Read-only SQLite over this project's journal: every past session's messages and tool calls. One SELECT (or WITH) statement; at most 200 rows / 16 KB come back, and a query is stopped after 5 s.\nTable events(seq INTEGER PRIMARY KEY, session_id TEXT, type TEXT, v INT, at_ms INT unix ms, payload TEXT JSON).\ntype and its payload fields: head (cwd, model; a session's first row), user / assistant (message.content; assistant also message.tool_calls), tool_start (id, name, args), tool_end (id, name, ok, ms, code, output), tool_result (id, message.content), route (groups, skills), request, usage, turn_start, turn_end, compacted, error.\nRead a field with json_extract(payload, '$.name'), e.g. WHERE type = 'tool_end' AND json_extract(payload, '$.ok') = 0.\nKeyword search over user, assistant and tool_result text: SELECT e.session_id, e.type, snippet(events_fts, 0, '[', ']', '…', 12) FROM events_fts JOIN events e ON e.seq = events_fts.rowid WHERE events_fts MATCH 'word' ORDER BY rank LIMIT 20.",
+          "description": "Read-only SQLite over this project's journal: every past session's messages and tool calls. One SELECT (or WITH) statement; at most 200 rows / 16 KB come back, and a query is stopped after 5 s.\nOr pass report=\"usage\" (with optional session_id) for a canned spend, cache, repeated-call and context report.\nTable events(seq INTEGER PRIMARY KEY, session_id TEXT, type TEXT, v INT, at_ms INT unix ms, payload TEXT JSON).\ntype and its payload fields: head (cwd, model; a session's first row), user / assistant (message.content; assistant also message.tool_calls), tool_start (id, name, args), tool_end (id, name, ok, ms, code, output), tool_result (id, message.content), route (groups, skills), request, usage, turn_start, turn_end, compacted, error.\nRead a field with json_extract(payload, '$.name'), e.g. WHERE type = 'tool_end' AND json_extract(payload, '$.ok') = 0.\nKeyword search over user, assistant and tool_result text: SELECT e.session_id, e.type, snippet(events_fts, 0, '[', ']', '…', 12) FROM events_fts JOIN events e ON e.seq = events_fts.rowid WHERE events_fts MATCH 'word' ORDER BY rank LIMIT 20.",
           "parameters": {
             "type": "object",
             "properties": {
               "sql": {
                 "type": "string"
+              },
+              "report": {
+                "type": "string",
+                "enum": [
+                  "usage"
+                ]
+              },
+              "session_id": {
+                "type": "string"
               }
             },
-            "required": [
-              "sql"
-            ]
+            "required": []
           }
         }
       },
