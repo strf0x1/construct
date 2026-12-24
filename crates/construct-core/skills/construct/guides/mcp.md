@@ -21,8 +21,11 @@ for everywhere, or the current project's `config.toml` for this project only
    accepts and what each one opens. Copy the JSON entry's name to the table
    name: for a stdio server, put `command`, `args` and `env` in the matching
    fields; for a remote HTTP server, set `url` (mutually exclusive with
-   `command`), plus optional `headers` and `bearer_secret`. Drop anything the
-   reference does not list.
+   `command`), plus optional `headers` and `bearer_secret`. For OAuth 2.1 /
+   PKCE remote servers, add an `[mcp.<name>.oauth]` table (mutually exclusive
+   with `bearer_secret`); the user then authorizes with
+   `construct mcp auth <name>` and inspects status with `construct mcp status`.
+   Drop anything the reference does not list.
 2. Never paste credentials or tokens into `env` or `headers`. Use `secrets`
    (for stdio) or `bearer_secret` (for HTTP `Authorization: Bearer`) to name
    the secrets the server alone receives, and tell the user which secret names

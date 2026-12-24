@@ -47,7 +47,13 @@ pub use tools::{CodeModeConfig, DEFAULT_INITIAL, SEARCH_TOOL, ToolsConfig, WebCo
 pub use tui::{ReasoningMode, TuiConfig};
 pub use wake::{WakeRuntimeConfig, WakeTriggerConfig, parse_duration, validate as validate_wakes};
 pub use wake_webhook::WakeWebhook;
-pub use {context::CompactionConfig, context::ContextConfig, deck::DeckConfig, learn::LearnConfig, mcp::McpServer};
+pub use {
+    context::CompactionConfig,
+    context::ContextConfig,
+    deck::DeckConfig,
+    learn::LearnConfig,
+    mcp::{McpOAuth, McpServer},
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]

@@ -2,7 +2,13 @@
 //! secrets resolve. The design choice: a Deck guest has no credential store,
 //! so `set` fails before it reads a value rather than prompting for one.
 
-use super::SecretsCmd;
+#[derive(clap::Subcommand)]
+pub(super) enum SecretsCmd {
+    /// Store a secret in the OS keyring (value from stdin when omitted).
+    Set { name: String, value: Option<String> },
+    /// Show which known secrets resolve, and from where.
+    Status,
+}
 use anyhow::{Result, bail};
 use construct_core::secrets;
 use std::io::IsTerminal;
