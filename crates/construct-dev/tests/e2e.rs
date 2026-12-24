@@ -993,6 +993,35 @@ fn assert_nothing_escaped(env: &Env, mode: &[(&str, &str)]) {
 }
 
 #[test]
+fn shell_says_when_an_earlier_pipeline_stage_failed() {
+    // #262: a pipeline reports its last stage's status, so `false | tail -1`
+    // used to come back ok with nothing to say the first stage failed.
+    let env = Env::new(
+        "pipeline-stage",
+        json!({ "steps": [
+            { "call": "shell", "args": { "command": "false | tail -1" } },
+            { "call": "shell", "args": { "command": "yes | head -1" } },
+            { "call": "shell", "args": { "command": "printf 'x\\n' | grep -q z | cat" } },
+            { "call": "shell", "args": { "command": "echo hi | grep -q z" } },
+            { "text": "done" }
+        ] }),
+    );
+    let out = env.run(&["run", "--json", "--no-learn", "check pipelines"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let results = tool_results(&env);
+    assert_eq!(results.len(), 4, "{results:?}");
+    assert!(
+        results[0].contains("[pipeline: stage 1 exited 1; the command's status is the last stage's"),
+        "{}",
+        results[0]
+    );
+    assert!(!results[0].contains("Error"), "ok stays ok: {}", results[0]);
+    assert!(!results[1].contains("[pipeline:"), "SIGPIPE is not a failure: {}", results[1]);
+    assert!(!results[2].contains("[pipeline:"), "grep no-match is not a failure: {}", results[2]);
+    assert!(results[3].contains("[exit 1]"), "a failing last stage still fails: {}", results[3]);
+}
+
+#[test]
 fn shell_calls_leave_nothing_running() {
     let env = Env::new("escape", escape_steps());
     assert_nothing_escaped(&env, &[]);

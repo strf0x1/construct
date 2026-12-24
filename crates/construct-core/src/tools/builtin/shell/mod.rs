@@ -9,6 +9,7 @@ mod exit;
 mod gate;
 mod github_env;
 mod job;
+mod pipeline;
 
 use crate::config::ShellConfig;
 use crate::permission::{Access, blocked_in};
@@ -211,12 +212,9 @@ async fn run_once(
 ) -> Result<String, ToolError> {
     let gh = github_env::prepare(ctx, policy, cwd, ctx.cancel_signal(), true)?;
     let shell = if std::path::Path::new("/bin/bash").exists() { "/bin/bash" } else { "/bin/sh" };
-    let mut cmd = gh.policy.command(shell, &format!("exec 2>&1\n{command}"));
+    let (mut cmd, capture) = pipeline::build(&gh.policy, shell, command, &gh.env);
     cmd.current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     cmd.env("CONSTRUCT", "1").env("GIT_PAGER", "cat").env("PAGER", "cat").process_group(0);
-    for (k, v) in &gh.env {
-        cmd.env(k, v);
-    }
     let started = Instant::now();
     let mut child = cmd.spawn().map_err(|e| crate::sandbox::spawn_error(&e))?;
     let mut guard = StopOnDrop(child.id());
@@ -281,6 +279,7 @@ async fn run_once(
         }
         out.push_str(&note);
     }
+    pipeline::annotate(&mut out, command, stopped.is_some(), capture.as_deref());
     let code = status.and_then(|s| s.code());
     match (stopped, code) {
         _ if report.memory.is_some() => Err(ToolError::new("memory", format!("{out}\n{}", report.memory_note()))),
