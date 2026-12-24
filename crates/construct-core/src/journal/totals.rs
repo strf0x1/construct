@@ -36,6 +36,7 @@ impl Totals {
                     cache_write_tokens: *cache_write,
                     cost: *cost,
                     served: None,
+                    ..Usage::default()
                 });
             }
             Event::Compacted { summary_prompt, summary_completion, summary_cached, summary_cost, .. }
@@ -50,6 +51,7 @@ impl Totals {
                         cache_write_tokens: 0,
                         cost: *summary_cost,
                         served: None,
+                        ..Usage::default()
                     },
                 );
             }

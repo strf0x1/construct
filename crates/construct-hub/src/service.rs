@@ -62,6 +62,13 @@ pub fn start_quiet(files: &Files) -> Result<()> {
     start_with(files, false)
 }
 
+pub fn restart(files: &Files) -> Result<()> {
+    let install = Installation::required(files)?;
+    validate(&install.listen)?;
+    install.identity(files)?;
+    Manager::new(files)?.restart()
+}
+
 fn start_with(files: &Files, announce: bool) -> Result<()> {
     let install = Installation::required(files)?;
     validate(&install.listen)?;

@@ -79,6 +79,25 @@ impl Manager {
         Ok(())
     }
 
+    pub fn restart(&self) -> Result<()> {
+        ensure!(self.path.is_file(), "missing {}; reinstall the hub service", self.path.display());
+        if let Some(domain) = &self.domain {
+            let target = format!("{domain}/{}", self.label);
+            launchctl(&["enable", &target])?;
+            if launchctl(&["print", &target]).is_ok() {
+                launchctl(&["kickstart", "-k", &target])?;
+            } else {
+                launchctl(&["bootstrap", domain, &self.path.display().to_string()])
+                    .context("cannot load the LaunchAgent; try from a logged-in desktop session")?;
+            }
+        } else {
+            systemctl(false, &["daemon-reload"])?;
+            systemctl(false, &["enable", &self.label])?;
+            systemctl(false, &["restart", &self.label])?;
+        }
+        Ok(())
+    }
+
     pub fn stop(&self) -> Result<()> {
         if let Some(domain) = &self.domain {
             let target = format!("{domain}/{}", self.label);

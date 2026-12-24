@@ -3,7 +3,7 @@
 //! and the assertions read the control socket, session and installation.
 
 use crate::common::*;
-use crate::hub::{command, peer, status, wait_status};
+use crate::hub::{command, peer, spawn_hub, status, wait_status};
 use crate::peer_acp::{free_port, join, ok, session, wait_session};
 use serde_json::{Value, json};
 use std::fs;
@@ -236,4 +236,48 @@ fn provider_late_lost_and_restored_then_crash_rejoins_the_same_peer_session() {
     assert_eq!(peer(&back, "old-pc").unwrap()["state"], "pinned");
     wait_session(&env, "original session", |v| v["attached"] == true && v["session"] == sid);
     assert_eq!(env.requests().len(), 1);
+}
+
+#[test]
+fn restart_restarts_loaded_bootstraps_unloaded_and_refuses_foreground() {
+    let env = Env::new("hub-restart", json!({"steps": []}));
+    setup(&env);
+    let out = hub(&env, &["restart"]).output().unwrap();
+    assert!(!out.status.success() && text(&out).contains("no hub service installed"), "{}", text(&out));
+
+    let mut foreground = spawn_hub(&env);
+    wait_status(&env, "foreground hub", |s| s["running"] == true);
+    let out = hub(&env, &["restart"]).output().unwrap();
+    assert!(
+        !out.status.success() && text(&out).contains("stop the foreground hub before restarting the service"),
+        "{}",
+        text(&out)
+    );
+    run(&env, &["stop"]);
+    let _ = foreground.wait();
+
+    run(&env, &["--install", "--listen", &format!("127.0.0.1:{}", free_port())]);
+    fs::write(env.home.join("config.toml"), "broken = [").unwrap();
+    let key_out = run(&env, &["key"]);
+    let key = key_out.trim();
+    assert_eq!(key.len(), 64, "{key_out}");
+    assert_eq!(status(&env)["key"], key);
+    assert!(run(&env, &["restart"]).contains("hub: restarting"));
+    let calls = fs::read_to_string(env.dir.join("calls")).unwrap();
+    let needle = if cfg!(target_os = "macos") { "kickstart -k gui/" } else { "restart construct-hub-" };
+    assert!(calls.contains(needle), "{calls}");
+
+    run(&env, &["stop"]);
+    assert!(run(&env, &["restart"]).contains("hub: restarting"));
+    let calls = fs::read_to_string(env.dir.join("calls")).unwrap();
+    if cfg!(target_os = "macos") {
+        assert!(calls.matches("bootstrap gui/").count() >= 2, "{calls}");
+    } else {
+        assert_eq!(calls.matches("restart construct-hub-").count(), 2, "{calls}");
+    }
+    fs::remove_file(env.home.join("config.toml")).unwrap();
+    let _hub = managed(&env);
+    let s = phase(&env, "listening");
+    assert_eq!(s["version"], env!("CARGO_PKG_VERSION"), "{s}");
+    assert!(run(&env, &["status"]).contains(&format!("version: {}", env!("CARGO_PKG_VERSION"))));
 }

@@ -78,6 +78,7 @@ fn hub_admits_peers_reports_them_and_runs_once_per_home() {
 
     let mut hub = spawn_hub(&env);
     let s = wait_status(&env, "the hub to run", |s| s["running"] == true);
+    assert_eq!(s["version"], env!("CARGO_PKG_VERSION"), "{s}");
 
     // The control socket lives in the home, not /tmp, and only its owner may use it.
     let sock = env.home.join("hub.sock");
@@ -153,6 +154,7 @@ fn hub_admits_peers_reports_them_and_runs_once_per_home() {
     // for a human is gone with its link: pending is never written.
     let s = status(&env);
     assert_eq!(s["running"], false);
+    assert!(s.get("version").is_none(), "{s}");
     assert_eq!(s["state"], "stopped");
     assert_eq!(s["mode"], "foreground");
     assert!(s["last_transition"].is_object(), "last transition kept: {s:#}");
@@ -244,4 +246,30 @@ fn an_unavailable_control_socket_is_distinct_from_a_stopped_hub_and_keeps_cached
     let lines = String::from_utf8_lossy(&lines.stdout).to_string();
     assert!(lines.contains("hub: control socket unavailable") && lines.contains("desk-pi  pinned  cached"), "{lines}");
     assert!(!lines.contains("re-pair") && !lines.contains("hub.key"), "{lines}");
+}
+
+#[test]
+fn offline_status_degrades_cleanly_when_hub_files_are_unreadable() {
+    let env = Env::new("hub-unreadable", json!({"steps": []}));
+    let key = command(&env, &["hub", "key"]).output().unwrap();
+    assert!(key.status.success(), "{}", text(&key));
+    std::fs::create_dir_all(env.home.join("hub")).unwrap();
+    std::fs::write(env.home.join("hub/peers.json"), br#"{"version":1,"peers":[]}"#).unwrap();
+    for name in ["hub.key", "hub/peers.json"] {
+        std::fs::set_permissions(env.home.join(name), std::fs::Permissions::from_mode(0o000)).unwrap();
+    }
+    std::fs::write(env.home.join("config.toml"), "broken = [").unwrap();
+    let out = command(&env, &["hub", "status", "--json"]).output().unwrap();
+    assert!(out.status.success(), "{}", text(&out));
+    let s: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(s["running"], false);
+    assert!(s.get("key").is_none(), "{s}");
+    assert!(s["peers"].as_array().unwrap().is_empty(), "{s}");
+    assert!(s.get("version").is_none(), "{s}");
+    let out = command(&env, &["hub", "status"]).output().unwrap();
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("hub: not running"), "{}", text(&out));
+    for name in ["hub.key", "hub/peers.json"] {
+        std::fs::set_permissions(env.home.join(name), std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
 }
