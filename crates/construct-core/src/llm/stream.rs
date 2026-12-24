@@ -62,11 +62,14 @@ const DETAIL_TEXT: [&str; 3] = ["text", "summary", "data"];
 #[derive(Default)]
 pub(super) struct Accumulator {
     content: String,
+    refusal: String,
     reasoning: String,
     reasoning_field: Option<&'static str>,
     details: Vec<Value>,
     think: ThinkGate,
     calls: CallSlots,
+    saw_tool_call: bool,
+    choice_error: Option<String>,
     usage: Usage,
     finish: String,
     model: Option<String>,
@@ -128,10 +131,22 @@ impl Accumulator {
             self.model = Some(m.to_string());
         }
         let Some(choice) = v.get("choices").and_then(|c| c.get(0)) else { return };
+        if let Some(err) = choice.get("error").filter(|e| !e.is_null()) {
+            self.choice_error = Some(truncate(&err.to_string(), 600));
+        }
         if let Some(f) = choice.get("finish_reason").and_then(Value::as_str) {
             self.finish = f.to_string();
         }
         let Some(d) = choice.get("delta") else { return };
+        if let Some(r) = d.get("refusal").and_then(Value::as_str).filter(|r| !r.is_empty()) {
+            self.loop_detect.reset();
+            self.refusal.push_str(r);
+            if self.content.is_empty()
+                && let Some(tx) = tx
+            {
+                let _ = tx.send(Delta::Text(r.to_string()));
+            }
+        }
         let mut saw_protocol_reasoning = false;
         for key in REASONING_KEYS {
             if let Some(t) = d.get(key).and_then(Value::as_str) {
@@ -176,9 +191,7 @@ impl Accumulator {
                 self.detail(b);
             }
         }
-        if let Some(t) = d.get("content").and_then(Value::as_str)
-            && !t.is_empty()
-        {
+        if let Some(t) = d.get("content").and_then(Value::as_str).filter(|t| !t.is_empty()) {
             let (before_c, before_r) = (self.content.len(), self.reasoning.len());
             self.think.push_content(t, &mut self.content, &mut self.reasoning, tx);
             if self.content.len() > before_c {
@@ -193,9 +206,18 @@ impl Accumulator {
         if let Some(calls) = d.get("tool_calls").and_then(Value::as_array) {
             if !calls.is_empty() {
                 self.loop_detect.reset();
+                self.saw_tool_call = true;
             }
             self.calls.feed(calls, tx, notes);
         }
+    }
+
+    pub(super) fn has_output(&self) -> bool {
+        !self.content.is_empty()
+            || !self.refusal.is_empty()
+            || !self.reasoning.is_empty()
+            || !self.details.is_empty()
+            || self.saw_tool_call
     }
 
     /// Fold one streamed `reasoning_details` piece: a piece of the block
@@ -204,12 +226,10 @@ impl Accumulator {
     fn detail(&mut self, b: &Value) {
         let Some(piece) = b.as_object() else { return };
         let same = |prev: &Value| {
+            let id = piece.get("id").filter(|v| !v.is_null());
             prev.get("type") == piece.get("type")
                 && prev.get("index") == piece.get("index")
-                && match (prev.get("id").filter(|v| !v.is_null()), piece.get("id").filter(|v| !v.is_null())) {
-                    (Some(a), Some(b)) => a == b,
-                    _ => true,
-                }
+                && (id.is_none() || prev.get("id").filter(|v| !v.is_null()).is_none() || prev.get("id") == id)
         };
         let Some(prev) = self.details.last_mut().filter(|p| same(p)).and_then(Value::as_object_mut) else {
             self.details.push(b.clone());
@@ -230,15 +250,21 @@ impl Accumulator {
         }
     }
 
-    /// Whether the provider said why it stopped.
     pub(super) fn finished(&self) -> bool {
         !self.finish.is_empty()
     }
 
     pub(super) fn finish(mut self) -> Result<Completion> {
         self.think.finish(&mut self.content, &mut self.reasoning);
+        if self.finish == "error" || self.choice_error.is_some() {
+            return Err(anyhow!(
+                "model stream error: {}",
+                self.choice_error.unwrap_or_else(|| r#"provider returned finish_reason "error""#.into())
+            ));
+        }
         let tool_calls = self.calls.finish();
         if self.content.is_empty()
+            && self.refusal.is_empty()
             && tool_calls.is_empty()
             && self.reasoning.is_empty()
             && self.details.is_empty()
@@ -250,7 +276,9 @@ impl Accumulator {
         Ok(Completion {
             message: Message {
                 role: "assistant".into(),
-                content: if self.content.is_empty() { None } else { Some(self.content) },
+                content: (!self.content.is_empty())
+                    .then_some(self.content)
+                    .or_else(|| (!self.refusal.is_empty()).then_some(self.refusal)),
                 parts: vec![],
                 tool_calls: if looped { vec![] } else { tool_calls },
                 tool_call_id: None,
@@ -531,6 +559,41 @@ mod tests {
         assert_eq!(calls.len(), 2);
         assert_eq!(calls[0].function.arguments, r#"{"path":"a.rs"}"#);
         assert_eq!(calls[1].function.arguments, r#"{"path":"b.rs"}"#);
+    }
+
+    #[test]
+    fn finish_reason_error_is_an_error_even_without_top_level_error() {
+        let mut acc = Accumulator::default();
+        let mut notes = crate::journal::notes::Coalescer::default();
+        acc.feed(&json!({ "choices": [{ "delta": {}, "finish_reason": "error" }] }), None, &mut notes);
+        let err = acc.finish().unwrap_err().to_string();
+        assert!(err.contains("error"), "{err}");
+    }
+
+    #[test]
+    fn choice_error_message_is_carried_in_finish_error() {
+        let mut acc = Accumulator::default();
+        let mut notes = crate::journal::notes::Coalescer::default();
+        acc.feed(
+            &json!({ "choices": [{ "delta": {}, "finish_reason": "error", "error": { "message": "upstream overloaded" } }] }),
+            None,
+            &mut notes,
+        );
+        assert!(acc.finish().unwrap_err().to_string().contains("upstream overloaded"));
+    }
+
+    #[test]
+    fn refusal_deltas_become_the_message_and_stream_as_text() {
+        let mut acc = Accumulator::default();
+        let mut notes = crate::journal::notes::Coalescer::default();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        acc.feed(&delta(json!({ "refusal": "I cannot " })), Some(&tx), &mut notes);
+        acc.feed(&delta(json!({ "refusal": "comply." })), Some(&tx), &mut notes);
+        acc.feed(&json!({ "choices": [{ "delta": {}, "finish_reason": "stop" }] }), Some(&tx), &mut notes);
+        assert!(matches!(rx.try_recv(), Ok(Delta::Text(t)) if t == "I cannot "));
+        assert!(matches!(rx.try_recv(), Ok(Delta::Text(t)) if t == "comply."));
+        let c = acc.finish().unwrap();
+        assert_eq!(c.message.content.as_deref(), Some("I cannot comply."));
     }
 
     #[test]
