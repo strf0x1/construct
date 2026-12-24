@@ -42,13 +42,14 @@ pub(super) fn build(
 }
 
 /// The script for a command: the command itself, then capture of its
-/// `PIPESTATUS` and exit code, then `exit` with the original code. Without
-/// a capture file (no bash) the script is the command unchanged.
+/// `PIPESTATUS`, then `exit` with the last stage's status (the command's
+/// exit code). `$?` is never read: capturing the array first clobbers it.
+/// Without a capture file (no bash) the script is the command unchanged.
 pub(super) fn wrap(command: &str, capture: Option<&Path>) -> String {
     match capture {
         None => format!("exec 2>&1\n{command}"),
         Some(_) => format!(
-            "exec 2>&1\n{command}\n__construct_ps=(\"${{PIPESTATUS[@]}}\")\n__construct_code=$?\nprintf '%s\\n' \"${{__construct_ps[*]}}\" > \"${{{CAPTURE_ENV}}}\" 2>/dev/null || true\nexit $__construct_code"
+            "exec 2>&1\n{command}\n__construct_ps=(\"${{PIPESTATUS[@]}}\")\nprintf '%s\\n' \"${{__construct_ps[*]}}\" > \"${{{CAPTURE_ENV}}}\" 2>/dev/null || true\nexit \"${{__construct_ps[-1]:-0}}\""
         ),
     }
 }
@@ -276,8 +277,7 @@ mod tests {
         let script = wrap("false | tail -1", Some(Path::new("/tmp/capture")));
         assert!(script.contains("exec 2>&1\nfalse | tail -1\n"), "{script}");
         assert!(script.contains("__construct_ps=(\"${PIPESTATUS[@]}\")"), "{script}");
-        assert!(script.contains("__construct_code=$?"), "{script}");
-        assert!(script.contains("exit $__construct_code"), "{script}");
+        assert!(script.contains("exit \"${__construct_ps[-1]:-0}\""), "{script}");
         assert_eq!(wrap("echo hi", None), "exec 2>&1\necho hi");
     }
 }
