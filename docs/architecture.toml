@@ -109,7 +109,7 @@ may_use = ["config", "journal", "secrets", "text"]
 may_use = ["config", "event", "guard", "sandbox", "text"]
 
 [crates.construct-core.modules.journal]
-may_use = ["clock", "config", "context", "event", "jobs", "llm", "project", "text"]
+may_use = ["clock", "config", "context", "event", "jobs", "llm", "manifest", "project", "text"]
 
 # Parent-death pipe for spawned hub/peer instances (#449): opt-in, Unix only.
 [crates.construct-core.modules.lifeline]

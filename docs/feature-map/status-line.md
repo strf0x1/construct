@@ -3,8 +3,8 @@ id: status-line
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/app/status.rs, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs, crates/construct-core/src/journal/totals.rs, crates/construct-core/src/journal/show.rs]
-verified_at: 69bc419a
-verified_deps: 080b9e54a28cbd5d
+verified_at: 3f80bd03
+verified_deps: 8c85cb4bdcf25b37
 ---
 # Status line
 
