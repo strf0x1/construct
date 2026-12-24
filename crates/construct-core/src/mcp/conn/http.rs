@@ -9,7 +9,7 @@
 //! expired `404` session behind a single `reinit` lock, and opens an optional
 //! background `GET` SSE listener (quietly ignored when the server returns 405).
 
-use super::{START_TIMEOUT, check_initialize, initialize_params};
+use super::{Root, START_TIMEOUT, ServerCaps, check_initialize, initialize_params};
 use crate::config::McpServer;
 use anyhow::{Context, Result, anyhow, bail};
 use reqwest::StatusCode;
@@ -80,6 +80,7 @@ pub(super) struct Streamable {
     pub(super) client: reqwest::Client,
     pub(super) url: String,
     pub(super) headers: HeaderMap,
+    pub(super) roots: Arc<Vec<Root>>,
     session: StdMutex<Session>,
     reinit: Mutex<()>,
     next: AtomicU64,
@@ -97,7 +98,11 @@ impl Drop for Streamable {
 /// Start an HTTP MCP connection: try Streamable HTTP first; if the initial
 /// `POST` gets 400, 404 or 405, fall back to legacy HTTP+SSE (`GET` for the
 /// `endpoint` event, then `POST` messages there).
-pub(super) async fn start(cfg: &McpServer, tools_dirty: Arc<AtomicBool>) -> Result<(HttpConn, bool)> {
+pub(super) async fn start(
+    cfg: &McpServer,
+    tools_dirty: Arc<AtomicBool>,
+    roots: Arc<Vec<Root>>,
+) -> Result<(HttpConn, ServerCaps)> {
     let headers = build_headers(cfg)?;
     let client = crate::http::build(
         crate::http::engine().connect_timeout(Duration::from_secs(20)).pool_idle_timeout(Duration::from_secs(90)),
@@ -111,17 +116,18 @@ pub(super) async fn start(cfg: &McpServer, tools_dirty: Arc<AtomicBool>) -> Resu
         reinit: Mutex::new(()),
         next: AtomicU64::new(1),
         tools_dirty: tools_dirty.clone(),
+        roots: roots.clone(),
     });
     match streamable.initialize_once().await {
-        Ok(has_tools) => {
+        Ok(caps) => {
             streamable.spawn_listener();
-            Ok((HttpConn(Mode::Streamable(streamable)), has_tools))
+            Ok((HttpConn(Mode::Streamable(streamable)), caps))
         }
         Err(InitError::FallbackLegacy(status)) => {
-            let (legacy, has_tools) = legacy::connect(client, url, headers, tools_dirty)
+            let (legacy, caps) = legacy::connect(client, url, headers, tools_dirty, roots.clone())
                 .await
                 .with_context(|| format!("Streamable HTTP returned {status} and legacy HTTP+SSE fallback failed"))?;
-            Ok((HttpConn(Mode::Legacy(legacy)), has_tools))
+            Ok((HttpConn(Mode::Legacy(legacy)), caps))
         }
         Err(InitError::Other(e)) => Err(e),
     }
@@ -156,7 +162,7 @@ impl Streamable {
         }
     }
 
-    async fn initialize_once(self: &Arc<Self>) -> std::result::Result<bool, InitError> {
+    async fn initialize_once(self: &Arc<Self>) -> std::result::Result<ServerCaps, InitError> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let msg = json!({ "jsonrpc": "2.0", "id": id, "method": "initialize", "params": initialize_params() });
         let outcome = self.post_once(&msg, Some(id), "initialize", START_TIMEOUT).await.map_err(InitError::Other)?;
@@ -178,10 +184,10 @@ impl Streamable {
             }
         };
         let result = extract_result("initialize", resp).map_err(InitError::Other)?;
-        let (version, has_tools) = check_initialize(&result).map_err(InitError::Other)?;
+        let (version, caps) = check_initialize(&result).map_err(InitError::Other)?;
         self.session.lock().unwrap_or_else(|e| e.into_inner()).protocol = Some(version);
         self.notify("notifications/initialized").await.map_err(InitError::Other)?;
-        Ok(has_tools)
+        Ok(caps)
     }
 
     async fn reinitialize(self: &Arc<Self>, expired_sid: Option<String>) -> Result<()> {

@@ -16,6 +16,7 @@ pub(super) struct UserTurn<'a> {
     pub invoked: Option<(&'a str, String, String)>,
     pub key: Option<String>,
     pub images: Vec<(String, Vec<u8>)>,
+    pub submitted: Option<String>,
 }
 
 impl Agent {
@@ -44,7 +45,7 @@ impl Agent {
         key: Option<String>,
         tx: &Events,
     ) -> Result<()> {
-        self.run_turn(Some(UserTurn { text, invoked: None, key, images }), tx).await
+        self.run_turn(Some(UserTurn { text, invoked: None, key, images, submitted: None }), tx).await
     }
 
     /// A turn the user started with `/<skill> text`: the skill's SKILL.md (as
@@ -58,11 +59,16 @@ impl Agent {
     /// Preserve the exact submitted slash line separately from skill injection.
     /// False when no turn ran: the skill was gone, which is only an `Error`.
     pub async fn invoke_as(&mut self, skill: &str, text: &str, original: &str, tx: &Events) -> Result<bool> {
+        if let Some((server, prompt)) = skill.strip_prefix("mcp:").and_then(|s| s.split_once(':')) {
+            return self.invoke_mcp_prompt(server, prompt, text, original, tx).await;
+        }
         match self.ctx.skills().load(skill, None) {
             Ok(body) => {
                 let invoked = Some((skill, body, original.to_string()));
                 self.rearm();
-                self.run_turn(Some(UserTurn { text, invoked, key: None, images: vec![] }), tx).await.map(|()| true)
+                self.run_turn(Some(UserTurn { text, invoked, key: None, images: vec![], submitted: None }), tx)
+                    .await
+                    .map(|()| true)
             }
             Err(e) => {
                 self.journal.emit(Event::Error { message: e }, tx);
@@ -71,12 +77,56 @@ impl Agent {
         }
     }
 
+    async fn invoke_mcp_prompt(
+        &mut self,
+        server: &str,
+        prompt: &str,
+        args: &str,
+        original: &str,
+        tx: &Events,
+    ) -> Result<bool> {
+        if server.is_empty() || prompt.is_empty() {
+            self.journal.emit(Event::Error { message: format!("bad MCP prompt invocation: {original}") }, tx);
+            return Ok(false);
+        }
+        let declared: Vec<String> = self
+            .mcp
+            .list_prompts(server)
+            .await
+            .ok()
+            .into_iter()
+            .flatten()
+            .filter(|p| p.name == prompt)
+            .flat_map(|p| p.arguments)
+            .collect();
+        let arg_map = crate::mcp::parse_prompt_args(args, &declared);
+        match self.mcp.get_prompt(server, prompt, arg_map).await {
+            Ok(body) => {
+                self.rearm();
+                self.run_turn(
+                    Some(UserTurn {
+                        text: &body,
+                        invoked: None,
+                        key: None,
+                        images: vec![],
+                        submitted: Some(original.to_string()),
+                    }),
+                    tx,
+                )
+                .await
+                .map(|()| true)
+            }
+            Err(e) => {
+                self.journal.emit(Event::Error { message: format!("mcp prompt {server}:{prompt}: {e}") }, tx);
+                Ok(false)
+            }
+        }
+    }
+
     pub(super) async fn begin_user_turn(&mut self, user: UserTurn<'_>, tx: &Events) {
-        let UserTurn { text, invoked, key, images } = user;
-        let original = match &invoked {
-            Some((_, _, original)) => original.clone(),
-            None => text.to_string(),
-        };
+        let UserTurn { text, invoked, key, images, submitted } = user;
+        let original =
+            submitted.or_else(|| invoked.as_ref().map(|(_, _, o)| o.clone())).unwrap_or_else(|| text.to_string());
         let submission = crate::event::Submission { text: original, idempotency_key: key };
         self.journal.emit(Event::Submitted(submission), tx);
         self.enable(self.groups.clone(), tx).await;
