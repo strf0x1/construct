@@ -17,6 +17,7 @@ mod peer;
 mod providers;
 mod resume;
 mod secrets_cmd;
+mod sessions;
 mod settings;
 mod sources;
 mod stamped;
@@ -25,10 +26,10 @@ mod watch;
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
 use construct_core::config::Paths;
-use construct_core::{acp, home, journal, llm, manifest, memory, skills, tools};
+use construct_core::{acp, home, llm, manifest, memory, skills, tools};
 use resume::resolve_resume;
 use sources::{Scripts, peer_hub, tool_sources, wake_sources};
-use std::io::{IsTerminal, Read, Write};
+use std::io::{IsTerminal, Read};
 
 #[derive(Parser)]
 #[command(name = "construct", version, about = "A lean, self-improving agent harness")]
@@ -85,7 +86,7 @@ enum Cmd {
     /// Read this project's journal.
     Sessions {
         #[command(subcommand)]
-        cmd: SessionsCmd,
+        cmd: sessions::SessionsCmd,
     },
     /// Search the endpoint's model list (OpenRouter: windows and prices).
     Models {
@@ -135,14 +136,6 @@ enum Cmd {
     /// Stamp a drop-and-run peer binary for this home's hub; never a secret.
     #[cfg(feature = "hub")]
     Build(build::BuildArgs),
-}
-
-#[derive(Subcommand)]
-enum SessionsCmd {
-    /// Print a session as JSONL in the old `sessions/<id>.jsonl` shape.
-    Export { id: String },
-    /// Print a session as a readable transcript, found in any project's journal.
-    Show { id: String },
 }
 
 /// Parse the command line and run the subcommand.
@@ -235,23 +228,7 @@ pub fn run() -> Result<()> {
             }
             Ok(())
         }
-        Some(Cmd::Sessions { cmd: SessionsCmd::Export { id } }) => {
-            let db = journal::Journal::open(&journal::path(&paths, &std::env::current_dir()?))?;
-            let entries = db.since(&id, 0)?;
-            if entries.is_empty() {
-                bail!("no session {id} in this project's journal");
-            }
-            let mut out = std::io::stdout().lock();
-            for line in journal::export(&entries, construct_core::tools::ENABLE_TOOLS) {
-                writeln!(out, "{line}")?;
-            }
-            Ok(())
-        }
-        Some(Cmd::Sessions { cmd: SessionsCmd::Show { id } }) => {
-            let (_, entries) = journal::find(&paths, &id)?;
-            print!("{}", journal::transcript(&entries));
-            Ok(())
-        }
+        Some(Cmd::Sessions { cmd }) => sessions::run(&cfg, &paths, cmd, &tool_sources(&cfg, None)),
         Some(Cmd::Models { query, refresh, limit }) => rt.block_on(async {
             // No key means no request and no OpenRouter rows (#355).
             llm::overlay::check_default_list(&cfg, &cfg.endpoint().name)?;

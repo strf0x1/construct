@@ -18,16 +18,22 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 mod browser;
 mod export;
+mod fork;
 pub mod notes;
 mod read;
 mod recovery;
+pub mod report;
+mod report_context;
+mod report_render;
 mod show;
 mod totals;
 mod writer;
 
 pub use browser::{Session, browse, find_dedicated, prompts, saved_effort, saved_model, validate_directory};
 pub use export::export;
+pub use fork::{fork_head, fork_info, new_head};
 pub use read::{Entry, project};
+pub use report::UsageReport;
 pub use show::{find, human, rows_text, share, status_rows, transcript};
 pub use totals::Totals;
 pub use writer::Writer;

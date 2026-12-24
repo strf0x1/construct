@@ -289,7 +289,7 @@ impl App {
     /// `/<skill> text` (or `/skills <skill> text`): the line goes in the
     /// transcript as typed, and the agent runs a turn with the skill loaded.
     fn run_skill(&mut self, name: &str, text: &str, typed: &str, cmd: &mpsc::UnboundedSender<Cmd>) {
-        if !self.skills().iter().any(|s| s.name == name) {
+        if !name.starts_with("mcp:") && !self.skills().iter().any(|s| s.name == name) {
             self.transcript.push(Item::Notice(theme::YELLOW, format!("unknown command /{name} — try /help")));
             return;
         }

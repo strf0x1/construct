@@ -14,15 +14,18 @@
 //! one slow start never blocks another, and a dead server restarts on its next
 //! call.
 //!
-//! Not supported: resources, prompts, sampling and elicitation.
+//! Not supported: sampling and elicitation.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 mod conn;
 pub(crate) mod content;
+mod extras;
 mod manager;
 pub mod oauth;
+pub use extras::parse_prompt_args;
+pub use extras::{RemotePrompt, RemoteResource};
 pub use manager::Manager;
 
 /// The note class a failed hot reload journals under.

@@ -90,7 +90,7 @@ tests = ["crash_sweep", "e2e", "jobs", "peer_tool", "recovery", "secret_boundary
 # MCP servers and their tools. ACP sessions name MCP servers too.
 [[area]]
 name = "mcp"
-paths = ["crates/construct-core/src/mcp/", "crates/construct-core/src/tools/builtin/mcp.rs", "crates/construct-dev/src/mcp_fake.rs"]
+paths = ["crates/construct-core/src/mcp/", "crates/construct-core/src/tools/builtin/mcp.rs", "crates/construct-core/src/tools/builtin/mcp_resource.rs", "crates/construct-dev/src/mcp_fake.rs"]
 tests = ["acp", "acp_keys", "acp_payloads", "config_edit", "deck", "e2e", "mcp", "mcp_http", "mcp_oauth", "rail", "snapshots"]
 
 # Routed tools only a few tests call.

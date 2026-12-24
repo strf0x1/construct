@@ -6,8 +6,9 @@
 
 use super::{ACCEPT_POST, ACCEPT_SSE, HEADER_PROTOCOL_VERSION, HEADER_SESSION_ID, PostOutcome, Streamable};
 use crate::config::McpServer;
+use crate::mcp::conn::roots;
 use crate::mcp::conn::sse::SseDecoder;
-use crate::mcp::conn::{CANCEL_WRITE_TIMEOUT, START_TIMEOUT, cancel_msg, server_reply};
+use crate::mcp::conn::{CANCEL_WRITE_TIMEOUT, START_TIMEOUT, cancel_msg};
 use anyhow::{Context, Result, anyhow, bail};
 use futures::StreamExt;
 use reqwest::StatusCode;
@@ -143,7 +144,7 @@ impl Streamable {
         for v in items {
             match (v.get("method").and_then(Value::as_str), v.get("id")) {
                 (Some(method), Some(req_id)) => {
-                    let reply = server_reply(method, req_id);
+                    let reply = roots::server_reply(method, req_id, &self.roots);
                     let me = self.clone();
                     tokio::spawn(async move {
                         let _ = me.post_once(&reply, None, "reply", START_TIMEOUT).await;

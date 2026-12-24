@@ -34,9 +34,9 @@ impl Writer {
     pub fn resume(file: &Path, session: &str) -> Result<(Self, Box<dyn crate::context::Context>)> {
         let ownership = ownership(file, session)?;
         let mut db = Journal::open(file)?;
-        let entries = db.strict(session)?;
+        let entries = db.chain_strict(session)?;
         db.recover(session, &entries)?;
-        let entries = db.strict(session)?;
+        let entries = db.chain_strict(session)?;
         anyhow::ensure!(!entries.is_empty(), "no session {session} in {}", file.display());
         let ctx = crate::context::replay(entries.iter().map(|e| &e.event), crate::context::Check::Lenient)?;
         Ok((
@@ -82,7 +82,11 @@ impl Writer {
 
     /// The full journal, independent of model compaction.
     pub fn entries(&self) -> Result<Vec<super::Entry>> {
-        self.db.lock().unwrap_or_else(|e| e.into_inner()).strict(&self.session)
+        self.db.lock().unwrap_or_else(|e| e.into_inner()).chain_strict(&self.session)
+    }
+
+    pub(super) fn from_parts(session: String, db: Journal, _ownership: File) -> Self {
+        Self { session, db: Mutex::new(db), _ownership, failure: Mutex::default() }
     }
 
     /// Surface failures even when they happened before a UI channel existed.
@@ -115,7 +119,7 @@ fn lock_file(file: &Path, session: &str) -> Result<File> {
     Ok(OpenOptions::new().read(true).write(true).create(true).truncate(false).open(dir.join(name))?)
 }
 
-fn ownership(file: &Path, session: &str) -> Result<File> {
+pub(super) fn ownership(file: &Path, session: &str) -> Result<File> {
     let lock = lock_file(file, session)?;
     lock.try_lock().with_context(|| format!("session {session} is in use by another process; wait for it to exit"))?;
     Ok(lock)

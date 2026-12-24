@@ -250,7 +250,7 @@ fn an_unavailable_control_socket_is_distinct_from_a_stopped_hub_and_keeps_cached
 
 #[test]
 fn offline_status_degrades_cleanly_when_hub_files_are_unreadable() {
-    let env = Env::new("hub-unreadable", json!({"steps": []}));
+    let env = Env::new("hub-ro", json!({"steps": []}));
     let key = command(&env, &["hub", "key"]).output().unwrap();
     assert!(key.status.success(), "{}", text(&key));
     std::fs::create_dir_all(env.home.join("hub")).unwrap();

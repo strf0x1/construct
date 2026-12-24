@@ -12,6 +12,7 @@ pub mod glob;
 pub mod grep;
 pub(crate) mod image;
 pub mod mcp;
+pub mod mcp_resource;
 pub mod read;
 pub mod shell;
 pub mod write;

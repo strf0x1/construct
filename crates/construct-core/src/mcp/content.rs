@@ -54,6 +54,58 @@ pub fn images(res: &Value) -> Vec<RawImage> {
     out
 }
 
+/// Render a `resources/read` result: text contents as blocks, image blobs as
+/// [`RawImage`]s with a placeholder line, other blobs as a size line.
+pub fn resource_contents(res: &Value) -> (String, Vec<RawImage>) {
+    let items: Vec<&Value> = res["contents"].as_array().map(|a| a.iter().collect()).unwrap_or_default();
+    let multiple = items.len() > 1;
+    let mut blocks = Vec::new();
+    let mut out_images = Vec::new();
+    for item in &items {
+        if let Some(text) = item["text"].as_str() {
+            if multiple {
+                blocks.push(format!("[resource {}]\n{text}", item["uri"].as_str().unwrap_or("?")));
+            } else {
+                blocks.push(text.to_string());
+            }
+        } else if let Some(blob) = item["blob"].as_str() {
+            let mime = item["mimeType"].as_str().unwrap_or("application/octet-stream");
+            let uri = item["uri"].as_str().unwrap_or("?");
+            match base64::decode(blob) {
+                Some(bytes) if mime.starts_with("image/") => {
+                    let name = Path::new(uri).file_name().map(|n| n.to_string_lossy().into_owned());
+                    out_images.push(RawImage { mime: mime.to_string(), bytes, name });
+                    blocks.push(format!("[resource {uri} ({mime})]"));
+                }
+                Some(bytes) => blocks.push(format!("[resource {uri} ({mime}, {} bytes)]", bytes.len())),
+                None => blocks.push(format!("[resource {uri} ({mime})]")),
+            }
+        }
+    }
+    (blocks.join("\n"), out_images)
+}
+
+/// Render a `prompts/get` result's messages as one string.
+pub fn prompt_messages(res: &Value) -> String {
+    let msgs: Vec<&Value> = res["messages"].as_array().map(|a| a.iter().collect()).unwrap_or_default();
+    let multiple = msgs.len() > 1;
+    let mut parts = Vec::new();
+    for m in &msgs {
+        let role = m["role"].as_str().unwrap_or("user");
+        let text = match &m["content"] {
+            Value::String(s) => s.clone(),
+            Value::Object(_) => block(&m["content"]),
+            _ => String::new(),
+        };
+        if multiple && role != "user" {
+            parts.push(format!("[{role}]\n{text}"));
+        } else {
+            parts.push(text);
+        }
+    }
+    parts.join("\n\n")
+}
+
 pub fn render(res: &Value) -> String {
     let blocks: Vec<String> = res["content"].as_array().map(|c| c.iter().map(block).collect()).unwrap_or_default();
     if blocks.iter().all(|b| b.trim().is_empty())
@@ -95,7 +147,7 @@ fn mime(v: &Value) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::render;
+    use super::{prompt_messages, render, resource_contents};
     use serde_json::json;
 
     #[test]
@@ -112,5 +164,33 @@ mod tests {
             "one\nembedded\n[resource file:///b.png (image/png)]\n[link c.rs file:///c.rs: the parser]\n[image (image/png)]"
         );
         assert_eq!(render(&json!({ "content": [], "structuredContent": { "n": 3 } })), r#"{"n":3}"#);
+    }
+
+    #[test]
+    fn resource_contents_handles_text_image_and_binary() {
+        let (text, imgs) = resource_contents(&json!({ "contents": [
+            { "uri": "file:///a.md", "mimeType": "text/markdown", "text": "hello" },
+            { "uri": "file:///b.png", "mimeType": "image/png", "blob": "QUJD" },
+            { "uri": "file:///c.bin", "mimeType": "application/octet-stream", "blob": "QUJD" }
+        ] }));
+        assert!(text.contains("[resource file:///a.md]") && text.contains("hello"), "{text}");
+        assert!(text.contains("[resource file:///b.png (image/png)]"), "{text}");
+        assert!(text.contains("[resource file:///c.bin (application/octet-stream, 3 bytes)]"), "{text}");
+        assert_eq!(imgs.len(), 1);
+        assert_eq!(imgs[0].bytes, b"ABC");
+        assert_eq!(imgs[0].name.as_deref(), Some("b.png"));
+    }
+
+    #[test]
+    fn prompt_messages_single_and_multi() {
+        assert_eq!(
+            prompt_messages(&json!({ "messages": [{ "role": "user", "content": { "type": "text", "text": "hi" } }] })),
+            "hi"
+        );
+        let multi = prompt_messages(&json!({ "messages": [
+            { "role": "assistant", "content": { "type": "text", "text": "first" } },
+            { "role": "user", "content": "second" }
+        ] }));
+        assert_eq!(multi, "[assistant]\nfirst\n\nsecond");
     }
 }
