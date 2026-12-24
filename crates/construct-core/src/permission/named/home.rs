@@ -30,8 +30,9 @@ pub fn settings(tools: &PolicyTools, construct_home: &Path) -> String {
     let config = crate::home::Paths { home: construct_home.to_path_buf() }.config();
     match tools.edit {
         Some(edit) => format!(
-            " Its settings are in {}: read that file and change it with the {edit} tool, never the shell.",
-            config.display()
+            " Its settings are in {}: read that file and change it with the {edit} tool, never the shell (the {} directory itself and its other files are not readable directly).",
+            config.display(),
+            construct_home.display()
         ),
         None => String::new(),
     }

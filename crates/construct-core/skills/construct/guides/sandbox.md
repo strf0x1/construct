@@ -1,6 +1,6 @@
 ---
 depends: [crates/construct-core/src/sandbox/, crates/construct-core/src/config/class.rs, crates/construct-core/src/config_edit/, crates/construct-core/src/permission/]
-verified_deps: d272099515235495
+verified_deps: 088e150669985ea9
 ---
 # Widen the sandbox narrowly
 

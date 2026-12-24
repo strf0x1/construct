@@ -49,6 +49,7 @@ pub(crate) enum Scroll {
 pub(super) enum Status {
     Running,
     Ok,
+    Exit(i32),
     Err,
 }
 
@@ -282,11 +283,10 @@ impl Transcript {
         }
     }
 
-    /// Last assistant reply (`tool_error == false`) or last failed tool output
-    /// (`tool_error == true`), for `/copy`.
+    /// Last assistant reply (`tool_error == false`) or last failed tool output.
     pub(crate) fn copy_text(&self, tool_error: bool) -> Option<&str> {
         if tool_error {
-            self.blocks.iter().rev().find(|b| b.kind == Kind::Tool && b.status == Status::Err).map(|b| b.text.as_str())
+            self.blocks.iter().rev().find(|b| b.kind == Kind::Tool && b.status.is_failed()).map(|b| b.text.as_str())
         } else {
             self.blocks.iter().rev().find(|b| b.kind == Kind::Assistant).map(|b| b.text.as_str())
         }

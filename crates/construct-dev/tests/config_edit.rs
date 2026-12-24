@@ -102,15 +102,25 @@ fn a_project_file_grant_asks_with_the_project_path_in_the_title() {
     play(
         &mut d,
         &format!(
-            "wait \"ask construct\" {}\ntype allow that project folder\nkey enter\nwait \"PERMISSION\" {}\nwait \"config.edit ({})\" {}\nwait \"tools may write\" {}\nsleep 600\ntype y\nwait \"project path granted\" {}\n",
+            "wait \"ask construct\" {}\ntype allow that project folder\nkey enter\nwait \"PERMISSION\" {}\nwait \"config.edit\" {}\nwait \"tools may write\" {}\n",
             budget(3000),
             budget(8000),
-            project_cfg.display(),
             budget(4000),
             budget(4000),
-            budget(8000)
         ),
     );
+    // Long temp dirs (e.g. macOS `/private/var/folders/.../T`) wrap the full
+    // `config.edit (<path>)` title across panel rows at 120 columns.
+    let screen = d.text();
+    let panel: String = screen
+        .lines()
+        .filter_map(|l| l.strip_prefix('│')?.strip_suffix('│'))
+        .flat_map(|l| l.chars().filter(|c| !c.is_whitespace()))
+        .collect();
+    let expected: String =
+        format!("config.edit ({})", project_cfg.display()).chars().filter(|c| !c.is_whitespace()).collect();
+    assert!(panel.contains(&expected), "missing project path in permission title:\n{screen}");
+    play(&mut d, &format!("sleep 600\ntype y\nwait \"project path granted\" {}\n", budget(8000)));
     quit(&mut d);
     assert!(std::fs::read_to_string(&project_cfg).unwrap().contains("allow_write"), "project written");
     assert_eq!(std::fs::read_to_string(config_of(name)).unwrap(), BASE, "global untouched");

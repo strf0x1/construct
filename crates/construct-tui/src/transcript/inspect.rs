@@ -11,6 +11,7 @@ use construct_core::tools::OutputKind;
 pub(crate) enum InspectStatus {
     Running,
     Ok,
+    Exit(i32),
     Err,
 }
 
@@ -63,6 +64,7 @@ impl From<Status> for InspectStatus {
         match s {
             Status::Running => Self::Running,
             Status::Ok => Self::Ok,
+            Status::Exit(c) => Self::Exit(c),
             Status::Err => Self::Err,
         }
     }

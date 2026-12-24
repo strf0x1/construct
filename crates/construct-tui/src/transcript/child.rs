@@ -82,6 +82,7 @@ impl Block {
             let (icon, color) = match c.status {
                 Status::Running => (theme::spinner(phase).to_string(), theme::YELLOW),
                 Status::Ok => ("✓".into(), theme::GREEN),
+                Status::Exit(_) => ("✗".into(), theme::YELLOW),
                 Status::Err => ("✗".into(), theme::RED),
             };
             let time = match c.status {

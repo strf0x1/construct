@@ -8,6 +8,7 @@ mod clip;
 mod commands;
 mod events;
 mod input;
+mod inspector;
 mod listing;
 mod mouse;
 pub(crate) use mouse::OFF as MOUSE_OFF;
@@ -23,16 +24,14 @@ use crate::composer::Composer;
 use crate::motion::Motion;
 use crate::overlays::ask::{Prompt, PromptQueue};
 use crate::overlays::files::{self, Files, editor::Job, list::FileList};
-use crate::overlays::inspector::{
-    Child as InspectorChild, Inspector, Item as InspectorItem, Kind as InspectorKind, Status as InspectorStatus,
-};
+use crate::overlays::inspector::Inspector;
 use crate::overlays::peers::{Msg as PeerMsg, PeerHub, Peers};
 use crate::overlays::picker::Picker;
 use crate::overlays::rail::Rail;
 use crate::overlays::sessions::Browser;
 use crate::overlays::setup::Setup;
 use crate::theme;
-use crate::transcript::{InspectKind, InspectStatus, Item, Transcript};
+use crate::transcript::{Item, Transcript};
 use crate::turn::Turn;
 use crate::worker::SetupMsg;
 use construct_core::agent::Event;
@@ -193,52 +192,6 @@ impl App {
         if session == self.generation {
             self.on_event(ev);
         }
-    }
-
-    pub(super) fn open_inspector(&mut self) {
-        let snap = self.transcript.inspect_snapshot();
-        if snap.items.is_empty() {
-            self.toast = Some(("no tool calls yet".into(), theme::DIM, Instant::now()));
-            return;
-        }
-        let map_status = |s: InspectStatus| match s {
-            InspectStatus::Running => InspectorStatus::Running,
-            InspectStatus::Ok => InspectorStatus::Ok,
-            InspectStatus::Err => InspectorStatus::Err,
-        };
-        let items = snap
-            .items
-            .into_iter()
-            .map(|it| InspectorItem {
-                block_idx: it.block_idx,
-                turn: it.turn,
-                wave: it.wave,
-                kind: match it.kind {
-                    InspectKind::Tool { name, detail, args, out, diff, children } => InspectorKind::Tool {
-                        name,
-                        detail,
-                        args,
-                        out,
-                        diff,
-                        children: children
-                            .into_iter()
-                            .map(|c| InspectorChild {
-                                title: c.title,
-                                detail: c.detail,
-                                status: map_status(c.status),
-                                ms: c.ms,
-                            })
-                            .collect(),
-                    },
-                    InspectKind::Reasoning => InspectorKind::Reasoning,
-                },
-                status: map_status(it.status),
-                ms: it.ms,
-                output: it.output,
-                pinned: it.pinned,
-            })
-            .collect();
-        self.inspector = Some(Inspector::open(items, snap.current_turn, snap.initial));
     }
 
     pub(crate) fn on_resize(&mut self) {

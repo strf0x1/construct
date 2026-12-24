@@ -46,6 +46,12 @@ pub(super) struct RenderCtx {
     pub(super) reasoning: ReasoningMode,
 }
 
+impl Status {
+    pub(super) fn is_failed(self) -> bool {
+        matches!(self, Self::Err | Self::Exit(_))
+    }
+}
+
 impl Block {
     pub(super) fn attach_diff(&mut self, data: Option<&serde_json::Value>) {
         let preview =
@@ -78,13 +84,13 @@ impl Block {
         self.version += 1;
     }
 
-    pub(super) fn finish_tool(&mut self, ok: bool, output: String, ms: u64, kind: OutputKind) -> Option<usize> {
+    pub(super) fn finish_tool(&mut self, status: Status, output: String, ms: u64, kind: OutputKind) -> Option<usize> {
         let live_count = self.live.len() + usize::from(!self.partial.is_empty());
         let from_live = (live_count > 0).then(|| live_count.min(LIVE_TAIL));
         self.had_live = live_count > 0;
         self.live.clear();
         self.partial.clear();
-        self.status = if ok { Status::Ok } else { Status::Err };
+        self.status = status;
         self.text = output;
         self.ms = ms;
         self.out = kind;
@@ -103,7 +109,12 @@ impl Block {
         let (icon, color) = match self.status {
             Status::Running => (theme::spinner(phase).to_string(), theme::YELLOW),
             Status::Ok => ("✓".into(), theme::GREEN),
+            Status::Exit(_) => ("✗".into(), theme::YELLOW),
             Status::Err => ("✗".into(), theme::RED),
+        };
+        let exit_tag = match self.status {
+            Status::Exit(c) => format!(" exit {c}"),
+            _ => String::new(),
         };
         let diff_counts = self.changes;
         let diff_spans = diff_counts.map(|(added, removed)| {
@@ -124,7 +135,8 @@ impl Block {
             ""
         };
         let diff_w = diff_spans.as_ref().map_or(0, |(p, m)| p.width() + m.width());
-        let room = w.saturating_sub(5 + self.title.width() + diff_w + time.width() + pin_tag.width());
+        let room =
+            w.saturating_sub(5 + self.title.width() + diff_w + exit_tag.width() + time.width() + pin_tag.width());
         let mut head = vec![
             Span::styled(format!("  {icon} "), Style::new().fg(color)),
             Span::styled(self.title.clone(), Style::new().fg(theme::ACCENT).add_modifier(Modifier::BOLD)),
@@ -137,6 +149,9 @@ impl Block {
         if let Some((p, m)) = diff_spans {
             head.push(Span::styled(p, Style::new().fg(theme::GREEN)));
             head.push(Span::styled(m, Style::new().fg(theme::RED)));
+        }
+        if !exit_tag.is_empty() {
+            head.push(Span::styled(exit_tag, Style::new().fg(theme::YELLOW)));
         }
         head.push(Span::styled(time, theme::faint()));
         if !pin_tag.is_empty() {
@@ -168,7 +183,7 @@ impl Block {
     pub(super) fn settled_tail_rows(&self, expand: bool) -> usize {
         if expand {
             60
-        } else if self.status == Status::Err {
+        } else if matches!(self.status, Status::Err | Status::Exit(_)) {
             4
         } else if self.had_live {
             SETTLED_LIVE
@@ -219,6 +234,8 @@ impl Block {
         for l in &all[start..] {
             let style = if self.status == Status::Err {
                 Style::new().fg(theme::RED)
+            } else if matches!(self.status, Status::Exit(_)) {
+                theme::dim()
             } else if l.trim_start().starts_with("test result: ok") {
                 Style::new().fg(theme::GREEN)
             } else {
@@ -240,14 +257,18 @@ impl Block {
     fn render_plain(&self, w: usize, expand: bool, out: &mut Vec<Line<'static>>) {
         let max = if expand {
             60
-        } else if self.status == Status::Err {
+        } else if matches!(self.status, Status::Err | Status::Exit(_)) {
             4
         } else {
             self.preview
         };
         let lines: Vec<&str> = self.text.lines().collect();
         for l in lines.iter().take(max) {
-            let style = if self.status == Status::Err { Style::new().fg(theme::RED) } else { theme::faint() };
+            let style = match self.status {
+                Status::Err => Style::new().fg(theme::RED),
+                Status::Exit(_) => theme::dim(),
+                _ => theme::faint(),
+            };
             out.push(Line::from(vec![
                 Span::styled("    │ ", theme::faint()),
                 Span::styled(fit(&l.replace('\t', "  "), w.saturating_sub(6)), style),
@@ -326,5 +347,41 @@ mod tests {
         });
         let head: String = rendered[0].spans.iter().map(|s| s.content.as_ref()).collect();
         assert!(head.contains("+2") && head.contains("−1"), "header has diff counts: {head:?}");
+    }
+
+    #[test]
+    fn non_zero_exit_renders_amber_tag_and_dim_body_unlike_red_errors() {
+        let rctx = RenderCtx {
+            width: 80,
+            phase: 0.0,
+            expand: false,
+            pinned: false,
+            motion_on: false,
+            diff_k: 1.0,
+            collapse: None,
+            cell: None,
+            reasoning: ReasoningMode::Summary,
+        };
+        let mut exit_block = Block::new(Kind::Tool, "Error: /opt/homebrew/bin/zig\n\n[exit 1]");
+        exit_block.title = "bash".into();
+        exit_block.detail = "which zig cargo-zigbuild".into();
+        exit_block.status = Status::Exit(1);
+        exit_block.out = OutputKind::Tail;
+        let lines = exit_block.render_tool(rctx);
+        let head: String = lines[0].spans.iter().map(|s| s.content.as_ref()).collect();
+        assert!(head.contains("✗") && head.contains("exit 1"), "expected amber exit tag: {head:?}");
+        assert_eq!(lines[0].spans[0].style.fg, Some(theme::YELLOW));
+        assert_eq!(lines[1].spans[1].style.fg, Some(theme::DIM));
+
+        let mut err_block = Block::new(Kind::Tool, "Error: blocked by the sandbox");
+        err_block.title = "read".into();
+        err_block.detail = "~/.construct".into();
+        err_block.status = Status::Err;
+        err_block.out = OutputKind::Plain;
+        let err_lines = err_block.render_tool(rctx);
+        let err_head: String = err_lines[0].spans.iter().map(|s| s.content.as_ref()).collect();
+        assert!(!err_head.contains("exit "), "errors must not show an exit tag: {err_head:?}");
+        assert_eq!(err_lines[0].spans[0].style.fg, Some(theme::RED));
+        assert_eq!(err_lines[1].spans[1].style.fg, Some(theme::RED));
     }
 }

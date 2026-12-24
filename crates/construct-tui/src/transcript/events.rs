@@ -1,7 +1,7 @@
 //! Folding live agent events and replaying durable journal entries into
 //! [`Transcript`] blocks.
 
-use super::{Block, Item, Kind, Transcript, group, tool};
+use super::{Block, Item, Kind, Status, Transcript, group, tool};
 use crate::motion::Motion;
 use crate::theme;
 use construct_core::agent::Event;
@@ -73,10 +73,11 @@ impl Transcript {
                     b.end_child(&c.id, &c.name, detail, c.ok, c.ms);
                 }
             }
-            Event::ToolEnd { id, ok, output, ms, kind, data, .. } => {
+            Event::ToolEnd { id, ok, output, ms, kind, data, code, .. } => {
                 if let Some(i) = self.blocks.iter().rposition(|b| b.matches_tool(id)) {
+                    let status = tool_status(*ok, code.as_deref(), data.as_ref(), output);
                     let block = &mut self.blocks[i];
-                    let from_live = block.finish_tool(*ok, output.clone(), *ms, *kind);
+                    let from_live = block.finish_tool(status, output.clone(), *ms, *kind);
                     if *ok && *kind == OutputKind::Diff {
                         block.attach_diff(data.as_ref());
                     }
@@ -222,5 +223,52 @@ impl Transcript {
         }
         self.blocks.extend(initial);
         (history, jobs_running)
+    }
+}
+
+/// Distinguish a plain non-zero shell exit (`code == "exit"` with no sandbox
+/// denial) from a real tool/sandbox/timeout failure so routine probe exits
+/// render calmly instead of as a wall of red error text.
+fn tool_status(ok: bool, code: Option<&str>, data: Option<&serde_json::Value>, output: &str) -> Status {
+    if ok {
+        return Status::Ok;
+    }
+    let sandboxed = data.and_then(|d| d.get("sandbox")).is_some() || output.contains("[sandbox:");
+    if code == Some("exit")
+        && !sandboxed
+        && let Some(c) = exit_code(output)
+    {
+        return Status::Exit(c);
+    }
+    Status::Err
+}
+
+fn exit_code(output: &str) -> Option<i32> {
+    output.lines().rev().find_map(|line| line.trim().strip_prefix("[exit ")?.strip_suffix(']')?.parse().ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn tool_status_distinguishes_plain_shell_exit_from_sandbox_and_other_errors() {
+        assert_eq!(tool_status(true, None, None, "ok"), Status::Ok);
+        assert_eq!(tool_status(false, Some("exit"), None, "Error: not found\n\n[exit 1]"), Status::Exit(1));
+        assert_eq!(tool_status(false, Some("exit"), None, "Error: (no output)\n[exit 2]"), Status::Exit(2));
+        // A non-zero exit annotated with a sandbox denial remains a real error.
+        assert_eq!(
+            tool_status(
+                false,
+                Some("exit"),
+                Some(&json!({ "sandbox": { "from_output": true } })),
+                "Error: x\n[exit 1]"
+            ),
+            Status::Err
+        );
+        assert_eq!(tool_status(false, Some("exit"), None, "Error: x\n[exit 1]\n[sandbox: blocked]"), Status::Err);
+        assert_eq!(tool_status(false, Some("sandbox"), None, "Error: blocked by the sandbox"), Status::Err);
+        assert_eq!(tool_status(false, Some("timeout"), None, "Error: [timed out]"), Status::Err);
     }
 }
