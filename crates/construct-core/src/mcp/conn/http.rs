@@ -13,7 +13,6 @@ use super::{Root, START_TIMEOUT, ServerCaps, check_initialize, initialize_params
 use crate::config::McpServer;
 use anyhow::{Context, Result, anyhow, bail};
 use reqwest::StatusCode;
-use reqwest::header::HeaderMap;
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
@@ -79,7 +78,7 @@ struct Session {
 pub(super) struct Streamable {
     pub(super) client: reqwest::Client,
     pub(super) url: String,
-    pub(super) headers: HeaderMap,
+    pub(super) auth: Arc<crate::mcp::oauth::HttpAuth>,
     pub(super) roots: Arc<Vec<Root>>,
     session: StdMutex<Session>,
     reinit: Mutex<()>,
@@ -99,19 +98,21 @@ impl Drop for Streamable {
 /// `POST` gets 400, 404 or 405, fall back to legacy HTTP+SSE (`GET` for the
 /// `endpoint` event, then `POST` messages there).
 pub(super) async fn start(
+    name: &str,
     cfg: &McpServer,
     tools_dirty: Arc<AtomicBool>,
     roots: Arc<Vec<Root>>,
 ) -> Result<(HttpConn, ServerCaps)> {
-    let headers = build_headers(cfg)?;
     let client = crate::http::build(
         crate::http::engine().connect_timeout(Duration::from_secs(20)).pool_idle_timeout(Duration::from_secs(90)),
     )?;
+    let base = build_headers(cfg)?;
+    let auth = Arc::new(crate::mcp::oauth::HttpAuth::new(&client, name, cfg, base).await?);
     let url = cfg.url.trim().to_string();
     let streamable = Arc::new(Streamable {
         client: client.clone(),
         url: url.clone(),
-        headers: headers.clone(),
+        auth: auth.clone(),
         session: StdMutex::new(Session::default()),
         reinit: Mutex::new(()),
         next: AtomicU64::new(1),
@@ -124,7 +125,7 @@ pub(super) async fn start(
             Ok((HttpConn(Mode::Streamable(streamable)), caps))
         }
         Err(InitError::FallbackLegacy(status)) => {
-            let (legacy, caps) = legacy::connect(client, url, headers, tools_dirty, roots.clone())
+            let (legacy, caps) = legacy::connect(client, url, auth.headers(), tools_dirty, roots.clone())
                 .await
                 .with_context(|| format!("Streamable HTTP returned {status} and legacy HTTP+SSE fallback failed"))?;
             Ok((HttpConn(Mode::Legacy(legacy)), caps))
@@ -271,7 +272,7 @@ impl Streamable {
             (s.id.take(), s.protocol.clone())
         };
         let Some(sid) = sid else { return };
-        let mut rb = self.client.delete(&self.url).headers(self.headers.clone()).header(HEADER_SESSION_ID, sid);
+        let mut rb = self.client.delete(&self.url).headers(self.auth.headers()).header(HEADER_SESSION_ID, sid);
         if let Some(p) = proto {
             rb = rb.header(HEADER_PROTOCOL_VERSION, p);
         }

@@ -23,6 +23,7 @@ mod conn;
 pub(crate) mod content;
 mod extras;
 mod manager;
+pub mod oauth;
 pub use extras::parse_prompt_args;
 pub use extras::{RemotePrompt, RemoteResource};
 pub use manager::Manager;

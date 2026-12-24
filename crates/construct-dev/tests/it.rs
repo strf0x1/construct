@@ -70,6 +70,8 @@ mod lifeline;
 mod mcp;
 #[path = "mcp_http.rs"]
 mod mcp_http;
+#[path = "mcp_oauth.rs"]
+mod mcp_oauth;
 #[path = "models.rs"]
 mod models;
 #[path = "notes.rs"]

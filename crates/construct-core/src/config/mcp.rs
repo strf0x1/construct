@@ -26,6 +26,9 @@ pub struct McpServer {
     pub headers: BTreeMap<String, String>,
     /// Secret name resolved like construct's own (environment, then keyring) and sent as `Authorization: Bearer <value>` to a remote `url` server.
     pub bearer_secret: Option<String>,
+    /// OAuth 2.1 / PKCE authentication for a remote `url` server (mutually exclusive with `bearer_secret`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oauth: Option<McpOAuth>,
     /// One line on what the server is for; the model reads it in `enable_tools`.
     pub description: String,
     /// Extra paths this server may read (`~/` expands), on top of [sandbox].
@@ -51,6 +54,7 @@ impl Default for McpServer {
             url: String::new(),
             headers: BTreeMap::new(),
             bearer_secret: None,
+            oauth: None,
             description: String::new(),
             allow_read: vec![],
             allow_write: vec![],
@@ -83,15 +87,57 @@ impl McpServer {
                     matches!(parsed.scheme(), "http" | "https") && parsed.has_host(),
                     "[mcp.{name}]: url must be an http:// or https:// URL with a host"
                 );
+                if self.bearer_secret.as_deref().is_some_and(|s| !s.trim().is_empty()) && self.oauth.is_some() {
+                    bail!("[mcp.{name}]: set either `bearer_secret` or `oauth`, not both");
+                }
+                if let Some(issuer) =
+                    self.oauth.as_ref().and_then(|o| o.issuer.as_deref()).map(str::trim).filter(|s| !s.is_empty())
+                {
+                    let parsed = reqwest::Url::parse(issuer)
+                        .with_context(|| format!("[mcp.{name}]: invalid oauth issuer {issuer:?}"))?;
+                    ensure!(
+                        matches!(parsed.scheme(), "http" | "https") && parsed.has_host(),
+                        "[mcp.{name}]: oauth issuer must be an http:// or https:// URL with a host"
+                    );
+                }
             }
             (true, false) => {
                 ensure!(
-                    self.headers.is_empty() && self.bearer_secret.as_deref().is_none_or(|s| s.trim().is_empty()),
-                    "[mcp.{name}]: `headers` and `bearer_secret` apply only to `url` servers"
+                    self.headers.is_empty()
+                        && self.bearer_secret.as_deref().is_none_or(|s| s.trim().is_empty())
+                        && self.oauth.is_none(),
+                    "[mcp.{name}]: `headers`, `bearer_secret`, and `oauth` apply only to `url` servers"
                 );
             }
         }
         Ok(())
+    }
+}
+
+/// OAuth 2.1 / PKCE settings for a remote `url` MCP server (#520).
+/// Tokens are stored through `secretspec` / OS keyring, never in `config.toml`.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct McpOAuth {
+    /// Secret name storing the OAuth token bundle in the keyring or environment (defaults to `MCP_OAUTH_<SERVER>`).
+    pub secret: Option<String>,
+    /// Pre-registered OAuth client ID; when omitted, Dynamic Client Registration (RFC 7591) is attempted.
+    pub client_id: Option<String>,
+    /// OAuth scopes requested during authorization.
+    pub scopes: Vec<String>,
+    /// Optional authorization server issuer URL override (otherwise discovered via RFC 9728 / RFC 8414).
+    pub issuer: Option<String>,
+    /// Optional fixed loopback callback port on `127.0.0.1` (default: ephemeral OS-assigned port).
+    pub redirect_port: Option<u16>,
+}
+
+impl McpOAuth {
+    /// The secret name storing this server's token bundle.
+    pub fn secret_name(&self, server: &str) -> String {
+        if let Some(secret) = self.secret.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            return secret.to_string();
+        }
+        format!("MCP_OAUTH_{}", server.to_ascii_uppercase().replace('-', "_"))
     }
 }
 
@@ -172,5 +218,25 @@ mod tests {
         let stdio_with_bearer =
             McpServer { command: "npx".into(), bearer_secret: Some("TOK".into()), ..Default::default() };
         assert!(stdio_with_bearer.validate("bad").is_err());
+        let oauth_url =
+            McpServer { url: "https://mcp.example/mcp".into(), oauth: Some(McpOAuth::default()), ..Default::default() };
+        assert!(oauth_url.validate("ok").is_ok());
+        let oauth_stdio = McpServer { command: "npx".into(), oauth: Some(McpOAuth::default()), ..Default::default() };
+        assert!(oauth_stdio.validate("bad").is_err());
+        let both_auth = McpServer {
+            url: "https://mcp.example/mcp".into(),
+            bearer_secret: Some("TOK".into()),
+            oauth: Some(McpOAuth::default()),
+            ..Default::default()
+        };
+        assert!(both_auth.validate("bad").is_err());
+        let bad_issuer = McpServer {
+            url: "https://mcp.example/mcp".into(),
+            oauth: Some(McpOAuth { issuer: Some("file:///x".into()), ..Default::default() }),
+            ..Default::default()
+        };
+        assert!(bad_issuer.validate("bad").is_err());
+        assert_eq!(McpOAuth::default().secret_name("my-server"), "MCP_OAUTH_MY_SERVER");
+        assert_eq!(McpOAuth { secret: Some(" CUSTOM ".into()), ..Default::default() }.secret_name("x"), "CUSTOM");
     }
 }

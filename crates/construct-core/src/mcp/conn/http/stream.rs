@@ -30,23 +30,38 @@ impl Streamable {
         method: &str,
         idle: Duration,
     ) -> Result<PostOutcome> {
-        let (sid, proto) = self.session_snapshot();
-        let mut rb = self
-            .client
-            .post(&self.url)
-            .headers(self.headers.clone())
-            .header(ACCEPT, ACCEPT_POST)
-            .header(CONTENT_TYPE, "application/json");
-        if let Some(ref s) = sid {
-            rb = rb.header(HEADER_SESSION_ID, s);
-        }
-        if let Some(ref p) = proto {
-            rb = rb.header(HEADER_PROTOCOL_VERSION, p);
-        }
-        let res = tokio::time::timeout(idle, rb.json(msg).send())
+        let (sid, _proto) = self.session_snapshot();
+        let send = |hdrs: HeaderMap| {
+            let (sid, proto) = self.session_snapshot();
+            let mut rb = self
+                .client
+                .post(&self.url)
+                .headers(hdrs)
+                .header(ACCEPT, ACCEPT_POST)
+                .header(CONTENT_TYPE, "application/json");
+            if let Some(ref s) = sid {
+                rb = rb.header(HEADER_SESSION_ID, s);
+            }
+            if let Some(ref p) = proto {
+                rb = rb.header(HEADER_PROTOCOL_VERSION, p);
+            }
+            rb.json(msg)
+        };
+        let hdrs = self.auth.headers();
+        let sent_auth = hdrs.get(AUTHORIZATION).cloned();
+        let res = tokio::time::timeout(idle, send(hdrs).send())
             .await
             .map_err(|_| anyhow!("{method} timed out after {}s with no response or progress", idle.as_secs()))?
             .with_context(|| format!("sending MCP HTTP {method}"))?;
+        let mut res = res;
+        if res.status() == StatusCode::UNAUTHORIZED
+            && self.auth.refresh_on_401(&self.client, sent_auth.as_ref()).await?
+        {
+            res = tokio::time::timeout(idle, send(self.auth.headers()).send())
+                .await
+                .map_err(|_| anyhow!("{method} timed out after {}s with no response or progress", idle.as_secs()))?
+                .with_context(|| format!("sending MCP HTTP {method} after OAuth refresh"))?;
+        }
         let status = res.status();
         if status == StatusCode::NOT_FOUND && expect_id.is_some() && sid.is_some() {
             return Ok(PostOutcome::SessionExpired(sid));
@@ -166,7 +181,7 @@ impl Streamable {
         let me = self.clone();
         let handle = tokio::spawn(async move {
             let (sid, proto) = me.session_snapshot();
-            let mut rb = me.client.get(&me.url).headers(me.headers.clone()).header(ACCEPT, ACCEPT_SSE);
+            let mut rb = me.client.get(&me.url).headers(me.auth.headers()).header(ACCEPT, ACCEPT_SSE);
             if let Some(ref s) = sid {
                 rb = rb.header(HEADER_SESSION_ID, s);
             }

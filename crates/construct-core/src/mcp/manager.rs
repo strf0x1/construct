@@ -117,7 +117,7 @@ impl Manager {
         }
         *slot = None;
         self.set_status(name, McpStatus::Starting);
-        match conn::start(&cfg, &policy, self.roots.clone())
+        match conn::start(name, &cfg, &policy, self.roots.clone())
             .await
             .with_context(|| format!("starting MCP server {name}"))
         {
@@ -141,7 +141,7 @@ impl Manager {
     /// tools, while a new one is remembered as failed so its error is shown.
     pub async fn install(&self, name: &str, cfg: McpServer, policy: Policy) -> Result<Vec<RemoteTool>, String> {
         let existed = self.inner().entries.contains_key(name);
-        match conn::start(&cfg, &policy, self.roots.clone()).await {
+        match conn::start(name, &cfg, &policy, self.roots.clone()).await {
             Ok(c) => {
                 let c = Arc::new(c);
                 let tools = remote_tools(&c);

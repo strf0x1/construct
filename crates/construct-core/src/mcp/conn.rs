@@ -166,10 +166,10 @@ impl Conn {
     }
 }
 
-pub(super) async fn start(cfg: &McpServer, policy: &Policy, roots: Arc<Vec<Root>>) -> Result<Conn> {
+pub(super) async fn start(name: &str, cfg: &McpServer, policy: &Policy, roots: Arc<Vec<Root>>) -> Result<Conn> {
     let tools_dirty = Arc::new(AtomicBool::new(false));
     if cfg.is_http() {
-        let (http_conn, caps) = http::start(cfg, tools_dirty.clone(), roots).await?;
+        let (http_conn, caps) = http::start(name, cfg, tools_dirty.clone(), roots).await?;
         let conn =
             Conn { transport: Transport::Http(http_conn), tools_dirty, tools: std::sync::Mutex::new(vec![]), caps };
         if caps.tools {

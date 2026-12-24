@@ -11,6 +11,7 @@ mod headless;
 #[cfg(feature = "hub")]
 mod hub;
 mod learning;
+mod mcp_cmd;
 #[cfg(feature = "peer")]
 mod peer;
 mod providers;
@@ -72,8 +73,10 @@ enum Cmd {
     /// Store or inspect secrets (secretspec: env, then OS keyring; a Deck guest stores none).
     Secrets {
         #[command(subcommand)]
-        cmd: SecretsCmd,
+        cmd: secrets_cmd::SecretsCmd,
     },
+    /// Manage MCP servers: OAuth authorization and status.
+    Mcp(mcp_cmd::McpArgs),
     /// List, pin or unpin skills.
     Skills {
         #[arg(value_parser = ["list", "pin", "unpin", "show"], default_value = "list")]
@@ -133,14 +136,6 @@ enum Cmd {
     /// Stamp a drop-and-run peer binary for this home's hub; never a secret.
     #[cfg(feature = "hub")]
     Build(build::BuildArgs),
-}
-
-#[derive(Subcommand)]
-enum SecretsCmd {
-    /// Store a secret in the OS keyring (value from stdin when omitted).
-    Set { name: String, value: Option<String> },
-    /// Show which known secrets resolve, and from where.
-    Status,
 }
 
 /// Parse the command line and run the subcommand.
@@ -207,6 +202,7 @@ pub fn run() -> Result<()> {
         Some(Cmd::Wake(args)) => rt.block_on(watch::run_wake(&cfg, &paths, args)),
         Some(Cmd::Learn { session, curate }) => rt.block_on(learning::run(cfg, paths, session, curate)),
         Some(Cmd::Secrets { cmd }) => secrets_cmd::run(cmd),
+        Some(Cmd::Mcp(args)) => rt.block_on(mcp_cmd::run(&cfg, args)),
         Some(Cmd::Skills { action, name }) => {
             let lib = skills::Library::new(&paths);
             match (action.as_str(), name) {

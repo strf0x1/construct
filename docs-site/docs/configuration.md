@@ -658,6 +658,54 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - doc: TCP connect and bind. On by default: most servers are API clients.
 - current: — (per entry)
 
+## `mcp.*.oauth`
+
+- type: `Option<McpOAuth>`
+- default: —
+- class: add asks; remove applies
+- doc: OAuth 2.1 / PKCE authentication for a remote `url` server (mutually exclusive with `bearer_secret`).
+- current: — (per entry)
+
+## `mcp.*.oauth.client_id`
+
+- type: `Option<String>`
+- default: —
+- class: add asks; remove applies
+- doc: Pre-registered OAuth client ID; when omitted, Dynamic Client Registration (RFC 7591) is attempted.
+- current: — (per entry)
+
+## `mcp.*.oauth.issuer`
+
+- type: `Option<String>`
+- default: —
+- class: add asks; remove applies
+- doc: Optional authorization server issuer URL override (otherwise discovered via RFC 9728 / RFC 8414).
+- current: — (per entry)
+
+## `mcp.*.oauth.redirect_port`
+
+- type: `Option<u16>`
+- default: —
+- class: add asks; remove applies
+- doc: Optional fixed loopback callback port on `127.0.0.1` (default: ephemeral OS-assigned port).
+- current: — (per entry)
+
+## `mcp.*.oauth.scopes`
+
+- type: `Vec<String>`
+- default: `[]`
+- class: add asks; remove applies
+- doc: OAuth scopes requested during authorization.
+- current: — (per entry)
+
+## `mcp.*.oauth.secret`
+
+- type: `Option<String>`
+- default: —
+- class: add asks; remove applies
+- doc: Secret name storing the OAuth token bundle in the keyring or environment (defaults to `MCP_OAUTH_<SERVER>`).
+- current: — (per entry)
+
 ## `mcp.*.secrets`
 
 - type: `Vec<String>`
