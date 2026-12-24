@@ -21,6 +21,9 @@ pub struct Usage {
     /// What the request cost, in the provider's currency (OpenRouter: USD).
     #[serde(default)]
     pub cost: Option<f64>,
+    /// Completion tokens spent on reasoning (`completion_tokens_details.reasoning_tokens`).
+    #[serde(default)]
+    pub reasoning_tokens: u64,
     /// The model the response named: what a router or alias resolved to.
     /// One call's fact, so `add` leaves it alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -36,6 +39,7 @@ impl Usage {
             // OpenAI and OpenRouter; DeepSeek reports hits at the top level.
             cached_tokens: n("/prompt_tokens_details/cached_tokens").or(n("/prompt_cache_hit_tokens")).unwrap_or(0),
             cache_write_tokens: n("/prompt_tokens_details/cache_write_tokens").unwrap_or(0),
+            reasoning_tokens: n("/completion_tokens_details/reasoning_tokens").unwrap_or(0),
             cost: u.get("cost_usd").and_then(Value::as_f64).or_else(|| u.get("cost").and_then(Value::as_f64)),
             served: None,
         }
@@ -46,6 +50,7 @@ impl Usage {
         self.completion_tokens += o.completion_tokens;
         self.cached_tokens += o.cached_tokens;
         self.cache_write_tokens += o.cache_write_tokens;
+        self.reasoning_tokens += o.reasoning_tokens;
         self.cost = match (self.cost, o.cost) {
             (None, None) => None,
             (a, b) => Some(a.unwrap_or(0.0) + b.unwrap_or(0.0)),
@@ -87,6 +92,21 @@ mod tests {
         assert_eq!(Usage::parse(&json!({ "cost_usd": 0.0, "cost": 9.0 })).cost, Some(0.0));
         assert_eq!(Usage::parse(&json!({ "cost_usd": 0.002 })).cost, Some(0.002));
         assert_eq!(Usage::parse(&json!({ "cost_usd": "invalid", "cost": 0.5 })).cost, Some(0.5));
+    }
+
+    #[test]
+    fn reasoning_tokens_parse_add_and_legacy_default() {
+        let u = Usage::parse(&json!({
+            "prompt_tokens": 100, "completion_tokens": 80,
+            "completion_tokens_details": { "reasoning_tokens": 60 },
+        }));
+        assert_eq!(u.reasoning_tokens, 60);
+        let mut t = Usage::default();
+        t.add(&u);
+        t.add(&Usage { reasoning_tokens: 5, ..Default::default() });
+        assert_eq!(t.reasoning_tokens, 65);
+        let legacy: Usage = serde_json::from_str(r#"{"prompt_tokens":1,"completion_tokens":2}"#).unwrap();
+        assert_eq!(legacy.reasoning_tokens, 0);
     }
 
     #[test]
