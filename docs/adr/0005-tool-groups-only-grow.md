@@ -1,6 +1,7 @@
 # 0005 — Tool groups only grow within a session
 
-Status: accepted (backfilled 2026-10-21).
+Status: accepted (backfilled 2026-10-21); the default fixed-surface behavior
+is amended by 0104.
 
 ## Context
 
@@ -13,16 +14,18 @@ the conversation.
 
 ## Decision
 
-Once a group is on for a session it stays on. The tool list sent to the model
-only ever grows. A group is enabled by the
-router for a turn, or by the model itself through the `enable_tools` tool when
-the router missed (`ENABLE_TOOLS` in `crates/construct/src/tools/mod.rs`, answered
-in `agent.rs`, not a catalog tool). Nothing disables a group mid-session.
+Once a group is on for a session it stays on. The default `all` surface is
+instead frozen in full before request one (ADR 0104); an explicit custom
+initial list retains the former only-grow behavior. A group in that mode is
+enabled by the model itself through the `enable_tools` tool when the router
+missed (`ENABLE_TOOLS` in `crates/construct/src/tools/mod.rs`, answered in
+`agent.rs`, not a catalog tool). Nothing disables a group mid-session.
 
 ## Consequences
 
-- Provider prefix caches stay warm after the first enable; later turns pay only
-  for what grew.
+- In a custom initial-list session, provider prefix caches stay warm after the
+  first enable; later turns pay only for what grew. The default frozen surface
+  avoids that later enable invalidation entirely.
 - A router false positive costs the schema tokens for the rest of the session.
   This is why the router asks strict questions (ADR 0003) and why routing
   accuracy is scored on false positives too.

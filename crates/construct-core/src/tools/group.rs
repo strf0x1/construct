@@ -1,6 +1,7 @@
 //! The named sets tools are switched on in. The core group is always present;
-//! the model turns the others on (`enable_tools`), or `[tools] initial` does,
-//! and they stay on once on (`tools::Catalog`).
+//! the default `all` initial selector enables every available group and freezes
+//! the session's definitions. A custom initial list can instead leave groups
+//! for `enable_tools` to grow later (`tools::Catalog`).
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Group {
@@ -75,10 +76,25 @@ impl Group {
     /// The groups `[tools] initial` turns on from the first request (#187):
     /// built-in ones the model could be given later, plus `jobs`, plus
     /// `mcp:<server>` for a configured server (started at the first user
-    /// turn), which is how a bench shows every tool from the first request
-    /// now that no router does (ADR 0081). A label that is not one is an
-    /// error, so a mistyped experiment arm fails instead of measuring nothing.
+    /// turn). The default `all` selector expands to every built-in group; the
+    /// agent then adds every available MCP group and freezes the surface.
+    /// A label that is not one is an error, so a mistyped experiment arm fails
+    /// instead of measuring nothing.
     pub fn initial(labels: &[String], servers: &[&str]) -> Result<Vec<Group>, String> {
+        if labels.len() == 1 && labels[0] == crate::config::ALL_INITIAL {
+            return Ok(vec![
+                Group::Web,
+                Group::Memory,
+                Group::Skills,
+                Group::SkillWrite,
+                Group::History,
+                Group::Developer,
+                Group::Peers,
+                Group::Wakes,
+                Group::Scripts,
+                Group::Jobs,
+            ]);
+        }
         labels
             .iter()
             .map(|l| match l.as_str() {

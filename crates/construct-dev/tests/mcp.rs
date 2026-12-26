@@ -89,7 +89,7 @@ fn rows(env: &Env, ty: &str) -> Vec<Row> {
 
 fn calc_config(args: &str) -> String {
     format!(
-        "[learn]\nenabled = false\n[mcp.calc]\ncommand = \"{}\"\nargs = [{args}]\ndescription = \"calculator\"\n",
+        "[learn]\nenabled = false\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n[mcp.calc]\ncommand = \"{}\"\nargs = [{args}]\ndescription = \"calculator\"\n",
         dev_bin().display()
     )
 }
@@ -126,7 +126,7 @@ fn a_hot_added_mcp_server_asks_then_joins_the_next_turn() {
             { "text": "hot load complete" }
         ] }),
     );
-    env.config("[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n");
     let mut d = tui(&env, 130);
     play(
         &mut d,
@@ -178,7 +178,7 @@ fn a_denied_hot_added_mcp_server_asks_once_and_never_reaches_the_model() {
             { "text": "denied run complete" }
         ] }),
     );
-    env.config("[learn]\nenabled = false\n");
+    env.config("[learn]\nenabled = false\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n");
     let mut d = tui(&env, 100);
     play(
         &mut d,

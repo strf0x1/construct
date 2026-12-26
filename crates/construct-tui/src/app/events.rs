@@ -8,7 +8,7 @@ use crate::theme;
 use crate::transcript::Item;
 use crate::turn::Phase;
 use construct_core::agent::Event;
-use construct_core::config::DEFAULT_INITIAL;
+use construct_core::config::DEFAULT_EVERYDAY;
 use construct_core::tools::ENABLE_TOOLS;
 use std::time::Instant;
 
@@ -62,7 +62,7 @@ impl App {
             // Only an old session's journal holds one (ADR 0081: nothing routes now).
             Event::Route { groups, skills, source, ms, note } => {
                 for g in &groups {
-                    if !self.groups.contains(g) {
+                    if !self.cfg.tools.fixed_surface() && !self.groups.contains(g) {
                         self.groups.push(g.clone());
                     }
                 }
@@ -96,7 +96,10 @@ impl App {
                     && let Some(labels) = data.as_ref().and_then(|d| d.get("groups")).and_then(|v| v.as_array())
                 {
                     for label in labels.iter().filter_map(|v| v.as_str()) {
-                        if !DEFAULT_INITIAL.contains(&label) && !self.groups.iter().any(|g| g == label) {
+                        if !self.cfg.tools.fixed_surface()
+                            && !DEFAULT_EVERYDAY.contains(&label)
+                            && !self.groups.iter().any(|g| g == label)
+                        {
                             self.groups.push(label.to_string());
                         }
                     }

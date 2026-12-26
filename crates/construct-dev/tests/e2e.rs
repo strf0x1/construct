@@ -95,43 +95,28 @@ fn edit_preserves_a_utf8_bom() {
     assert_eq!(std::fs::read_to_string(env.work.join("notes.txt")).unwrap(), "\u{feff}first\nline two\n");
 }
 
-/// Nothing routes a turn (ADR 0081): the first request carries core plus the
-/// everyday built-in groups (`web`, `memory`, `history`, `jobs`) and
-/// `enable_tools`, rarer groups stay off until the model asks, `[tools]
-/// initial = []` yields a core-only first request, and every skill is a line
-/// of the system prompt with the tool that loads it on from the first request.
+/// Nothing routes a turn (ADR 0081): the default `all` surface carries every
+/// available built-in group and `enable_tools`, with the serialized list frozen
+/// for the session. An explicit custom initial list retains lazy growth, and
+/// `[tools] initial = []` yields a core-only first request. Every skill is a
+/// line of the system prompt with its tool available from the first request.
 #[test]
-fn first_request_is_lean_and_the_prompt_indexes_skills() {
+fn first_request_has_the_complete_tool_surface_and_the_prompt_indexes_skills() {
     let env = Env::new("lean", json!({ "steps": [ { "text": "ok" }, { "text": "ok" } ] }));
     env.config("");
     let out = env.run(&["run", "--no-learn", "explain what this function does"]);
     assert!(out.status.success(), "{}", text(&out));
     let first = &env.requests()[0];
-    assert_eq!(
-        tool_names(first),
-        [
-            "bash",
-            "read",
-            "write",
-            "edit",
-            "grep",
-            "glob",
-            "web_search",
-            "web_fetch",
-            "memory",
-            "recall_result",
-            "journal_query",
-            "job",
-            "enable_tools",
-        ],
-        "plain turn gets core plus everyday built-in groups"
+    let names = tool_names(first);
+    assert!(names.contains(&"skill_manage".to_string()), "the complete surface includes skill-write: {names:?}");
+    let enable = first["tools"].as_array().unwrap().iter().find(|t| t["function"]["name"] == "enable_tools").unwrap();
+    assert!(
+        enable["function"]["description"].as_str().unwrap().contains("tool list is fixed"),
+        "the fixed surface does not promise later tool growth"
     );
-    let bytes = serde_json::to_vec(first).unwrap().len();
-    assert!(bytes < 10_000, "first request is {bytes} bytes");
     let out = env.run(&["run", "--no-learn", "wake me up in 5 minutes"]);
     assert!(out.status.success());
-    let names = tool_names(&env.requests()[1]);
-    assert!(!names.contains(&"wake".to_string()), "no router switches rarer groups on: {names:?}");
+    assert_eq!(env.requests()[1]["tools"], first["tools"], "the complete tool list never changes");
     assert!(env.journal().iter().all(|r| r.ty != "route"), "no route rows");
 
     let bare = Env::new("lean-empty-initial", json!({ "steps": [ { "text": "ok" } ] }));
@@ -173,7 +158,7 @@ fn the_model_switches_a_group_on_itself() {
             { "text": "checked" }
         ] }),
     );
-    env.config("");
+    env.config("[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n");
     let out = env.run(&["run", "--no-learn", "list my skills"]);
     assert!(out.status.success(), "{}", text(&out));
     let reqs = env.requests();
@@ -182,11 +167,11 @@ fn the_model_switches_a_group_on_itself() {
     assert!(last_tool_result(&reqs[2]).contains("construct (built-in)"), "{}", last_tool_result(&reqs[2]));
 }
 
-/// A group switched on mid-session changes the `tools` array, which leads a
-/// provider's cached prefix, so the next request misses the cache entirely.
-/// `[tools] initial` (defaulting to the everyday built-ins) sends the group
-/// from the first request: the array never changes and every later request
-/// hits (ADR 0063). A mistyped label fails.
+/// A group switched on mid-session changes the `tools` array in a custom
+/// initial-list session, which leads a provider's cached prefix, so the next
+/// request misses the cache entirely. The default `all` surface is frozen from
+/// the first request: the array never changes and every later request hits.
+/// A mistyped label fails.
 #[test]
 fn tools_initial_keeps_the_tool_list_and_the_prompt_cache_stable() {
     let steps = json!({ "steps": [
@@ -237,7 +222,7 @@ fn disabled_tools_do_not_exist_for_the_session_or_the_learning_pass() {
         ], "side": [obs] }),
     );
     env.config(
-        "\n[learn]\nstrategy = \"skills\"\n\n[tools]\ndisabled = [\"write\", \"memory\", \"web_search\", \"web_fetch\"]\n",
+        "\n[learn]\nstrategy = \"skills\"\n\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\ndisabled = [\"write\", \"memory\", \"web_search\", \"web_fetch\"]\n",
     );
     let out = env.run(&["run", "--json", "--no-learn", "release the crate. I always do this on Fridays."]);
     assert!(out.status.success(), "{}", text(&out));
@@ -351,7 +336,7 @@ fn learning_records_observations_and_writes_a_skill_only_on_recurrence() {
         ], "side": [obs("release dir was missing"), obs("release dir missing again")] }),
     );
     // The ledger and recurrence are the `skills` strategy's.
-    env.config("[memory]\nuser_chars = 1000\n[learn]\nstrategy = \"skills\"\n");
+    env.config("[memory]\nuser_chars = 1000\n[learn]\nstrategy = \"skills\"\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n");
     let session = |n: usize| env.sessions()[n].clone();
 
     let out = env.run(&["run", "--no-learn", "release the crate. I always do this on Fridays."]);
@@ -409,7 +394,7 @@ fn mcp_server_starts_lazily_when_the_model_switches_it_on() {
         ] }),
     );
     env.config(&format!(
-        "[mcp.calc]\ncommand = \"{}\"\nargs = [\"mcp-fake\"]\ndescription = \"calculator arithmetic add numbers\"\n",
+        "[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n[mcp.calc]\ncommand = \"{}\"\nargs = [\"mcp-fake\"]\ndescription = \"calculator arithmetic add numbers\"\n",
         dev_bin().display()
     ));
     let out = env.run(&["run", "--no-learn", "say hello"]);
@@ -438,7 +423,7 @@ fn mcp_tools_join_the_catalog_when_called_and_obey_disabled() {
         ] }),
     );
     env.config(&format!(
-        "[tools]\ndisabled = [\"mcp__calc__echo\"]\n[mcp.calc]\ncommand = \"{}\"\nargs = [\"mcp-fake\"]\ndescription = \"calculator\"\n",
+        "[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\ndisabled = [\"mcp__calc__echo\"]\n[mcp.calc]\ncommand = \"{}\"\nargs = [\"mcp-fake\"]\ndescription = \"calculator\"\n",
         dev_bin().display()
     ));
     let out = env.run(&["run", "--no-learn", "say hello"]);
@@ -1151,7 +1136,10 @@ fn project_kit_follows_the_repo_not_the_session() {
     assert!(out.status.success(), "{}", text(&out));
     let sys = env.requests().last().unwrap()["messages"][0]["content"].as_str().unwrap().to_string();
     assert!(!sys.contains("gen-fixtures") && !sys.contains("run-tests-here"), "{sys}");
-    assert!(!tools(env.requests().last().unwrap()).iter().any(|t| t == "skill"), "no project skills, no skill tool");
+    assert!(
+        tools(env.requests().last().unwrap()).iter().any(|t| t == "skill"),
+        "the default fixed surface keeps the skill tool available without project skills"
+    );
     // Outside any repo there is no project to write to.
     let out = in_dir(&env.work, &["run", "--no-learn", "note this"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -2075,7 +2063,10 @@ fn a_crashed_mcp_server_fails_the_call_at_once_and_restarts_on_the_next() {
             { "text": "done" }
         ] }),
     );
-    env.config(&spec_server("spec", ", \"--spec\"", "").to_string());
+    env.config(&format!(
+        "{}\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n",
+        spec_server("spec", ", \"--spec\"", "")
+    ));
     let t = std::time::Instant::now();
     let out = env.run(&["run", "--no-learn", "try the spec server"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -2131,6 +2122,54 @@ fn mcp_startup_problems_are_reported_with_the_reason() {
         "{errors:#?}"
     );
     assert!(!tool_names(&env.requests()[0]).iter().any(|n| n.starts_with("mcp__")), "no tools from any of them");
+}
+
+#[test]
+fn fixed_surface_starts_mcp_without_changing_definitions() {
+    let env = Env::new(
+        "mcp-fixed-surface",
+        json!({ "steps": [
+            { "call": "mcp__spec__echo", "args": { "text": "fixed" } },
+            { "call": "enable_tools", "args": { "groups": ["mcp:spec"] } },
+            { "text": "done" }
+        ] }),
+    );
+    env.config(&format!(
+        "[tools]\ndisabled = [\"mcp__spec__add\"]\n{}{}",
+        spec_server("broken", ", \"--fail-start\"", ""),
+        spec_server("spec", ", \"--spec\"", "")
+    ));
+    let out = env.run(&["run", "--no-learn", "--json", "use spec"]);
+    let errors: Vec<String> = json_events(&out)
+        .iter()
+        .filter(|e| e["event"] == "error")
+        .map(|e| e["message"].as_str().unwrap_or("").to_string())
+        .collect();
+    assert_eq!(errors.len(), 1, "{errors:#?}");
+    assert!(errors[0].contains("MCP broken") && errors[0].contains("cannot open config"), "{errors:#?}");
+
+    let requests = env.requests();
+    assert!(requests.len() >= 2, "the failed startup must not abort the turn");
+    let names = tool_names(&requests[0]);
+    assert!(
+        names.contains(&"mcp__spec__echo".to_string()),
+        "configured MCP tools are present from request one: {names:?}"
+    );
+    assert!(!names.contains(&"mcp__spec__add".to_string()), "disabled MCP tools stay absent: {names:?}");
+    assert!(!names.iter().any(|n| n.starts_with("mcp__broken__")), "failed MCP tools never enter the catalog");
+    for request in &requests {
+        assert_eq!(
+            request["tools"], requests[0]["tools"],
+            "MCP startup and enable_tools cannot change the frozen list"
+        );
+    }
+
+    let ends: Vec<serde_json::Value> =
+        env.journal().into_iter().filter(|r| r.ty == "tool_end").map(|r| r.payload).collect();
+    assert!(ends.iter().any(|e| e["name"] == "mcp__spec__echo" && e["output"] == "fixed"), "{ends:?}");
+    let enable = ends.iter().find(|e| e["name"] == "enable_tools").unwrap();
+    assert!(enable["output"].as_str().unwrap().contains("tool list unchanged"), "{enable:?}");
+    assert_eq!(enable["data"]["groups"], json!([]), "a fixed enable reports no new TUI badge");
 }
 
 #[test]

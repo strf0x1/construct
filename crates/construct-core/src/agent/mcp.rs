@@ -4,7 +4,9 @@
 //! server may run (unless the user just approved it in an edit of the file),
 //! and validates it by starting it before swapping its tools
 //! into the catalog. A parse or start failure keeps the last-known-good
-//! server and journals an `Event::Note`; nothing changes mid-turn.
+//! server and journals an `Event::Note`; nothing changes mid-turn. Once the
+//! default fixed surface is frozen, MCP config reloads are deferred to a new
+//! session so they cannot change the active definitions.
 
 use super::{Agent, Event, Events};
 use crate::config::{Config, McpServer, Paths};
@@ -54,6 +56,9 @@ impl Agent {
     /// tools join the catalog; removals drop their tools and group. Mistakes
     /// leave the previous config live and record a note.
     pub(super) async fn reload_mcp(&mut self, tx: &Events) {
+        if self.frozen_tool_defs.is_some() {
+            return;
+        }
         self.reload_mcp_config(tx).await;
         self.refresh_dirty_mcp(tx).await;
     }

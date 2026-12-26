@@ -62,7 +62,9 @@ fn compactions(env: &Env) -> Vec<Value> {
 #[test]
 fn a_long_single_turn_is_cut_by_eliding_and_resume_sees_the_cut() {
     let env = Env::with_window("compact-elide", reads(12), Some(16_384));
-    env.config("context_window = 16384\n");
+    // Keep the former everyday surface so this small-window scenario retains
+    // its original prompt budget (ADR 0104).
+    env.config("context_window = 16384\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n");
     big_files(&env);
     let out = env.run(&["run", "--no-learn", "read the big files"]);
     assert!(out.status.success(), "{}", text(&out));
@@ -96,7 +98,9 @@ fn a_4k_window_is_planned_as_4k_and_reads_page_to_fit_it() {
     // #95: the window was floored at 8192, so a 4k model overflowed once
     // before construct learned its size; and one ~10 KB read was most of it.
     let env = Env::with_window("compact-4k", reads(6), Some(4096));
-    env.config("context_window = 4096\n");
+    // Keep the former everyday surface so this small-window scenario retains
+    // its original prompt budget (ADR 0104).
+    env.config("context_window = 4096\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n");
     big_files(&env);
     let out = env.run(&["run", "--no-learn", "read the big files"]);
     assert!(out.status.success(), "{}", text(&out));

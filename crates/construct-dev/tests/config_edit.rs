@@ -249,7 +249,7 @@ fn the_shell_is_pointed_at_the_edit_tool() {
         "config-edit-read",
         json!({ "steps": [ { "call": "read", "args": { "path": config_of("config-edit-read") } }, { "text": "read" } ] }),
     );
-    env.config(&format!("{BASE}[mcp.x]\ncommand = \"x\"\nenv = {{ TOKEN = \"t0p-secret\" }}\n"));
+    env.config(&format!("{BASE}[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n[mcp.x]\ncommand = \"x\"\nenv = {{ TOKEN = \"t0p-secret\" }}\n"));
     headless(&env);
     let seen = result_after_edit(&env);
     assert!(seen.contains("model = \"first-model\"") && seen.contains("TOKEN = \"<hidden>\""), "{seen}");
@@ -274,7 +274,7 @@ fn an_approved_mcp_server_starts_at_the_next_turn_without_a_second_ask() {
             { "text": "sum done" }
         ] }),
     );
-    env.config(BASE);
+    env.config(&format!("{BASE}\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n"));
     let mut d = tui(&env);
     play(
         &mut d,
@@ -475,7 +475,8 @@ fn a_session_answer_for_an_mcp_server_writes_nothing_and_starts_it_next_turn() {
             { "text": "sum done" }
         ] }),
     );
-    env.config(BASE);
+    let initial = format!("{BASE}\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n");
+    env.config(&initial);
     let mut d = tui(&env);
     play(
         &mut d,
@@ -490,7 +491,7 @@ fn a_session_answer_for_an_mcp_server_writes_nothing_and_starts_it_next_turn() {
         ),
     );
     quit(&mut d);
-    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), BASE, "session answer writes nothing");
+    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), initial, "session answer writes nothing");
     let ops = ops(&env);
     assert_eq!(
         (ops[0]["operation"].as_str(), ops[0]["scope"].as_str(), ops[0]["decision"].as_str()),

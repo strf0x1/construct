@@ -36,13 +36,17 @@ impl Agent {
     }
 
     /// Active extra tool group labels (beyond `core` and the default everyday
-    /// built-in set), for status display.
+    /// built-in set), for status display. The complete fixed surface has no
+    /// extra-group badge.
     pub fn active_group_labels(&self) -> Vec<String> {
+        if self.cfg.tools.fixed_surface() {
+            return vec![];
+        }
         self.groups
             .iter()
             .filter(|g| **g != Group::Core)
             .map(Group::label)
-            .filter(|l| !crate::config::DEFAULT_INITIAL.contains(&l.as_str()))
+            .filter(|l| !crate::config::DEFAULT_EVERYDAY.contains(&l.as_str()))
             .collect()
     }
 

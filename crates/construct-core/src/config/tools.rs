@@ -10,12 +10,13 @@ use serde::{Deserialize, Serialize};
 /// otherwise (ADR 0024).
 pub const SEARCH_TOOL: &str = "grep";
 
-/// Everyday built-in tool groups enabled on the first request by default: their
-/// schemas are small and keeping them off would otherwise invalidate the entire
-/// prompt cache the first time one is switched on (ADR 0063). Rarer groups
-/// (`wakes`, `scripts`, `skill-write`, `peers`) and lazy MCP servers stay behind
-/// `enable_tools`. Set `[tools] initial = []` for a core-only first request.
-pub const DEFAULT_INITIAL: &[&str] = &["web", "memory", "history", "jobs"];
+/// The default tool-surface selector: every available group is shown from the
+/// first request and frozen for the session. Custom `initial` lists retain lazy
+/// group growth for explicit experiments (issue #187).
+pub const ALL_INITIAL: &str = "all";
+pub const DEFAULT_INITIAL: &[&str] = &[ALL_INITIAL];
+/// Everyday labels omitted from the status line's extra-group badge.
+pub const DEFAULT_EVERYDAY: &[&str] = &["web", "memory", "history", "jobs"];
 
 /// Which tools exist this session. A profile for an experiment is just a
 /// config file with a different `[tools]` table.
@@ -36,14 +37,18 @@ pub struct ToolsConfig {
     pub codemode: CodeModeConfig,
     /// Tool groups on from the first request instead of when asked for
     /// (`web`, `memory`, `history`, `skills`, `developer`, `jobs`, ...).
-    /// Every group switched on later changes the `tools` array, which leads
-    /// a provider's cached prefix, so the next request misses the cache
-    /// entirely (ADR 0063). Defaults to [`DEFAULT_INITIAL`]; set `[]` for
-    /// core-only.
+    /// The default `all` shows every available group from the first request and
+    /// freezes the serialized tool list for the session. A custom list keeps
+    /// the older lazy-growth behavior for explicit experiments; `[]` is
+    /// core-only (ADR 0063).
     pub initial: Vec<String>,
 }
 
 impl ToolsConfig {
+    /// Whether this session uses the complete, session-invariant tool surface.
+    pub fn fixed_surface(&self) -> bool {
+        self.initial.len() == 1 && self.initial[0] == ALL_INITIAL
+    }
     /// The name the system prompt should call the content-search tool, or
     /// `None` when the session has no such tool.
     pub fn search_tool(&self) -> Option<&str> {

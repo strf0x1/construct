@@ -92,7 +92,12 @@ const LS_MISSING: &str = "echo \"ls: cannot access '/nonexistent-release-dir': N
 
 #[test]
 fn plain_turn() {
-    let (env, req) = first_request("snap-plain", "", "explain what this function does", |_| {});
+    let (env, req) = first_request(
+        "snap-plain",
+        "[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n",
+        "explain what this function does",
+        |_| {},
+    );
     // Before `shaped` normalizes host-specific values: the real request
     // must carry an os line and a non-empty hardware line.
     let raw = req.to_string();
