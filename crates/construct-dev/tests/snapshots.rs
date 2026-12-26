@@ -73,7 +73,12 @@ const LS_MISSING: &str = "echo \"ls: cannot access '/nonexistent-release-dir': N
 
 #[test]
 fn plain_turn() {
-    let (env, req) = first_request("snap-plain", "", "explain what this function does", |_| {});
+    let (env, req) = first_request(
+        "snap-plain",
+        "[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n",
+        "explain what this function does",
+        |_| {},
+    );
     let snap = shaped(&env, &req);
     let bytes = snap["bytes"].as_u64().unwrap() as usize;
     assert!(bytes < PLAIN_LIMIT, "plain first request is {bytes} bytes (limit {PLAIN_LIMIT})");

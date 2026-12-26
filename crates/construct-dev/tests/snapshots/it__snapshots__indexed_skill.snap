@@ -3,8 +3,8 @@ source: crates/construct-dev/tests/snapshots.rs
 expression: "shaped(&env, &req)"
 ---
 {
-  "bytes": 9654,
-  "n_tools": 14,
+  "bytes": 14756,
+  "n_tools": 17,
   "request": {
     "model": "openrouter/free",
     "messages": [
@@ -327,6 +327,59 @@ expression: "shaped(&env, &req)"
       {
         "type": "function",
         "function": {
+          "name": "skill_manage",
+          "description": "Write the skill library. create (content = full SKILL.md with frontmatter name/description), patch (old_string/new_string, optional file), edit (full rewrite), write_file (file under references/, templates/ or scripts/), remove_file, delete (archives; absorbed_into names the skill that took over), list. Skills are class-level procedures: trigger, numbered steps with exact commands, pitfalls, how to verify. The description is how the skill gets found later: models deciding whether a skill fits their task see only its name and description, so say plainly what situations it is for (and what it isn't, if a similar skill exists) and keep the steps in the body.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "create",
+                  "patch",
+                  "edit",
+                  "write_file",
+                  "remove_file",
+                  "delete",
+                  "list"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "old_string": {
+                "type": "string"
+              },
+              "new_string": {
+                "type": "string"
+              },
+              "absorbed_into": {
+                "type": "string"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "global",
+                  "project"
+                ],
+                "description": "For create: 'project' when the procedure only makes sense in the current repo (its build, landmines, conventions); 'global' for methods that work across repos. Default global."
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
           "name": "recall_result",
           "description": "Return the full original output of an earlier tool call in this project, by its call id. Use when an earlier result was cut, summarized or is no longer in view.",
           "parameters": {
@@ -390,8 +443,121 @@ expression: "shaped(&env, &req)"
       {
         "type": "function",
         "function": {
+          "name": "wake",
+          "description": "Be woken later: a wake starts a turn when its trigger fires (a timer, a sandboxed command's output, a file change, or a log line matching a regex). A wake you create lasts this session only, fires a limited number of times, and is delivered at a turn boundary, so don't poll or sleep. persistent=true instead asks the user to add it to config.toml for `construct watch`/`construct peer`; it needs a name and their approval. pause, resume and remove take a wake's id; list shows them all.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "list",
+                  "create",
+                  "pause",
+                  "resume",
+                  "remove"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "The wake's id (pause, resume, remove)"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "timer",
+                  "command",
+                  "file",
+                  "log"
+                ]
+              },
+              "every": {
+                "type": "string",
+                "description": "timer/command: how often, like \"10m\" (at least 5s)"
+              },
+              "command": {
+                "type": "string",
+                "description": "command: run each time; its output is the wake"
+              },
+              "path": {
+                "type": "string",
+                "description": "file: a file, directory or glob to watch; log: the file to tail"
+              },
+              "match": {
+                "type": "string",
+                "description": "log: the regex a new line must match"
+              },
+              "debounce": {
+                "type": "string",
+                "description": "file/log: fold a burst into one fire, like \"2s\""
+              },
+              "note": {
+                "type": "string",
+                "description": "A reminder to yourself, shown with each fire"
+              },
+              "fires": {
+                "type": "integer",
+                "description": "How many times it may fire (default 5, at most 50)"
+              },
+              "for": {
+                "type": "string",
+                "description": "How long it lasts (default \"30m\", at most \"24h\")"
+              },
+              "persistent": {
+                "type": "boolean",
+                "description": "Ask the user to keep it in config.toml instead"
+              },
+              "name": {
+                "type": "string",
+                "description": "persistent: the wake's name in config.toml"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "script",
+          "description": "Give this project a JS script of its own: a tool, or a wake filter (`kind: \"wake\"`). A tool: write `.construct/scripts/tools/<name>.js` with `export const meta = { description: \"...\", schema: { type: \"object\", properties: { ... } } }; export async function run(args, ctx) { ... }`, returning text or JSON; it runs in this project's sessions from the next turn. A wake filter: write `.construct/scripts/wakes/<name>.js` with `export const wake = { on: [\"<trigger>\", ...] }; export async function onEvent(event, ctx) { ... }`, calling `ctx.wake({ summary })` to pass a matching event on or returning to drop it; it runs unattended in the project's watch and peer processes from their next event on. In either, ctx.tools.list() names what the script may call (a tool: this session's tools; a wake filter: only the read-only ones), await ctx.tools.call(name, args) (or ctx.tools.<name>(args)) runs one and resolves to its output (it rejects with a ToolCallError on a tool error; a command that exits non-zero resolves, its output ending [exit N]), and ctx.state.get/set/delete keeps JSON between runs; there are no files, network or timers otherwise. propose checks the script loads and asks the user to approve that exact source; only the approved copy runs, and a later edit needs proposing again. remove withdraws an approval; list shows every script and its state.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "list",
+                  "propose",
+                  "remove"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "propose/remove: the script's file name without .js, which is the tool's or wake filter's name"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "tool",
+                  "wake"
+                ],
+                "description": "propose/remove: which kind of script; default tool"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
           "name": "enable_tools",
-          "description": "Switch on more tools for this session when you need them: wakes (be woken later by a timer, a command, a file change or a log line); scripts (write and run JS tools: script); skill-write (write the skill library).",
+          "description": "All available tools are already enabled; this session's tool list is fixed. Groups: web (web_search, web_fetch); wakes (be woken later by a timer, a command, a file change or a log line); scripts (write and run JS tools: script); memory (durable memory of the user and machine); history (search past sessions); skills (load saved procedures); skill-write (write the skill library).",
           "parameters": {
             "type": "object",
             "properties": {
@@ -400,8 +566,12 @@ expression: "shaped(&env, &req)"
                 "items": {
                   "type": "string",
                   "enum": [
+                    "web",
                     "wakes",
                     "scripts",
+                    "memory",
+                    "history",
+                    "skills",
                     "skill-write"
                   ]
                 }

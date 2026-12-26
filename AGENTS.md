@@ -74,9 +74,10 @@ and what it may use, and `docs/adr/` records the decisions.
   no secret or network work on the UI path. `CONSTRUCT_TRACE=1` writes startup
   milestones to `$CONSTRUCT_HOME/trace.log`.
 - Draw only when something changed, always inside a synchronized update.
-- Keep the first request small: core tools, `enable_tools` and the skill index
-  (one line per skill); everything else the model switches on itself and it
-  stays on (ADR 0005, 0081). Nothing routes a turn.
+- Keep the first request complete by default: the default `all` tool surface is
+  materialized and frozen before request one, including the skill index and
+  `enable_tools`. Explicit custom `[tools] initial` lists retain lazy growth
+  for experiments; no route ever decides a turn (ADR 0005, 0081, 0104).
 - Learning must earn its tokens: the gate runs before any LLM review.
 - The journal is the record of a run, and `Event` is its only vocabulary.
   Something a scorer, learner or resume needs becomes an `Event` (variant or

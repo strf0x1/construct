@@ -1,7 +1,9 @@
 # 0081 — No per-turn router: the model picks from an index
 
 Status: accepted, 2026-11-30. Supersedes the routing half of 0003 (the
-learning gate's wording and option order still stand).
+learning gate's wording and option order still stand). The tool-surface
+half is amended by 0104: the default surface is complete and frozen, while
+custom initial lists retain lazy growth.
 
 ## Context
 
@@ -53,14 +55,13 @@ construct does not route per turn. Concretely:
    `agent/user_turn.rs`. An old `config.toml` with a `[router]` table still
    loads: `Config` does not deny unknown fields, and the table is ignored.
    The splash no longer shows a `router` row.
-2. Groups and MCP servers are switched on only by the model through
-   `enable_tools`, by a user's `/skill`, by `[tools] initial`, or by the
-   session's own rules (any skill turns on the skills group). The tool list
-   still only grows (ADR 0005 stands). MCP servers still start on first
-   enable. `[tools] initial` now also takes `mcp:<server>` for a configured
-   server, started at the first user turn: that is how a bench (#438's
-   `menu_size.py`) or a user shows every tool from the first request, which
-   `router.mode = "off"` used to do.
+2. Groups and MCP servers are switched on by `[tools] initial`, by the
+   model through `enable_tools`, by a user's `/skill`, or by the session's
+   own rules. ADR 0104 makes the default `all` initial list materialize every
+   available group and freeze the serialized definitions before request one;
+   an explicit custom initial list retains the former only-grow behavior.
+   MCP servers in a fixed session start through the normal policy path before
+   request one; custom initial lists can still start them on first enable.
 3. Global skills get an index the model reads: one `- name: description` line
    per live skill, in the system prompt beside the project kit list that is
    already there. It is built once at session start and not rebuilt mid-session,
@@ -92,11 +93,11 @@ construct does not route per turn. Concretely:
    skill from the index (`right_skill_loaded`) instead of what a router
    suggested.
 
-AGENTS.md changes with it. "Keep the first request small: no skill index in
-the system prompt, core tools only; everything else is routed per turn"
-becomes: core tools, `enable_tools` and the skill index. Everything else is
-switched on by the model. The "Router/gate changes" rule becomes a gate-only
-rule.
+AGENTS.md changes with it. The no-router rule remains: nothing decides a
+turn. The first-request rule is now the complete default `all` surface,
+frozen before request one, with explicit custom initial lists available for
+lazy experiments (ADR 0104). The "Router/gate changes" rule becomes a
+gate-only rule.
 
 ## Consequences
 

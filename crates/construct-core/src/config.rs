@@ -43,7 +43,7 @@ pub use sandbox::{
     warning as sandbox_warning,
 };
 pub use script::{ScriptCodeConfig, ScriptConfig, ScriptToolsConfig, ScriptWakesConfig};
-pub use tools::{CodeModeConfig, DEFAULT_INITIAL, SEARCH_TOOL, ToolsConfig, WebConfig};
+pub use tools::{ALL_INITIAL, CodeModeConfig, DEFAULT_EVERYDAY, DEFAULT_INITIAL, SEARCH_TOOL, ToolsConfig, WebConfig};
 pub use tui::{ReasoningMode, TuiConfig};
 pub use wake::{WakeRuntimeConfig, WakeTriggerConfig, parse_duration, validate as validate_wakes};
 pub use wake_webhook::WakeWebhook;

@@ -232,12 +232,9 @@ impl Agent {
         if let Some(message) = writer.take_failure() {
             unsent.push(Event::Error { message });
         }
-        let learn = learn::Progress::new(
-            journal::prompts(&entries).len() as u32,
-            entries.iter().filter(|e| matches!(e.event, Event::ToolStart { .. })).count() as u32,
-            context.log().len(),
-            writer.last_seq(),
-        );
+        let prompt_count = journal::prompts(&entries).len() as u32;
+        let tool_starts = entries.iter().filter(|e| matches!(e.event, Event::ToolStart { .. })).count() as u32;
+        let learn = learn::Progress::new(prompt_count, tool_starts, context.log().len(), writer.last_seq());
         // Issue #490: reclaim image blobs no session references. Off the first
         // frame and best-effort, so a session starts even when the sweep cannot
         // run.
@@ -259,6 +256,7 @@ impl Agent {
             manifest,
             context,
             groups,
+            frozen_tool_defs: None,
             journal: Arc::new(writer),
             unsent,
             usage: totals.billed().clone(),

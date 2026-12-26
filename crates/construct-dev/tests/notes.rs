@@ -162,6 +162,7 @@ fn prefix_break_note_attributes_tools_changed_and_stays_quiet_when_stable() {
             { "text": "enabled" }
         ] }),
     );
+    changed.config("[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n");
     let out = changed.run(&["run", "--no-learn", "turn on skill-write"]);
     assert!(out.status.success(), "{}", text(&out));
     let breaks: Vec<Value> = notes(&changed).into_iter().filter(|n| n["class"] == "cache").collect();

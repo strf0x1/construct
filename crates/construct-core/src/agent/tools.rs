@@ -44,9 +44,12 @@ fn partition_waves(pending: Vec<(usize, llm::ToolCall)>, is_readonly: impl Fn(&s
 
 impl Agent {
     /// A turn's start, for its tools: the per-turn counters reset, and live
-    /// tools (operator tool scripts, #417) reloaded, their notes journaled.
+    /// tools (operator tool scripts, #417) reloaded until the surface is frozen.
     pub(super) fn tools_turn_began(&mut self, tx: &Events) {
         self.ctx.turn_began();
+        if self.frozen_tool_defs.is_some() {
+            return;
+        }
         for n in self.catalog.refresh_live() {
             self.journal.emit(Event::Note { class: n.class, kind: n.kind, detail: n.detail, count: 1 }, tx);
         }
@@ -88,7 +91,7 @@ impl Agent {
                     .map(|a| a.iter().filter_map(Value::as_str).filter_map(Group::parse).collect())
                     .unwrap_or_default();
                 let labels = self.enable(want, tx).await;
-                let out = format!("enabled: {}. The new tools are available from your next step.", labels.join(", "));
+                let (out, groups) = self.enable_result(labels);
                 self.journal.emit(
                     Event::ToolStart {
                         id: c.id.clone(),
@@ -105,7 +108,7 @@ impl Agent {
                         output: out.clone(),
                         ms: 0,
                         kind: OutputKind::Plain,
-                        data: Some(serde_json::json!({ "groups": labels })),
+                        data: Some(serde_json::json!({ "groups": groups })),
                         code: None,
                         images: vec![],
                     },

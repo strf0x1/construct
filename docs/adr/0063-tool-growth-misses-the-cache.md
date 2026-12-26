@@ -1,6 +1,8 @@
 # 0063 — A growing tool list misses the prompt cache; `[tools] initial` to measure it
 
-Status: accepted. 2026-11-21.
+Status: superseded by 0104. 2026-11-21. The measurements below remain
+historical evidence; the default `[tools] initial` decision is now `["all"]`
+with a frozen session surface.
 
 ## Context
 

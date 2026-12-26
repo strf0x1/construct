@@ -58,6 +58,8 @@ pub struct Agent {
     manifest: Manifest,
     context: Box<dyn crate::context::Context>,
     groups: BTreeSet<Group>,
+    /// The default complete tool surface, serialized once before request one.
+    frozen_tool_defs: Option<Arc<Vec<Value>>>,
     journal: Arc<journal::Writer>,
     /// Image bytes tool results carry, by hash (ADR 0085).
     blobs: crate::blobs::Blobs,
@@ -141,6 +143,7 @@ impl Agent {
             self.begin_user_turn(user, tx).await;
         }
         self.deliver_wakes(tx);
+        self.initialize_tool_surface(tx).await;
 
         let mut steps = 0u32;
         let mut turn_usage = Usage::default();
@@ -163,14 +166,14 @@ impl Agent {
             // it arrived mid-turn or between turns (ADR 0004 §6).
             self.deliver_boundary(tx);
             if !overflowed {
-                self.compact(&defs, Reason::Threshold, tx).await;
+                self.compact(defs.as_ref(), Reason::Threshold, tx).await;
             }
             steps += 1;
-            let body = self.body(self.context.messages(), &defs);
+            let body = self.body(self.context.messages(), defs.as_ref());
             let (bytes, pictured) = (body.len() as u64, self.image_tokens(self.context.messages()));
             let max_tokens = request::sent_max_tokens(&body);
             self.last_request_at = Some(Instant::now());
-            let completion = match self.step(body, &defs, tx).await {
+            let completion = match self.step(body, defs.as_ref(), tx).await {
                 Ok(Some(mut c)) => {
                     self.price(&self.cfg.model, &mut c.usage);
                     c
@@ -190,7 +193,7 @@ impl Agent {
                     }
                     overflowed = true;
                     steps -= 1;
-                    if !self.compact(&defs, Reason::Overflow, tx).await {
+                    if !self.compact(defs.as_ref(), Reason::Overflow, tx).await {
                         break;
                     }
                     continue;

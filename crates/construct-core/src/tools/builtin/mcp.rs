@@ -1,10 +1,10 @@
 //! A tool an MCP server listed, as a catalog entry like any native tool.
 //!
 //! The design choice a reader must know: these exist only once their server
-//! has started. `Catalog::start_mcp` adds them when the model (or `[tools] initial`)
-//! switches the server's group on; before that, the server's tools are not in
-//! the catalog, and the only trace of them is the server's line in
-//! `enable_tools`.
+//! has started. The default fixed surface starts every configured server before
+//! request one; a custom initial list can start one when the model (or
+//! `[tools] initial`) switches its group on. Before that, the server's tools are
+//! not in the catalog, and the only trace of them is its line in `enable_tools`.
 //!
 //! A result's images are attached the way `read` attaches them (ADR 0085,
 //! issue #490): sniffed, prepared, decided by the same rules, and the text

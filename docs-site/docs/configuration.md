@@ -1573,10 +1573,10 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 ## `tools.initial`
 
 - type: `Vec<String>`
-- default: `["web", "memory", "history", "jobs"]`
+- default: `["all"]`
 - class: add applies; remove applies
-- doc: Tool groups on from the first request instead of when asked for (`web`, `memory`, `history`, `skills`, `developer`, `jobs`, ...). Every group switched on later changes the `tools` array, which leads a provider's cached prefix, so the next request misses the cache entirely (ADR 0063). Defaults to [`DEFAULT_INITIAL`]; set `[]` for core-only.
-- current: `["web", "memory", "history", "jobs"]` (default)
+- doc: Tool groups on from the first request instead of when asked for (`web`, `memory`, `history`, `skills`, `developer`, `jobs`, ...). The default `all` shows every available group from the first request and freezes the serialized tool list for the session. A custom list keeps the older lazy-growth behavior for explicit experiments; `[]` is core-only (ADR 0063).
+- current: `["all"]` (default)
 
 ## `tools.search_name`
 

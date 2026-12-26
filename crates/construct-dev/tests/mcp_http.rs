@@ -484,7 +484,7 @@ fn tools_list_changed_refreshes_at_turn_boundary_not_mid_turn() {
             { "text": "turn two done" }
         ] }),
     );
-    env.config(&format!("[learn]\nenabled = false\n[mcp.live]\nurl = \"{}\"\n", srv.url));
+    env.config(&format!("[learn]\nenabled = false\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n[mcp.live]\nurl = \"{}\"\n", srv.url));
     let mut d = drive::Driver::spawn(
         &[construct().display().to_string()],
         &env.env(),

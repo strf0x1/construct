@@ -1,6 +1,6 @@
 # Proposal 8 — Compaction and KV-cache optimization
 
-Status: Step 1 in progress (`feat/initial-builtin-tools`); Step 2 planned in a
+Status: Step 1 completed by ADR 0104 on 2026-12-25; Step 2 planned in a
 separate worktree (`feat/compaction-cache-fork-v2`); Steps 3–5 captured here
 for follow-up sessions. Written 2026-12-13 against `18eb8e7`.
 
@@ -23,7 +23,7 @@ of the prompt. On Anthropic/OpenRouter, re-prefilled tokens also pay cache
 write (`1.25x`) instead of cache read (`0.1x`); on local models they stall
 prefill latency.
 
-## Step 1 — Everyday built-in tools on from request 1 (in progress)
+## Step 1 — Complete tool surface on from request 1 (completed by ADR 0104)
 
 ADR 0063 measured that enabling a tool group mid-session wipes 100% of the KV
 cache on the next request (12/12 calls got 0 cached tokens; pre-enabling cut
@@ -36,10 +36,12 @@ skill library exists. Notably, `jobs` (`job`, ~110 tokens) previously waited
 for the first `bash(background = true)` call (`offer_job_tool()`), silently
 wiping the entire KV cache mid-turn.
 
-**Change:** Default `[tools] initial` to `["web", "memory", "history", "jobs"]`.
-Rarer groups (`wakes`, `scripts`, `skill-write`, `peers`) and lazy MCP servers
-remain behind `enable_tools`. Small-model configs and bench arms can still set
-`[tools] initial = []` for a core-only first request.
+**Change:** Default `[tools] initial` to `["all"]`. Every available group and
+configured MCP server is materialized before request one, and the serialized
+tool definitions are frozen for the session. `enable_tools` remains an
+idempotent compatibility tool in that mode. Small-model configs and bench
+arms can explicitly set a custom initial list, including `[]`, to retain lazy
+growth for experiments.
 
 ## Step 2 — Warm (cache-fork) summarization v2
 

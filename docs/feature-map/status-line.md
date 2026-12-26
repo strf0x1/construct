@@ -1,10 +1,8 @@
 ---
 id: status-line
-status: verified
+status: built
 surfaces: [tui]
-depends: [crates/construct-tui/src/app/status.rs, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs, crates/construct-core/src/journal/totals.rs, crates/construct-core/src/journal/show.rs]
-verified_at: f210995b24563728b3d556e168947f5471f93ab9
-verified_deps: 0a84441ae720c7dc
+depends: [crates/construct-tui/src/app/status.rs, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs, crates/construct-tui/src/app/events.rs, crates/construct-core/src/agent/view.rs, crates/construct-core/src/journal/totals.rs, crates/construct-core/src/journal/show.rs]
 ---
 # Status line
 
@@ -32,7 +30,7 @@ Preconditions:
 - Baseline state. Model: one text reply `hello from the mock`. Recipe: `.agents/skills/verify-construct/recipes/status-line`.
 
 - **Turn.** Drive: `type say hi`, `key enter`, `wait "hello from the mock"`, `settle 300 5000`. Expect: the reply.
-- **Look.** Drive: `expect "billed ↑"`, `expect-style "◆" fg=#bb9af7`, `expect-style "billed" fg=#464c66`, `expect-style "1%" fg=#7694d9`, `expect-style "▱" fg=#5a617e`, `snap --style after-turn`, `image {evidence}/status.png`. Expect: model, in/out/cache counters and session id on the last row.
+- **Look.** Drive: `expect "billed ↑"`, `expect-style "◆" fg=#bb9af7`, `expect-style "billed" fg=#464c66`, `expect-style "~2%" fg=#7694d9`, `expect-style "▱" fg=#5a617e`, `snap --style after-turn`, `image {evidence}/status.png`. Expect: model, in/out/cache counters and session id on the last row.
 - **Reset.** Drive: `type /new`, `key enter`, `wait "billed ↑0 ↓0"`. Expect: the total is back to zero.
 - **Second view.** The recipe's `check.sh`. Drive: `.agents/skills/verify-construct/scripts/drive.sh .agents/skills/verify-construct/recipes/status-line`. Expect: `ok: /status shows session …` — the `/status` block's request count, input total and session id equal the `usage` and `head` rows in `journal.txt`.
 

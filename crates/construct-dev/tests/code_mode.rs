@@ -112,7 +112,9 @@ fn only_mode_shows_codemode_alone_and_refuses_a_direct_call() {
             { "text": "still here" },
         ] }),
     );
-    env.config(&format!("{CONFIG}[tools.codemode]\nmode = \"only\"\n"));
+    env.config(&format!(
+        "{CONFIG}[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n[tools.codemode]\nmode = \"only\"\n"
+    ));
     std::fs::write(env.work.join("notes.txt"), "item one\n").unwrap();
     let out = env.run(&["run", "--json", "--no-learn", "read the notes"]);
     assert!(out.status.success(), "{}", text(&out));

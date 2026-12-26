@@ -1,4 +1,5 @@
-//! MCP tools entering and leaving a live catalog: lazily on `enable_tools`,
+//! MCP tools entering and leaving a live catalog: at the first turn for the
+//! default fixed surface, lazily on `enable_tools` for a custom initial list,
 //! or at a turn boundary when a hot-reloaded server is validated or removed
 //! (#143). An edited server's old tools are swapped for its new listing under
 //! the catalog's write lock, so a request in flight never changes mid-step.
