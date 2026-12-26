@@ -1136,7 +1136,10 @@ fn project_kit_follows_the_repo_not_the_session() {
     assert!(out.status.success(), "{}", text(&out));
     let sys = env.requests().last().unwrap()["messages"][0]["content"].as_str().unwrap().to_string();
     assert!(!sys.contains("gen-fixtures") && !sys.contains("run-tests-here"), "{sys}");
-    assert!(!tools(env.requests().last().unwrap()).iter().any(|t| t == "skill"), "no project skills, no skill tool");
+    assert!(
+        tools(env.requests().last().unwrap()).iter().any(|t| t == "skill"),
+        "the default fixed surface keeps the skill tool available without project skills"
+    );
     // Outside any repo there is no project to write to.
     let out = in_dir(&env.work, &["run", "--no-learn", "note this"]);
     assert!(out.status.success(), "{}", text(&out));
