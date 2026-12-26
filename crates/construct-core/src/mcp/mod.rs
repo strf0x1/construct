@@ -14,14 +14,18 @@
 //! a dead server restarts on its next call. The fixed surface starts configured
 //! servers in configuration order before request one.
 //!
-//! Not supported: resources, prompts, sampling and elicitation.
+//! Not supported: sampling and elicitation.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 mod conn;
 pub(crate) mod content;
+mod extras;
 mod manager;
+pub mod oauth;
+pub use extras::parse_prompt_args;
+pub use extras::{RemotePrompt, RemoteResource};
 pub use manager::Manager;
 
 /// The note class a failed hot reload journals under.

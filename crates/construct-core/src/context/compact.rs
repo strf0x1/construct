@@ -527,6 +527,8 @@ mod tests {
             parent_session: None,
             parent_call_id: None,
             origin: None,
+            fork_of: None,
+            fork_seq: None,
         };
         assert_eq!(crate::context::strategy_of([&head]), COMPACT);
         assert_eq!(crate::context::strategy_of(std::iter::empty()), COMPACT);

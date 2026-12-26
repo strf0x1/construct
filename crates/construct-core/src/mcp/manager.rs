@@ -30,6 +30,7 @@ struct Inner {
 
 pub struct Manager {
     inner: StdMutex<Inner>,
+    roots: Arc<Vec<conn::Root>>,
     /// Non-blocking signal for the UI; never waits on a server slot.
     changed: watch::Sender<u64>,
 }
@@ -45,7 +46,7 @@ impl Manager {
             .collect();
         let status = entries.keys().map(|name| (name.clone(), McpStatus::Idle)).collect();
         let (changed, _) = watch::channel(0);
-        Self { inner: StdMutex::new(Inner { entries, status }), changed }
+        Self { inner: StdMutex::new(Inner { entries, status }), roots: Arc::new(conn::roots::from_cwd(cwd)), changed }
     }
 
     fn inner(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -91,6 +92,15 @@ impl Manager {
         Ok((entry.server.clone(), entry.policy.clone(), entry.slot.clone()))
     }
 
+    /// Whether a live connection for `name` advertised `resources`, without
+    /// starting it or blocking. For the sync catalog refresh path.
+    pub fn server_has_resources(&self, name: &str) -> bool {
+        let Ok(inner) = self.inner.try_lock() else { return false };
+        let Some(entry) = inner.entries.get(name) else { return false };
+        let Ok(slot) = entry.slot.try_lock() else { return false };
+        slot.as_ref().is_some_and(|c| c.alive() && c.caps().resources)
+    }
+
     /// Start a server if needed; the tools it listed.
     pub async fn ensure(&self, name: &str) -> Result<Vec<RemoteTool>> {
         let conn = self.conn(name).await?;
@@ -99,7 +109,7 @@ impl Manager {
 
     /// The server's live connection, starting it (again, if it died) under
     /// its own lock only.
-    async fn conn(&self, name: &str) -> Result<Arc<Conn>> {
+    pub(super) async fn conn(&self, name: &str) -> Result<Arc<Conn>> {
         let (cfg, policy, slot) = self.lookup(name)?;
         let mut slot = slot.lock().await;
         if let Some(c) = slot.as_ref().filter(|c| c.alive()) {
@@ -107,7 +117,10 @@ impl Manager {
         }
         *slot = None;
         self.set_status(name, McpStatus::Starting);
-        match conn::start(&cfg, &policy).await.with_context(|| format!("starting MCP server {name}")) {
+        match conn::start(name, &cfg, &policy, self.roots.clone())
+            .await
+            .with_context(|| format!("starting MCP server {name}"))
+        {
             Ok(c) => {
                 let c = Arc::new(c);
                 let tools = c.tools().len();
@@ -128,7 +141,7 @@ impl Manager {
     /// tools, while a new one is remembered as failed so its error is shown.
     pub async fn install(&self, name: &str, cfg: McpServer, policy: Policy) -> Result<Vec<RemoteTool>, String> {
         let existed = self.inner().entries.contains_key(name);
-        match conn::start(&cfg, &policy).await {
+        match conn::start(name, &cfg, &policy, self.roots.clone()).await {
             Ok(c) => {
                 let c = Arc::new(c);
                 let tools = remote_tools(&c);

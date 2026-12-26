@@ -30,6 +30,9 @@ struct MockHttp {
     delete_seen: AtomicBool,
     saw_protocol_2025: AtomicBool,
     v2_tools: AtomicBool,
+    extras: AtomicBool,
+    saw_roots_cap: AtomicBool,
+    seen_roots: Mutex<Vec<String>>,
     sse_events: broadcast::Sender<String>,
 }
 
@@ -45,6 +48,9 @@ impl MockHttp {
             delete_seen: AtomicBool::new(false),
             saw_protocol_2025: AtomicBool::new(false),
             v2_tools: AtomicBool::new(false),
+            extras: AtomicBool::new(false),
+            saw_roots_cap: AtomicBool::new(false),
+            seen_roots: Mutex::new(Vec::new()),
             sse_events: tx,
         })
     }
@@ -122,16 +128,35 @@ async fn streamable_post(State(st): State<Arc<MockHttp>>, headers: HeaderMap, bo
     let method = msg["method"].as_str().unwrap_or("");
     let id = msg.get("id").cloned();
 
+    if method.is_empty() {
+        if let Some(roots) = msg["result"]["roots"].as_array() {
+            for r in roots {
+                if let Some(uri) = r["uri"].as_str() {
+                    st.seen_roots.lock().unwrap().push(uri.to_string());
+                }
+            }
+        }
+        return StatusCode::ACCEPTED.into_response();
+    }
+
     if method == "initialize" {
+        if st.extras.load(Ordering::Acquire) && msg["params"]["capabilities"].get("roots").is_some() {
+            st.saw_roots_cap.store(true, Ordering::Release);
+        }
         let n = st.init_count.fetch_add(1, Ordering::AcqRel) + 1;
         let sid = format!("sid-{n}");
         *st.session.lock().unwrap() = sid.clone();
+        let mut caps = json!({ "tools": { "listChanged": true } });
+        if st.extras.load(Ordering::Acquire) {
+            caps["resources"] = json!({});
+            caps["prompts"] = json!({});
+        }
         let reply = json!({
             "jsonrpc": "2.0",
             "id": id,
             "result": {
                 "protocolVersion": "2025-11-25",
-                "capabilities": { "tools": { "listChanged": true } },
+                "capabilities": caps,
                 "serverInfo": { "name": "mock-http", "version": "1" }
             }
         });
@@ -254,6 +279,52 @@ async fn streamable_post(State(st): State<Arc<MockHttp>>, headers: HeaderMap, bo
                 _ => (StatusCode::BAD_REQUEST, "unknown tool").into_response(),
             }
         }
+        "resources/list" => {
+            let reply = json!({ "jsonrpc": "2.0", "id": id, "result": { "resources": [
+                { "uri": "file:///docs/guide.md", "name": "guide", "description": "The guide", "mimeType": "text/markdown" },
+                { "uri": "file:///docs/diagram.png", "name": "diagram", "description": "A diagram", "mimeType": "image/png" }
+            ] } });
+            Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(reply.to_string()))
+                .unwrap()
+        }
+        "resources/read" => {
+            let uri = msg["params"]["uri"].as_str().unwrap_or("");
+            let contents = match uri {
+                "file:///docs/guide.md" => json!([{ "uri": uri, "mimeType": "text/markdown", "text": "guide body" }]),
+                "file:///docs/diagram.png" => json!([{ "uri": uri, "mimeType": "image/png", "blob": TINY_PNG_B64 }]),
+                _ => json!([]),
+            };
+            let reply = json!({ "jsonrpc": "2.0", "id": id, "result": { "contents": contents } });
+            Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(reply.to_string()))
+                .unwrap()
+        }
+        "prompts/list" => {
+            let reply = json!({ "jsonrpc": "2.0", "id": id, "result": { "prompts": [
+                { "name": "review", "description": "Review a topic", "arguments": [{ "name": "topic", "description": "What to review" }] }
+            ] } });
+            Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(reply.to_string()))
+                .unwrap()
+        }
+        "prompts/get" => {
+            let topic = msg["params"]["arguments"]["topic"].as_str().unwrap_or("");
+            let reply = json!({ "jsonrpc": "2.0", "id": id, "result": { "messages": [
+                { "role": "user", "content": { "type": "text", "text": format!("Review carefully: {topic}") } }
+            ] } });
+            Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(reply.to_string()))
+                .unwrap()
+        }
         _ => (StatusCode::BAD_REQUEST, "unknown method").into_response(),
     }
 }
@@ -263,8 +334,15 @@ async fn streamable_get(State(st): State<Arc<MockHttp>>, headers: HeaderMap) -> 
         return resp;
     }
     let mut rx = st.sse_events.subscribe();
+    let extras = st.extras.load(Ordering::Acquire);
     let stream = async_stream(async move {
         let mut chunks = vec![": connected\n\n".to_string()];
+        if extras {
+            chunks.push(
+                "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":9999,\"method\":\"roots/list\"}\n\n".to_string(),
+            );
+            return chunks;
+        }
         if let Ok(ev) = rx.recv().await {
             chunks.push(ev);
         }
@@ -527,4 +605,67 @@ fn tools_list_changed_refreshes_at_turn_boundary_not_mid_turn() {
         tool_names(&reqs[3])
     );
     assert_eq!(last_tool_result(&reqs[4]), "v2 ok");
+}
+
+#[test]
+fn http_mcp_roots_resources_and_slash_prompt() {
+    let state = MockHttp::new(None, None);
+    state.extras.store(true, Ordering::Release);
+    let srv = spawn_streamable(state.clone());
+    let env = Env::new(
+        "mcp-http-roots-resources-prompt",
+        json!({ "steps": [
+            { "call": "enable_tools", "args": { "groups": ["mcp:live"] } },
+            { "call": "mcp__live__list_resources", "args": {} },
+            { "call": "mcp__live__read_resource", "args": { "uri": "file:///docs/guide.md" } },
+            { "call": "mcp__live__read_resource", "args": { "uri": "file:///docs/diagram.png" } },
+            { "text": "prompt and resources ok" }
+        ] }),
+    );
+    env.config(&format!(
+        "model = \"vision-model\"\n\
+         [models.\"vision-model\"]\ntags = [\"vision\"]\n\
+         [mcp.live]\nurl = \"{}\"\n",
+        srv.url
+    ));
+    let mut d = drive::Driver::spawn(
+        &[construct().display().to_string()],
+        &env.env(),
+        Some(env.work.to_str().unwrap()),
+        110,
+        34,
+    )
+    .unwrap();
+    let play = |d: &mut drive::Driver, s: &str| {
+        let mut log = Vec::new();
+        if let Err(e) = drive::run_script(d, s, &mut log) {
+            panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
+        }
+    };
+    play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" {}\ntype /mcp:live:review auth\nkey enter\nwait \"prompt and resources ok\" {}\n",
+            budget(3000),
+            budget(8000)
+        ),
+    );
+    let _ = d.send(b"/quit\r");
+    d.kill();
+
+    assert!(state.saw_roots_cap.load(Ordering::Acquire), "client did not advertise roots capability");
+    let reqs = env.requests();
+    assert!(reqs[0].to_string().contains("Review carefully: auth"), "prompt body not sent: {:?}", reqs[0]);
+    assert!(reqs.iter().any(|r| last_tool_result(r).contains("guide body")), "guide body not returned: {reqs:#?}");
+    let serialized = reqs.iter().map(|r| r.to_string()).collect::<Vec<_>>().join("\n");
+    assert!(serialized.contains("data:image/png;base64,"), "resource image attachment missing");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let roots = state.seen_roots.lock().unwrap().clone();
+        if roots.iter().any(|u| u.starts_with("file://") && u.contains("mcp-http-roots-resources-prompt")) {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline, "server never saw a roots/list reply: {roots:?}");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
 }

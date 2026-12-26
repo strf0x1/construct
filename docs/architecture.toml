@@ -109,7 +109,7 @@ may_use = ["config", "journal", "secrets", "text"]
 may_use = ["config", "event", "guard", "sandbox", "text"]
 
 [crates.construct-core.modules.journal]
-may_use = ["clock", "config", "context", "event", "jobs", "llm", "project", "text"]
+may_use = ["clock", "config", "context", "event", "jobs", "llm", "manifest", "project", "text"]
 
 # Parent-death pipe for spawned hub/peer instances (#449): opt-in, Unix only.
 [crates.construct-core.modules.lifeline]
@@ -143,7 +143,11 @@ may_use = ["config", "event", "home", "http", "jev", "journal", "sandbox", "text
 may_use = ["home"]
 
 [crates.construct-core.modules.prompt]
-may_use = ["config", "journal", "learn", "memory", "skills", "text"]
+may_use = ["config", "journal", "learn", "memory", "skills", "sysinfo", "text"]
+
+# Host make/model, memory, GPU and OS line for the system prompt (#536).
+[crates.construct-core.modules.sysinfo]
+may_use = ["text"]
 
 [crates.construct-core.modules.providers]
 may_use = ["config", "endpoint", "models"]
@@ -366,6 +370,9 @@ may_use_crates = ["construct-core"]
 used_only_by = { crates = ["construct"], reason = "an optional tool crate (#271): the binary's `history` feature registers it as a `ToolSource`; the engine never names it" }
 
 [crates.construct-tools-history.modules.lib]
+may_use = []
+
+[crates.construct-tools-history.modules.report]
 may_use = []
 
 [crates.construct-webhook]

@@ -44,6 +44,7 @@ pub mod sessions;
 pub mod setup;
 pub mod skills;
 pub mod sudo;
+pub mod sysinfo;
 pub mod text;
 pub mod tools;
 pub mod trace;

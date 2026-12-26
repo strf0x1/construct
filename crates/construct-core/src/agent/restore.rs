@@ -86,7 +86,7 @@ impl Agent {
             // Validate before credentials, side effects or recovery repairs.
             let local = file.exists() && journal::Journal::read_only(&file)?.last_seq(id)? > 0;
             let source = if local { file.clone() } else { journal::find(&paths, id)?.0 };
-            let entries = journal::Journal::read_only(&source)?.strict(id)?;
+            let entries = journal::Journal::read_only(&source)?.chain_strict(id)?;
             journal::validate_directory(&entries, &cwd)?;
             crate::context::check_resume(
                 crate::context::strategy_of(entries.iter().map(|e| &e.event)),
@@ -133,16 +133,8 @@ impl Agent {
         let (writer, mut context) = match resume {
             Some(id) => journal::Writer::resume(&file, &id)?,
             None => {
-                let (w, head) = journal::Writer::create(&file, |id| Event::Head {
-                    id,
-                    harness: "construct".into(),
-                    version: env!("CARGO_PKG_VERSION").into(),
-                    cwd: cwd_s.clone(),
-                    model: cfg.model.clone(),
-                    manifest: manifest.clone(),
-                    parent_session: None,
-                    parent_call_id: None,
-                    origin: origin.map(Box::new),
+                let (w, head) = journal::Writer::create(&file, |id| {
+                    journal::new_head(id, cwd_s.clone(), cfg.model.clone(), manifest.clone(), origin.clone())
                 })?;
                 unsent.push(head);
                 (w, crate::context::build(&cfg.context.strategy, vec![])?)

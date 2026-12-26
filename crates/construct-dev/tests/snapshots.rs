@@ -44,7 +44,26 @@ fn normalize(env: &Env, s: &str) -> String {
         out.push_str("- date: [DATE]");
         out.push_str(part.get(10..).unwrap_or_default());
     }
-    out.replace(&format!("- os: {} {}", std::env::consts::OS, std::env::consts::ARCH), "- os: [OS]")
+    let out = replace_env_line(&out, "- os: ", "- os: [OS]");
+    replace_env_line(&out, "- hardware: ", "- hardware: [HARDWARE]")
+}
+
+/// Replace every `prefix` plus the value up to the next line boundary with
+/// `replacement`, leaving the delimiter intact. The boundary is the earliest
+/// of `\n`, `\n` (as in JSON-serialized requests) or `"` (a value ending at
+/// a JSON string edge), so one helper serves both serialized and plain text.
+fn replace_env_line(s: &str, prefix: &str, replacement: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(idx) = rest.find(prefix) {
+        out.push_str(rest.get(..idx).unwrap_or(rest));
+        out.push_str(replacement);
+        let value = rest.get(idx + prefix.len()..).unwrap_or("");
+        let end = ["\n", "\\n", "\""].iter().filter_map(|d| value.find(d)).min().unwrap_or(value.len());
+        rest = value.get(end..).unwrap_or("");
+    }
+    out.push_str(rest);
+    out
 }
 
 /// The request wrapped with its size, so a size change is visible in review
@@ -78,6 +97,15 @@ fn plain_turn() {
         "[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n",
         "explain what this function does",
         |_| {},
+    );
+    // Before `shaped` normalizes host-specific values: the real request
+    // must carry an os line and a non-empty hardware line.
+    let raw = req.to_string();
+    assert!(raw.contains("- os: "), "first request has no os line: {raw}");
+    let hw = raw.split("- hardware: ").nth(1).expect("first request has no hardware line");
+    assert!(
+        !hw.trim_start().starts_with(r#"\""#) && !hw.trim_start().starts_with('\\'),
+        "hardware line is empty: {raw}"
     );
     let snap = shaped(&env, &req);
     let bytes = snap["bytes"].as_u64().unwrap() as usize;

@@ -90,8 +90,8 @@ tests = ["crash_sweep", "e2e", "jobs", "peer_tool", "recovery", "secret_boundary
 # MCP servers and their tools. ACP sessions name MCP servers too.
 [[area]]
 name = "mcp"
-paths = ["crates/construct-core/src/mcp/", "crates/construct-core/src/tools/builtin/mcp.rs", "crates/construct-dev/src/mcp_fake.rs"]
-tests = ["acp", "acp_keys", "acp_payloads", "config_edit", "deck", "e2e", "mcp", "mcp_http", "rail", "snapshots"]
+paths = ["crates/construct-core/src/mcp/", "crates/construct-core/src/tools/builtin/mcp.rs", "crates/construct-core/src/tools/builtin/mcp_resource.rs", "crates/construct-dev/src/mcp_fake.rs"]
+tests = ["acp", "acp_keys", "acp_payloads", "config_edit", "deck", "e2e", "mcp", "mcp_http", "mcp_oauth", "rail", "snapshots"]
 
 # Routed tools only a few tests call.
 [[area]]
@@ -115,7 +115,7 @@ tests = ["hub", "hub_scripts", "hub_service", "join", "peer_acp", "peer_install"
 # peer`, their CLIs and the control socket.
 [[area]]
 name = "hub"
-paths = ["crates/construct-hub/", "crates/construct/src/cli/hub.rs", "crates/construct/src/cli/hub/tui.rs", "crates/construct/src/cli/hub/invite.rs", "crates/construct/src/cli/hub/model.rs", "crates/construct/src/cli/hub/session.rs", "crates/construct/src/cli/hub/script.rs", "crates/construct/src/cli/peer.rs", "crates/construct/src/cli/peer/"]
+paths = ["crates/construct-hub/", "crates/construct/src/cli/hub.rs", "crates/construct/src/cli/hub/tui.rs", "crates/construct/src/cli/hub/invite.rs", "crates/construct/src/cli/hub/model.rs", "crates/construct/src/cli/hub/session.rs", "crates/construct/src/cli/hub/script.rs", "crates/construct/src/cli/hub/service.rs", "crates/construct/src/cli/peer.rs", "crates/construct/src/cli/peer/"]
 tests = ["hub", "hub_scripts", "hub_service", "join", "peer_acp", "peer_install", "peer_llm", "peer_restart", "peer_tool", "peer_tui", "peer_wakes", "stamp", "wakes", "webhook_wakes"]
 
 # The coordinator's `peer` tool (#366): the tool crate, its `Hub` over the

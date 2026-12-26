@@ -8,7 +8,8 @@
 # list; a new file over it fails until it is split or listed here.
 [lines]
 "crates/construct-core/src/acp/session.rs" = 322
-"crates/construct-core/src/agent/restore.rs" = 315
+"crates/construct-core/src/agent/restore.rs" = 309
+"crates/construct-core/src/event.rs" = 304
 "crates/construct-dev/src/drive.rs" = 330
 "crates/construct-dev/src/serve/mod.rs" = 386
 "crates/construct-dev/src/style.rs" = 375

@@ -37,6 +37,8 @@ fn seed(env: &Env, label: &str, cwd: &str, child: bool, prompt: bool) -> String 
         parent_session: child.then(|| "parent".into()),
         parent_call_id: None,
         origin: None,
+        fork_of: None,
+        fork_seq: None,
     })
     .unwrap();
     if prompt {
@@ -280,6 +282,8 @@ fn compacted_model_view_keeps_the_full_historical_tui_transcript() {
         parent_session: None,
         parent_call_id: None,
         origin: None,
+        fork_of: None,
+        fork_seq: None,
     })
     .unwrap();
     w.record(&Event::System { message: Message::system("old system instructions") });
@@ -362,4 +366,116 @@ fn switching_builds_fresh_permissions_including_when_returning_to_a_session() {
     );
     let grants: Vec<_> = env.journal().into_iter().filter(|r| r.ty == "access").collect();
     assert_eq!(grants.len(), 3, "permissions were requested anew in each runtime");
+}
+
+fn fork_rows(env: &Env, id: &str) -> Vec<(i64, String)> {
+    env.journal().into_iter().filter(|r| r.session == id).map(|r| (r.seq, r.ty)).collect()
+}
+
+#[test]
+fn fork_by_reference_clean_mid_tool_nested_and_isolation() {
+    let env = Env::new(
+        "sessions-fork",
+        json!({"steps":[{"text":"answer one"},{"text":"answer two"},{"text":"answer three"},{"text":"continued"}]}),
+    );
+    env.config("[learn]\nenabled = false\n");
+    assert!(env.run(&["run", "turn one"]).status.success());
+    let parent = env.sessions()[0].clone();
+    let before = fork_rows(&env, &parent);
+    let fork_id = text(&env.run(&["sessions", "fork", &parent]));
+    let fork_id = fork_id.trim().to_string();
+    assert!(!fork_id.is_empty(), "{fork_id}");
+    assert_eq!(fork_rows(&env, &parent), before, "fork must not modify the parent");
+    assert!(env.run(&["-c", "run", "turn two"]).status.success());
+    let last = env.requests().last().unwrap().to_string();
+    assert!(last.contains("turn one"), "{last}");
+    assert!(last.contains("turn two"), "{last}");
+    let listed = journal::browse(&paths(&env), &env.work).unwrap();
+    let fork = listed.iter().find(|s| s.id == fork_id).expect("fork in browser");
+    assert_eq!(fork.fork_of.as_deref(), Some(parent.as_str()));
+    assert!(fork.title.contains("[fork]") && fork.title.contains("turn one"), "{}", fork.title);
+    let shown = text(&env.run(&["sessions", "show", &fork_id]));
+    assert!(shown.contains(&format!("# forked from {parent}")), "{shown}");
+    assert!(shown.contains("turn one") && shown.contains("turn two"), "{shown}");
+    // Nested fork.
+    let fork2 = text(&env.run(&["sessions", "fork", &fork_id])).trim().to_string();
+    assert!(!fork2.is_empty());
+    assert!(env.run(&["--resume", &fork2, "run", "turn three"]).status.success());
+    let last = env.requests().last().unwrap().to_string();
+    assert!(last.contains("turn one") && last.contains("turn two") && last.contains("turn three"), "{last}");
+    assert_eq!(fork_rows(&env, &parent), before);
+    // Mid-tool-call cut with an open job, seeded directly.
+    let cfg = construct_core::config::Config::default();
+    let (w, _) = Writer::create(&env.journal_path(&env.work), |id| Event::Head {
+        id,
+        harness: "construct".into(),
+        version: "test".into(),
+        cwd: env.work.display().to_string(),
+        model: cfg.model.clone(),
+        manifest: construct_core::manifest::Manifest::foreign(&cfg),
+        parent_session: None,
+        parent_call_id: None,
+        origin: None,
+        fork_of: None,
+        fork_seq: None,
+    })
+    .unwrap();
+    w.record(&Event::System { message: Message::system("sys") });
+    w.record(&Event::submitted("work"));
+    w.record(&Event::User { message: Message::user("work") });
+    w.record(&Event::TurnStart);
+    let mut msg = Message::text("assistant", "");
+    msg.tool_calls = vec![
+        serde_json::from_value(json!({
+            "id": "c1", "type": "function", "function": {"name": "shell", "arguments": "{}"}
+        }))
+        .unwrap(),
+    ];
+    w.record(&Event::Assistant { message: msg });
+    w.record(&Event::ToolStart { id: "c1".into(), name: "shell".into(), args: "{}".into() });
+    w.record(&Event::JobStart(construct_core::jobs::Started {
+        id: "j1".into(),
+        kind: construct_core::jobs::Kind::Shell,
+        label: "work".into(),
+        call_id: "c1".into(),
+    }));
+    let cut_seq = Journal::read_only(&env.journal_path(&env.work)).unwrap().last_seq(&w.session).unwrap();
+    w.record(&serde_json::from_value::<Event>(json!({
+        "event": "tool_end", "id": "c1", "name": "shell", "ok": true, "output": "done", "ms": 1, "kind": "plain", "code": null, "images": []
+    }))
+    .unwrap());
+    w.record(&Event::ToolResult { id: "c1".into(), message: Message::tool("c1", "done") });
+    w.record(&Event::Assistant { message: Message::text("assistant", "finished") });
+    w.record(
+        &serde_json::from_value::<Event>(json!({
+            "event": "turn_end", "steps": 1, "prompt": 0, "completion": 0, "ms": 1, "interrupted": false
+        }))
+        .unwrap(),
+    );
+    w.record(&Event::JobEnd(construct_core::jobs::Info {
+        id: "j1".into(),
+        kind: construct_core::jobs::Kind::Shell,
+        label: "work".into(),
+        status: construct_core::jobs::Status::Completed,
+        exit: Some(0),
+        ms: 1,
+        tail: "done".into(),
+    }));
+    let mid_parent = w.session.clone();
+    drop(w);
+    let before = fork_rows(&env, &mid_parent);
+    let mid = text(&env.run(&["sessions", "fork", &mid_parent, "--seq", &cut_seq.to_string()])).trim().to_string();
+    assert!(!mid.is_empty());
+    assert_eq!(fork_rows(&env, &mid_parent), before, "mid-tool fork must not modify the parent");
+    let own = Journal::read_only(&env.journal_path(&env.work)).unwrap().since(&mid, 0).unwrap();
+    let evs: Vec<_> = own.iter().map(|e| &e.event).collect();
+    assert!(evs.iter().any(|e| matches!(e, Event::ToolEnd { code: Some(c), .. } if c == "interrupted_unknown")));
+    assert!(evs.iter().any(|e| matches!(e, Event::ToolResult { id, .. } if id == "c1")));
+    assert!(evs.iter().any(|e| matches!(e, Event::JobEnd(j) if j.status == construct_core::jobs::Status::Interrupted)));
+    assert!(evs.iter().any(|e| matches!(e, Event::Recovered { .. })));
+    let jobs = construct_core::jobs::Jobs::new(&construct_core::config::JobsConfig::default());
+    jobs.resume(&own.iter().map(|e| e.event.clone()).collect::<Vec<_>>());
+    assert_eq!(jobs.running(), 0, "parent jobs are not inherited");
+    assert!(env.run(&["--resume", &mid, "run", "continue"]).status.success());
+    assert!(env.requests().last().unwrap().to_string().contains("interrupted"));
 }

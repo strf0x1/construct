@@ -23,6 +23,8 @@ pub struct Session {
     pub in_use: bool,
     pub unreadable: Option<String>,
     pub origin: Option<SessionOrigin>,
+    pub fork_of: Option<String>,
+    pub fork_seq: Option<i64>,
 }
 
 impl Journal {
@@ -140,7 +142,7 @@ pub fn find_dedicated(paths: &Paths, cwd: &Path, trigger: &str) -> Result<Option
 }
 
 fn head_origin(entries: &[Entry]) -> Option<SessionOrigin> {
-    entries.first().and_then(|e| match &e.event {
+    entries.iter().rev().find_map(|e| match &e.event {
         Event::Head { origin, .. } => origin.as_deref().cloned(),
         _ => None,
     })
@@ -182,7 +184,9 @@ pub fn browse(paths: &Paths, cwd: &Path) -> Result<Vec<Session>> {
     let mut out = vec![];
     for row in heads {
         let (id, _) = row?;
-        let entries = db.since(&id, 0)?;
+        let entries = db.chain(&id)?;
+        let (fork_of, fork_seq) =
+            super::fork::fork_info(&entries).map(|(p, s)| (Some(p), Some(s))).unwrap_or((None, None));
         let origin = head_origin(&entries);
         let user = prompts(&entries);
         let wakes = wake_labels(&entries);
@@ -202,18 +206,24 @@ pub fn browse(paths: &Paths, cwd: &Path) -> Result<Vec<Session>> {
             }
             _ => first.clone(),
         };
-        let title = entries
-            .iter()
-            .rev()
-            .find_map(|e| match &e.event {
-                Event::SessionName { title } => Some(title.clone()),
-                _ => None,
-            })
-            .unwrap_or(default_title);
+        let own_start = entries.iter().rposition(|e| matches!(e.event, Event::Head { .. })).unwrap_or(0);
+        let own_title = entries[own_start..].iter().rev().find_map(|e| match &e.event {
+            Event::SessionName { title } => Some(title.clone()),
+            _ => None,
+        });
+        let title = match own_title {
+            Some(t) => t,
+            None if fork_of.is_some() => format!("[fork] {default_title}"),
+            None => default_title,
+        };
         let (model, provider) = saved_model(&entries).unwrap_or_default();
         // Administrative, repair, model selection and learning events do not
         // change the conversational recency of a session.
-        let at_ms = entries.iter().filter(|e| super::recovery::activity(&e.event)).map(|e| e.at_ms).max().unwrap_or(0);
+        let mut at_ms =
+            entries.iter().filter(|e| super::recovery::activity(&e.event)).map(|e| e.at_ms).max().unwrap_or(0);
+        if let Some(head) = entries.get(own_start) {
+            at_ms = at_ms.max(head.at_ms);
+        }
         let wake_turns = entries.iter().filter(|e| matches!(e.event, Event::WakesDelivered(_))).count();
         let turns = if is_wake && user.is_empty() { wake_turns.max(1) } else { user.len() + wake_turns };
         let interrupted = entries
@@ -228,7 +238,9 @@ pub fn browse(paths: &Paths, cwd: &Path) -> Result<Vec<Session>> {
             .unwrap_or(false);
         out.push(Session {
             in_use: writer::in_use(&file, &id),
-            unreadable: db.strict(&id).err().map(|e| format!("{e:#}")),
+            unreadable: db.chain_strict(&id).err().map(|e| format!("{e:#}")),
+            fork_of,
+            fork_seq,
             id,
             title,
             first,

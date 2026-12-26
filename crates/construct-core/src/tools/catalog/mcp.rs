@@ -16,6 +16,7 @@ impl Catalog {
     pub async fn start_mcp(&self, server: &str) -> Result<()> {
         let Some(m) = &self.mcp else { bail!("no MCP server {server}") };
         let listed = m.ensure(server).await?;
+        let has_resources = m.has_resources(server).await;
         #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
         let mut tools = self.tools.write().unwrap();
         for t in listed {
@@ -24,7 +25,21 @@ impl Catalog {
                 tools.push(Arc::new(t));
             }
         }
+        if has_resources {
+            self.add_resource_tools(m, server, &mut tools);
+        }
         Ok(())
+    }
+
+    fn add_resource_tools(&self, m: &Arc<crate::mcp::Manager>, server: &str, tools: &mut Vec<Arc<dyn Tool>>) {
+        for tool in [
+            builtin::mcp_resource::McpListResourcesTool::make(m, server),
+            builtin::mcp_resource::McpReadResourceTool::make(m, server),
+        ] {
+            if !self.disabled.iter().any(|d| d == tool.name()) && !tools.iter().any(|x| x.name() == tool.name()) {
+                tools.push(tool);
+            }
+        }
     }
 
     /// Replace the tools of a hot-reloaded MCP server with its validated
@@ -40,6 +55,9 @@ impl Catalog {
             if !self.disabled.iter().any(|d| d == t.name()) && !tools.iter().any(|x| x.name() == t.name()) {
                 tools.push(Arc::new(t));
             }
+        }
+        if m.server_has_resources(server) {
+            self.add_resource_tools(m, server, &mut tools);
         }
     }
 

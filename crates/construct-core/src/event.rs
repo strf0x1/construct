@@ -18,6 +18,7 @@ pub type Events = tokio::sync::mpsc::UnboundedSender<Event>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
+#[expect(clippy::large_enum_variant, reason = "Head carries a Manifest (ADR 0067)")]
 pub enum Event {
     /// A session's first event: where and what it runs as. Sessions are the
     /// rows sharing an id, so this is all there is of a session record.
@@ -38,6 +39,12 @@ pub enum Event {
         /// How this session started (`None` for ordinary interactive sessions, ADR 0079).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         origin: Option<Box<payload::SessionOrigin>>,
+        /// Parent session id when this session forked by reference (ADR 0067).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fork_of: Option<String>,
+        /// Inclusive parent row seq where this fork branches from (ADR 0067).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fork_seq: Option<i64>,
     },
     /// The system prompt the session started with.
     System {

@@ -20,7 +20,8 @@ pub struct Entry {
 
 impl Journal {
     /// `session`'s events with seq greater than `seq`, in order. `since(s, 0)`
-    /// is the whole session.
+    /// is the whole session. Intentionally per-session only (ADR 0067);
+    /// use `Journal::chain` for fork-aware history.
     pub fn since(&self, session: &str, seq: i64) -> Result<Vec<Entry>> {
         let mut st = self
             .conn
