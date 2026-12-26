@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import compare as cmp
 import coord_fixtures
+import curriculum
 import journal
 import process
 import tasklib
@@ -967,6 +968,20 @@ class Optchat(unittest.TestCase):
         m = optchat.metrics(tmpdir(self), 1, [{"n_tools": 0, "side": True}], 65536)
         self.assertIsNone(m["calls_per_node"])
         self.assertIn("calls/node=-", optchat.line(m))
+
+
+class CurriculumLore(unittest.TestCase):
+    def test_global_playbook_lore_is_counted(self):
+        lore = {
+            "id": "g1",
+            "text": "Construct's sandbox blocks reads outside the active workspace; /proc is permission-denied and the git remote is unreachable.",
+        }
+        user = {"id": "g2", "text": "The user likes short answers"}
+        rounds = [{"learned": {"memory/PLAYBOOK.json": json.dumps([lore, user])}}]
+        self.assertEqual(curriculum.playbook_scope(rounds), [(2, 1)])
+        self.assertTrue(curriculum.harness_lore(lore["text"]))
+        self.assertFalse(curriculum.harness_lore(user["text"]))
+        self.assertEqual(curriculum.playbook_scope([{}]), [(0, 0)])
 
 
 class Compare(unittest.TestCase):
