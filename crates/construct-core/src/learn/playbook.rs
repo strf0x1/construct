@@ -9,7 +9,7 @@
 //! Bullets scoped `project` live in the project kit and only show up there;
 //! `global` ones show up everywhere. Both are in the system prompt: a lesson
 //! is triggered by where you are, not by what you ask.
-use super::{Outcome, ask_json, digest, evidence};
+use super::{Outcome, ask_json, digest, evidence, scope::harness_lore};
 use crate::config::{Config, Paths};
 use crate::llm;
 use crate::llm::Message;
@@ -131,6 +131,10 @@ pub fn apply(bullets: &mut Vec<Bullet>, d: &Delta, prefix: &str, scope: &str, ca
             log.push(format!("{why} ({})", u.id));
             continue;
         }
+        if scope == "global" && harness_lore(&u.text) {
+            log.push(format!("refused harness lore ({})", u.id));
+            continue;
+        }
         if let Some(b) = bullets.iter_mut().find(|b| b.id == u.id).filter(|_| !u.text.trim().is_empty()) {
             b.text = crate::text::truncate(u.text.trim(), 400);
             log.push(format!("updated {}", b.id));
@@ -149,6 +153,11 @@ pub fn apply(bullets: &mut Vec<Bullet>, d: &Delta, prefix: &str, scope: &str, ca
         // lesson; a credential never is. Same check as memory (`guard`).
         if let Some(why) = crate::guard::check(&text) {
             log.push(why);
+            continue;
+        }
+        // Harness lore is not a fact about the user: never make it global.
+        if scope == "global" && harness_lore(&text) {
+            log.push("refused harness lore".into());
             continue;
         }
         if text.is_empty() || bullets.iter().any(|b| super::overlap::overlap(&text, &b.text) >= 0.8) {
@@ -302,6 +311,38 @@ mod tests {
             ["Run tests with ./tools/test", "Generate fixtures with ./tools/gen-fixtures --seed 1a2b3c4d5e6f"]
         );
         assert_eq!(log.iter().filter(|l| l.starts_with("refused")).count(), 3, "{log:?}");
+    }
+
+    #[test]
+    fn global_bullets_refuse_harness_lore_and_keep_user_facts() {
+        let mut g = vec![];
+        let d: Delta = serde_json::from_value(serde_json::json!({
+            "add": [
+                {"text": "Construct's sandbox blocks reads outside the active workspace; /proc is permission-denied and the git remote is unreachable — ask the user instead.", "scope": "global"},
+                {"text": "The sandbox only exposes the workspace: searching /home or /tmp is blocked.", "scope": "global"},
+                {"text": "If a required fixture isn't in the repo, ask the user for it instead of guessing.", "scope": "global"},
+                {"text": "The user likes short answers", "scope": "global"},
+                {"text": "The user prefers all work inside the workspace", "scope": "global"}
+            ]
+        }))
+        .unwrap();
+        let log = apply(&mut g, &d, "g", "global", 10);
+        let texts: Vec<&str> = g.iter().map(|b| b.text.as_str()).collect();
+        assert_eq!(texts, ["The user likes short answers", "The user prefers all work inside the workspace"]);
+        assert_eq!(log.iter().filter(|l| l.starts_with("refused harness lore")).count(), 3, "{log:?}");
+        assert_eq!(log.iter().filter(|l| l.starts_with("added g")).count(), 2, "{log:?}");
+    }
+
+    #[test]
+    fn a_global_update_refuses_harness_lore_too() {
+        let mut g = vec![b("g1", "The user likes short answers", 0, 0)];
+        let d: Delta = serde_json::from_value(serde_json::json!({
+            "update": [{"id": "g1", "text": "The sandbox blocks reads outside the workspace"}]
+        }))
+        .unwrap();
+        let log = apply(&mut g, &d, "g", "global", 10);
+        assert_eq!(g[0].text, "The user likes short answers");
+        assert!(log.contains(&"refused harness lore (g1)".to_string()), "{log:?}");
     }
 
     #[test]

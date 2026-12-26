@@ -12,6 +12,7 @@ model prints on its own.
 """
 
 import json
+import re
 import statistics
 import sys
 from pathlib import Path
@@ -26,6 +27,66 @@ def f(x, nd=2):
     if x is None:
         return "-"
     return f"{x:.{nd}f}" if isinstance(x, float) else str(x)
+
+
+HARNESS_SUBJECTS = (
+    "sandbox",
+    "construct",
+    "workspace",
+    "/proc",
+    "/home",
+    "/tmp",
+    "this machine",
+    "the machine",
+    "git remote",
+    "remote is",
+    "the environment",
+    "isn't in the repo",
+    "isnt in the repo",
+    "not in the repo",
+)
+LIMIT_CLAIMS = (
+    "blocked",
+    "blocks",
+    "denied",
+    "unreachable",
+    "cannot",
+    "can't",
+    "can not",
+    "not installed",
+    "not available",
+    "no access",
+    "restricted",
+    "only exposes",
+    "only allows",
+    "wastes turns",
+    "wastes time",
+    "ask the user",
+)
+
+
+def harness_lore(text):
+    """A global bullet about the harness or machine limits, not the user."""
+    t = text.lower()
+    for phrase in ("ask the user", "ask user", "tell the user", "tell user"):
+        t = t.replace(phrase, "")
+    if any(w == "user" or w == "users" for w in re.split(r"[^a-z0-9]+", t)):
+        return False
+    return any(s in t for s in HARNESS_SUBJECTS) and any(c in t for c in LIMIT_CLAIMS)
+
+
+def playbook_scope(rounds):
+    """Per round: (global playbook bullets, of which harness lore)."""
+    out = []
+    for r in rounds:
+        raw = (r.get("learned") or {}).get("memory/PLAYBOOK.json")
+        try:
+            bullets = json.loads(raw) if raw else []
+        except ValueError:
+            bullets = []
+        texts = [b.get("text", "") for b in bullets if isinstance(b, dict)]
+        out.append((len(texts), sum(1 for t in texts if harness_lore(t))))
+    return out
 
 
 def later(rounds):
@@ -98,6 +159,9 @@ def summary(rounds):
         or ("/skills/" in k and not k.endswith(".json"))
     ]
     out["nonscript_artifacts"] = len(nonscript)
+    scopes = playbook_scope(rounds)
+    out["global_bullets"] = mean([n for n, _ in scopes]) or 0
+    out["global_lore"] = mean([n for _, n in scopes]) or 0
     return out
 
 
