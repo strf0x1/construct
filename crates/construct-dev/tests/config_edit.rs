@@ -269,12 +269,11 @@ fn an_approved_mcp_server_starts_at_the_next_turn_without_a_second_ask() {
         json!({ "steps": [
             edit(&cfg, "[learn]", &server),
             { "text": "server added" },
-            { "call": "enable_tools", "args": { "groups": ["mcp:calc"] } },
             { "call": "mcp__calc__add", "args": { "a": 2, "b": 3 } },
             { "text": "sum done" }
         ] }),
     );
-    env.config(&format!("{BASE}\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n"));
+    env.config(BASE);
     let mut d = tui(&env);
     play(
         &mut d,
@@ -470,13 +469,11 @@ fn a_session_answer_for_an_mcp_server_writes_nothing_and_starts_it_next_turn() {
         json!({ "steps": [
             edit(&cfg, "[learn]", &server),
             { "text": "server added" },
-            { "call": "enable_tools", "args": { "groups": ["mcp:calc"] } },
             { "call": "mcp__calc__add", "args": { "a": 2, "b": 3 } },
             { "text": "sum done" }
         ] }),
     );
-    let initial = format!("{BASE}\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n");
-    env.config(&initial);
+    env.config(BASE);
     let mut d = tui(&env);
     play(
         &mut d,
@@ -491,7 +488,7 @@ fn a_session_answer_for_an_mcp_server_writes_nothing_and_starts_it_next_turn() {
         ),
     );
     quit(&mut d);
-    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), initial, "session answer writes nothing");
+    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), BASE, "session answer writes nothing");
     let ops = ops(&env);
     assert_eq!(
         (ops[0]["operation"].as_str(), ops[0]["scope"].as_str(), ops[0]["decision"].as_str()),

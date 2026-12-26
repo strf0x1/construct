@@ -171,6 +171,8 @@ def bwrap_prefix(cwd: Path, extra_ro=()) -> list:
         argv += ["--bind-try", str(home / rel), str(home / rel)]
     for p in extra_ro:
         argv += ["--ro-bind-try", str(p), str(p)]
+    if tasklib.VENDOR.is_dir():
+        argv += ["--ro-bind-try", str(tasklib.VENDOR.resolve()), str(tasklib.VENDOR.resolve())]
     argv += ["--bind", str(WORK), str(WORK)]
     argv += ["--setenv", "TMPDIR", "/tmp", "--chdir", str(cwd), "--"]
     return argv
@@ -1234,10 +1236,29 @@ def suite_task(args):
             h.max_steps = step_cap
         h.configure(ep.url, args.model, upstream=upstream)
         tasklib.seed_home(task, h.home, vars)
+        vendor_cfg = tasklib.write_vendor_config(WORK) if task.git else None
         if isinstance(h, Construct) and task.config:
             # Tables go last: the keys configure() wrote stay top-level.
             with (h.home / "config.toml").open("a") as f:
                 f.write("\n" + tasklib.fill(task.config, vars) + "\n")
+        if isinstance(h, Construct) and vendor_cfg is not None:
+            # Allow Landlock/Seatbelt to read the work-root `.cargo/config.toml`
+            # and the bench-owned vendor directory (#452).
+            extra = [str(vendor_cfg.resolve()), str(tasklib.VENDOR.resolve())]
+            cfg_path = h.home / "config.toml"
+            text = cfg_path.read_text()
+            if "[sandbox]" not in text:
+                text += f"\n[sandbox]\nallow_read = {json.dumps(extra)}\n"
+            else:
+                m = re.search(r"(?m)^allow_read\s*=\s*\[([^\]]*)\]", text)
+                if m:
+                    add = ", ".join(json.dumps(p) for p in extra)
+                    inner = m.group(1).strip()
+                    rep = f"allow_read = [{inner}, {add}]" if inner else f"allow_read = [{add}]"
+                    text = text[: m.start()] + rep + text[m.end() :]
+                else:
+                    text = text.replace("[sandbox]\n", f"[sandbox]\nallow_read = {json.dumps(extra)}\n", 1)
+            cfg_path.write_text(text)
         budget = tasklib.Budget(task, ep)
         turns, stopped = [], None
         t0 = time.time()

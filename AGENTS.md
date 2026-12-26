@@ -75,9 +75,11 @@ and what it may use, and `docs/adr/` records the decisions.
   milestones to `$CONSTRUCT_HOME/trace.log`.
 - Draw only when something changed, always inside a synchronized update.
 - Keep the first request complete by default: the default `all` tool surface is
-  materialized and frozen before request one, including the skill index and
-  `enable_tools`. Explicit custom `[tools] initial` lists retain lazy growth
-  for experiments; no route ever decides a turn (ADR 0005, 0081, 0104).
+  materialized before request one with the skill index and without
+  `enable_tools` on the wire, cached across requests until an explicit
+  turn-boundary reload (MCP or live scripts) mutates the catalog. Explicit
+  custom `[tools] initial` lists retain lazy growth for experiments; no route
+  ever decides a turn (ADR 0005, 0081, 0104).
 - Learning must earn its tokens: the gate runs before any LLM review.
 - The journal is the record of a run, and `Event` is its only vocabulary.
   Something a scorer, learner or resume needs becomes an `Event` (variant or

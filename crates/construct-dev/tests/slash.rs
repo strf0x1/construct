@@ -235,12 +235,12 @@ fn listing_commands_draw_boxes() {
     )
     .unwrap();
     let mut log = Vec::new();
-    let short = budget(3000);
+    let (short, long) = (budget(3000), budget(8000));
     run(
         &mut d,
         &mut log,
         &format!(
-            "wait \"ask construct\" {short}\nsleep 500\ntype /models small\nkey enter\nwait \"mock/small\" {short}\n\
+            "wait \"ask construct\" {short}\nwait \"cache 0% · \" {long}\ntype /models small\nkey enter\nwait \"mock/small\" {short}\n\
              expect \"╭─ models\"\nexpect \"$0.30/$2.50\"\ntype /memory\nkey enter\nwait \"prefers rustfmt defaults\" {short}\n"
         ),
     );

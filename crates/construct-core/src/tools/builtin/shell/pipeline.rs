@@ -61,13 +61,19 @@ pub(super) fn capture_file(tmp: &Path) -> PathBuf {
 }
 
 /// Append the pipeline note to `out` from the capture file, when the command
-/// ran to completion. The capture file is removed either way.
-pub(super) fn annotate(out: &mut String, command: &str, stopped: bool, capture: Option<&Path>) {
-    let Some(path) = capture else { return };
-    let Some(statuses) = read_statuses(path) else { return };
+/// ran to completion. Returns `true` when an earlier pipeline stage failed.
+/// The capture file is removed either way.
+pub(super) fn annotate(out: &mut String, command: &str, stopped: bool, capture: Option<&Path>) -> bool {
+    let Some(path) = capture else { return false };
+    let Some(statuses) = read_statuses(path) else { return false };
     if !stopped {
-        out.push_str(&note(command, &statuses));
+        let n = note(command, &statuses);
+        if !n.is_empty() {
+            out.push_str(&n);
+            return true;
+        }
     }
+    false
 }
 
 /// The captured stage exit codes, or `None` when the capture line never ran

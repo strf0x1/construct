@@ -6,6 +6,8 @@ the PR's intent, and the score comes from the PR's own tests, which the model
 never sees. docs/rust-eval.md says how to run them and judge the results.
 
     replay.py check            the scorer: run by check.sh in the work dir
+    replay.py vendor [TASK...] build a bench-owned `--versioned-dirs` Cargo
+                               vendor covering the replay fixtures (#452)
     replay.py warm TASK ...    build each fixture once into a cached target
                                the work dirs are reflinked from; also proves
                                the fixture passes `cargo xtask check`
@@ -38,6 +40,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -152,7 +155,61 @@ def cmd_check(_args):
     print(json.dumps(verdict))
 
 
+def vendor_cmd(manifests: list[Path], dest: Path) -> list[str]:
+    """Build the `cargo vendor --versioned-dirs` argv for one or more replay manifests."""
+    if not manifests:
+        raise ValueError("vendor_cmd requires at least one Cargo.toml manifest")
+    cmd = ["cargo", "vendor", "--versioned-dirs", "--manifest-path", str(manifests[0])]
+    for extra in manifests[1:]:
+        cmd += ["--sync", str(extra)]
+    cmd.append(str(dest))
+    return cmd
+
+
+def cmd_vendor(args):
+    """Build a bench-owned `--versioned-dirs` Cargo vendor covering all
+    requested replay fixtures (default: every `rust-replay-*` task) so
+    `~/.cargo/vendor` drift cannot break older pinned crates (#452)."""
+    names = args.tasks or [n for n in tasklib.names() if n.startswith("rust-replay-")]
+    seen_revs: dict[str, Path] = {}
+    with tempfile.TemporaryDirectory(prefix="construct-bench-vendor-") as tmp:
+        tmp_path = Path(tmp)
+        manifests: list[Path] = []
+        for name in names:
+            task = tasklib.load(name)
+            if not task.git or task.git in seen_revs:
+                continue
+            tree = tmp_path / name
+            tasklib.export_tree(task.git, tree)
+            seen_revs[task.git] = tree
+            manifests.append(tree / "Cargo.toml")
+        if not manifests:
+            sys.exit("no git replay tasks to vendor")
+        dest = tasklib.VENDOR
+        staging = dest.parent / f".{dest.name}.staging-{os.getpid()}"
+        shutil.rmtree(staging, ignore_errors=True)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        cmd = vendor_cmd(manifests, staging)
+        print(f"vendoring {len(manifests)} unique replay trees into {dest}", flush=True)
+        try:
+            rc, out = run(cmd, tmp_path)
+            if rc != 0:
+                print(tail(out, 20), file=sys.stderr)
+                sys.exit(f"cargo vendor failed (exit {rc})")
+            backup = dest.parent / f".{dest.name}.old-{os.getpid()}"
+            shutil.rmtree(backup, ignore_errors=True)
+            if dest.exists():
+                dest.rename(backup)
+            staging.rename(dest)
+            shutil.rmtree(backup, ignore_errors=True)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+    cfg = tasklib.write_vendor_config(tasklib.WARM)
+    print(f"ok: {dest} (config: {cfg / 'config.toml' if cfg else 'none'})")
+
+
 def cmd_warm(args):
+    tasklib.write_vendor_config(tasklib.WARM)
     for name in args.tasks:
         task = tasklib.load(name)
         base = tasklib.WARM / name
@@ -172,6 +229,7 @@ def cmd_warm(args):
 def cmd_oracle(args):
     """The real PR must pass every check; with --baseline the untouched
     fixture must fail the hidden tests and pass `cargo xtask check`."""
+    tasklib.write_vendor_config(tasklib.WARM)
     bad = []
     for name in args.tasks:
         task = tasklib.load(name)
@@ -289,6 +347,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
+    v = sub.add_parser("vendor")
+    v.add_argument("tasks", nargs="*", help="replay tasks to vendor (default: all rust-replay-*)")
     w = sub.add_parser("warm")
     w.add_argument("tasks", nargs="+")
     o = sub.add_parser("oracle")
@@ -304,7 +364,7 @@ def main():
     t = sub.add_parser("tally")
     t.add_argument("dir", type=Path)
     args = ap.parse_args()
-    {"check": cmd_check, "warm": cmd_warm, "oracle": cmd_oracle, "pairs": cmd_pairs, "tally": cmd_tally}[args.cmd](args)
+    {"check": cmd_check, "vendor": cmd_vendor, "warm": cmd_warm, "oracle": cmd_oracle, "pairs": cmd_pairs, "tally": cmd_tally}[args.cmd](args)
 
 
 if __name__ == "__main__":

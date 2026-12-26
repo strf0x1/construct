@@ -555,14 +555,13 @@ fn tools_list_changed_refreshes_at_turn_boundary_not_mid_turn() {
     let env = Env::new(
         "mcp-list-changed",
         json!({ "steps": [
-            { "call": "enable_tools", "args": { "groups": ["mcp:live"] } },
             { "call": "mcp__live__trigger_list_changed", "args": {} },
             { "text": "turn one done" },
             { "call": "mcp__live__v2_tool", "args": {} },
             { "text": "turn two done" }
         ] }),
     );
-    env.config(&format!("[learn]\nenabled = false\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n[mcp.live]\nurl = \"{}\"\n", srv.url));
+    env.config(&format!("[learn]\nenabled = false\n[mcp.live]\nurl = \"{}\"\n", srv.url));
     let mut d = drive::Driver::spawn(
         &[construct().display().to_string()],
         &env.env(),
@@ -591,20 +590,20 @@ fn tools_list_changed_refreshes_at_turn_boundary_not_mid_turn() {
     d.kill();
 
     let reqs = env.requests();
-    assert_eq!(reqs.len(), 5, "{reqs:#?}");
-    // Mid-turn (req[2], right after trigger_list_changed): tool list must NOT mutate mid-turn.
+    assert_eq!(reqs.len(), 4, "{reqs:#?}");
+    // Mid-turn (req[1], right after trigger_list_changed): tool list must NOT mutate mid-turn.
     assert!(
-        !tool_names(&reqs[2]).contains(&"mcp__live__v2_tool".to_string()),
+        !tool_names(&reqs[1]).contains(&"mcp__live__v2_tool".to_string()),
         "tools must not mutate mid-turn (prompt-cache discipline): {:?}",
+        tool_names(&reqs[1])
+    );
+    // Next turn boundary (req[2]): refreshed catalog now exposes v2_tool.
+    assert!(
+        tool_names(&reqs[2]).contains(&"mcp__live__v2_tool".to_string()),
+        "tools must refresh at next turn boundary: {:?}",
         tool_names(&reqs[2])
     );
-    // Next turn boundary (req[3]): refreshed catalog now exposes v2_tool.
-    assert!(
-        tool_names(&reqs[3]).contains(&"mcp__live__v2_tool".to_string()),
-        "tools must refresh at next turn boundary: {:?}",
-        tool_names(&reqs[3])
-    );
-    assert_eq!(last_tool_result(&reqs[4]), "v2 ok");
+    assert_eq!(last_tool_result(&reqs[3]), "v2 ok");
 }
 
 #[test]

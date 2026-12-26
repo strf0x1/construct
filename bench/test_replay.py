@@ -62,6 +62,41 @@ class Tasks(unittest.TestCase):
                 self.assertIn("summary", p)
 
 
+class Vendor(unittest.TestCase):
+    def test_write_vendor_config_only_when_vendor_exists(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            root = tmp / "work"
+            vdir = tmp / "vendor"
+            self.assertIsNone(tasklib.write_vendor_config(root, vdir))
+            self.assertFalse((root / ".cargo" / "config.toml").exists())
+
+            (vdir / "serde-1.0.0").mkdir(parents=True)
+            cfg_dir = tasklib.write_vendor_config(root, vdir)
+            self.assertEqual(cfg_dir, root / ".cargo")
+            text = (cfg_dir / "config.toml").read_text()
+            self.assertIn('replace-with = "vendored-sources"', text)
+            self.assertIn(f'directory = "{vdir.resolve()}"', text)
+
+    def test_vendor_cmd_uses_versioned_dirs_and_sync_flags(self):
+        cmd = replay.vendor_cmd([Path("/a/Cargo.toml"), Path("/b/Cargo.toml"), Path("/c/Cargo.toml")], Path("/out/vendor"))
+        self.assertEqual(
+            cmd,
+            [
+                "cargo",
+                "vendor",
+                "--versioned-dirs",
+                "--manifest-path",
+                "/a/Cargo.toml",
+                "--sync",
+                "/b/Cargo.toml",
+                "--sync",
+                "/c/Cargo.toml",
+                "/out/vendor",
+            ],
+        )
+
+
 def result(side, runs):
     return {"raw": {side: runs}}
 

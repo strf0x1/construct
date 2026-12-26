@@ -15,9 +15,9 @@ use crate::common::*;
 use construct_dev::drive;
 use serde_json::{Value, json};
 
-/// The plain first request (core + everyday built-in groups) must stay under
+/// The plain first request (complete default built-in surface) must stay under
 /// this many bytes.
-const PLAIN_LIMIT: usize = 10_000;
+const PLAIN_LIMIT: usize = 16_000;
 
 /// Replace what legitimately varies between runs and machines: temp paths,
 /// session ids, the date and os lines of the system prompt.
@@ -92,12 +92,7 @@ const LS_MISSING: &str = "echo \"ls: cannot access '/nonexistent-release-dir': N
 
 #[test]
 fn plain_turn() {
-    let (env, req) = first_request(
-        "snap-plain",
-        "[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n",
-        "explain what this function does",
-        |_| {},
-    );
+    let (env, req) = first_request("snap-plain", "", "explain what this function does", |_| {});
     // Before `shaped` normalizes host-specific values: the real request
     // must carry an os line and a non-empty hardware line.
     let raw = req.to_string();
@@ -129,7 +124,7 @@ fn indexed_skill() {
     insta::assert_json_snapshot!(shaped(&env, &req));
 }
 
-/// A configured MCP server is offered in `enable_tools`, not started.
+/// A configured MCP server starts before request one in the default surface.
 #[test]
 fn offered_mcp() {
     let config = format!(

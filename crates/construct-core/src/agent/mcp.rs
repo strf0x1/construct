@@ -4,9 +4,9 @@
 //! server may run (unless the user just approved it in an edit of the file),
 //! and validates it by starting it before swapping its tools
 //! into the catalog. A parse or start failure keeps the last-known-good
-//! server and journals an `Event::Note`; nothing changes mid-turn. Once the
-//! default fixed surface is frozen, MCP config reloads are deferred to a new
-//! session so they cannot change the active definitions.
+//! server and journals an `Event::Note`; nothing changes mid-turn. When a
+//! turn-boundary reload mutates MCP tools, the cached tool surface rebuilds
+//! before the next request (ADR 0104).
 
 use super::{Agent, Event, Events};
 use crate::config::{Config, McpServer, Paths};
@@ -56,26 +56,31 @@ impl Agent {
     /// tools join the catalog; removals drop their tools and group. Mistakes
     /// leave the previous config live and record a note.
     pub(super) async fn reload_mcp(&mut self, tx: &Events) {
-        if self.frozen_tool_defs.is_some() {
-            return;
+        let mut changed = self.reload_mcp_config(tx).await;
+        changed |= self.refresh_dirty_mcp(tx).await;
+        if changed {
+            self.invalidate_tool_defs();
         }
-        self.reload_mcp_config(tx).await;
-        self.refresh_dirty_mcp(tx).await;
     }
 
-    async fn refresh_dirty_mcp(&mut self, tx: &Events) {
+    async fn refresh_dirty_mcp(&mut self, tx: &Events) -> bool {
+        let mut changed = false;
         for (name, outcome) in self.mcp.refresh_dirty().await {
             match outcome {
-                Ok(tools) => self.catalog.replace_mcp_tools(&name, tools),
+                Ok(tools) => {
+                    self.catalog.replace_mcp_tools(&name, tools);
+                    changed = true;
+                }
                 Err(error) => self.note_mcp_failure(
                     format!("MCP server {name} failed to refresh tools after list_changed; keeping the previous tools: {error}"),
                     tx,
                 ),
             }
         }
+        changed
     }
 
-    async fn reload_mcp_config(&mut self, tx: &Events) {
+    async fn reload_mcp_config(&mut self, tx: &Events) -> bool {
         let paths = [self.paths.config(), crate::config::project_config(&self.paths, self.cwd())];
         // Read both files (a missing one is empty), reporting the path that failed.
         let mut texts: Vec<String> = Vec::with_capacity(2);
@@ -95,14 +100,14 @@ impl Agent {
                             tx,
                         );
                     }
-                    return;
+                    return false;
                 }
             }
         }
         let source = (texts[0].clone(), texts[1].clone());
         let session = self.perms.session_mcp();
         if self.mcp_reload.source.as_ref() == Some(&source) && self.mcp_reload.session == session {
-            return;
+            return false;
         }
         self.mcp_reload.source = Some(source.clone());
         let key = format!("{}\u{0}{}", source.0, source.1);
@@ -113,7 +118,7 @@ impl Agent {
                     self.mcp_reload.reported = Some(key);
                     self.note_mcp_failure(format!("MCP config reload failed: {e:#}; keeping the previous servers"), tx);
                 }
-                return;
+                return false;
             }
         };
         for (name, cfg) in &session {
@@ -122,14 +127,16 @@ impl Agent {
         self.mcp_reload.reported = None;
         self.mcp_reload.session = session;
         if desired == self.mcp_reload.desired {
-            return;
+            return false;
         }
 
+        let mut changed = false;
         let active = self.mcp.servers();
         for name in active.keys().filter(|name| !desired.contains_key(*name)) {
             self.mcp.remove(name);
             self.catalog.remove_mcp_tools(name);
             self.groups.remove(&Group::Mcp(name.clone()));
+            changed = true;
         }
 
         for (name, cfg) in &desired {
@@ -157,7 +164,10 @@ impl Agent {
             }
             let policy = crate::sandbox::Policy::for_mcp(&self.cfg.sandbox, cfg, self.ctx.cwd(), &self.paths);
             match self.mcp.install(name, cfg.clone(), policy).await {
-                Ok(tools) => self.catalog.replace_mcp_tools(name, tools),
+                Ok(tools) => {
+                    self.catalog.replace_mcp_tools(name, tools);
+                    changed = true;
+                }
                 Err(error) => {
                     let detail = if editing {
                         format!("MCP server {name} failed to start; keeping the previous version: {error}")
@@ -170,6 +180,7 @@ impl Agent {
         }
         self.mcp_reload.desired = desired;
         self.cfg.mcp = self.mcp.servers();
+        changed
     }
 }
 
