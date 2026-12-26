@@ -20,8 +20,22 @@ const CALL_MARKS: &[&str] =
 
 const VERIFY_TEXT: &str = "You edited files without running the project's test or check command since your last edit. Run the repository's verification command (tests/lint/check), fix any failures, then summarize.";
 
+/// What a finished tool call means for `verify_edits` (#452), without matching
+/// on tool names outside `tools/`.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ToolOutcome {
+    pub(super) kind: ToolKind,
+    pub(super) ok: bool,
+    /// True when an `Execute` tool ran a non-inspection command whose pipeline
+    /// succeeded (see `Output::verified`).
+    pub(super) verified: bool,
+    /// True when the workspace files changed while this call ran (catches shell
+    /// edits such as `sed -i`, heredocs, or scripts).
+    pub(super) mutated: bool,
+}
+
 /// Per-turn nudge state: retries on non-answers and whether an edit happened
-/// after the last shell execution (for opt-in `verify_edits`, #452).
+/// after the last passing verification command (for opt-in `verify_edits`, #452).
 #[derive(Default)]
 pub(super) struct State {
     nudges: u32,
@@ -30,12 +44,12 @@ pub(super) struct State {
 }
 
 impl State {
-    pub(super) fn observe_tools(&mut self, outcomes: &[(ToolKind, bool)]) {
-        for &(kind, ok) in outcomes {
-            match (kind, ok) {
-                (ToolKind::Edit, true) => self.edited_since_exec = true,
-                (ToolKind::Execute, _) => self.edited_since_exec = false,
-                _ => {}
+    pub(super) fn observe_tools(&mut self, outcomes: &[ToolOutcome]) {
+        for &o in outcomes {
+            if (o.kind == ToolKind::Edit && o.ok) || o.mutated {
+                self.edited_since_exec = true;
+            } else if o.kind == ToolKind::Execute && o.ok && o.verified {
+                self.edited_since_exec = false;
             }
         }
     }
@@ -165,5 +179,30 @@ mod tests {
         }
         c.usage.completion_tokens = 123;
         assert_eq!(why(&c, None).unwrap().0, "length");
+    }
+
+    #[test]
+    fn verify_edits_tracks_shell_mutations_and_requires_passing_verification() {
+        let mut s = State::default();
+        let edit = ToolOutcome { kind: ToolKind::Edit, ok: true, verified: false, mutated: false };
+        let shell_edit = ToolOutcome { kind: ToolKind::Execute, ok: true, verified: true, mutated: true };
+        let inspect = ToolOutcome { kind: ToolKind::Execute, ok: true, verified: false, mutated: false };
+        let fail = ToolOutcome { kind: ToolKind::Execute, ok: false, verified: false, mutated: false };
+        let pass = ToolOutcome { kind: ToolKind::Execute, ok: true, verified: true, mutated: false };
+
+        s.observe_tools(&[edit]);
+        assert!(s.edited_since_exec);
+        // Failing command or read-only inspection must not clear.
+        s.observe_tools(&[fail, inspect]);
+        assert!(s.edited_since_exec);
+        // Passing non-mutating verification clears.
+        s.observe_tools(&[pass]);
+        assert!(!s.edited_since_exec);
+        // Shell edit sets it back even if the command itself exited 0.
+        s.observe_tools(&[shell_edit]);
+        assert!(s.edited_since_exec);
+        // Passing verification clears again.
+        s.observe_tools(&[pass]);
+        assert!(!s.edited_since_exec);
     }
 }

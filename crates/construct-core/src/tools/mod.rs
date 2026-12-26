@@ -142,6 +142,10 @@ pub struct Output {
     /// Images for the model to see; only attached when `Ctx::sees_images`.
     /// The agent keeps their bytes in the blob store, never in the journal.
     pub images: Vec<Image>,
+    /// True when an `Execute` tool succeeded as a real verification/command
+    /// run (not a background start, failed pipeline stage, or pure read-only
+    /// inspection), used by `verify_edits` (#452).
+    pub verified: bool,
 }
 
 /// The pixels of an [`Output`]: the bytes as read, and what the model is
@@ -155,7 +159,11 @@ pub struct Image {
 
 impl Output {
     pub fn plain(text: impl Into<String>) -> Self {
-        Self { text: text.into(), kind: OutputKind::Plain, data: None, value: None, images: vec![] }
+        Self { text: text.into(), kind: OutputKind::Plain, data: None, value: None, images: vec![], verified: false }
+    }
+    pub fn with_verified(mut self, verified: bool) -> Self {
+        self.verified = verified;
+        self
     }
     pub fn with_image(mut self, image: Image) -> Self {
         self.images.push(image);

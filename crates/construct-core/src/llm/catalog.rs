@@ -34,6 +34,11 @@ pub struct ModelInfo {
     /// Whether it supports tool calls. An entry that lists no parameters is
     /// assumed to.
     pub tools: bool,
+    /// Whether it supports forced `tool_choice` (e.g. `"required"` or a named
+    /// tool). Kept separate from `tools` because some local engines support
+    /// tool calling without grammar-enforced `tool_choice` (#452).
+    #[serde(default)]
+    pub tool_choice: bool,
     pub reasoning: bool,
     pub images: bool,
 }
@@ -86,6 +91,7 @@ fn entry(e: &Value) -> Option<ModelInfo> {
         prompt_per_m: price("prompt"),
         completion_per_m: price("completion"),
         tools: params.is_none() || has("tools"),
+        tool_choice: has("tool_choice"),
         reasoning: has("reasoning"),
         images,
     })
@@ -272,11 +278,14 @@ pub(super) mod tests {
         assert_eq!(small.aliases, ["compact", "small"], "sorted, deduped, id and blanks dropped");
         assert!((small.prompt_per_m.unwrap() - 0.3).abs() < 1e-9);
         assert!((small.completion_per_m.unwrap() - 2.5).abs() < 1e-9);
-        assert!(small.tools && small.reasoning && small.images);
-        assert!(!find(&models, "c/chat-only").unwrap().tools);
-        // No parameters listed: assumed capable. "-1" prices are unknown.
+        assert!(small.tools && small.tool_choice && small.reasoning && small.images);
+        let big = find(&models, "a/big").unwrap();
+        assert!(big.tools && !big.tool_choice, "tools without tool_choice stays distinct");
+        let chat = find(&models, "c/chat-only").unwrap();
+        assert!(!chat.tools && !chat.tool_choice);
+        // No parameters listed: assumed tool-capable, never forced tool_choice.
         let auto = find(&models, "openrouter/auto").unwrap();
-        assert!(auto.tools && auto.prompt_per_m.is_none() && auto.context.is_none());
+        assert!(auto.tools && !auto.tool_choice && auto.prompt_per_m.is_none() && auto.context.is_none());
     }
 
     #[test]
@@ -295,6 +304,7 @@ pub(super) mod tests {
         let cached: Cached = serde_json::from_value(old).unwrap();
         assert_eq!(cached.models[0].id, "b/small");
         assert!(cached.models[0].aliases.is_empty());
+        assert!(!cached.models[0].tool_choice, "older caches without tool_choice default to false");
         assert!(
             serde_json::to_value(&cached.models[0]).unwrap().get("aliases").is_none(),
             "empty aliases stay out of the file"

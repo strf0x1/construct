@@ -248,7 +248,7 @@ impl Agent {
             manifest,
             context,
             groups,
-            frozen_tool_defs: None,
+            tool_surface: groups::ToolSurface::default(),
             journal: Arc::new(writer),
             unsent,
             usage: totals.billed().clone(),

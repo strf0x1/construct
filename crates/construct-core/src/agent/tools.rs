@@ -44,14 +44,17 @@ fn partition_waves(pending: Vec<(usize, llm::ToolCall)>, is_readonly: impl Fn(&s
 
 impl Agent {
     /// A turn's start, for its tools: the per-turn counters reset, and live
-    /// tools (operator tool scripts, #417) reloaded until the surface is frozen.
+    /// tools (operator tool scripts, #417) reloaded, their notes journaled.
+    /// Any live-tool change invalidates the cached tool definitions for the
+    /// upcoming turn (never mid-turn).
     pub(super) fn tools_turn_began(&mut self, tx: &Events) {
         self.ctx.turn_began();
-        if self.frozen_tool_defs.is_some() {
-            return;
-        }
-        for n in self.catalog.refresh_live() {
+        let (notes, changed) = self.catalog.refresh_live_report();
+        for n in notes {
             self.journal.emit(Event::Note { class: n.class, kind: n.kind, detail: n.detail, count: 1 }, tx);
+        }
+        if changed {
+            self.invalidate_tool_defs();
         }
     }
 
@@ -66,16 +69,77 @@ impl Agent {
         }
     }
 
-    /// Run `calls` and push one tool message per call. Returns `(ToolKind, ok)`
-    /// for each call so the turn loop can track unverified edits without naming tools.
-    pub(super) async fn run_tools(
-        &mut self,
-        calls: &[llm::ToolCall],
-        tx: &Events,
-    ) -> Vec<(crate::tools::ToolKind, bool)> {
-        // Model-facing switches first: they change state, not the world.
-        // Each slot is `(ok, text)` for what the model gets back.
-        let mut results: Vec<Option<(bool, String)>> = vec![None; calls.len()];
+    /// Execute a single tool call, recording `ToolStart`/`ToolEnd` and returning
+    /// `(ok, output, verified)`.
+    async fn run_one(&self, kept: &super::pictures::Pictures, tx: &Events, c: llm::ToolCall) -> (bool, String, bool) {
+        self.journal.emit(
+            Event::ToolStart { id: c.id.clone(), name: c.function.name.clone(), args: c.function.arguments.clone() },
+            tx,
+        );
+        let before = deck::before_tool(self.boundary.as_ref()).await;
+        let t = Instant::now();
+        let call = Call::new(&c.id, self.journal.clone(), tx.clone()).with_catalog(self.catalog.clone());
+        let r = self.catalog.call_from_model(&self.ctx, &call, &c.function.name, &c.function.arguments).await;
+        let ms = t.elapsed().as_millis() as u64;
+        let (ok, mut out, kind, mut data, code, images, verified) = match r {
+            Ok(o) => (true, o.text, o.kind, o.data, None, o.images, o.verified),
+            Err(e) => (
+                false,
+                format!("Error: {}", e.message),
+                e.kind,
+                e.data.map(|d| *d),
+                Some(e.code.to_string()),
+                vec![],
+                false,
+            ),
+        };
+        deck::after_tool(self.boundary.as_ref(), before, &mut out).await;
+        let scrubbed = self.ctx.redact(&out);
+        if scrubbed.count > 0 {
+            out = scrubbed.text;
+            data = match data {
+                Some(Value::Object(mut m)) => {
+                    let prev = m.get("redacted").and_then(Value::as_u64).unwrap_or(0);
+                    m.insert("redacted".into(), serde_json::json!(prev + scrubbed.count as u64));
+                    Some(Value::Object(m))
+                }
+                None => Some(serde_json::json!({ "redacted": scrubbed.count })),
+                other => other,
+            };
+            let s = if scrubbed.count == 1 { "" } else { "s" };
+            self.journal.emit(
+                Event::Note {
+                    class: "sandbox".into(),
+                    kind: "secret_redacted".into(),
+                    detail: format!("{}: redacted {} secret{s}", c.function.name, scrubbed.count),
+                    count: scrubbed.count as u32,
+                },
+                tx,
+            );
+        }
+        let images = kept.keep(&self.blobs, &c.id, images, &self.journal, tx);
+        self.journal.emit(
+            Event::ToolEnd {
+                id: c.id.clone(),
+                name: c.function.name.clone(),
+                ok,
+                output: out.clone(),
+                ms,
+                kind,
+                data,
+                code,
+                images,
+            },
+            tx,
+        );
+        (ok, out, verified)
+    }
+
+    /// Run `calls` and push one tool message per call. Returns one
+    /// [`nudge::ToolOutcome`] per call so the turn loop can track unverified
+    /// edits without naming tools.
+    pub(super) async fn run_tools(&mut self, calls: &[llm::ToolCall], tx: &Events) -> Vec<super::nudge::ToolOutcome> {
+        let mut results: Vec<Option<(bool, String, bool, bool)>> = vec![None; calls.len()];
         let own: Vec<String> = self
             .context
             .tools()
@@ -92,206 +156,108 @@ impl Agent {
                     .unwrap_or_default();
                 let labels = self.enable(want, tx).await;
                 let (out, groups) = self.enable_result(labels);
-                self.journal.emit(
-                    Event::ToolStart {
-                        id: c.id.clone(),
-                        name: c.function.name.clone(),
-                        args: c.function.arguments.clone(),
-                    },
-                    tx,
-                );
-                self.journal.emit(
-                    Event::ToolEnd {
-                        id: c.id.clone(),
-                        name: c.function.name.clone(),
-                        ok: true,
-                        output: out.clone(),
-                        ms: 0,
-                        kind: OutputKind::Plain,
-                        data: Some(serde_json::json!({ "groups": groups })),
-                        code: None,
-                        images: vec![],
-                    },
-                    tx,
-                );
-                results[i] = Some((true, out));
+                self.emit_synthetic_tool(c, true, &out, Some(serde_json::json!({ "groups": groups })), tx);
+                results[i] = Some((true, out, false, false));
             } else if own.contains(&c.function.name) {
-                let Some(outcome) = self.context.call(&c.function.name, &c.function.arguments) else {
-                    continue;
-                };
+                let Some(outcome) = self.context.call(&c.function.name, &c.function.arguments) else { continue };
                 let (ok, out) = match outcome {
                     Ok(text) => (true, text),
                     Err(refusal) => (false, refusal),
                 };
-                self.journal.emit(
-                    Event::ToolStart {
-                        id: c.id.clone(),
-                        name: c.function.name.clone(),
-                        args: c.function.arguments.clone(),
-                    },
-                    tx,
-                );
-                self.journal.emit(
-                    Event::ToolEnd {
-                        id: c.id.clone(),
-                        name: c.function.name.clone(),
-                        ok,
-                        output: out.clone(),
-                        ms: 0,
-                        kind: OutputKind::Plain,
-                        data: None,
-                        code: None,
-                        images: vec![],
-                    },
-                    tx,
-                );
-                results[i] = Some((ok, out));
-            } else if let Some(g) = self.catalog.group_of(&c.function.name) {
-                // The model called a tool it wasn't shown: honour it and keep the group on.
-                if !self.groups.contains(&g) {
-                    self.enable([g], tx).await;
-                }
+                self.emit_synthetic_tool(c, ok, &out, None, tx);
+                results[i] = Some((ok, out, false, false));
+            } else if let Some(g) = self.catalog.group_of(&c.function.name)
+                && !self.groups.contains(&g)
+            {
+                self.enable([g], tx).await;
             }
         }
-        let ctx = self.ctx.clone();
-        let boundary = self.boundary.clone();
-        let catalog = self.catalog.clone();
-        let journal = self.journal.clone();
-        let (kept, blobs) = (&super::pictures::Pictures::default(), &self.blobs);
-        let run = |c: llm::ToolCall| {
-            let ctx = ctx.clone();
-            let boundary = boundary.clone();
-            let catalog = catalog.clone();
-            let journal = journal.clone();
-            let tx = tx.clone();
-            async move {
-                journal.emit(
-                    Event::ToolStart {
-                        id: c.id.clone(),
-                        name: c.function.name.clone(),
-                        args: c.function.arguments.clone(),
-                    },
-                    &tx,
-                );
-                // Attribution is by time: the cursor before the call, the
-                // gateway's events after it.
-                let before = deck::before_tool(boundary.as_ref()).await;
-                let t = Instant::now();
-                let call = Call::new(&c.id, journal.clone(), tx.clone()).with_catalog(catalog.clone());
-                let r = catalog.call_from_model(&ctx, &call, &c.function.name, &c.function.arguments).await;
-                let ms = t.elapsed().as_millis() as u64;
-                let (ok, mut out, kind, mut data, code, images) = match r {
-                    Ok(o) => (true, o.text, o.kind, o.data, None, o.images),
-                    Err(e) => {
-                        let data = e.data.map(|d| *d);
-                        (false, format!("Error: {}", e.message), e.kind, data, Some(e.code.to_string()), vec![])
-                    }
-                };
-                deck::after_tool(boundary.as_ref(), before, &mut out).await;
-                let scrubbed = ctx.redact(&out);
-                if scrubbed.count > 0 {
-                    out = scrubbed.text;
-                    data = match data {
-                        Some(Value::Object(mut m)) => {
-                            let prev = m.get("redacted").and_then(Value::as_u64).unwrap_or(0);
-                            m.insert("redacted".into(), serde_json::json!(prev + scrubbed.count as u64));
-                            Some(Value::Object(m))
-                        }
-                        None => Some(serde_json::json!({ "redacted": scrubbed.count })),
-                        other => other,
-                    };
-                    journal.emit(
-                        Event::Note {
-                            class: "sandbox".into(),
-                            kind: "secret_redacted".into(),
-                            detail: format!(
-                                "{}: redacted {} secret{}",
-                                c.function.name,
-                                scrubbed.count,
-                                if scrubbed.count == 1 { "" } else { "s" }
-                            ),
-                            count: scrubbed.count as u32,
-                        },
-                        &tx,
-                    );
-                }
-                // The bytes go to the blob store first, so the event can carry
-                // the references an ACP client shows with the call.
-                let images = kept.keep(blobs, &c.id, images, &journal, &tx);
-                // What scorers read back from the journal: codes and data,
-                // never the prose.
-                journal.emit(
-                    Event::ToolEnd {
-                        id: c.id.clone(),
-                        name: c.function.name.clone(),
-                        ok,
-                        output: out.clone(),
-                        ms,
-                        kind,
-                        data,
-                        code,
-                        images,
-                    },
-                    &tx,
-                );
-                (ok, out)
-            }
-        };
+        let kept = super::pictures::Pictures::default();
         let pending: Vec<(usize, llm::ToolCall)> =
             calls.iter().cloned().enumerate().filter(|(i, _)| results[*i].is_none()).collect();
         self.ctx.size_results(self.budget(), pending.len(), self.bytes_per_token);
-        let waves = partition_waves(pending, |name| self.catalog.readonly(name));
-        for wave in waves {
+        for wave in partition_waves(pending, |name| self.catalog.readonly(name)) {
             match wave {
                 Wave::Parallel(group) => {
                     if self.cancelled() {
                         for (i, _) in group {
-                            results[i] = Some((false, "Error: interrupted by the user".into()));
+                            results[i] = Some((false, "Error: interrupted by the user".into(), false, false));
                         }
-                        continue;
-                    }
-                    if group.len() == 1 {
+                    } else if group.len() == 1 {
                         if let Some((i, c)) = group.into_iter().next() {
-                            results[i] = Some(run(c).await);
+                            let (ok, out, verified) = self.run_one(&kept, tx, c).await;
+                            results[i] = Some((ok, out, verified, false));
                         }
                     } else {
-                        let outs = join_all(group.iter().map(|(_, c)| run(c.clone()))).await;
-                        for ((i, _), o) in group.into_iter().zip(outs) {
-                            results[i] = Some(o);
+                        let outs = join_all(group.iter().map(|(_, c)| self.run_one(&kept, tx, c.clone()))).await;
+                        for ((i, _), (ok, out, verified)) in group.into_iter().zip(outs) {
+                            results[i] = Some((ok, out, verified, false));
                         }
                     }
                 }
                 Wave::Serial(i, c) => {
                     if self.cancelled() {
-                        results[i] = Some((false, "Error: interrupted by the user".into()));
+                        results[i] = Some((false, "Error: interrupted by the user".into(), false, false));
                         continue;
                     }
-                    results[i] = Some(run(c).await);
+                    let watch = self.cfg.verify_edits
+                        && self.catalog.kind_of(&c.function.name) == crate::tools::ToolKind::Execute;
+                    let before = watch.then(|| super::workspace_diff::fingerprint(self.ctx.cwd())).flatten();
+                    let (ok, out, verified) = self.run_one(&kept, tx, c).await;
+                    let after = watch.then(|| super::workspace_diff::fingerprint(self.ctx.cwd())).flatten();
+                    let mutated = before.is_some() && after.is_some() && before != after;
+                    results[i] = Some((ok, out, verified, mutated));
                 }
             }
         }
+        let mut flags = Vec::with_capacity(calls.len());
         let batch: Vec<(llm::ToolCall, bool, String)> = calls
             .iter()
             .cloned()
             .zip(results)
             .map(|(c, r)| {
-                let (ok, out) = r.unwrap_or_else(|| (false, "Error: not run".into()));
+                let (ok, out, verified, mutated) = r.unwrap_or_else(|| (false, "Error: not run".into(), false, false));
+                flags.push((verified, mutated));
                 (c, ok, out)
             })
             .collect();
         let folded = dedup::dedup_tail(self.context.messages(), &batch, |name| self.catalog.readonly(name));
         let mut outcomes = Vec::with_capacity(calls.len());
         let mut messages = Vec::with_capacity(calls.len());
-        for ((c, ok, _), out) in batch.into_iter().zip(folded) {
-            outcomes.push((self.catalog.kind_of(&c.function.name), ok));
+        for (((c, ok, _), out), (verified, mutated)) in batch.into_iter().zip(folded).zip(flags) {
+            outcomes.push(super::nudge::ToolOutcome {
+                kind: self.catalog.kind_of(&c.function.name),
+                ok,
+                verified,
+                mutated,
+            });
             messages.push(Message { images: kept.take(&c.id), ..Message::tool(&c.id, out) });
             self.learn.on_tool_call();
         }
-        // All tool messages for this turn are ready now: one journal commit
-        // makes them durable before any of them is sent (ADR 0034, #248).
         self.push_batch(messages, tx);
         self.offer_job_tool();
         outcomes
+    }
+
+    fn emit_synthetic_tool(&self, c: &llm::ToolCall, ok: bool, out: &str, data: Option<Value>, tx: &Events) {
+        self.journal.emit(
+            Event::ToolStart { id: c.id.clone(), name: c.function.name.clone(), args: c.function.arguments.clone() },
+            tx,
+        );
+        self.journal.emit(
+            Event::ToolEnd {
+                id: c.id.clone(),
+                name: c.function.name.clone(),
+                ok,
+                output: out.to_string(),
+                ms: 0,
+                kind: OutputKind::Plain,
+                data,
+                code: None,
+                images: vec![],
+            },
+            tx,
+        );
     }
 }
 

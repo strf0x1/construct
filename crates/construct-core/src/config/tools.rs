@@ -37,10 +37,11 @@ pub struct ToolsConfig {
     pub codemode: CodeModeConfig,
     /// Tool groups on from the first request instead of when asked for
     /// (`web`, `memory`, `history`, `skills`, `developer`, `jobs`, ...).
-    /// The default `all` shows every available group from the first request and
-    /// freezes the serialized tool list for the session. A custom list keeps
-    /// the older lazy-growth behavior for explicit experiments; `[]` is
-    /// core-only (ADR 0063).
+    /// The default `all` shows every available group from the first request
+    /// without `enable_tools` on the wire, caching definitions until a
+    /// turn-boundary reload (MCP or live scripts) mutates the catalog. A
+    /// custom list keeps lazy growth for explicit experiments; `[]` is
+    /// core-only (ADR 0063, ADR 0104).
     pub initial: Vec<String>,
 }
 

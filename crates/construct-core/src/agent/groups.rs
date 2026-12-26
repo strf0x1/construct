@@ -1,39 +1,51 @@
 //! The session's enabled tool groups and the model's tool definitions.
 //!
-//! The one design choice a reader must know: the default `all` surface is
-//! materialized before the first request and then frozen. Custom `initial`
-//! lists retain the older grow-only behavior for explicit experiments.
+//! The one design choice a reader must know: the default `all` surface
+//! materializes every available group before the first request and omits
+//! `enable_tools` from the wire, caching the serialized definitions across
+//! requests until an explicit turn-boundary reload (MCP config edit,
+//! `notifications/tools/list_changed`, or live script reload) changes the
+//! catalog. Custom `initial` lists retain grow-only behavior for experiments.
 
 use super::{Agent, Event, Events};
 use crate::tools::{ENABLE_TOOLS, Group};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
 use std::sync::Arc;
+
+#[derive(Default)]
+pub(super) struct ToolSurface {
+    ready: bool,
+    cached: Option<Arc<Vec<Value>>>,
+}
 
 impl Agent {
     pub(super) fn tool_defs(&self) -> Arc<Vec<Value>> {
-        if let Some(defs) = &self.frozen_tool_defs { Arc::clone(defs) } else { Arc::new(self.build_tool_defs(false)) }
+        if let Some(defs) = &self.tool_surface.cached {
+            Arc::clone(defs)
+        } else {
+            Arc::new(self.build_tool_defs(self.cfg.tools.fixed_surface()))
+        }
     }
 
-    fn build_tool_defs(&self, frozen: bool) -> Vec<Value> {
+    pub(super) fn invalidate_tool_defs(&mut self) {
+        self.tool_surface.cached = None;
+    }
+
+    fn build_tool_defs(&self, complete: bool) -> Vec<Value> {
         let mut defs = self.catalog.model_definitions(&self.groups);
         defs.extend(self.context.tools());
-        let none = BTreeSet::new();
-        let offer_enabled = if frozen { &none } else { &self.groups };
-        let mut offer = self.catalog.offerable(offer_enabled);
-        if frozen {
-            // A failed MCP start cannot later join this frozen session.
-            let available = self.catalog.groups();
-            offer.retain(|(g, _)| available.contains(g));
+        if complete {
+            // Every available group is already enabled on request one, so
+            // advertising a no-op `enable_tools` schema would only waste tokens.
+            return defs;
         }
-        let offer: Vec<(String, String)> = offer.into_iter().map(|(g, d)| (g.label(), d)).collect();
+        let offer: Vec<(String, String)> =
+            self.catalog.offerable(&self.groups).into_iter().map(|(g, d)| (g.label(), d)).collect();
         if !offer.is_empty() {
-            let labels = offer.iter().map(|(k, d)| format!("{k} ({d})")).collect::<Vec<_>>().join("; ");
-            let desc = if frozen {
-                format!("All available tools are already enabled; this session's tool list is fixed. Groups: {labels}.")
-            } else {
-                format!("Switch on more tools for this session when you need them: {labels}.")
-            };
+            let desc = format!(
+                "Switch on more tools for this session when you need them: {}.",
+                offer.iter().map(|(k, d)| format!("{k} ({d})")).collect::<Vec<_>>().join("; ")
+            );
             defs.push(json!({
                 "type": "function",
                 "function": {
@@ -50,25 +62,32 @@ impl Agent {
         defs
     }
 
-    /// Materialize and freeze the default complete tool surface. Configured
-    /// MCP servers start under their existing sandbox policies; a failed start
-    /// is reported and omitted rather than changing the schema later.
+    /// Materialize and cache the default complete tool surface. Configured MCP
+    /// servers start once under their existing sandbox policies; a failed start
+    /// is reported and omitted rather than retried on later turns. Turn-boundary
+    /// reloads invalidate the cache so newly approved MCP servers or script
+    /// tools appear on the next turn without mutating definitions mid-turn.
     pub(super) async fn initialize_tool_surface(&mut self, tx: &Events) {
-        if !self.cfg.tools.fixed_surface() || self.frozen_tool_defs.is_some() {
+        if !self.cfg.tools.fixed_surface() {
             return;
         }
-        for name in self.mcp.servers().into_keys() {
-            if let Err(e) = self.catalog.start_mcp(&name).await {
-                self.journal.emit(Event::Error { message: format!("MCP {name}: {e:#}") }, tx);
+        if !self.tool_surface.ready {
+            for name in self.mcp.servers().into_keys() {
+                if let Err(e) = self.catalog.start_mcp(&name).await {
+                    self.journal.emit(Event::Error { message: format!("MCP {name}: {e:#}") }, tx);
+                }
             }
+            self.tool_surface.ready = true;
         }
         self.groups.extend(self.catalog.groups());
-        let defs = self.build_tool_defs(true);
-        self.frozen_tool_defs = Some(Arc::new(defs));
+        if self.tool_surface.cached.is_none() {
+            let defs = self.build_tool_defs(true);
+            self.tool_surface.cached = Some(Arc::new(defs));
+        }
     }
 
     pub(super) fn enable_result(&self, labels: Vec<String>) -> (String, Vec<String>) {
-        if self.frozen_tool_defs.is_some() {
+        if self.cfg.tools.fixed_surface() {
             ("tool list unchanged; all available tools are already enabled".into(), Vec::new())
         } else {
             (format!("enabled: {}. The new tools are available from your next step.", labels.join(", ")), labels)
@@ -76,7 +95,7 @@ impl Agent {
     }
 
     pub(super) async fn enable(&mut self, groups: impl IntoIterator<Item = Group>, tx: &Events) -> Vec<String> {
-        if self.frozen_tool_defs.is_some() {
+        if self.cfg.tools.fixed_surface() && self.tool_surface.ready {
             return groups.into_iter().filter(|g| self.groups.contains(g)).map(|g| g.label()).collect();
         }
         let mut enabled = Vec::new();

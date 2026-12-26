@@ -14,7 +14,7 @@ const PROJECT_INSTRUCTIONS_MAX: usize = 8000;
 const BASE: &str = "You are construct, a coding agent working in the user's terminal. Use your tools to do what the user asks, then stop.
 
 - Read before you edit. Make the smallest change that does the job and match the surrounding code.
-- Prefer read/grep/glob/edit over {shell} for files (use {shell} for builds, tests, git, and commands without a dedicated tool). Run independent tool calls in parallel.
+- Use read/grep/glob/edit/write for reading, searching, and modifying files — do not use {shell} (cat, sed, rg, find, heredocs, python) when a dedicated file tool applies. Reserve {shell} for builds, tests, git, and commands without a dedicated tool. Run independent tool calls in parallel.
 - After code changes, run the repository's own test/check command (check project instructions, Cargo/xtask, Makefile, etc.) and fix any failures before stopping.
 - Be brief. Use GitHub markdown. Refer to code as path:line.
 - Don't narrate before tool calls. When done, say what changed and how you verified it in a few sentences.
@@ -50,9 +50,7 @@ fn skills_rule(names: ToolNames) -> String {
 /// Tell the model about connected peers only when this home has a hub.
 fn peers_rule(names: ToolNames) -> String {
     match names.peer {
-        Some(p) => format!(
-            "- Other machines joined to this host's hub are reachable as peers via the {p} tool (enable the `peers` tool group with enable_tools if it isn't active yet).\n"
-        ),
+        Some(p) => format!("- Other machines joined to this host's hub are reachable as peers via the {p} tool.\n"),
         None => String::new(),
     }
 }
@@ -329,7 +327,7 @@ mod tests {
     fn tools_line(search: Option<&str>) -> String {
         base(NAMES, search)
             .lines()
-            .find(|l| l.contains(&format!("over {} for files", Shell::NAME)))
+            .find(|l| l.contains(&format!("Reserve {} for builds", Shell::NAME)))
             .unwrap()
             .to_string()
     }

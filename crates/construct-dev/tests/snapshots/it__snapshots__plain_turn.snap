@@ -3,14 +3,14 @@ source: crates/construct-dev/tests/snapshots.rs
 expression: snap
 ---
 {
-  "bytes": 9494,
-  "n_tools": 13,
+  "bytes": 14421,
+  "n_tools": 16,
   "request": {
     "model": "openrouter/free",
     "messages": [
       {
         "role": "system",
-        "content": "You are construct, a coding agent working in the user's terminal. Use your tools to do what the user asks, then stop.\n\n- Read before you edit. Make the smallest change that does the job and match the surrounding code.\n- Prefer read/grep/glob/edit over bash for files (use bash for builds, tests, git, and commands without a dedicated tool). Run independent tool calls in parallel.\n- After code changes, run the repository's own test/check command (check project instructions, Cargo/xtask, Makefile, etc.) and fix any failures before stopping.\n- Be brief. Use GitHub markdown. Refer to code as path:line.\n- Don't narrate before tool calls. When done, say what changed and how you verified it in a few sentences.\n- The skill library is outside the workspace; read and change skills only with the skill and skill_manage tools, never file tools or bash.\n- <system-reminder> blocks come from the harness, not the user.\n\n# Environment\n- cwd: [WORK]\n- os: [OS]\n- hardware: [HARDWARE]\n- date: [DATE]\n\n# Sandbox\nTools run in a sandbox; work within it rather than around it.\n- Read and write: the working directory, and $TMPDIR for scratch files (/tmp is not writable).\n- Read-only: system paths and installed toolchains.\n- Everything else on disk is hidden, so a search outside these finds nothing. Search the workspace; if something isn't there, ask the user where it is.\n- A call that goes past these limits asks the user when someone can answer, and is denied otherwise.\n- Credentials and secrets are removed from the tools' environment.\n- The network is not blocked by construct, but the machine may be offline. If a fetch fails, don't retry it; work from what is on disk.\n- Your settings are in [HOME]/config.toml (global) and [HOME]/projects/[PROJECT]/config.toml (this project, wins over global); change them with edit. Changes that widen access ask the user.\n\n# Skills — load with the skill tool when one applies\n- construct: Configure construct: settings, MCP, sandbox, scripts.\n"
+        "content": "You are construct, a coding agent working in the user's terminal. Use your tools to do what the user asks, then stop.\n\n- Read before you edit. Make the smallest change that does the job and match the surrounding code.\n- Use read/grep/glob/edit/write for reading, searching, and modifying files — do not use bash (cat, sed, rg, find, heredocs, python) when a dedicated file tool applies. Reserve bash for builds, tests, git, and commands without a dedicated tool. Run independent tool calls in parallel.\n- After code changes, run the repository's own test/check command (check project instructions, Cargo/xtask, Makefile, etc.) and fix any failures before stopping.\n- Be brief. Use GitHub markdown. Refer to code as path:line.\n- Don't narrate before tool calls. When done, say what changed and how you verified it in a few sentences.\n- The skill library is outside the workspace; read and change skills only with the skill and skill_manage tools, never file tools or bash.\n- <system-reminder> blocks come from the harness, not the user.\n\n# Environment\n- cwd: [WORK]\n- os: [OS]\n- hardware: [HARDWARE]\n- date: [DATE]\n\n# Sandbox\nTools run in a sandbox; work within it rather than around it.\n- Read and write: the working directory, and $TMPDIR for scratch files (/tmp is not writable).\n- Read-only: system paths and installed toolchains.\n- Everything else on disk is hidden, so a search outside these finds nothing. Search the workspace; if something isn't there, ask the user where it is.\n- A call that goes past these limits asks the user when someone can answer, and is denied otherwise.\n- Credentials and secrets are removed from the tools' environment.\n- The network is not blocked by construct, but the machine may be offline. If a fetch fails, don't retry it; work from what is on disk.\n- Your settings are in [HOME]/config.toml (global) and [HOME]/projects/[PROJECT]/config.toml (this project, wins over global); change them with edit. Changes that widen access ask the user.\n\n# Skills — load with the skill tool when one applies\n- construct: Configure construct: settings, MCP, sandbox, scripts.\n"
       },
       {
         "role": "user",
@@ -26,7 +26,7 @@ expression: snap
         "type": "function",
         "function": {
           "name": "bash",
-          "description": "Run a bash command and return its combined stdout/stderr. Use for builds, tests, git, and anything without a dedicated tool. Default timeout 120s. background = true returns a job id at once and you are told when it ends: use it to wait on CI or a long build, with a command that exits on what you wait for.",
+          "description": "Run a bash command and return its combined stdout/stderr. Use for builds, tests, git, and shell commands — use the dedicated file read, search, glob, edit, and write tools for inspecting or modifying files. Default timeout 120s. background = true returns a job id at once and you are told when it ends: use it to wait on CI or a long build, with a command that exits on what you wait for.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -306,6 +306,80 @@ expression: snap
       {
         "type": "function",
         "function": {
+          "name": "skill",
+          "description": "Load a skill: a procedure written down from past work. Returns its SKILL.md and linked files; pass file to read one of those.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "skill_manage",
+          "description": "Write the skill library. create (content = full SKILL.md with frontmatter name/description), patch (old_string/new_string, optional file), edit (full rewrite), write_file (file under references/, templates/ or scripts/), remove_file, delete (archives; absorbed_into names the skill that took over), list. Skills are class-level procedures: trigger, numbered steps with exact commands, pitfalls, how to verify. The description is how the skill gets found later: models deciding whether a skill fits their task see only its name and description, so say plainly what situations it is for (and what it isn't, if a similar skill exists) and keep the steps in the body.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "create",
+                  "patch",
+                  "edit",
+                  "write_file",
+                  "remove_file",
+                  "delete",
+                  "list"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "old_string": {
+                "type": "string"
+              },
+              "new_string": {
+                "type": "string"
+              },
+              "absorbed_into": {
+                "type": "string"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "global",
+                  "project"
+                ],
+                "description": "For create: 'project' when the procedure only makes sense in the current repo (its build, landmines, conventions); 'global' for methods that work across repos. Default global."
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
           "name": "recall_result",
           "description": "Return the full original output of an earlier tool call in this project, by its call id. Use when an earlier result was cut, summarized or is no longer in view.",
           "parameters": {
@@ -376,26 +450,112 @@ expression: snap
       {
         "type": "function",
         "function": {
-          "name": "enable_tools",
-          "description": "Switch on more tools for this session when you need them: wakes (be woken later by a timer, a command, a file change or a log line); scripts (write and run JS tools: script); skills (load saved procedures); skill-write (write the skill library).",
+          "name": "wake",
+          "description": "Be woken later: a wake starts a turn when its trigger fires (a timer, a sandboxed command's output, a file change, or a log line matching a regex). A wake you create lasts this session only, fires a limited number of times, and is delivered at a turn boundary, so don't poll or sleep. persistent=true instead asks the user to add it to config.toml for `construct watch`/`construct peer`; it needs a name and their approval. pause, resume and remove take a wake's id; list shows them all.",
           "parameters": {
             "type": "object",
             "properties": {
-              "groups": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "wakes",
-                    "scripts",
-                    "skills",
-                    "skill-write"
-                  ]
-                }
+              "action": {
+                "type": "string",
+                "enum": [
+                  "list",
+                  "create",
+                  "pause",
+                  "resume",
+                  "remove"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "The wake's id (pause, resume, remove)"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "timer",
+                  "command",
+                  "file",
+                  "log"
+                ]
+              },
+              "every": {
+                "type": "string",
+                "description": "timer/command: how often, like \"10m\" (at least 5s)"
+              },
+              "command": {
+                "type": "string",
+                "description": "command: run each time; its output is the wake"
+              },
+              "path": {
+                "type": "string",
+                "description": "file: a file, directory or glob to watch; log: the file to tail"
+              },
+              "match": {
+                "type": "string",
+                "description": "log: the regex a new line must match"
+              },
+              "debounce": {
+                "type": "string",
+                "description": "file/log: fold a burst into one fire, like \"2s\""
+              },
+              "note": {
+                "type": "string",
+                "description": "A reminder to yourself, shown with each fire"
+              },
+              "fires": {
+                "type": "integer",
+                "description": "How many times it may fire (default 5, at most 50)"
+              },
+              "for": {
+                "type": "string",
+                "description": "How long it lasts (default \"30m\", at most \"24h\")"
+              },
+              "persistent": {
+                "type": "boolean",
+                "description": "Ask the user to keep it in config.toml instead"
+              },
+              "name": {
+                "type": "string",
+                "description": "persistent: the wake's name in config.toml"
               }
             },
             "required": [
-              "groups"
+              "action"
+            ]
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "script",
+          "description": "Give this project a JS script of its own: a tool, or a wake filter (`kind: \"wake\"`). A tool: write `.construct/scripts/tools/<name>.js` with `export const meta = { description: \"...\", schema: { type: \"object\", properties: { ... } } }; export async function run(args, ctx) { ... }`, returning text or JSON; it runs in this project's sessions from the next turn. A wake filter: write `.construct/scripts/wakes/<name>.js` with `export const wake = { on: [\"<trigger>\", ...] }; export async function onEvent(event, ctx) { ... }`, calling `ctx.wake({ summary })` to pass a matching event on or returning to drop it; it runs unattended in the project's watch and peer processes from their next event on. In either, ctx.tools.list() names what the script may call (a tool: this session's tools; a wake filter: only the read-only ones), await ctx.tools.call(name, args) (or ctx.tools.<name>(args)) runs one and resolves to its output (it rejects with a ToolCallError on a tool error; a command that exits non-zero resolves, its output ending [exit N]), and ctx.state.get/set/delete keeps JSON between runs; there are no files, network or timers otherwise. propose checks the script loads and asks the user to approve that exact source; only the approved copy runs, and a later edit needs proposing again. remove withdraws an approval; list shows every script and its state.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "list",
+                  "propose",
+                  "remove"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "propose/remove: the script's file name without .js, which is the tool's or wake filter's name"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "tool",
+                  "wake"
+                ],
+                "description": "propose/remove: which kind of script; default tool"
+              }
+            },
+            "required": [
+              "action"
             ]
           }
         }

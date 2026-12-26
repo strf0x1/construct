@@ -23,6 +23,7 @@ mod tools;
 mod user_turn;
 mod view;
 mod wake;
+mod workspace_diff;
 
 use crate::compact::{self, Reason};
 use crate::config::{Config, Paths};
@@ -58,8 +59,9 @@ pub struct Agent {
     manifest: Manifest,
     context: Box<dyn crate::context::Context>,
     groups: BTreeSet<Group>,
-    /// The default complete tool surface, serialized once before request one.
-    frozen_tool_defs: Option<Arc<Vec<Value>>>,
+    /// The default complete tool surface, serialized once before request one
+    /// and rebuilt only after an explicit turn-boundary catalog reload.
+    tool_surface: groups::ToolSurface,
     journal: Arc<journal::Writer>,
     /// Image bytes tool results carry, by hash (ADR 0085).
     blobs: crate::blobs::Blobs,

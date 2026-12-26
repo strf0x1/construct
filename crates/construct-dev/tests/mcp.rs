@@ -89,7 +89,7 @@ fn rows(env: &Env, ty: &str) -> Vec<Row> {
 
 fn calc_config(args: &str) -> String {
     format!(
-        "[learn]\nenabled = false\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n[mcp.calc]\ncommand = \"{}\"\nargs = [{args}]\ndescription = \"calculator\"\n",
+        "[learn]\nenabled = false\n[mcp.calc]\ncommand = \"{}\"\nargs = [{args}]\ndescription = \"calculator\"\n",
         dev_bin().display()
     )
 }
@@ -104,29 +104,17 @@ fn quit(d: &mut drive::Driver) {
     d.kill();
 }
 
-fn enable_description(request: &serde_json::Value) -> String {
-    request["tools"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|t| t["function"]["name"] == "enable_tools")
-        .and_then(|t| t["function"]["description"].as_str())
-        .unwrap_or("")
-        .to_string()
-}
-
 #[test]
 fn a_hot_added_mcp_server_asks_then_joins_the_next_turn() {
     let env = Env::new(
         "mcp-hot-add",
         json!({ "steps": [
             { "text": "first done" },
-            { "call": "enable_tools", "args": { "groups": ["mcp:calc"] } },
             { "call": "mcp__calc__add", "args": { "a": 2, "b": 3 } },
             { "text": "hot load complete" }
         ] }),
     );
-    env.config("[learn]\nenabled = false\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n");
+    env.config("[learn]\nenabled = false\n");
     let mut d = tui(&env, 130);
     play(
         &mut d,
@@ -151,11 +139,13 @@ fn a_hot_added_mcp_server_asks_then_joins_the_next_turn() {
     quit(&mut d);
 
     let reqs = env.requests();
-    assert_eq!(reqs.len(), 4, "turn one + enable + call + final");
-    assert!(!enable_description(&reqs[0]).contains("mcp:calc"), "not offered before it was added");
-    assert!(enable_description(&reqs[1]).contains("mcp:calc"), "offered on the next turn: {}", reqs[1]);
-    assert!(!tool_names(&reqs[1]).iter().any(|n| n.starts_with("mcp__")), "hidden until the group is enabled");
-    assert!(tool_names(&reqs[2]).contains(&"mcp__calc__add".to_string()), "enabled tool reached the next step");
+    assert_eq!(reqs.len(), 3, "turn one + call + final");
+    assert!(!tool_names(&reqs[0]).iter().any(|n| n.starts_with("mcp__")), "not present before it was added");
+    assert!(
+        tool_names(&reqs[1]).contains(&"mcp__calc__add".to_string()),
+        "hot-added tool reached the next turn directly: {:?}",
+        tool_names(&reqs[1])
+    );
     let ends: Vec<serde_json::Value> = rows(&env, "tool_end").into_iter().map(|r| r.payload).collect();
     assert!(ends.iter().any(|e| e["name"] == "mcp__calc__add" && e["output"] == "5"), "{ends:?}");
     let ops: Vec<serde_json::Value> = rows(&env, "operation").into_iter().map(|r| r.payload).collect();
@@ -178,7 +168,7 @@ fn a_denied_hot_added_mcp_server_asks_once_and_never_reaches_the_model() {
             { "text": "denied run complete" }
         ] }),
     );
-    env.config("[learn]\nenabled = false\n[tools]\ninitial = [\"web\", \"memory\", \"history\", \"jobs\"]\n");
+    env.config("[learn]\nenabled = false\n");
     let mut d = tui(&env, 100);
     play(
         &mut d,
@@ -202,7 +192,7 @@ fn a_denied_hot_added_mcp_server_asks_once_and_never_reaches_the_model() {
 
     let reqs = env.requests();
     assert_eq!(reqs.len(), 3);
-    assert!(!enable_description(&reqs[1]).contains("mcp:calc"), "denied server not offered");
+    assert!(!tool_names(&reqs[1]).iter().any(|n| n.starts_with("mcp__")), "denied server never joins the tool list");
     let refused = last_tool_result(&reqs[2]);
     assert!(refused.contains("unknown tool mcp__calc__add"), "{refused}");
     let ops: Vec<serde_json::Value> = rows(&env, "operation").into_iter().map(|r| r.payload).collect();

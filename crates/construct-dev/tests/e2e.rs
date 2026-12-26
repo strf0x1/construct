@@ -96,10 +96,11 @@ fn edit_preserves_a_utf8_bom() {
 }
 
 /// Nothing routes a turn (ADR 0081): the default `all` surface carries every
-/// available built-in group and `enable_tools`, with the serialized list frozen
-/// for the session. An explicit custom initial list retains lazy growth, and
-/// `[tools] initial = []` yields a core-only first request. Every skill is a
-/// line of the system prompt with its tool available from the first request.
+/// available built-in group without advertising `enable_tools`, with the
+/// serialized list cached across requests (ADR 0104). An explicit custom
+/// initial list retains lazy growth, and `[tools] initial = []` yields a
+/// core-only first request. Every skill is a line of the system prompt with
+/// its tool available from the first request.
 #[test]
 fn first_request_has_the_complete_tool_surface_and_the_prompt_indexes_skills() {
     let env = Env::new("lean", json!({ "steps": [ { "text": "ok" }, { "text": "ok" } ] }));
@@ -109,10 +110,9 @@ fn first_request_has_the_complete_tool_surface_and_the_prompt_indexes_skills() {
     let first = &env.requests()[0];
     let names = tool_names(first);
     assert!(names.contains(&"skill_manage".to_string()), "the complete surface includes skill-write: {names:?}");
-    let enable = first["tools"].as_array().unwrap().iter().find(|t| t["function"]["name"] == "enable_tools").unwrap();
     assert!(
-        enable["function"]["description"].as_str().unwrap().contains("tool list is fixed"),
-        "the fixed surface does not promise later tool growth"
+        !names.contains(&"enable_tools".to_string()),
+        "the complete surface omits enable_tools from the wire: {names:?}"
     );
     let out = env.run(&["run", "--no-learn", "wake me up in 5 minutes"]);
     assert!(out.status.success());
@@ -1367,7 +1367,7 @@ fn verify_edits_nudges_once_when_unverified_and_stays_quiet_when_off_or_verified
     let whys: Vec<&str> = rows.iter().filter(|r| r.ty == "nudge").filter_map(|r| r.payload["why"].as_str()).collect();
     assert_eq!(whys, ["unverified_edit"]);
 
-    // 3. Opt-in (verify_edits = true) when bash already ran after the edit: 0 nudges.
+    // 3. Opt-in (verify_edits = true) when a passing verification command ran after the edit: 0 nudges.
     let verified = Env::new(
         "verify-edits-ran-shell",
         json!({ "steps": [
@@ -1381,6 +1381,42 @@ fn verify_edits_nudges_once_when_unverified_and_stays_quiet_when_off_or_verified
     assert!(out.status.success(), "{}", text(&out));
     assert_eq!(verified.requests().len(), 3);
     assert!(verified.journal().iter().all(|r| r.ty != "nudge"));
+
+    // 4. Shell edits (no Edit tool called) still trigger the unverified_edit nudge.
+    let shell_edit = Env::new(
+        "verify-edits-shell-write",
+        json!({ "steps": [
+            { "call": "shell", "args": { "command": "printf 'hi\\n' > a.txt" } },
+            { "text": "Done." },
+            { "text": "Still done." }
+        ] }),
+    );
+    shell_edit.config("verify_edits = true\n");
+    let out = shell_edit.run(&["run", "--no-learn", "write a.txt via shell"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let rows = shell_edit.journal();
+    let whys: Vec<&str> = rows.iter().filter(|r| r.ty == "nudge").filter_map(|r| r.payload["why"].as_str()).collect();
+    assert_eq!(whys, ["unverified_edit"], "shell edit must trigger verify_edits");
+
+    // 5. Failing commands, pure inspection (`cat`), and failed earlier pipeline stages
+    //    do not count as verification.
+    let unverified = Env::new(
+        "verify-edits-fail-and-inspect",
+        json!({ "steps": [
+            { "call": "write", "args": { "path": "a.txt", "content": "hi\n" } },
+            { "call": "shell", "args": { "command": "false" } },
+            { "call": "shell", "args": { "command": "cat a.txt" } },
+            { "call": "shell", "args": { "command": "false | cat" } },
+            { "text": "Done." },
+            { "text": "Still done." }
+        ] }),
+    );
+    unverified.config("verify_edits = true\n");
+    let out = unverified.run(&["run", "--no-learn", "edit and fail check"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let rows = unverified.journal();
+    let whys: Vec<&str> = rows.iter().filter(|r| r.ty == "nudge").filter_map(|r| r.payload["why"].as_str()).collect();
+    assert_eq!(whys, ["unverified_edit"], "failing check or inspection must not clear verify_edits");
 }
 
 #[test]
@@ -2155,6 +2191,7 @@ fn fixed_surface_starts_mcp_without_changing_definitions() {
         names.contains(&"mcp__spec__echo".to_string()),
         "configured MCP tools are present from request one: {names:?}"
     );
+    assert!(!names.contains(&"enable_tools".to_string()), "complete surface omits enable_tools: {names:?}");
     assert!(!names.contains(&"mcp__spec__add".to_string()), "disabled MCP tools stay absent: {names:?}");
     assert!(!names.iter().any(|n| n.starts_with("mcp__broken__")), "failed MCP tools never enter the catalog");
     for request in &requests {

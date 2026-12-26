@@ -8,6 +8,7 @@
 mod exit;
 mod gate;
 mod github_env;
+mod inspect;
 mod job;
 mod pipeline;
 
@@ -56,12 +57,10 @@ impl Shell {
         self.sources = sources;
         self
     }
-
     pub fn with_deck(mut self, deck: Deck) -> Self {
         self.deck = deck;
         self
     }
-
     pub fn with_jobs(mut self, jobs: crate::jobs::Jobs) -> Self {
         self.jobs = jobs;
         self
@@ -82,7 +81,7 @@ impl Tool for Shell {
     fn definition(&self) -> Value {
         def(
             Self::NAME,
-            "Run a bash command and return its combined stdout/stderr. Use for builds, tests, git, and anything without a dedicated tool. Default timeout 120s. background = true returns a job id at once and you are told when it ends: use it to wait on CI or a long build, with a command that exits on what you wait for.",
+            "Run a bash command and return its combined stdout/stderr. Use for builds, tests, git, and shell commands — use the dedicated file read, search, glob, edit, and write tools for inspecting or modifying files. Default timeout 120s. background = true returns a job id at once and you are told when it ends: use it to wait on CI or a long build, with a command that exits on what you wait for.",
             obj(
                 json!({
                     "command": { "type": "string" },
@@ -174,18 +173,20 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
     // count it as a block: `| head` turns a denial into exit 0 (#553). Exit 0
     // is never asked about and run again, since it may have changed things;
     // the next call that names the path is asked about ahead.
-    let named = match blocked_in(&policy, command, r.as_ref().map_or_else(|e| e.message.as_str(), String::as_str)) {
-        Some((access, paths)) => named.with_found(access, paths),
-        None => named,
-    };
+    let named =
+        match blocked_in(&policy, command, r.as_ref().map_or_else(|e| e.message.as_str(), |(out, _)| out.as_str())) {
+            Some((access, paths)) => named.with_found(access, paths),
+            None => named,
+        };
     match r {
-        Ok(mut out) => {
+        Ok((mut out, failed_stage)) => {
             if let Some(hint) = exit::non_fs_hint(&policy, &out) {
                 out.push_str(hint);
             }
             let value = json!({ "output": out, "exit": 0 });
             let (text, data) = ctx.annotate_shell_sandbox(out, &named, &policy, false);
-            let o = Output::plain(text).with_value(value);
+            let verified = !failed_stage && !inspect::is_inspection_command(command);
+            let o = Output::plain(text).with_value(value).with_verified(verified);
             Ok(match data {
                 Some(d) => o.with_data(d),
                 None => o,
@@ -209,7 +210,7 @@ async fn run_once(
     command: &str,
     cwd: &std::path::Path,
     timeout: u64,
-) -> Result<String, ToolError> {
+) -> Result<(String, bool), ToolError> {
     let gh = github_env::prepare(ctx, policy, cwd, ctx.cancel_signal(), true)?;
     let shell = if std::path::Path::new("/bin/bash").exists() { "/bin/bash" } else { "/bin/sh" };
     let (mut cmd, capture) = pipeline::build(&gh.policy, shell, command, &gh.env);
@@ -279,7 +280,7 @@ async fn run_once(
         }
         out.push_str(&note);
     }
-    pipeline::annotate(&mut out, command, stopped.is_some(), capture.as_deref());
+    let failed_stage = pipeline::annotate(&mut out, command, stopped.is_some(), capture.as_deref());
     let code = status.and_then(|s| s.code());
     match (stopped, code) {
         _ if report.memory.is_some() => Err(ToolError::new("memory", format!("{out}\n{}", report.memory_note()))),
@@ -287,7 +288,7 @@ async fn run_once(
             if why == "timed out" { "timeout" } else { "interrupted" },
             format!("{out}\n[{why} after {:.1}s]", elapsed.as_secs_f32()),
         )),
-        (None, Some(0)) => Ok(out),
+        (None, Some(0)) => Ok((out, failed_stage)),
         (None, Some(c)) => {
             let hint = exit::hint(policy, cwd, &shell_tool.sources, &shell_tool.deck, &out);
             let value = json!({ "output": format!("{out}{hint}"), "exit": c });
