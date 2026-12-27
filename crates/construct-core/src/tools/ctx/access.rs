@@ -23,6 +23,17 @@ use std::sync::Arc;
 /// searching the disk is exactly what #64 stops.
 pub(crate) const SHELL_STOP_AFTER: usize = 3;
 
+/// What a failed shell command's own `[sandbox: …]` hint was about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::tools) enum Hint {
+    /// There is none, or one with a way on that needs no user.
+    None,
+    /// A place on disk it couldn't reach.
+    Path,
+    /// A signal or a service manager: blocked, but no file to look for.
+    Other,
+}
+
 impl Ctx {
     /// The session's sandbox policy: the base, plus what the user approved
     /// for the rest of the session. What a shell command runs under.
@@ -162,11 +173,11 @@ impl Ctx {
         mut out: String,
         named: &Outside,
         policy: &Policy,
-        hinted: bool,
+        hint: Hint,
     ) -> (String, Option<Value>) {
         let blocked = named.clone().still_blocked(policy);
         let note = self.sandbox_block_note(&blocked);
-        if note.is_empty() && !hinted {
+        if note.is_empty() && hint == Hint::None {
             return (out, None);
         }
         if !note.is_empty() {
@@ -174,7 +185,8 @@ impl Ctx {
             out.push_str(&note);
         }
         let n = self.shell_blocked();
-        if n >= SHELL_STOP_AFTER {
+        // Advice about finding files answers only a block that was about one.
+        if n >= SHELL_STOP_AFTER && (hint != Hint::Other || !note.is_empty()) {
             out.push_str(&format!(
                 "\n[sandbox: {n} shell calls this turn were blocked by the sandbox. Stop searching outside the workspace and ask the user where the file is, or to allow the path.]"
             ));
@@ -185,7 +197,7 @@ impl Ctx {
             "write": shown(&blocked.write),
             "broad": shown(&blocked.broad),
             "construct": !blocked.construct.is_empty(),
-            "from_output": hinted,
+            "from_output": hint != Hint::None,
             "blocked_this_turn": n,
             "stop": n >= SHELL_STOP_AFTER,
         }});

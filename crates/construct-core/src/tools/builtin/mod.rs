@@ -15,6 +15,7 @@ pub mod mcp;
 pub mod mcp_resource;
 pub mod read;
 pub mod shell;
+mod unsearched;
 pub mod write;
 
 use super::{Ctx, Deck, Output, Tool, ToolError, ToolSources};

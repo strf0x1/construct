@@ -81,6 +81,15 @@ fn a_long_single_turn_is_cut_by_eliding_and_resume_sees_the_cut() {
     assert!(reqs.iter().all(paired), "calls stay paired with results");
     let last = reqs.last().unwrap().to_string();
     assert!(last.contains("[elided to save context:"));
+    // Each stub carries its own call's id, the one the history tool takes.
+    let messages = reqs.last().unwrap()["messages"].as_array().unwrap();
+    let stubs: Vec<(&str, &str)> = messages
+        .iter()
+        .filter_map(|m| Some((m["tool_call_id"].as_str()?, m["content"].as_str()?)))
+        .filter(|(_, c)| c.starts_with("[elided to save context:"))
+        .collect();
+    assert!(!stubs.is_empty());
+    assert!(stubs.iter().all(|(id, c)| c.contains(&format!("Recall it by id {id:?}"))), "{stubs:?}");
     assert!(last.contains("read the big files"), "the request is never cut");
 
     // Resume replays the cut: the next session starts from the compacted view.

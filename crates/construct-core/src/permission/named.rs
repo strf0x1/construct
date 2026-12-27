@@ -127,7 +127,7 @@ impl Outside {
                 ""
             };
             out.push(format!(
-                "[sandbox: {} {is} outside the sandbox, so this command couldn't read {it}. A missing-file error, an empty result or a fallback message about {it} doesn't mean {it} isn't there.{tmp}]",
+                "[sandbox: {} {is} outside the sandbox, so this command couldn't read {it} or write to {it}. A missing-file error, an empty result or a fallback message about {it} doesn't mean {it} isn't there.{tmp}]",
                 list(&specific)
             ));
         }

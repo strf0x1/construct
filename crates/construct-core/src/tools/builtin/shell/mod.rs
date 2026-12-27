@@ -8,6 +8,7 @@
 mod exit;
 mod gate;
 mod github_env;
+mod held;
 mod inspect;
 mod job;
 mod pipeline;
@@ -16,7 +17,7 @@ use crate::config::ShellConfig;
 use crate::permission::{Access, blocked_in};
 use crate::sandbox::report::{parse_report, swept_note};
 use crate::sandbox::{GRACE, Policy, StopOnDrop};
-use crate::tools::ctx::SHELL_STOP_AFTER;
+use crate::tools::ctx::{Hint, SHELL_STOP_AFTER};
 use crate::tools::{
     Call, Ctx, Deck, Display, Group, Output, OutputKind, SHELL_NAME, Tool, ToolError, ToolKind, ToolSources, def, obj,
 };
@@ -139,7 +140,7 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
     let gate::Checked { mut policy, named, stopped, declined } = gate::check(ctx, command, &cwd).await?;
     if a.get("background").and_then(Value::as_bool).unwrap_or(false) {
         let job = job::start(ctx, shell, call, command, &cwd, &policy, a.get("timeout"))?;
-        let (text, data) = ctx.annotate_shell_sandbox(job.text, &named, &policy, false);
+        let (text, data) = ctx.annotate_shell_sandbox(job.text, &named, &policy, Hint::None);
         let value = json!({ "output": text, "job": job.id });
         return Ok(match data {
             Some(d) => Output::plain(text).with_data(json!({ "job": job.id, "sandbox": d["sandbox"] })),
@@ -184,7 +185,7 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
                 out.push_str(hint);
             }
             let value = json!({ "output": out, "exit": 0 });
-            let (text, data) = ctx.annotate_shell_sandbox(out, &named, &policy, false);
+            let (text, data) = ctx.annotate_shell_sandbox(out, &named, &policy, Hint::None);
             let verified = !failed_stage && !inspect::is_inspection_command(command);
             let o = Output::plain(text).with_value(value).with_verified(verified);
             Ok(match data {
@@ -193,8 +194,8 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
             })
         }
         Err(mut e) => {
-            let hinted = e.message.contains("[sandbox:") && !exit::is_ps_only_hint(&e.message);
-            let (text, data) = ctx.annotate_shell_sandbox(std::mem::take(&mut e.message), &named, &policy, hinted);
+            let hint = exit::kind(&e.message);
+            let (text, data) = ctx.annotate_shell_sandbox(std::mem::take(&mut e.message), &named, &policy, hint);
             e.message = text;
             e.data = data.map(Box::new).or(e.data);
             Err(e)
@@ -224,11 +225,10 @@ async fn run_once(
     };
     let mut cancel = ctx.cancel_signal();
     let mut timer = github_env::PauseableTimer::new(Duration::from_secs(timeout), gh.pause);
-    let mut buf = Vec::new();
+    let mut held = held::Held::default();
     let mut chunk = [0u8; 16384];
     let mut live = call.output_stream();
     let mut stopped: Option<&str> = None;
-    let mut dropped_bytes = 0usize;
     loop {
         tokio::select! {
             n = stdout.read(&mut chunk) => match n {
@@ -236,15 +236,7 @@ async fn run_once(
                 Ok(n) => {
                     let live_clean = ctx.redact(&String::from_utf8_lossy(&chunk[..n]));
                     live.push(live_clean.text.as_bytes());
-                    // Keep memory bounded on runaway output: head + rolling tail.
-                    buf.extend_from_slice(&chunk[..n]);
-                    if buf.len() > 8 * 1024 * 1024 {
-                        let keep = buf.split_off(buf.len() - 4 * 1024 * 1024);
-                        dropped_bytes += buf.len().saturating_sub(64 * 1024);
-                        buf.truncate(64 * 1024);
-                        buf.extend_from_slice(format!("\n[… {dropped_bytes} bytes of middle output dropped …]\n").as_bytes());
-                        buf.extend_from_slice(&keep);
-                    }
+                    held.push(&chunk[..n]);
                 }
             },
             _ = live.ready() => live.flush(),
@@ -268,7 +260,7 @@ async fn run_once(
     let mut report = Vec::new();
     let _ = tokio::time::timeout(GRACE, stderr.read_to_end(&mut report)).await;
     let report = parse_report(&String::from_utf8_lossy(&report));
-    let mut out = ctx.cap_output("shell", &String::from_utf8_lossy(&buf));
+    let mut out = ctx.cap_output_cut("shell", &held.text(), held.dropped);
     out.push_str(&report.other);
     if out.is_empty() {
         out.push_str("(no output)");
@@ -281,6 +273,7 @@ async fn run_once(
         out.push_str(&note);
     }
     let failed_stage = pipeline::annotate(&mut out, command, stopped.is_some(), capture.as_deref());
+    out.push_str(&exit::withheld_note(command, &gh.env));
     let code = status.and_then(|s| s.code());
     match (stopped, code) {
         _ if report.memory.is_some() => Err(ToolError::new("memory", format!("{out}\n{}", report.memory_note()))),

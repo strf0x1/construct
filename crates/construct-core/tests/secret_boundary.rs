@@ -170,7 +170,8 @@ async fn dotenv_read_returns_keys_only_and_other_file_tools_obey_boundary() {
     // `grep` skips secret files in tree walks AND refuses direct file targets.
     let tree_grep =
         catalog.call(&ctx, "grep", &json!({ "pattern": "live_secret|RAW_KEY" }).to_string()).await.unwrap().text;
-    assert_eq!(tree_grep, "no matches");
+    assert!(tree_grep.starts_with("no matches in ") && tree_grep.contains("credential files"), "{tree_grep}");
+    assert!(!tree_grep.contains(".env"), "which secret files were skipped is not said: {tree_grep}");
     assert!(catalog.call(&ctx, "grep", &json!({ "pattern": "API_KEY", "path": ".env" }).to_string()).await.is_err());
 
     // `glob` hides secret files while keeping `.env.example`.

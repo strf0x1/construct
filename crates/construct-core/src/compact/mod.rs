@@ -242,19 +242,23 @@ fn apply_elide(msgs: &[Message], ids: &[String]) -> Vec<Message> {
     msgs.iter()
         .map(|m| match (&m.tool_call_id, &m.content) {
             (Some(id), Some(c)) if m.role == "tool" && ids.contains(id.as_str()) && !c.starts_with(ELIDED) => {
-                Message { content: Some(stub(c)), ..m.clone() }
+                Message { content: Some(stub(id, c)), ..m.clone() }
             }
             _ => m.clone(),
         })
         .collect()
 }
 
-/// A result's stand-in: its size and first line, so the model knows what it
-/// had and can run the call again.
-fn stub(out: &str) -> String {
+/// A result's stand-in: its size, first line and call id, so the model knows
+/// what it had and can recall it. Running the call again is the fallback, and
+/// only for one that changed nothing: the call may have been a push. The
+/// recall tool is an optional crate's, so it is not named; its description
+/// says it takes a call id. Kept short: a long turn is mostly stubs, and
+/// their size decides whether eliding is enough or a summary is needed.
+fn stub(id: &str, out: &str) -> String {
     let first = out.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
     format!(
-        "{ELIDED} {} lines, {} chars; began: {:?}. Run the call again if you need it.]",
+        "{ELIDED} {} lines, {} chars; began: {:?}. Recall it by id {id:?}, or rerun it if read-only.]",
         out.lines().count(),
         out.len(),
         crate::text::truncate(first, 120)

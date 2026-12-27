@@ -1,11 +1,12 @@
 //! Contract: grep's output does not depend on thread timing. It lists matches
 //! in path order, counts every match even past the cap, honours `include`,
-//! `.gitignore` and hidden files, and says so when it truncates.
+//! `.gitignore` and hidden files, and says so when it truncates. An empty
+//! answer, from grep or glob, says what was not searched.
 
 use construct_core::config::{MemoryConfig, Paths, SandboxConfig, ToolsConfig};
 use construct_core::memory::Store;
 use construct_core::sandbox::Policy;
-use construct_core::tools::{Catalog, Ctx};
+use construct_core::tools::{Catalog, Ctx, ToolError};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
@@ -37,7 +38,11 @@ impl Fixture {
     }
 
     async fn grep(&self, args: Value) -> String {
-        self.catalog.call(&self.ctx, "grep", &args.to_string()).await.map(|o| o.text).unwrap()
+        self.call("grep", args).await.unwrap()
+    }
+
+    async fn call(&self, tool: &str, args: Value) -> Result<String, ToolError> {
+        self.catalog.call(&self.ctx, tool, &args.to_string()).await.map(|o| o.text)
     }
 }
 
@@ -86,5 +91,57 @@ async fn honours_include_gitignore_hidden_and_a_single_file() {
     );
     assert!(f.grep(json!({ "pattern": "needle", "ignore_case": true })).await.contains("docs/n.md:1: NEEDLE"));
     assert_eq!(f.grep(json!({ "pattern": "needle", "path": "src/b.py" })).await, "src/b.py:1: needle = 2");
-    assert_eq!(f.grep(json!({ "pattern": "nothing here" })).await, "no matches");
+    assert_eq!(f.grep(json!({ "pattern": "nothing here", "path": "src/b.py" })).await, "no matches");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_empty_search_says_what_it_did_not_look_at() {
+    let f = Fixture::new("empty");
+    f.put("src/a.rs", "plain\n");
+    f.put("src/b.rs", "plain\n");
+    f.put(".github/workflows/ci.yml", "needle\n");
+    f.put("target/out.rs", "needle\n");
+    f.put(".gitignore", "target/\n");
+    f.put("logo.bin", "\0\0needle\n");
+
+    let out = f.grep(json!({ "pattern": "needle" })).await;
+    assert_eq!(
+        out,
+        "no matches in the 2 files searched. Not searched: hidden, gitignored and credential files, 1 binary. \
+         To look in a hidden or ignored folder, pass it as path."
+    );
+    // The way out it names is a real one, for both kinds of folder.
+    let hidden = f.grep(json!({ "pattern": "needle", "path": ".github" })).await;
+    assert_eq!(hidden, ".github/workflows/ci.yml:1: needle");
+    assert_eq!(f.grep(json!({ "pattern": "needle", "path": "target" })).await, "target/out.rs:1: needle");
+
+    let out = f.grep(json!({ "pattern": "needle", "include": "*.yml" })).await;
+    assert!(out.starts_with("no matches: no text file fits include *.yml. Not searched: hidden"), "{out}");
+    let out = f.grep(json!({ "pattern": "needle", "path": "logo.bin" })).await;
+    assert_eq!(out, "not searched: logo.bin is a binary file");
+
+    let out = f.call("glob", json!({ "pattern": "**/*.yml" })).await.unwrap();
+    assert!(out.starts_with("no files matched. Not listed: hidden, gitignored and credential files."), "{out}");
+    assert_eq!(
+        f.call("glob", json!({ "pattern": "**/*.yml", "path": ".github" })).await.unwrap(),
+        ".github/workflows/ci.yml"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_in_a_place_that_does_not_exist_is_an_error() {
+    let f = Fixture::new("missing");
+    f.put("a.txt", "needle\n");
+    for (tool, pattern) in [("grep", "needle"), ("glob", "*.txt")] {
+        let e = f.call(tool, json!({ "pattern": pattern, "path": "no/such/dir" })).await.unwrap_err();
+        assert_eq!(e.code, "not_found", "{tool}");
+        assert!(e.message.contains("no/such/dir does not exist"), "{tool}: {}", e.message);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_latin_1_line_is_a_match_and_does_not_end_the_file() {
+    let f = Fixture::new("latin1");
+    std::fs::write(f.ctx.cwd().join("old.txt"), b"needle caf\xe9\nneedle two\n").unwrap();
+    assert_eq!(f.grep(json!({ "pattern": "needle" })).await, "old.txt:1: needle caf\u{fffd}\nold.txt:2: needle two");
 }
