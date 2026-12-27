@@ -106,7 +106,7 @@ impl Agent {
         let memory = crate::memory::Store::new(&paths, &cfg.memory).with_project(&paths, &cwd);
         let (cancel_tx, cancel_rx) = watch::channel(false);
         let mcp = Arc::new(crate::mcp::Manager::new(cfg.mcp.clone(), &cfg.sandbox, &cwd, &paths));
-        let redactor = Arc::new(crate::guard::Redactor::for_workspace(cwd.clone()));
+        let redactor = Arc::new(crate::sandbox::redactor(&cwd, &cfg.sandbox.allow_env));
         let jobs = crate::jobs::Jobs::new_with_redactor(&cfg.jobs, Some(redactor.clone()));
         let wakes = crate::wake::Inbox::default();
         if let Some(id) = &resume {

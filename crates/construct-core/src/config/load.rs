@@ -92,6 +92,7 @@ impl Config {
         cfg.sandbox
             .validate_deny_read()
             .and_then(|()| cfg.sandbox.validate_network())
+            .and_then(|()| cfg.sandbox.validate_allow_env())
             .and_then(|()| cfg.permissions.validate())
             .and_then(|()| cfg.github.validate())
             .map_err(anyhow::Error::msg)

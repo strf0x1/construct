@@ -273,7 +273,7 @@ async fn run_once(
         out.push_str(&note);
     }
     let failed_stage = pipeline::annotate(&mut out, command, stopped.is_some(), capture.as_deref());
-    out.push_str(&exit::withheld_note(command, &gh.env));
+    out.push_str(&exit::withheld_note(command, &policy.allow_env, &gh.env));
     let code = status.and_then(|s| s.code());
     match (stopped, code) {
         _ if report.memory.is_some() => Err(ToolError::new("memory", format!("{out}\n{}", report.memory_note()))),

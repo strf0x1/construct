@@ -40,7 +40,7 @@ may_use_crates = []
 may_use = ["agent", "base64", "blobs", "config", "event", "jobs", "journal", "llm", "permission", "text", "tools", "wake"]
 
 [crates.construct-core.modules.agent]
-may_use = ["blobs", "compact", "config", "context", "event", "github", "gitstate", "guard", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "project", "prompt", "sandbox", "text", "tools", "wake"]
+may_use = ["blobs", "compact", "config", "context", "event", "github", "gitstate", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "project", "prompt", "sandbox", "text", "tools", "wake"]
 
 # Encoding only; the TUI's graphics protocol and the blob store's data URLs share it.
 [crates.construct-core.modules.base64]

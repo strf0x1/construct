@@ -1,6 +1,6 @@
 ---
 depends: [crates/construct-core/src/sandbox/, crates/construct-core/src/config/class.rs, crates/construct-core/src/config_edit/, crates/construct-core/src/permission/]
-verified_deps: 1ab4d996a2ac6aba
+verified_deps: 27241297b38bfd63
 ---
 # Widen the sandbox narrowly
 
@@ -28,6 +28,10 @@ widen as little as possible.
    that tools then run with their own permissions. Never work around a
    protected root or construct's own home: settings cannot open those, and
    the repository's `.construct/config.toml` is not a settings layer.
-4. After an approved edit, retry the blocked work. A session grant is live
+4. A command that needs an environment variable construct withheld (its
+   result says so) can get it by exact name in `[sandbox] allow_env`. The
+   command can then send the value anywhere it can connect, so add only the
+   one it needs, and only when the user asks for it.
+5. After an approved edit, retry the blocked work. A session grant is live
    at once; a written setting is used by the next session (or immediately
    where the edit says it applies).

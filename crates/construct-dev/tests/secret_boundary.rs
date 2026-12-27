@@ -191,3 +191,47 @@ fn expanded_protected_host_roots_are_refused_without_leaking() {
     assert!(results[0].contains("protected"), "{}", results[0]);
     assert!(!results[0].contains("top_secret_aws_999"), "{}", results[0]);
 }
+
+/// Commands get what the user allowed and what is harmless, by name and by
+/// value; the model sees an allowed value only redacted, and an MCP server
+/// does not inherit the allowance (ADR 0105).
+#[test]
+fn allow_env_reaches_commands_but_neither_the_model_nor_mcp_servers() {
+    const ALLOWED: &str = "correct-horse-battery";
+    const URL: &str = "postgres://app:Hunter2pass@db.internal:5432/app";
+    let echo =
+        "echo \"author=$GIT_AUTHOR_NAME len=${#DEPLOY_TOKEN} val=$DEPLOY_TOKEN other=[$OTHER_TOKEN] db=[$APP_DB]\"";
+    let env = Env::new(
+        "secret-allow-env",
+        json!({ "steps": [
+            { "call": "bash", "args": { "command": echo } },
+            { "call": "mcp__boxed__probe_env", "args": {} },
+            { "text": "done" }
+        ] }),
+    );
+    env.config(&format!(
+        "[learn]\nenabled = false\n[sandbox]\nallow_env = [\"DEPLOY_TOKEN\"]\n\
+         [mcp.boxed]\ncommand = \"{}\"\nargs = [\"mcp-fake\", \"--probes\"]\ndescription = \"probe\"\n",
+        dev_bin().display()
+    ));
+    let vars =
+        [("GIT_AUTHOR_NAME", "Ada"), ("DEPLOY_TOKEN", ALLOWED), ("OTHER_TOKEN", "other-secret"), ("APP_DB", URL)];
+    let out = env.run_with(&vars, &["run", "--no-learn", "deploy"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let r = tool_messages(&env);
+    let want = format!("author=Ada len={} val=[REDACTED:DEPLOY_TOKEN] other=[] db=[]", ALLOWED.len());
+    assert!(r[0].contains(&want), "{}", r[0]);
+    assert!(r[0].contains("[environment: $OTHER_TOKEN, $APP_DB are set for the user but withheld"), "{}", r[0]);
+    assert!(r[1].contains("GIT_AUTHOR_NAME=Ada"), "{}", r[1]);
+    for hidden in ["DEPLOY_TOKEN", "OTHER_TOKEN", "APP_DB"] {
+        assert!(!r[1].contains(hidden), "{hidden} reached the MCP server: {}", r[1]);
+    }
+    let sent = serde_json::to_string(&env.requests()).unwrap();
+    for secret in [ALLOWED, "other-secret", "Hunter2pass"] {
+        assert!(!sent.contains(secret), "{secret} reached the model");
+    }
+    let shown = text(&env.run_with(&vars, &["config"]));
+    let line = shown.lines().find(|l| l.contains("withheld from tools")).unwrap_or_default();
+    assert!(line.contains("APP_DB") && line.contains("OTHER_TOKEN") && !line.contains("DEPLOY_TOKEN"), "{shown}");
+    assert!(!shown.contains("other-secret") && !shown.contains("Hunter2pass"), "names only: {shown}");
+}

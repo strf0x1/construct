@@ -156,6 +156,7 @@ const KEYS: &[(&str, KeyClass)] = &[
     ("mcp.*", ALLOWS),
     // The sandbox: extra places widen; its switches loosen the boundary, so
     // each is asked on its own.
+    ("sandbox.allow_env", ALLOWS),
     ("sandbox.allow_read", ALLOWS),
     ("sandbox.allow_write", ALLOWS),
     ("sandbox.deny_read", DENIES),
@@ -286,6 +287,7 @@ mod tests {
         assert_eq!(class_for(&["model"]), Some(INERT));
         assert_eq!(class_for(&["mcp", "cua"]), Some(ALLOWS));
         assert_eq!(class_for(&["mcp", "cua", "allow_read"]), Some(ALLOWS));
+        assert_eq!(class_for(&["sandbox", "allow_env"]), Some(ALLOWS));
         assert_eq!(class_for(&["sandbox", "mode"]), Some(ALONE));
         assert_eq!(class_for(&["sandbox", "deny_read"]), Some(DENIES));
         assert_eq!(class_for(&["permissions", "mode"]), Some(ALONE));

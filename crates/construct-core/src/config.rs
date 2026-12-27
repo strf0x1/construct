@@ -40,7 +40,7 @@ pub use memory::MemoryConfig;
 pub use permissions::{ClassifierMode, DEFAULT_CLASSIFIER_MAX_DENIALS, PermissionMode, PermissionsConfig};
 pub use sandbox::{
     Fallback as SandboxFallback, PROBE_ENV as SANDBOX_PROBE_ENV, SandboxConfig, missing as sandbox_missing,
-    warning as sandbox_warning,
+    never_passed, warning as sandbox_warning,
 };
 pub use script::{ScriptCodeConfig, ScriptConfig, ScriptToolsConfig, ScriptWakesConfig};
 pub use tools::{ALL_INITIAL, CodeModeConfig, DEFAULT_EVERYDAY, DEFAULT_INITIAL, SEARCH_TOOL, ToolsConfig, WebConfig};

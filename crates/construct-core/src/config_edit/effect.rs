@@ -38,6 +38,11 @@ pub(super) fn effect(grant: &Judged, cwd: &Path, docs: &BTreeMap<String, Node>) 
             let verb = if *list == "allow_write" { "write" } else { "read" };
             format!("tools may {verb} {}", displays(cwd, &paths))
         }
+        ["sandbox", "allow_env"] => {
+            let names: Vec<String> = added_strings(change).iter().map(|n| format!("${n}")).collect();
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            format!("shell commands get {} and can send it anywhere they can connect", list(&names))
+        }
         ["sandbox", "mode"] => match change.new.as_ref().and_then(Value::as_str) {
             Some("off") => format!("tools run with {OWN_PERMISSIONS}"),
             Some(mode) => format!("sandbox mode becomes `{mode}`"),
@@ -321,6 +326,11 @@ mod tests {
         );
         let net = judged("", "[sandbox]\nnetwork = \"off\"\n");
         assert_eq!(effect(&net, Path::new("/tmp"), &docs), "shell commands run without network access");
+        let env = judged("[sandbox]\nallow_env = [\"A_KEY\"]\n", "[sandbox]\nallow_env = [\"A_KEY\", \"NPM_TOKEN\"]\n");
+        assert_eq!(
+            effect(&env, Path::new("/tmp"), &docs),
+            "shell commands get `$NPM_TOKEN` and can send it anywhere they can connect"
+        );
         let deny = judged("[permissions]\ndeny = [\"shell:rm*\"]\n", "");
         assert_eq!(effect(&deny, Path::new("/tmp"), &docs), "removes the hard-deny rule `shell:rm*`");
     }
