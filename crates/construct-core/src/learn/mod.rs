@@ -8,6 +8,7 @@
 //! existing class-level skill to minting a narrow new one, and never encode
 //! transient environment failures as rules.
 
+mod ask;
 mod curator;
 mod evidence;
 mod gate;
@@ -19,6 +20,7 @@ mod prompts;
 mod review;
 mod scope;
 mod scripts;
+mod stretch;
 mod transient;
 pub mod workflow;
 
@@ -26,19 +28,20 @@ pub use curator::curate;
 pub use gate::{Gate, gate, gate_parts};
 pub use ledger::{Observation, ledger};
 pub use review::review;
+pub use stretch::Stretch;
 
 use crate::config::{Config, Effort, Paths};
 use crate::llm::{self, Message};
 use crate::memory::Store;
 use crate::tools::{Catalog, Ctx, ToolError, ToolSources};
 use anyhow::Result;
+use ask::ask_json;
 use serde_json::{Value, json};
-use std::fmt::Write as _;
 
 pub use crate::config::learn::{CORRECTIONS, HYBRID, PLAYBOOK, SCRIPTS, SKILLS, WORKFLOW};
 
 /// For the strategies that replace the review (`playbook`, `workflow`,
-/// `hybrid`), or for `scripts` (script proposals only): learn from `messages`
+/// `hybrid`), or for `scripts` (script proposals only): learn from `stretch`
 /// with one call. `hybrid` asks `gate::evidence` first, so a session with
 /// nothing in it costs no call; the other two reflect every time. `scripts`
 /// skips ordinary review entirely so a script-tools eval has no incidental
@@ -49,32 +52,32 @@ pub async fn distill(
     cfg: &Config,
     paths: &Paths,
     session: &str,
-    messages: &[Message],
+    stretch: &Stretch,
     sources: &ToolSources,
 ) -> Option<Result<Outcome>> {
     let outcome = match cfg.learn.strategy.as_str() {
-        PLAYBOOK => Some(playbook::reflect(cfg, paths, messages).await),
-        WORKFLOW => Some(workflow::induce(cfg, paths, messages).await),
+        PLAYBOOK => Some(playbook::reflect(cfg, paths, stretch).await),
+        WORKFLOW => Some(workflow::induce(cfg, paths, stretch).await),
         HYBRID => {
-            let g = gate::evidence(cfg, messages).await;
+            let g = gate::evidence(cfg, &stretch.messages).await;
             log_line(paths, &format!("session {session}: gate {} {} -> {:?}", g.source, g.note, g.kind));
             Some(if g.kind.is_none() {
                 Ok(Outcome { summary: "Nothing to learn.".into(), actions: vec![] })
             } else {
-                hybrid::reflect(cfg, paths, messages).await
+                hybrid::reflect(cfg, paths, stretch).await
             })
         }
         SCRIPTS => Some(Ok(Outcome { summary: "Nothing to learn.".into(), actions: vec![] })),
         _ => None,
     }?;
-    Some(scripts::add(cfg, paths, messages, sources, outcome).await)
+    Some(scripts::add(cfg, paths, stretch, sources, outcome).await)
 }
 
 /// Run only the learned-script proposal (non-hybrid review strategies), for
 /// callers whose cheap gate found no ordinary review evidence. It still costs
 /// no model call when nothing recurs or every sequence is covered.
-pub async fn scripts_only(cfg: &Config, paths: &Paths, messages: &[Message], sources: &ToolSources) -> Result<Outcome> {
-    scripts::add(cfg, paths, messages, sources, Ok(Outcome { summary: "Nothing to learn.".into(), actions: vec![] }))
+pub async fn scripts_only(cfg: &Config, paths: &Paths, stretch: &Stretch, sources: &ToolSources) -> Result<Outcome> {
+    scripts::add(cfg, paths, stretch, sources, Ok(Outcome { summary: "Nothing to learn.".into(), actions: vec![] }))
         .await
 }
 
@@ -91,81 +94,11 @@ pub fn prompt_block(strategy: &str, memory: &Store) -> String {
     }
 }
 
-/// One completion that must answer with a JSON object; anything around the
-/// object is ignored, and no object at all reads as `{}`.
-async fn ask_json(client: &llm::Client, model: &str, system: &str, user: &str, max_tokens: u32) -> Result<Value> {
-    let msgs = vec![Message::system(system), Message::user(user)];
-    let c = client
-        .complete(llm::Request {
-            model,
-            messages: &msgs,
-            tools: &[],
-            max_tokens: Some(max_tokens),
-            temperature: None,
-            effort: Effort::Default,
-            images: false,
-        })
-        .await?;
-    let text = c.message.content.unwrap_or_default();
-    Ok(serde_json::from_str(json_object(&text)).unwrap_or(json!({})))
-}
-
-/// The outermost `{...}` of a model's reply, which may wrap it in prose or a
-/// fence; `{}` when there is none.
-fn json_object(text: &str) -> &str {
-    text.find('{').and_then(|a| text.get(a..=text.rfind('}')?)).unwrap_or("{}")
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Memory,
     Skills,
     Both,
-}
-
-/// Render messages as compact text: tool outputs clipped, newest kept when
-/// the whole thing exceeds `max_chars`.
-pub fn digest(messages: &[Message], max_chars: usize) -> String {
-    let mut parts: Vec<String> = Vec::new();
-    for m in messages {
-        let mut s = String::new();
-        match m.role.as_str() {
-            "system" => continue,
-            "user" => {
-                let _ = write!(s, "USER: {}", m.content.as_deref().unwrap_or(""));
-            }
-            "assistant" => {
-                if let Some(c) = &m.content {
-                    let _ = write!(s, "ASSISTANT: {c}");
-                }
-                for c in &m.tool_calls {
-                    let _ = write!(
-                        s,
-                        "\nTOOL CALL {}: {}",
-                        c.function.name,
-                        crate::text::truncate(&c.function.arguments, 600)
-                    );
-                }
-            }
-            "tool" => {
-                let _ = write!(s, "TOOL RESULT: {}", crate::text::truncate(m.content.as_deref().unwrap_or(""), 400));
-            }
-            _ => continue,
-        }
-        parts.push(s);
-    }
-    let mut total = 0;
-    let mut keep = Vec::new();
-    for p in parts.iter().rev() {
-        total += p.len() + 2;
-        if total > max_chars {
-            keep.push("[… earlier conversation omitted …]".to_string());
-            break;
-        }
-        keep.push(p.clone());
-    }
-    keep.reverse();
-    keep.join("\n\n")
 }
 
 pub struct Outcome {
@@ -295,13 +228,6 @@ fn log_line_quiet(line: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn json_object_survives_a_brace_before_the_object() {
-        assert_eq!(json_object("sure: {\"a\": 1} done"), "{\"a\": 1}");
-        assert_eq!(json_object("} then {"), "{}");
-        assert_eq!(json_object("no json, é"), "{}");
-    }
 
     #[test]
     fn only_the_playbook_strategy_reads_a_playbook() {

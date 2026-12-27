@@ -3,7 +3,7 @@
 use super::gate::skills_loaded;
 use super::ledger::{append_ledger, ledger, observe, recurrences};
 use super::prompts::{CORRECTIONS_FOCUS, MEMORY_FOCUS, NOTHING, SKILL_FOCUS, SYSTEM};
-use super::{Kind, Outcome, digest, learner, run_loop};
+use super::{Kind, Outcome, Stretch, learner, run_loop};
 use crate::config::{Config, Paths};
 use crate::llm::{self, Message};
 use crate::memory::Store;
@@ -15,7 +15,7 @@ use std::sync::Arc;
 /// A review in a build without the memory and skill tools (#271).
 const NO_TOOLS: &str = "Nothing learned: this build has no memory or skill tools.";
 
-/// Run one review over `messages`. Returns what changed.
+/// Run one review over `stretch`. Returns what changed.
 ///
 /// Skills are written from recurrence, not from one session: what this
 /// session taught goes into the observation ledger first, and a new skill is
@@ -29,19 +29,19 @@ pub async fn review(
     cfg: &Config,
     paths: &Paths,
     session: &str,
-    messages: &[Message],
+    stretch: &Stretch,
     kind: Kind,
     sources: &ToolSources,
 ) -> Result<Outcome> {
-    let outcome = review_one(cfg, paths, session, messages, kind, sources).await;
-    super::scripts::add(cfg, paths, messages, sources, outcome).await
+    let outcome = review_one(cfg, paths, session, stretch, kind, sources).await;
+    super::scripts::add(cfg, paths, stretch, sources, outcome).await
 }
 
 async fn review_one(
     cfg: &Config,
     paths: &Paths,
     session: &str,
-    messages: &[Message],
+    stretch: &Stretch,
     kind: Kind,
     sources: &ToolSources,
 ) -> Result<Outcome> {
@@ -60,12 +60,15 @@ async fn review_one(
     let wants_memory = matches!(kind, Kind::Memory | Kind::Both);
     let mut ledger_note = Vec::new();
 
-    let loaded = skills_loaded(messages);
+    let loaded = skills_loaded(&stretch.messages);
     // Observe whenever the gate fired: a procedure the user had to supply
     // reads as a preference to the gate, but it is exactly what recurs.
     let recurring = {
         let prior = ledger(paths);
-        let new = observe(&client, &cfg.wire_id(cfg.learn_model()), messages, session).await.unwrap_or_default();
+        let new = observe(cfg, stretch, session).await.unwrap_or_else(|e| {
+            super::log_line(paths, &format!("session {session}: no observations: {e:#}"));
+            Vec::new()
+        });
         append_ledger(paths, &new);
         for o in &new {
             ledger_note.push(format!("ledger: {}", o.problem_class));
@@ -85,10 +88,10 @@ async fn review_one(
     let lib: Vec<_> =
         crate::skills::Library::new(paths).list().into_iter().filter(|s| s.name != crate::skills::BUILTIN).collect();
     let mut task = String::new();
-    let _ = writeln!(task, "<session>\n{}\n</session>\n", digest(messages, 60_000));
+    let _ = writeln!(task, "<session>\n{}\n</session>\n", stretch.digest(60_000));
     let corrections = cfg.learn.strategy == super::CORRECTIONS;
     if corrections {
-        let ev = super::evidence::section(messages);
+        let ev = super::evidence::section(&stretch.messages);
         if !ev.is_empty() {
             let _ = writeln!(task, "{ev}");
         }
