@@ -66,7 +66,7 @@ pub(super) async fn run_attempt(
     // reach: strip credential-shaped variables so a SETENV sudoers rule
     // (`sudo -E env`) or a command that dumps its environment cannot expose
     // the harness's keys to the model.
-    crate::sandbox::scrub_env(&mut cmd);
+    crate::sandbox::scrub_env(&mut cmd, &[]);
 
     let mut child = match cmd.spawn() {
         Ok(c) => c,

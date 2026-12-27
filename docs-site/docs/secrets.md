@@ -40,14 +40,28 @@ The known names are `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `TYPESAFE_API_KEY`, 
 
 ## What tools never inherit
 
-Every sandboxed shell command and MCP server starts with a reduced environment. construct removes a variable when either rule matches:
+Every sandboxed shell command and MCP server starts with a reduced environment. construct removes a variable when any of these holds:
 
-- Its name contains `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `CREDENTIAL`, `AUTH`, `COOKIE`, or `SESSION`. `XDG_SESSION_TYPE`, `XDG_SESSION_ID`, `XDG_SESSION_CLASS`, and `XDG_SESSION_DESKTOP` are exempt so desktop sessions still work.
+- Its name says it is a credential: `API_KEY`, `GH_TOKEN`, `PGPASSWORD`, `BASIC_AUTH`. Names that only contain such a word, such as `KEYBOARD_LAYOUT`, `GIT_AUTHOR_NAME` or `MAX_TOKENS=4096`, pass.
+- Its value is a credential whatever the name: a known key format, a JWT, a private key, a URL with a password in it (`DATABASE_URL=postgres://app:…@db/app`), or a secret construct has already resolved. `HTTP_PROXY`, `HTTPS_PROXY` and other `*_PROXY` variables skip this check, because without them commands could not reach the network.
 - Its name is one of construct's known secrets.
 
-`SSH_AUTH_SOCK` is always removed. An agent holding the user's ssh agent could push anywhere the user can. Deck's control-gateway variables are removed too.
+So a CI token or deploy key nobody declared is still kept from tools. The check can't recognise every credential: a random value under an ordinary name passes.
 
-Removal is by pattern as well as by list, so a CI token or deploy key nobody declared is still kept from tools.
+`construct config` lists the names withheld in your shell. When a command expands one, its result says the variable was withheld rather than unset.
+
+### Letting a variable through
+
+To give shell commands a variable that is withheld, name it exactly:
+
+```toml
+[sandbox]
+allow_env = ["NPM_TOKEN"]
+```
+
+It takes effect in the next session. Commands, and anything they run, can then read the value and send it anywhere they can connect. The model still sees it redacted. An agent can propose the change, and you are asked before it is written. MCP servers don't get these variables; they get the `secrets` their own table names.
+
+`SSH_AUTH_SOCK` is always removed and can't be listed. An agent holding the user's ssh agent could push anywhere the user can. Deck's control-gateway variables are the same.
 
 ## Protected places
 

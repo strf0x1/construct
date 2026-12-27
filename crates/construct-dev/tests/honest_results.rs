@@ -129,12 +129,12 @@ fn shell_notes_name_the_real_cause() {
             shell(kill),
             shell(kill),
             shell(&format!("cd {} && echo x > new.txt", dir.display())),
-            shell("echo \"layout=[$KEYBOARD_LAYOUT] plain=[$PLAIN_VAR]\""),
+            shell("echo \"layout=[$KEYBOARD_LAYOUT] deploy=[$DEPLOY_KEY]\""),
             { "text": "done" }
         ] }),
     );
     std::fs::create_dir_all(&dir).unwrap();
-    let vars = [("KEYBOARD_LAYOUT", "dvorak"), ("PLAIN_VAR", "kept")];
+    let vars = [("KEYBOARD_LAYOUT", "dvorak"), ("DEPLOY_KEY", "colemak")];
     let out = env.run_with(&vars, &["run", "--no-learn", "look around"]);
     assert!(out.status.success(), "{}", text(&out));
     let r = tool_results(&env);
@@ -142,9 +142,9 @@ fn shell_notes_name_the_real_cause() {
     assert!(r[2].contains("signaling processes") && !r[2].contains("where the file is"), "{}", r[2]);
     // Nothing about what may run changed: the fourth block is still refused.
     assert!(r[3].contains("not run. 4 shell calls"), "{}", r[3]);
-    assert!(r[4].contains("layout=[] plain=[kept]"), "{}", r[4]);
-    assert!(r[4].contains("[environment: $KEYBOARD_LAYOUT is set for the user but withheld"), "{}", r[4]);
-    assert!(!r[4].contains("dvorak"), "{}", r[4]);
+    assert!(r[4].contains("layout=[dvorak] deploy=[]"), "{}", r[4]);
+    assert!(r[4].contains("[environment: $DEPLOY_KEY is set for the user but withheld"), "{}", r[4]);
+    assert!(r[4].contains("[sandbox] allow_env") && !r[4].contains("colemak"), "{}", r[4]);
 }
 
 #[test]

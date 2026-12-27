@@ -19,6 +19,10 @@ pub(super) fn show(cfg: &Config, paths: &Paths, cwd: &Path) -> anyhow::Result<()
             println!("#   works in {cwd}");
         }
     }
+    let withheld = sandbox::all_withheld(&cfg.sandbox.allow_env);
+    if !withheld.is_empty() {
+        println!("\n# set here but withheld from tools ([sandbox] allow_env): {}", withheld.join(", "));
+    }
     print!("{}", mcp_policies(cfg, paths, cwd));
     Ok(())
 }

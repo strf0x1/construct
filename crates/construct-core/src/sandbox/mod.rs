@@ -48,7 +48,7 @@ mod supervise;
 #[path = "supervise_macos.rs"]
 mod supervise;
 mod tmp;
-pub use env::{is_secret_name, scrub_env, withheld};
+pub use env::{all_withheld, redactor, scrub_env, withheld};
 pub use helper::{binary_gone, self_exe, spawn_error};
 pub use stop::{GRACE, StopOnDrop};
 
@@ -83,6 +83,9 @@ pub struct Policy {
     /// `config.toml`; only these (never folder grants) opt out of secret denies.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allow_files: Vec<PathBuf>,
+    /// `[sandbox] allow_env`; applied before the helper starts, so never sent.
+    #[serde(skip)]
+    pub allow_env: Vec<String>,
     /// The `[sandbox] fallback` in force because this machine can't enforce
     /// the mode; `Off` already set `off`. Never sent to the helper.
     #[serde(skip)]
@@ -143,14 +146,16 @@ impl Policy {
             memory_max: cfg.memory_max_bytes().ok().flatten(),
             deny_read: cfg.deny_read.clone(),
             allow_files,
+            allow_env: cfg.allow_env.clone(),
             fallback,
         }
     }
 
     /// The policy an MCP server runs under: the workspace's, plus the paths
-    /// its entry adds, minus the network if it says so.
+    /// its entry adds, minus the network if it says so. `allow_env` is for
+    /// commands: a server gets the `secrets` its own entry names.
     pub fn for_mcp(cfg: &SandboxConfig, server: &McpServer, cwd: &Path, paths: &Paths) -> Self {
-        let mut cfg = cfg.clone();
+        let mut cfg = SandboxConfig { allow_env: vec![], ..cfg.clone() };
         cfg.allow_read.extend(server.allow_read.iter().cloned());
         cfg.allow_write.extend(server.allow_write.iter().cloned());
         let mut p = Self { no_network: !server.network, own_stderr: true, ..Self::new(&cfg, cwd, paths) };
@@ -236,7 +241,7 @@ impl Policy {
         let mut cmd = tokio::process::Command::new(self_exe());
         cmd.arg("__sandbox").arg(serde_json::to_string(self).unwrap_or_default()).arg("--").arg(prog);
         cmd.args(args);
-        scrub_env(&mut cmd);
+        scrub_env(&mut cmd, &self.allow_env);
         cmd.env("TMPDIR", &self.tmp);
         cmd
     }

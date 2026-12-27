@@ -112,19 +112,24 @@ fn url_password_span(w: &str) -> Option<(usize, usize)> {
 
 /// Check `content` for credential patterns (used by `guard::check`).
 pub(super) fn find_credential(content: &str, lower: &str) -> Option<String> {
+    if let Some(what) = by_form(content, lower) {
+        return Some(what.into());
+    }
+    assignments::named_secret(content).map(|name| format!("a value for {name:?}"))
+}
+
+/// A credential recognised by its own form, with no name beside it.
+pub(super) fn by_form(content: &str, lower: &str) -> Option<&'static str> {
     if lower.contains("private key-----") || lower.contains("begin private key") {
-        return Some("a private key".into());
+        return Some("a private key");
     }
     for word in content.split(|c: char| c.is_whitespace() || SEPARATORS.contains(c)) {
         if let Some(what) = key_like(word) {
-            return Some(what.into());
+            return Some(what);
         }
     }
     if content.split_whitespace().any(url_with_password) {
-        return Some("a URL with a password".into());
-    }
-    if let Some(name) = assignments::named_secret(content) {
-        return Some(format!("a value for {name:?}"));
+        return Some("a URL with a password");
     }
     None
 }

@@ -40,6 +40,11 @@ pub struct SandboxConfig {
     /// exempt). Only read from `$CONSTRUCT_HOME/config.toml` (#450).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub deny_read: Vec<String>,
+    /// Variables shell commands get although they look like credentials, by
+    /// exact name (`["NPM_TOKEN"]`). A command can send one anywhere it can
+    /// connect; the model still sees the value redacted (ADR 0105).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allow_env: Vec<String>,
     /// "on" (default): shell calls keep network access (#451).
     /// "off": opt-in network block wired to `Policy.no_network`.
     #[serde(default = "default_network", skip_serializing_if = "is_network_on")]
@@ -84,6 +89,7 @@ impl Default for SandboxConfig {
             allow_read: vec![],
             allow_write: vec![],
             deny_read: vec![],
+            allow_env: vec![],
             network: default_network(),
             memory_max: MEMORY_MAX_DEFAULT.into(),
             fallback: Fallback::default(),
@@ -114,6 +120,21 @@ impl SandboxConfig {
         Ok(())
     }
 
+    /// Check that every `[sandbox] allow_env` entry is a name that can pass.
+    pub fn validate_allow_env(&self) -> Result<(), String> {
+        for name in &self.allow_env {
+            if never_passed(name) {
+                return Err(format!(
+                    "[sandbox] allow_env can't name {name}: it lets a command act as the user elsewhere, so tools never get it"
+                ));
+            }
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                return Err(format!("[sandbox] allow_env entry {name:?}: expected one variable's exact name"));
+            }
+        }
+        Ok(())
+    }
+
     /// Check that `[sandbox] network` is `"on"` or `"off"`.
     pub fn validate_network(&self) -> Result<(), String> {
         match self.network.trim().to_ascii_lowercase().as_str() {
@@ -139,6 +160,13 @@ impl SandboxConfig {
     pub fn no_network(&self) -> bool {
         self.network.trim().eq_ignore_ascii_case("off")
     }
+}
+
+/// Variables no setting passes to a tool: with the user's ssh-agent a command
+/// can push anywhere the user can, and with Deck's control gateway it could
+/// steer tasks outside the `deck` tool.
+pub fn never_passed(name: &str) -> bool {
+    name == "SSH_AUTH_SOCK" || super::deck::CONTROL_ENV.contains(&name)
 }
 
 /// `setting` in bytes against `ram` bytes of RAM.
@@ -213,6 +241,15 @@ mod tests {
         let parsed: SandboxConfig = toml::from_str("fallback = \"refuse\"").unwrap();
         assert_eq!(parsed.fallback, Fallback::Refuse);
         assert!(toml::from_str::<SandboxConfig>("fallback = \"maybe\"").is_err());
+    }
+
+    #[test]
+    fn allow_env_takes_exact_names_and_no_handles() {
+        let check = |n: &str| SandboxConfig { allow_env: vec![n.into()], ..Default::default() }.validate_allow_env();
+        assert_eq!(check("NPM_TOKEN"), Ok(()));
+        for bad in ["SSH_AUTH_SOCK", "DECK_CONTROL_TOKEN", "NPM_*", "$NPM_TOKEN", "A=b", ""] {
+            assert!(check(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
