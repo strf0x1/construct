@@ -12,9 +12,8 @@ mod detect;
 mod prompt;
 mod select;
 
-use super::Outcome;
+use super::{Outcome, Stretch, ask_json};
 use crate::config::{Config, Paths};
-use crate::llm::Message;
 use crate::project;
 use crate::tools::{LearnedDecision, ToolSources};
 use anyhow::Result;
@@ -25,21 +24,17 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 const MAX_SCRIPTS: usize = 2;
-/// Includes reasoning tokens: a 4,000 cap let the model reason past the cap
-/// and truncate before emitting the JSON reply.
-const PROPOSAL_TOKENS: u32 = 8_000;
 
 /// The task prompt plus the newest context: the first user request tells the
 /// learner what the repo work is for, the tail shows the repeated sequence.
-fn session_excerpt(messages: &[Message]) -> String {
-    let user = messages.iter().find(|m| m.role == "user").and_then(|m| m.content.as_deref()).unwrap_or_default();
+fn session_excerpt(stretch: &Stretch) -> String {
     let mut out = String::new();
-    if !user.is_empty() {
+    if !stretch.request.is_empty() {
         out.push_str("USER REQUEST: ");
-        out.push_str(&crate::text::truncate(user, 300));
+        out.push_str(&crate::text::truncate(&stretch.request, 300));
         out.push('\n');
     }
-    out.push_str(&super::digest(messages, 650));
+    out.push_str(&super::stretch::digest(&stretch.messages, 650));
     crate::text::truncate(&out, 1_000)
 }
 
@@ -48,7 +43,7 @@ fn session_excerpt(messages: &[Message]) -> String {
 pub(crate) async fn add(
     cfg: &Config,
     paths: &Paths,
-    messages: &[Message],
+    stretch: &Stretch,
     sources: &ToolSources,
     outcome: Result<Outcome>,
 ) -> Result<Outcome> {
@@ -56,7 +51,12 @@ pub(crate) async fn add(
         return outcome;
     }
     let mut out = outcome?;
-    let actions = propose(cfg, paths, messages, sources).await?;
+    // What the strategy already saved stands. The detector reads the whole
+    // journal, so the same sequences come up again next time.
+    let actions = propose(cfg, paths, stretch, sources).await.unwrap_or_else(|e| {
+        super::log_line(paths, &format!("scripts: proposal failed: {e:#}"));
+        Vec::new()
+    });
     if !actions.is_empty() {
         out.actions.extend(actions);
         if out.summary == "Nothing to save." || out.summary == "Nothing to learn." {
@@ -69,7 +69,7 @@ pub(crate) async fn add(
 /// Ask the learner model whether one of the detected sequences deserves a
 /// tool script, validate and install it through `sources`, and return the
 /// action lines. Empty when disabled, outside a repo, or nothing new recurs.
-async fn propose(cfg: &Config, paths: &Paths, messages: &[Message], sources: &ToolSources) -> Result<Vec<String>> {
+async fn propose(cfg: &Config, paths: &Paths, stretch: &Stretch, sources: &ToolSources) -> Result<Vec<String>> {
     if !cfg.learn.script_tools {
         return Ok(Vec::new());
     }
@@ -119,8 +119,6 @@ async fn propose(cfg: &Config, paths: &Paths, messages: &[Message], sources: &To
         return Ok(Vec::new());
     }
     super::log_line(paths, &format!("scripts: proposing {} new family(ies)", uncovered.len()));
-    let ep = cfg.endpoint_for(cfg.learn_model());
-    let client = crate::llm::Client::new(&ep, ep.key())?;
     let existing_json: Vec<Value> = existing
         .iter()
         .map(|t| {
@@ -148,12 +146,10 @@ async fn propose(cfg: &Config, paths: &Paths, messages: &[Message], sources: &To
         "cwd": cwd.display().to_string(),
         "candidates": uncovered,
         "existing_learned_tools": existing_json,
-        "session_excerpt": session_excerpt(messages),
+        "session_excerpt": session_excerpt(stretch),
     });
     let task = task_json.to_string();
-    let model = cfg.wire_id(cfg.learn_model());
-    let v = super::ask_json(&client, &model, SYSTEM, &task, PROPOSAL_TOKENS).await?;
-    let mut reply: Reply = serde_json::from_value(v).unwrap_or_default();
+    let mut reply: Reply = ask_json(cfg, SYSTEM, &task).await?;
     for _ in 0..2 {
         if !reply.scripts.is_empty() {
             break;
@@ -164,8 +160,7 @@ async fn propose(cfg: &Config, paths: &Paths, messages: &[Message], sources: &To
             "The previous reply proposed no scripts. The strongest candidate (`{}`) shows concrete calls repeated across sessions; together with the USER REQUEST in `session_excerpt`, they show the recurring task. Propose one reusable tool that performs that task for a different target (parameterize the varying incident id, service, path or query from args), not a generic run-many-commands or read-many-files helper. Do not repeat a retired_unused wrapper. Reply JSON only with at least one script.\n\n{task}",
             strongest.signature
         );
-        let v = super::ask_json(&client, &model, SYSTEM, &nudge, PROPOSAL_TOKENS).await?;
-        reply = serde_json::from_value(v).unwrap_or_default();
+        reply = ask_json(cfg, SYSTEM, &nudge).await?;
     }
     super::log_line(paths, &format!("scripts: proposal returned {}", reply.scripts.len()));
     let known: BTreeSet<&str> = uncovered.iter().map(|c| c.signature.as_str()).collect();

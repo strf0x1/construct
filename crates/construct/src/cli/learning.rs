@@ -33,12 +33,16 @@ pub(super) async fn run(cfg: Config, paths: Paths, session: Option<String>, cura
         // A session may already have been reviewed in-process up to some seq.
         let reviewed = st["reviewed_seq"][&id].as_i64().unwrap_or(0);
         let fresh = journal::project(db.since(&id, reviewed)?.iter().map(|e| &e.event))?;
-        if reviewed < last && !fresh.is_empty() && learn::kind_for(user_turns, tool_calls).is_some() {
+        let fresh = learn::Stretch::new(&msgs, fresh);
+        if reviewed < last && !fresh.messages.is_empty() && learn::kind_for(user_turns, tool_calls).is_some() {
             let sources = super::tool_sources(&cfg, None);
             // The curator below still runs either way: it tends agent-written
             // global skills, whatever strategy wrote them.
             let distilled = learn::distill(&cfg, &paths, &id, &fresh, &sources).await;
             let distilled_some = distilled.is_some();
+            // A pass that failed learned nothing: the session stays unreviewed,
+            // so `construct learn --session <id>` can take it again (ADR 0106).
+            let mut failed = matches!(distilled, Some(Err(_)));
             if let Some(r) = &distilled {
                 match r {
                     Ok(o) => {
@@ -51,7 +55,7 @@ pub(super) async fn run(cfg: Config, paths: Paths, session: Option<String>, cura
             let gate = match distilled {
                 Some(_) => learn::Gate { kind: None, source: "", note: String::new() },
                 None => {
-                    let g = learn::gate(&cfg, &fresh).await;
+                    let g = learn::gate(&cfg, &fresh.messages).await;
                     learn::log_line(&paths, &format!("session {id}: gate {} {} -> {:?}", g.source, g.note, g.kind));
                     g
                 }
@@ -65,7 +69,10 @@ pub(super) async fn run(cfg: Config, paths: Paths, session: Option<String>, cura
                             println!("  {a}");
                         }
                     }
-                    Err(e) => learn::log_line(&paths, &format!("session {id}: review failed: {e:#}")),
+                    Err(e) => {
+                        failed = true;
+                        learn::log_line(&paths, &format!("session {id}: review failed: {e:#}"));
+                    }
                 }
             } else if !distilled_some && cfg.learn.script_tools {
                 match learn::scripts_only(&cfg, &paths, &fresh, &sources).await {
@@ -80,8 +87,10 @@ pub(super) async fn run(cfg: Config, paths: Paths, session: Option<String>, cura
                     Err(e) => learn::log_line(&paths, &format!("session {id}: script proposal failed: {e:#}")),
                 }
             }
-            st["reviewed_seq"][&id] = serde_json::json!(last);
-            learn::save_state(&paths, &st);
+            if !failed {
+                st["reviewed_seq"][&id] = serde_json::json!(last);
+                learn::save_state(&paths, &st);
+            }
         }
     }
     let st = learn::state(&paths);

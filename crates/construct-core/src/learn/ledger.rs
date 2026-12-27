@@ -1,9 +1,8 @@
 //! The observation ledger: what a session taught, appended as JSONL and kept
 //! until the same problem *class* recurs in another session.
-use super::digest;
 use super::prompts::OBSERVE;
-use crate::config::{Config, Effort, Paths};
-use crate::llm::{self, Message};
+use super::{Stretch, ask_json};
+use crate::config::{Config, Paths};
 use anyhow::Result;
 use serde_json::{Value, json};
 
@@ -49,27 +48,8 @@ pub(super) fn append_ledger(paths: &Paths, obs: &[Observation]) {
     }
 }
 
-pub(super) async fn observe(
-    client: &llm::Client,
-    model: &str,
-    messages: &[Message],
-    session: &str,
-) -> Result<Vec<Observation>> {
-    let msgs =
-        vec![Message::system(OBSERVE), Message::user(format!("<session>\n{}\n</session>", digest(messages, 40_000)))];
-    let c = client
-        .complete(llm::Request {
-            model,
-            messages: &msgs,
-            tools: &[],
-            max_tokens: Some(1500),
-            temperature: None,
-            effort: Effort::Default,
-            images: false,
-        })
-        .await?;
-    let text = c.message.content.unwrap_or_default();
-    let v: Value = serde_json::from_str(super::json_object(&text)).unwrap_or(json!({}));
+pub(super) async fn observe(cfg: &Config, stretch: &Stretch, session: &str) -> Result<Vec<Observation>> {
+    let v: Value = ask_json(cfg, OBSERVE, &format!("<session>\n{}\n</session>", stretch.digest(40_000))).await?;
     let cwd = std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_default();
     let ts = crate::clock::now();
     Ok(v["observations"]

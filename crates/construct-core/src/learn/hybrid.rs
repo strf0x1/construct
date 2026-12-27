@@ -7,9 +7,8 @@
 //! to it. Bullets reuse `playbook` (deltas, counters, the guard); skills go
 //! to the project kit's library, which checks them with the same guard.
 use super::playbook::{self, Add, Books, Delta};
-use super::{Outcome, ask_json};
+use super::{Outcome, Stretch, ask_json};
 use crate::config::{Config, Paths};
-use crate::llm::{self, Message};
 use crate::skills::Kit;
 use anyhow::Result;
 use serde::Deserialize;
@@ -32,6 +31,15 @@ pub struct NewSkill {
     pub name: String,
     pub description: String,
     pub body: String,
+}
+
+/// The whole reply: the playbook's deltas, and any skills beside them.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Reflection {
+    #[serde(flatten)]
+    delta: Delta,
+    skills: Vec<NewSkill>,
 }
 
 fn system() -> String {
@@ -79,12 +87,10 @@ pub fn write_skills(kit: &Kit, skills: &[NewSkill], books: &Books, d: &mut Delta
     log
 }
 
-pub async fn reflect(cfg: &Config, paths: &Paths, messages: &[Message]) -> Result<Outcome> {
-    let ep = cfg.endpoint_for(cfg.learn_model());
-    let client = llm::Client::new(&ep, ep.key())?;
+pub async fn reflect(cfg: &Config, paths: &Paths, stretch: &Stretch) -> Result<Outcome> {
     let mut books = Books::load(paths);
     let kit = books.kit_skills();
-    let mut task = format!("{}{}", playbook::session_text(messages), books.listing());
+    let mut task = format!("{}{}", playbook::session_text(stretch), books.listing());
     match &kit {
         Some(kit) => {
             let _ = writeln!(task, "\nCURRENT SKILLS FOR THIS REPO:");
@@ -101,10 +107,8 @@ pub async fn reflect(cfg: &Config, paths: &Paths, messages: &[Message]) -> Resul
             let _ = writeln!(task, "\nNot in a repo: write no skills.");
         }
     }
-    let v = ask_json(&client, &cfg.wire_id(cfg.learn_model()), &system(), &task, 3000).await?;
-    let mut d: Delta = serde_json::from_value(v.clone()).unwrap_or_default();
-    let skills: Vec<NewSkill> = serde_json::from_value(v["skills"].clone()).unwrap_or_default();
-    let mut actions = super::transient::refuse(&mut d, messages);
+    let Reflection { delta: mut d, skills } = ask_json(cfg, &system(), &task).await?;
+    let mut actions = super::transient::refuse(&mut d, &stretch.messages);
     if let (Some(kit), false) = (&kit, skills.is_empty()) {
         actions.extend(write_skills(kit, &skills, &books, &mut d));
     }

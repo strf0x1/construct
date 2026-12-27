@@ -5,9 +5,8 @@
 //! by placeholders, and merges them into this repo's few workflows. No lesson
 //! is distilled into advice; the agent's own successful trajectory is the
 //! lesson. Workflows are per project: they describe one repo's mechanics.
-use super::{Outcome, ask_json, digest, evidence};
+use super::{Outcome, Stretch, ask_json, evidence};
 use crate::config::{Config, Paths};
-use crate::llm::{self, Message};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
@@ -76,18 +75,16 @@ pub fn parse(v: &serde_json::Value) -> Option<Vec<Workflow>> {
     (!wfs.is_empty()).then_some(wfs)
 }
 
-pub async fn induce(cfg: &Config, paths: &Paths, messages: &[Message]) -> Result<Outcome> {
+pub async fn induce(cfg: &Config, paths: &Paths, stretch: &Stretch) -> Result<Outcome> {
     let cwd = std::env::current_dir().unwrap_or_default();
     let Some(kit) = crate::project::detect(paths, &cwd) else {
         return Ok(Outcome { summary: "Not in a repo; workflows are per repo.".into(), actions: vec![] });
     };
-    let ep = cfg.endpoint_for(cfg.learn_model());
-    let client = llm::Client::new(&ep, ep.key())?;
     let current = load(&kit.dir);
-    let mut task = format!("<session>\n{}\n</session>\n\n", digest(messages, 40_000));
-    task.push_str(&evidence::section(messages));
+    let mut task = format!("<session>\n{}\n</session>\n\n", stretch.digest(40_000));
+    task.push_str(&evidence::section(&stretch.messages));
     let _ = writeln!(task, "\nCURRENT WORKFLOWS:\n{}", serde_json::to_string_pretty(&current).unwrap_or_default());
-    let v = ask_json(&client, &cfg.wire_id(cfg.learn_model()), SYSTEM, &task, 1500).await?;
+    let v: serde_json::Value = ask_json(cfg, SYSTEM, &task).await?;
     let Some(wfs) = parse(&v) else {
         return Ok(Outcome { summary: "Nothing to save (not a verified success).".into(), actions: vec![] });
     };

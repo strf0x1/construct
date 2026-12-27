@@ -11,9 +11,11 @@
 
 use super::{Agent, Event, Events};
 use crate::config::{Config, LearnConfig, Paths};
-use crate::learn;
+use crate::learn::{self, Stretch};
 use crate::llm::Message;
 use crate::tools::ToolSources;
+use anyhow::Result;
+use std::sync::{Arc, Mutex};
 
 /// Per-session learning counters and live-review watermark.
 pub(super) struct Progress {
@@ -23,6 +25,38 @@ pub(super) struct Progress {
     tool_calls_since_skill: u32,
     reviewed_messages: usize,
     reviewed_seq: i64,
+    failed: Failed,
+}
+
+/// Where the log had been reviewed up to: a message count and a journal seq.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Mark {
+    messages: usize,
+    seq: i64,
+}
+
+/// The start of the earliest stretch whose live pass failed, set by the pass
+/// and taken back into the next review, so a failure never counts as reviewed
+/// (ADR 0106).
+#[derive(Clone, Default)]
+struct Failed(Arc<Mutex<Option<Mark>>>);
+
+impl Failed {
+    #[expect(clippy::unwrap_used, reason = "poisoned lock: no holder can panic")]
+    fn note(&self, start: Mark) {
+        let mut at = self.0.lock().unwrap();
+        *at = Some(at.map_or(start, |m| m.min(start)));
+    }
+
+    #[expect(clippy::unwrap_used, reason = "poisoned lock: no holder can panic")]
+    fn get(&self) -> Option<Mark> {
+        *self.0.lock().unwrap()
+    }
+
+    #[expect(clippy::unwrap_used, reason = "poisoned lock: no holder can panic")]
+    fn clear(&self) {
+        *self.0.lock().unwrap() = None;
+    }
 }
 
 impl Progress {
@@ -34,7 +68,15 @@ impl Progress {
             tool_calls_since_skill: 0,
             reviewed_messages,
             reviewed_seq,
+            failed: Failed::default(),
         }
+    }
+
+    /// Where the next review starts: the watermark, or the start of a failed
+    /// stretch before it.
+    fn unreviewed_from(&self) -> Mark {
+        let mark = Mark { messages: self.reviewed_messages, seq: self.reviewed_seq };
+        self.failed.get().map_or(mark, |f| f.min(mark))
     }
 
     pub(super) fn on_user_turn(&mut self) {
@@ -70,23 +112,26 @@ impl Progress {
         force: bool,
         log: &[Message],
         last_seq: i64,
-    ) -> Option<(learn::Kind, Vec<Message>)> {
+    ) -> Option<(learn::Kind, Mark, Stretch)> {
         let kind = self.live_kind(cfg, force)?;
-        let slice = log.get(self.reviewed_messages..).filter(|s| !s.is_empty())?.to_vec();
+        let start = self.unreviewed_from();
+        let slice = log.get(start.messages..).filter(|s| !s.is_empty())?.to_vec();
+        self.failed.clear();
         self.turns_since_memory = 0;
         self.tool_calls_since_skill = 0;
         self.reviewed_messages = log.len();
         self.reviewed_seq = last_seq;
-        Some((kind, slice))
+        Some((kind, start, Stretch::new(log, slice)))
     }
 
     /// Return the watermark seq to record before spawning a detached learner
     /// when the unreviewed tail earned a review.
     fn finish_handoff(&self, log: &[Message]) -> Option<i64> {
-        let tail = log.get(self.reviewed_messages..).filter(|t| !t.is_empty())?;
+        let from = self.unreviewed_from();
+        let tail = log.get(from.messages..).filter(|t| !t.is_empty())?;
         let users = tail.iter().filter(|m| m.role == "user").count() as u32;
         let calls = tail.iter().map(|m| m.tool_calls.len() as u32).sum();
-        learn::kind_for(users, calls).map(|_| self.reviewed_seq)
+        learn::kind_for(users, calls).map(|_| from.seq)
     }
 
     fn should_spawn_detached(&self, cfg: &LearnConfig) -> bool {
@@ -107,7 +152,8 @@ impl Agent {
             return;
         }
         let upto = self.journal.last_seq();
-        let Some((kind, slice)) = self.learn.take_live(&self.cfg.learn, force, self.context.log(), upto) else {
+        let Some((kind, start, stretch)) = self.learn.take_live(&self.cfg.learn, force, self.context.log(), upto)
+        else {
             return;
         };
         let pass = LivePass {
@@ -116,9 +162,11 @@ impl Agent {
             tx: tx.clone(),
             id: self.journal.session.clone(),
             upto,
+            start,
+            failed: self.learn.failed.clone(),
             kind,
             force,
-            slice,
+            stretch,
             sources: self.sources.clone(),
         };
         tokio::spawn(async move {
@@ -163,73 +211,59 @@ struct LivePass {
     tx: Events,
     id: String,
     upto: i64,
+    start: Mark,
+    failed: Failed,
     kind: learn::Kind,
     force: bool,
-    slice: Vec<Message>,
+    stretch: Stretch,
     sources: ToolSources,
 }
 
 async fn run_live(pass: LivePass) {
-    let LivePass { cfg, paths, tx, id, upto, kind, force, slice, sources } = pass;
-    let _ = tx.send(Event::Learn { status: "learning from this session".into() });
-    if let Some(r) = learn::distill(&cfg, &paths, &id, &slice, &sources).await {
-        let status = match r {
-            Ok(o) => {
-                learn::log_line(&paths, &format!("session {id} (live): {} | {}", o.summary, o.actions.join("; ")));
-                if o.actions.is_empty() { "learned nothing new".to_string() } else { o.summary }
-            }
-            Err(e) => format!("learning failed: {e}"),
-        };
-        save_reviewed_seq(&paths, &id, upto);
-        let _ = tx.send(Event::Learn { status });
-        return;
+    let _ = pass.tx.send(Event::Learn { status: "learning from this session".into() });
+    let status = match review_live(&pass).await {
+        Ok(status) => {
+            save_reviewed_seq(&pass.paths, &pass.id, pass.upto);
+            status
+        }
+        Err(e) => {
+            learn::log_line(&pass.paths, &format!("session {} (live): failed: {e:#}", pass.id));
+            pass.failed.note(pass.start);
+            format!("learning failed: {e}")
+        }
+    };
+    let _ = pass.tx.send(Event::Learn { status });
+}
+
+/// The pass itself; returns what the user is told.
+async fn review_live(pass: &LivePass) -> Result<String> {
+    let LivePass { cfg, paths, id, kind, force, stretch, sources, .. } = pass;
+    let log = |o: &learn::Outcome| {
+        learn::log_line(paths, &format!("session {id} (live): {} | {}", o.summary, o.actions.join("; ")));
+    };
+    if let Some(r) = learn::distill(cfg, paths, id, stretch, sources).await {
+        let o = r?;
+        log(&o);
+        return Ok(if o.actions.is_empty() { "learned nothing new".into() } else { o.summary });
     }
-    let gate = learn::gate(&cfg, &slice).await;
-    learn::log_line(&paths, &format!("session {id} (live): gate {} {} -> {:?}", gate.source, gate.note, gate.kind));
+    let gate = learn::gate(cfg, &stretch.messages).await;
+    learn::log_line(paths, &format!("session {id} (live): gate {} {} -> {:?}", gate.source, gate.note, gate.kind));
     // The counters said "time to look"; the gate says whether there's anything to see.
-    let kind = match (gate.kind, force) {
-        (Some(k), _) => k,
-        (None, true) => kind,
-        (None, false) => {
-            let status = if cfg.learn.script_tools {
-                match learn::scripts_only(&cfg, &paths, &slice, &sources).await {
-                    Ok(o) if !o.actions.is_empty() => {
-                        learn::log_line(
-                            &paths,
-                            &format!("session {id} (live): {} | {}", o.summary, o.actions.join("; ")),
-                        );
-                        format!(
-                            "learned: {}",
-                            o.actions.iter().map(|a| a.split(':').next().unwrap_or("")).collect::<Vec<_>>().join(", ")
-                        )
-                    }
-                    Ok(_) => "nothing new to learn".into(),
-                    Err(e) => format!("learning failed: {e}"),
-                }
-            } else {
-                "nothing new to learn".into()
-            };
-            save_reviewed_seq(&paths, &id, upto);
-            let _ = tx.send(Event::Learn { status });
-            return;
+    let (o, nothing) = match (gate.kind, *force) {
+        (None, false) if cfg.learn.script_tools => {
+            (learn::scripts_only(cfg, paths, stretch, sources).await?, "nothing new to learn")
+        }
+        (None, false) => return Ok("nothing new to learn".into()),
+        (gated, _) => {
+            (learn::review(cfg, paths, id, stretch, gated.unwrap_or(*kind), sources).await?, "learned nothing new")
         }
     };
-    let status = match learn::review(&cfg, &paths, &id, &slice, kind, &sources).await {
-        Ok(o) => {
-            learn::log_line(&paths, &format!("session {id} (live): {} | {}", o.summary, o.actions.join("; ")));
-            if o.actions.is_empty() {
-                "learned nothing new".to_string()
-            } else {
-                format!(
-                    "learned: {}",
-                    o.actions.iter().map(|a| a.split(':').next().unwrap_or("")).collect::<Vec<_>>().join(", ")
-                )
-            }
-        }
-        Err(e) => format!("learning failed: {e}"),
-    };
-    save_reviewed_seq(&paths, &id, upto);
-    let _ = tx.send(Event::Learn { status });
+    log(&o);
+    if o.actions.is_empty() {
+        return Ok(nothing.into());
+    }
+    let what: Vec<&str> = o.actions.iter().map(|a| a.split(':').next().unwrap_or("")).collect();
+    Ok(format!("learned: {}", what.join(", ")))
 }
 
 #[cfg(test)]
@@ -255,9 +289,9 @@ mod tests {
         assert_eq!(p.live_kind(&cfg, false), Some(learn::Kind::Both));
         assert_eq!(p.finish_handoff(&log), Some(2));
 
-        let (kind, slice) = p.take_live(&cfg, false, &log, 12).expect("thresholds reached");
+        let (kind, start, stretch) = p.take_live(&cfg, false, &log, 12).expect("thresholds reached");
         assert_eq!(kind, learn::Kind::Both);
-        assert_eq!(slice.len(), 2);
+        assert_eq!((start, stretch.messages.len()), (Mark { messages: 1, seq: 2 }, 2));
         assert_eq!(p.live_kind(&cfg, false), None);
         assert_eq!(p.finish_handoff(&log), None);
         assert_eq!(p.user_turns(), 2);
@@ -267,5 +301,23 @@ mod tests {
             p.on_tool_call();
         }
         assert_eq!(p.live_kind(&cfg, false), Some(learn::Kind::Skills));
+    }
+
+    #[test]
+    fn a_failed_stretch_is_reviewed_again_live_and_at_exit() {
+        let cfg = LearnConfig { memory_every_turns: 1, ..LearnConfig::default() };
+        let mut p = Progress::new(0, 0, 1, 2);
+        let mut log = vec![Message::system("sys"), Message::user("upgrade the peers")];
+        p.on_user_turn();
+        let (_, start, _) = p.take_live(&cfg, false, &log, 12).expect("threshold reached");
+        assert_eq!(p.finish_handoff(&log), None, "in review");
+        p.failed.note(start);
+        assert_eq!(p.finish_handoff(&log), Some(2), "exit hands the failed stretch to `construct learn`");
+
+        log.push(Message::user("and restart them"));
+        p.on_user_turn();
+        let (_, again, stretch) = p.take_live(&cfg, false, &log, 20).expect("threshold reached");
+        assert_eq!((again, stretch.messages.len()), (start, 2), "the failed stretch and the new turn");
+        assert_eq!(p.finish_handoff(&log), None, "taken once, not for ever");
     }
 }

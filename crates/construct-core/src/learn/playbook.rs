@@ -9,13 +9,10 @@
 //! Bullets scoped `project` live in the project kit and only show up there;
 //! `global` ones show up everywhere. Both are in the system prompt: a lesson
 //! is triggered by where you are, not by what you ask.
-use super::{Outcome, ask_json, digest, evidence, scope::harness_lore};
+use super::{Outcome, Stretch, ask_json, evidence, scope::harness_lore};
 use crate::config::{Config, Paths};
-use crate::llm;
-use crate::llm::Message;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -251,20 +248,17 @@ impl Books {
 }
 
 /// The session as every reflection sees it: the digest and its evidence.
-pub(super) fn session_text(messages: &[Message]) -> String {
-    let mut task = format!("<session>\n{}\n</session>\n\n", digest(messages, 40_000));
-    task.push_str(&evidence::section(messages));
+pub(super) fn session_text(stretch: &Stretch) -> String {
+    let mut task = format!("<session>\n{}\n</session>\n\n", stretch.digest(40_000));
+    task.push_str(&evidence::section(&stretch.messages));
     task
 }
 
-pub async fn reflect(cfg: &Config, paths: &Paths, messages: &[Message]) -> Result<Outcome> {
-    let ep = cfg.endpoint_for(cfg.learn_model());
-    let client = llm::Client::new(&ep, ep.key())?;
+pub async fn reflect(cfg: &Config, paths: &Paths, stretch: &Stretch) -> Result<Outcome> {
     let mut books = Books::load(paths);
-    let task = format!("{}{}", session_text(messages), books.listing());
-    let v: Value = ask_json(&client, &cfg.wire_id(cfg.learn_model()), SYSTEM, &task, 1500).await?;
-    let mut d: Delta = serde_json::from_value(v).unwrap_or_default();
-    let mut actions = super::transient::refuse(&mut d, messages);
+    let task = format!("{}{}", session_text(stretch), books.listing());
+    let mut d: Delta = ask_json(cfg, SYSTEM, &task).await?;
+    let mut actions = super::transient::refuse(&mut d, &stretch.messages);
     actions.extend(books.apply(&d));
     let summary = if actions.is_empty() { "Nothing to save.".into() } else { "Playbook updated.".into() };
     Ok(Outcome { summary, actions })

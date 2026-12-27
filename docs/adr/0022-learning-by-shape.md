@@ -1,6 +1,7 @@
 # 0022 — Learning keeps lessons by shape; `hybrid` is the default
 
-Status: accepted. 2026-10-28.
+Status: accepted. 2026-10-28. Amended by 0106: a pass that fails or can't be
+read is not a review.
 
 ## Context
 
