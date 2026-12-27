@@ -141,21 +141,10 @@ impl Agent {
             }
         };
         let named = crate::tools::policy_tools(sources);
-        let system = crate::prompt::build(
-            &cwd,
-            &memory,
-            &memory.skills(&paths),
-            &cfg.learn.strategy,
-            super::prompt_names(&named),
-            cfg.tools.search_tool(),
-            &cfg.sandbox,
-            &paths.config(),
-            &crate::config::project_config(&paths, &cwd),
-            peer_id.as_deref(),
-            git.wait().as_deref(),
-        );
+        let system =
+            super::system::prompt(&cfg, &paths, &cwd, &memory, &named, peer_id.as_deref(), git.wait().as_deref());
         let sandbox = crate::sandbox::Policy::new(&cfg.sandbox, &cwd, &paths);
-        let prompt = Message::system(system);
+        let prompt = Message::system(system.text());
         let system_recorded = context.set_system(prompt.clone());
         let perms = Arc::new(
             crate::permission::Perms::for_session(&paths, sandbox, named, &cfg.permissions, &cfg.jev)
@@ -171,19 +160,13 @@ impl Agent {
         let entries = writer.entries()?;
         let bytes_per_token = learned_ratio(&entries).unwrap_or(4.0);
         let totals = journal::Totals::of(&entries);
-        let mut groups = BTreeSet::new();
-        groups.insert(Group::Core);
-        let servers: Vec<&str> = cfg.mcp.keys().map(String::as_str).collect();
-        groups.extend(Group::initial(&cfg.tools.initial, &servers).map_err(anyhow::Error::msg)?);
+        let library = ctx.skills().has_library_skills();
+        let mut groups = super::system::starting_groups(&cfg, &named, library)?;
         if boundary.is_some() {
             groups.insert(Group::Boundary);
         }
         if deck.control.is_some() {
             groups.insert(Group::Coordinator);
-        }
-        // A library skill turns the skills group on from the first request (ADR 0081).
-        if named.skill_view.is_some() && ctx.skills().has_library_skills() {
-            groups.insert(Group::Skills);
         }
         for e in &entries {
             match &e.event {
@@ -246,6 +229,7 @@ impl Agent {
             mcp,
             mcp_reload,
             manifest,
+            system: Arc::new(system),
             context,
             groups,
             tool_surface: groups::ToolSurface::default(),

@@ -13,6 +13,7 @@ mod listing;
 mod mouse;
 pub(crate) use mouse::OFF as MOUSE_OFF;
 mod paste;
+mod prompt_cmd;
 mod rail_cmd;
 mod restore;
 mod setup;
@@ -27,6 +28,7 @@ use crate::overlays::files::{self, Files, editor::Job, list::FileList};
 use crate::overlays::inspector::Inspector;
 use crate::overlays::peers::{Msg as PeerMsg, PeerHub, Peers};
 use crate::overlays::picker::Picker;
+use crate::overlays::prompt::PromptView;
 use crate::overlays::rail::Rail;
 use crate::overlays::sessions::Browser;
 use crate::overlays::setup::Setup;
@@ -81,6 +83,9 @@ pub(crate) struct App {
     /// The session's tools, once the agent is built; display hints come from here.
     catalog: Option<Arc<Catalog>>,
     prompts: PromptQueue,
+    /// The system prompt the running session sends, once the agent is built.
+    system_prompt: Option<Arc<construct_core::prompt::Prompt>>,
+    prompt_view: Option<PromptView>,
     picker: Option<Picker>,
     browser: Option<Browser>,
     files: Option<Files>,
@@ -136,6 +141,8 @@ impl App {
             quit_on_end: false,
             catalog: None,
             prompts: PromptQueue::default(),
+            system_prompt: None,
+            prompt_view: None,
             picker: None,
             browser: None,
             files: None,

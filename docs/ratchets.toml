@@ -8,12 +8,11 @@
 # list; a new file over it fails until it is split or listed here.
 [lines]
 "crates/construct-core/src/acp/session.rs" = 322
-"crates/construct-core/src/agent/restore.rs" = 307
 "crates/construct-core/src/event.rs" = 304
 "crates/construct-dev/src/drive.rs" = 330
 "crates/construct-dev/src/serve/mod.rs" = 386
 "crates/construct-dev/src/style.rs" = 375
-"crates/construct-tui/src/app/commands.rs" = 340
+"crates/construct-tui/src/app/commands.rs" = 339
 "crates/construct-tui/src/transcript/mod.rs" = 306
 
 # Module pairs that use each other both ways, per crate (`a <-> b`),

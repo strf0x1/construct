@@ -31,6 +31,7 @@ pub(super) const COMMANDS: &[Entry] = &[
     entry("/mode", "[mode]", "permission mode: default/auto/strict"),
     entry("/skills", "[name]", "list the skill library, or run one (also /<name> <request>)"),
     entry("/memory", "", "show what construct remembers"),
+    entry("/prompt", "", "read this session's system prompt"),
     entry("/learn", "", "run the learning pass now"),
     entry("/status", "", "session id, journal and totals"),
     entry("/rail", "[on|off]", "toggle the right-side rail (wide terminals)"),

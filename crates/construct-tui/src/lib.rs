@@ -14,6 +14,7 @@ mod motion;
 mod overlays;
 mod pastes;
 mod picture;
+mod prompt_view;
 mod syntax;
 mod table;
 mod terminal;
@@ -41,6 +42,7 @@ use tokio::sync::mpsc;
 use worker::{Cmd, Launch, Out, Ready, SetupMsg, agent_task};
 
 pub use overlays::peers::{Act, Lane, PeerHub, PeerRow, PeerSession, Question, Standing};
+pub use prompt_view::print as print_prompt;
 
 /// Fold in the agent events that have already arrived, so the next decision is
 /// made on the state the agent has reported. A reply is drawn before its

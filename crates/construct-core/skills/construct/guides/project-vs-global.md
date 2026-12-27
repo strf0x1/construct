@@ -1,6 +1,6 @@
 ---
 depends: [crates/construct-core/src/config.rs, crates/construct-core/src/config/baked.rs, crates/construct-core/src/project.rs, crates/construct-core/src/prompt.rs, crates/construct-core/src/config_edit/mod.rs]
-verified_deps: 9d98b263d5cdabb2
+verified_deps: 05fa9cfa5a9fcf3a
 ---
 # Project versus global
 

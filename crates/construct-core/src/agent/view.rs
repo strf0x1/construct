@@ -30,6 +30,11 @@ impl Agent {
         &self.cfg
     }
 
+    /// The system prompt this session sends, in labelled sections.
+    pub fn system_prompt(&self) -> Arc<crate::prompt::Prompt> {
+        self.system.clone()
+    }
+
     /// The session's tool catalog.
     pub fn catalog(&self) -> Arc<Catalog> {
         self.catalog.clone()

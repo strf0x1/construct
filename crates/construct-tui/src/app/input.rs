@@ -38,6 +38,9 @@ impl App {
             }
             return false;
         }
+        if self.prompt_key(k) {
+            return false;
+        }
         if let Some(mut f) = self.files.take() {
             match f.key(k) {
                 FilesOutcome::Stay => self.files = Some(f),

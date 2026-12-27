@@ -3,13 +3,18 @@
 //! model works within them instead of finding them one failed call at a time.
 //! And the skill index, one line per skill, because nothing else puts a skill
 //! in front of the model (there is no per-turn router, ADR 0081). The prompt is
-//! built once per session, so the index does not move the cached prefix.
+//! built once per session, so the index does not move the cached prefix. It is
+//! built as labelled sections (`parts`), which people read with
+//! `construct prompt`; the model gets their concatenation.
+
+mod parts;
+mod project;
+
+pub use parts::{Kind, LeftOut, Prompt, Section, diff};
 
 use crate::config::{SandboxConfig, SandboxFallback};
 use crate::memory;
 use std::path::Path;
-
-const PROJECT_INSTRUCTIONS_MAX: usize = 8000;
 
 const BASE: &str = "You are construct, a coding agent working in the user's terminal. Use your tools to do what the user asks, then stop.
 
@@ -94,7 +99,7 @@ pub fn build(
     project_config: &Path,
     peer_id: Option<&str>,
     git: Option<&str>,
-) -> String {
+) -> Prompt {
     build_with_specs(
         cwd,
         memory,
@@ -128,9 +133,37 @@ fn build_with_specs(
     peer_id: Option<&str>,
     git: Option<&str>,
     specs: &crate::sysinfo::Specs,
-) -> String {
-    let mut s = base(names, search);
-    s.push_str("\n\n# Environment\n");
+) -> Prompt {
+    let mut p = Prompt::default();
+    p.add(Kind::Rules, parts::RULES, base(names, search) + "\n", "");
+    if names.peer.is_none() {
+        p.left_out.push(LeftOut { name: "Peers rule", why: "this home has no hub".into() });
+    }
+    p.add(Kind::Live, parts::ENVIRONMENT, environment(cwd, peer_id, git, specs), "");
+    let mut limits = sandbox_block(sandbox, sandbox.fallback_in_force());
+    if let Some(edit) = names.edit {
+        limits.push_str(&format!(
+            "- Your settings are in {} (global) and {} (this project, wins over global); change them with {edit}. Changes that widen access ask the user.\n",
+            config.display(),
+            project_config.display()
+        ));
+    }
+    p.add(Kind::Live, parts::SANDBOX, limits, "");
+    project::add(&mut p, cwd);
+    p.add(Kind::Learned, parts::MEMORY, memory.prompt_block(), "nothing remembered yet");
+    p.add(Kind::Learned, parts::LESSONS, crate::learn::prompt_block(strategy, memory), "nothing learned here yet");
+    match names.skill_view {
+        Some(view) => {
+            p.add(Kind::Skills, parts::KIT_SKILLS, kit_index(skills, view), "this project has no skills of its own");
+            p.add(Kind::Skills, parts::SKILLS, skill_index(skills, view), "no skills in the library");
+        }
+        None => p.left_out.push(LeftOut { name: parts::SKILLS, why: "this build has no skill tools".into() }),
+    }
+    p
+}
+
+fn environment(cwd: &Path, peer_id: Option<&str>, git: Option<&str>, specs: &crate::sysinfo::Specs) -> String {
+    let mut s = String::from("\n# Environment\n");
     if let Some(id) = peer_id {
         s.push_str(&format!("- peer: {id} (remote construct connected to a hub)\n"));
     }
@@ -147,54 +180,21 @@ fn build_with_specs(
         None => {}
     }
     s.push_str(&format!("- date: {}\n", today()));
-    s.push_str(&sandbox_block(sandbox, sandbox.fallback_in_force()));
-    if let Some(edit) = names.edit {
-        s.push_str(&format!(
-            "- Your settings are in {} (global) and {} (this project, wins over global); change them with {edit}. Changes that widen access ask the user.\n",
-            config.display(),
-            project_config.display()
-        ));
-    }
-    for name in ["AGENTS.md", "CLAUDE.md"] {
-        if let Ok(text) = std::fs::read_to_string(cwd.join(name)) {
-            s.push_str(&project_instructions(name, &text));
-            break;
-        }
-    }
-    s.push_str(&memory.prompt_block());
-    s.push_str(&crate::learn::prompt_block(strategy, memory));
-    if let (Some(kit), Some(view)) = (skills.kit(), names.skill_view) {
-        let name = kit.name();
-        let kit = kit.list();
-        if !kit.is_empty() {
-            s.push_str(&format!("\n# Skills for this project ({name}) — load with the {view} tool when one applies\n"));
-            for k in kit {
-                s.push_str(&format!("- {}: {}\n", k.name, crate::text::truncate(&k.description, 200)));
-            }
-        }
-    }
-    if let Some(view) = names.skill_view {
-        s.push_str(&skill_index(skills, view));
-    }
     s
 }
 
-/// Format `AGENTS.md`/`CLAUDE.md` for the system prompt, explicitly telling
-/// the model when the file was truncated and what `read` offset continues it (#452).
-fn project_instructions(name: &str, text: &str) -> String {
-    let trimmed = text.trim();
-    if trimmed.len() <= PROJECT_INSTRUCTIONS_MAX {
-        return format!("\n# Project instructions ({name})\n{trimmed}\n");
+/// The project kit's own skills, one line each. Empty with none.
+fn kit_index(skills: &crate::skills::Stack, view: &str) -> String {
+    let Some(kit) = skills.kit() else { return String::new() };
+    let list = kit.list();
+    if list.is_empty() {
+        return String::new();
     }
-    let prefix = crate::text::head(trimmed, PROJECT_INSTRUCTIONS_MAX);
-    let shown_lines = prefix.lines().count();
-    let total_lines = trimmed.lines().count();
-    format!(
-        "\n# Project instructions ({name})\n{prefix}\n\n[… {name} truncated: showing {shown_lines} of {total_lines} lines ({} of {} bytes); use read on {name} with offset={} for the rest (e.g. test/check commands and conventions)]\n",
-        prefix.len(),
-        trimmed.len(),
-        shown_lines + 1
-    )
+    let mut s = format!("\n# Skills for this project ({}) — load with the {view} tool when one applies\n", kit.name());
+    for k in list {
+        s.push_str(&format!("- {}: {}\n", k.name, crate::text::truncate(&k.description, 200)));
+    }
+    s
 }
 
 /// Every reachable skill a project kit doesn't already list above, one line
@@ -383,11 +383,11 @@ mod tests {
 
     #[test]
     fn truncated_project_instructions_say_how_much_was_omitted_and_where_to_read_more() {
-        let short = project_instructions("AGENTS.md", "short guide\n");
+        let short = project::instructions("AGENTS.md", "short guide\n");
         assert!(!short.contains("truncated"), "{short}");
 
         let long: String = (1..=300).map(|i| format!("line {i:03}: project instructions content here\n")).collect();
-        let shown = project_instructions("AGENTS.md", &long);
+        let shown = project::instructions("AGENTS.md", &long);
         assert!(shown.contains("[… AGENTS.md truncated: showing "), "{shown}");
         assert!(shown.contains("of 300 lines"), "{shown}");
         assert!(shown.contains("use read on AGENTS.md with offset="), "{shown}");
@@ -420,7 +420,8 @@ mod tests {
             &project,
             None,
             None,
-        );
+        )
+        .text();
         assert!(!local.contains("- peer:"));
         let remote = build(
             &dir,
@@ -434,7 +435,8 @@ mod tests {
             &project,
             Some("brandons-m4"),
             None,
-        );
+        )
+        .text();
         assert!(remote.contains("- peer: brandons-m4 (remote construct connected to a hub)"), "{remote}");
         let settings = format!(
             "- Your settings are in {} (global) and {} (this project, wins over global); change them with edit.",
@@ -454,7 +456,8 @@ mod tests {
             &project,
             None,
             None,
-        );
+        )
+        .text();
         assert!(!bare.contains("Your settings"), "a build without edit doesn't name it");
     }
 
@@ -468,6 +471,7 @@ mod tests {
         let project = crate::config::project_config(&paths, &dir);
         let p = |git| {
             build(&dir, &mem, &skills, "hybrid", NAMES, Some("grep"), &sandbox("workspace"), &dir, &project, None, git)
+                .text()
         };
         let with = p(Some("git: main, no upstream, clean"));
         assert!(with.contains("\n- git: main, no upstream, clean\n") && !with.contains("git repo: yes"), "{with}");
@@ -501,7 +505,8 @@ mod tests {
             None,
             None,
             &specs,
-        );
+        )
+        .text();
         assert!(full.contains("- os: Omarchy 4.6.1 ("), "{full}");
         assert!(
             full.contains("- hardware: ASUS PRIME Z790-A WIFI, 128 GiB RAM, GPU: NVIDIA GeForce RTX 4090 (24 GiB)\n"),
@@ -520,8 +525,50 @@ mod tests {
             None,
             None,
             &crate::sysinfo::Specs::default(),
-        );
+        )
+        .text();
         assert!(empty.contains(&format!("- os: {} {}\n", std::env::consts::OS, std::env::consts::ARCH)), "{empty}");
         assert!(!empty.contains("- hardware:"), "{empty}");
+    }
+
+    #[test]
+    fn recorded_text_cuts_back_into_the_sections_it_was_built_from() {
+        let mut built = Prompt::default();
+        let long = format!("intro\n# Sandbox\nthe file's own heading\n{}", "filler line\n".repeat(900));
+        built.add(Kind::Rules, parts::RULES, base(NAMES, Some("grep")) + "\n", "");
+        built.add(
+            Kind::Live,
+            parts::ENVIRONMENT,
+            environment(Path::new("/w"), None, None, &crate::sysinfo::Specs::default()),
+            "",
+        );
+        built.add(Kind::Live, parts::SANDBOX, sandbox_block(&sandbox("workspace"), None), "");
+        built.add(Kind::Project, parts::PROJECT, project::instructions("AGENTS.md", &long), "");
+        let dir = std::env::temp_dir().join(format!("construct-prompt-recorded-{}", std::process::id()));
+        let paths = crate::config::Paths { home: dir.clone() };
+        let mem = memory::Store::new(&paths, &crate::config::MemoryConfig::default());
+        let note = |t: &str| memory::Op { action: "add".into(), content: Some(t.into()), old_text: None };
+        mem.apply(memory::Target::User, &[note("likes short answers")]).unwrap();
+        mem.apply(memory::Target::Memory, &[note("has two disks")]).unwrap();
+        built.add(Kind::Learned, parts::MEMORY, mem.prompt_block(), "");
+        let back = Prompt::recorded(&built.text());
+        assert_eq!(back.sections, built.sections);
+        assert_eq!(back.text(), built.text());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_cut_project_file_and_absent_parts_are_named() {
+        let dir = std::env::temp_dir().join(format!("construct-prompt-notes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut none = Prompt::default();
+        project::add(&mut none, &dir);
+        assert_eq!(none.left_out[0].why, "no AGENTS.md or CLAUDE.md here");
+        std::fs::write(dir.join("CLAUDE.md"), "line of nineteen ch\n".repeat(1000)).unwrap();
+        let mut cut = Prompt::default();
+        project::add(&mut cut, &dir);
+        let note = cut.sections[0].note.clone().unwrap();
+        assert_eq!(note, "CLAUDE.md is cut: the model sees 400 of 1000 lines (8000 of 19999 bytes)");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

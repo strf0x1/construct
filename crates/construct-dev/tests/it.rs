@@ -102,6 +102,8 @@ mod permissions_classifier;
 mod permissions_mode;
 #[path = "pictures.rs"]
 mod pictures;
+#[path = "prompt_view.rs"]
+mod prompt_view;
 #[path = "providers.rs"]
 mod providers;
 #[path = "proxy.rs"]

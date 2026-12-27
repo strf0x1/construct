@@ -23,6 +23,8 @@ impl App {
         self.session = ready.session;
         self.cfg = ready.cfg;
         self.catalog = Some(ready.catalog);
+        self.system_prompt = Some(ready.prompt);
+        self.prompt_view = None;
         self.canceller = Some(ready.canceller);
         self.groups = ready.groups;
         self.ready = true;
