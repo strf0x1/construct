@@ -125,6 +125,7 @@ fn parse_layers(baked: &str, stamped: toml::Table, file: &str, project: &str) ->
 /// allow and deny lists, so a project cannot erase a global refusal or grant.
 pub(super) fn project_unions(path: &str) -> bool {
     const UNIONS: &[&str] = &[
+        "sandbox.allow_env",
         "sandbox.allow_read",
         "sandbox.allow_write",
         "sandbox.deny_read",

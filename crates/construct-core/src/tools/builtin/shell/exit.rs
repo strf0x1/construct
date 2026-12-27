@@ -42,14 +42,19 @@ const NETWORK_DENIED: &str = "\n[sandbox: the network is blocked for shell comma
 /// Names the variables `command` expanded that construct kept from it: an
 /// empty one looks unset. `given` is what this call was handed all the same.
 /// Not a `[sandbox: …]` note, because nothing was blocked.
-pub(super) fn withheld_note(command: &str, given: &[(String, String)]) -> String {
-    let mut names = crate::sandbox::withheld(command);
+pub(super) fn withheld_note(command: &str, allow: &[String], given: &[(String, String)]) -> String {
+    let mut names = crate::sandbox::withheld(command, allow);
     names.retain(|n| !given.iter().any(|(k, _)| k == n));
     if names.is_empty() {
         return String::new();
     }
+    let fix = if names.iter().any(|n| crate::config::never_passed(n)) {
+        ""
+    } else {
+        " If the command can't work without it, the user can allow the name in [sandbox] allow_env."
+    };
     format!(
-        "\n[environment: {} set for the user but withheld from tools, because the name looks like a credential's; here it was empty, not unset by the user.]",
+        "\n[environment: {} set for the user but withheld from tools, because the name or value looks like a credential; here it was empty, not unset by the user.{fix}]",
         match names.as_slice() {
             [one] => format!("${one} is"),
             many => format!("{} are", many.iter().map(|n| format!("${n}")).collect::<Vec<_>>().join(", ")),

@@ -578,6 +578,45 @@ fn a_sandbox_mode_off_loosening_gets_its_own_red_panel_with_once_or_deny() {
 }
 
 #[test]
+fn allowing_a_variable_asks_and_says_where_it_can_go() {
+    let name = "config-edit-allow-env";
+    let cfg = config_of(name);
+    let new = "[sandbox]\nallow_env = [\"NPM_TOKEN\"]\n\n[learn]";
+    let env = Env::new(name, json!({ "steps": [ edit(&cfg, "[learn]", new), { "text": "it is allowed" } ] }));
+    env.config(BASE);
+    let mut d = tui(&env);
+    play(
+        &mut d,
+        &format!(
+            "wait \"ask construct\" {}\ntype let npm publish\nkey enter\nwait \"PERMISSION\" {}\nwait \"shell commands get `$NPM_TOKEN` and can send it anywhere they can connect\" {}\ngone \"[s] session\"\nsleep 600\ntype y\nwait \"it is allowed\" {}\n",
+            budget(3000),
+            budget(8000),
+            budget(4000),
+            budget(8000)
+        ),
+    );
+    quit(&mut d);
+    assert!(std::fs::read_to_string(&cfg).unwrap().contains("allow_env = [\"NPM_TOKEN\"]"));
+    let result = result_after_edit(&env);
+    assert!(result.contains("- sandbox.allow_env: approved (next session)"), "{result}");
+}
+
+#[test]
+fn allowing_a_variable_with_nobody_to_ask_or_the_ssh_agent_writes_nothing() {
+    for (var, why) in [("NPM_TOKEN", "nobody is here to approve it"), ("SSH_AUTH_SOCK", "tools never get it")] {
+        let name = format!("config-edit-allow-env-{var}");
+        let cfg = config_of(&name);
+        let new = format!("[sandbox]\nallow_env = [\"{var}\"]\n\n[learn]");
+        let env = Env::new(&name, json!({ "steps": [ edit(&cfg, "[learn]", &new), { "text": "tried" } ] }));
+        env.config(BASE);
+        headless(&env);
+        assert_eq!(std::fs::read_to_string(&cfg).unwrap(), BASE, "nothing was written");
+        let result = result_after_edit(&env);
+        assert!(result.contains(why), "{result}");
+    }
+}
+
+#[test]
 fn a_loosening_batched_with_an_inert_change_is_asked_alone_and_the_inert_applies() {
     let name = "config-edit-batch-alone";
     let cfg = config_of(name);

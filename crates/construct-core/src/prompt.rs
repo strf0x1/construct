@@ -219,7 +219,13 @@ fn skill_index(skills: &crate::skills::Stack, view: &str) -> String {
 /// The sandbox as the model will meet it: `fallback` is what this machine
 /// falls back to when it can't enforce `cfg.mode` (ADR 0087).
 fn sandbox_block(cfg: &SandboxConfig, fallback: Option<SandboxFallback>) -> String {
-    let secrets = "- Credentials and secrets are removed from the tools' environment.\n";
+    let secrets = match cfg.allow_env.as_slice() {
+        [] => "- Credentials and secrets are removed from the tools' environment.\n".to_string(),
+        names => format!(
+            "- Credentials and secrets are removed from the tools' environment, except these the user allows in shell commands: {}\n",
+            names.join(", ")
+        ),
+    };
     let network = "- The network is not blocked by construct, but the machine may be offline. If a fetch fails, don't retry it; work from what is on disk.\n";
     if fallback == Some(SandboxFallback::Off) {
         return format!(
@@ -252,7 +258,7 @@ fn sandbox_block(cfg: &SandboxConfig, fallback: Option<SandboxFallback>) -> Stri
         Some(SandboxFallback::Refuse) => "- This computer can't sandbox shell commands, so bash won't run. Use the file tools.\n",
         _ => "",
     });
-    s.push_str(secrets);
+    s.push_str(&secrets);
     // Asked to run without a sandbox, bash runs without its network block too.
     s.push_str(if cfg.no_network() && fallback.is_none() {
         "- The network is blocked for bash ([sandbox] network = \"off\"), so fetches, installs and pushes there fail, often as a DNS error. Don't retry them; work from what is on disk, or ask the user to run the command.\n"
@@ -318,6 +324,8 @@ mod tests {
         assert!(off.contains("None: tools run with the user's own permissions") && !off.contains("hidden"), "{off}");
         let extra = SandboxConfig { allow_read: vec!["~/notes".into()], ..sandbox("workspace") };
         assert!(sandbox_block(&extra, None).contains("Also readable: ~/notes"));
+        let env = SandboxConfig { allow_env: vec!["NPM_TOKEN".into()], ..sandbox("workspace") };
+        assert!(sandbox_block(&env, None).contains("the user allows in shell commands: NPM_TOKEN\n"));
     }
 
     #[test]

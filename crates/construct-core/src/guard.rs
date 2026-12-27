@@ -32,6 +32,12 @@ pub fn check(content: &str) -> Option<String> {
     None
 }
 
+/// Whether `value` holds a credential by its form: a known key prefix, a JWT,
+/// a private key or a URL with a password.
+pub fn is_credential(value: &str) -> bool {
+    patterns::by_form(value, &value.to_lowercase()).is_some()
+}
+
 fn credential(what: &str) -> String {
     format!(
         "refused: that holds {what}. Never store credentials; say where the value comes from instead (e.g. secretspec)"

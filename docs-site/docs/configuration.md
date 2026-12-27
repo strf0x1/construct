@@ -1378,6 +1378,14 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - doc: Tool sandbox boundary and memory ceiling (`[sandbox]`).
 - current: `{ ... }` (default)
 
+## `sandbox.allow_env`
+
+- type: `Vec<String>`
+- default: `[]`
+- class: add asks; remove applies
+- doc: Variables shell commands get although they look like credentials, by exact name (`["NPM_TOKEN"]`). A command can send one anywhere it can connect; the model still sees the value redacted (ADR 0105).
+- current: `[]` (default)
+
 ## `sandbox.allow_read`
 
 - type: `Vec<String>`
