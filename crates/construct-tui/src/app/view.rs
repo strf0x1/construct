@@ -146,6 +146,7 @@ impl App {
             if self.picker.is_none()
                 && self.browser.is_none()
                 && self.files.is_none()
+                && self.prompt_view.is_none()
                 && self.inspector.is_none()
                 && self.setup.is_none()
             {
@@ -159,6 +160,9 @@ impl App {
                 p.render(f, modal_area);
             }
             if let Some(p) = self.files.as_mut() {
+                p.render(f, modal_area);
+            }
+            if let Some(p) = self.prompt_view.as_mut() {
                 p.render(f, modal_area);
             }
             if let Some(s) = self.setup.as_mut() {

@@ -1,0 +1,34 @@
+# /prompt shows the system prompt this session sends; no request is made for it.
+wait "ask construct" 5000
+type hi
+key enter
+wait "all-done" 8000
+gone "esc to interrupt" 3000
+type /prompt
+key enter
+wait "system prompt" 3000
+expect "chars"
+expect "Project instructions"
+expect-style "▌ Rules" fg=#7aa2f7
+expect "You are construct, a coding agent"
+image {evidence}/top.png
+key tab
+key tab
+wait "- cwd:" 2000
+expect-style "- cwd:" fg=#7dcfff
+key tab
+key tab
+wait "AGENTS.md is cut" 2000
+expect-style "AGENTS.md is cut" fg=#e0af68
+expect-style "# House rules" fg=#9ece6a bold
+image {evidence}/project.png
+key end
+wait "Not in this prompt" 2000
+expect "this home has no hub"
+image {evidence}/left-out.png
+snap --style left-out
+key esc
+gone "Not in this prompt" 2000
+expect "all-done"
+type /quit
+key enter

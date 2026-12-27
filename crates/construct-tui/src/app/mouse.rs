@@ -36,6 +36,7 @@ impl App {
         if self.browser.is_none()
             && self.picker.is_none()
             && self.files.is_none()
+            && self.prompt_view.is_none()
             && self.inspector.is_none()
             && self.prompts.is_empty()
             && !self.peers.covers_transcript()

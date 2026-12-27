@@ -14,6 +14,7 @@ mod learning;
 mod mcp_cmd;
 #[cfg(feature = "peer")]
 mod peer;
+mod prompt;
 mod providers;
 mod resume;
 mod secrets_cmd;
@@ -110,6 +111,8 @@ enum Cmd {
     Config,
     /// Print a reference built from this binary: settings, tools or mcp (omit the topic for a list).
     Docs { topic: Option<String> },
+    /// Show the system prompt a session here starts with: its sections, their sizes and what is left out.
+    Prompt(prompt::PromptArgs),
     /// Print what this build and config would run as JSON: git sha, binary
     /// and config hashes, tools. Benchmarks record it with every result.
     Manifest,
@@ -249,6 +252,10 @@ pub fn run() -> Result<()> {
         Some(Cmd::PermEval) => rt.block_on(evals::perm_eval(cfg)),
         Some(Cmd::Config) => config_view::show(&cfg, &paths, &std::env::current_dir()?),
         Some(Cmd::Docs { topic }) => docs::run(&cfg, topic.as_deref()),
+        Some(Cmd::Prompt(_)) if cli.cont || cli.resume.is_some() => {
+            bail!("construct prompt shows a new session's prompt; for a past one use `construct prompt --session <id>`")
+        }
+        Some(Cmd::Prompt(args)) => prompt::run(&cfg, &paths, &args, &tool_sources(&cfg, None)),
         Some(Cmd::Manifest) => {
             let catalog =
                 tools::Catalog::build_extended(&cfg.tools, None, &tools::Deck::default(), &tool_sources(&cfg, None))?;

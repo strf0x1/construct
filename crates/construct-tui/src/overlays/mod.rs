@@ -13,6 +13,7 @@ pub(crate) mod files;
 pub(crate) mod inspector;
 pub(crate) mod peers;
 pub(crate) mod picker;
+pub(crate) mod prompt;
 pub(crate) mod rail;
 pub(crate) mod sessions;
 pub(crate) mod setup;

@@ -18,6 +18,7 @@ mod request;
 mod restore;
 mod salvage;
 mod silence;
+mod system;
 mod tool_ids;
 mod tools;
 mod user_turn;
@@ -41,6 +42,7 @@ use tokio::sync::{mpsc, watch};
 pub use {
     crate::event::{Event, Events},
     restore::Options,
+    system::{Preview, preview},
 };
 
 pub struct Agent {
@@ -57,6 +59,8 @@ pub struct Agent {
     mcp: Arc<crate::mcp::Manager>,
     mcp_reload: mcp::McpReload,
     manifest: Manifest,
+    /// The system prompt this process sends, in labelled sections.
+    system: Arc<crate::prompt::Prompt>,
     context: Box<dyn crate::context::Context>,
     groups: BTreeSet<Group>,
     /// The default complete tool surface, serialized once before request one
@@ -281,17 +285,4 @@ fn forward(d: Delta, tx: &Events) {
         Delta::ToolStarted { name, .. } => Event::ToolPending { name },
         Delta::Opened => Event::Opened,
     });
-}
-
-/// The tool names the system prompt uses, from those the sandbox's prose
-/// uses (`tools::policy_tools`).
-fn prompt_names(named: &crate::permission::PolicyTools) -> crate::prompt::ToolNames {
-    crate::prompt::ToolNames {
-        shell: named.shell,
-        grep: crate::tools::grep::Grep::NAME,
-        skill_view: named.skill_view,
-        skill_manage: named.skill_manage,
-        peer: named.peer,
-        edit: named.edit,
-    }
 }

@@ -8,14 +8,48 @@
 //! catalog. Custom `initial` lists retain grow-only behavior for experiments.
 
 use super::{Agent, Event, Events};
-use crate::tools::{ENABLE_TOOLS, Group};
+use crate::tools::{Catalog, ENABLE_TOOLS, Group};
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 #[derive(Default)]
 pub(super) struct ToolSurface {
     ready: bool,
     cached: Option<Arc<Vec<Value>>>,
+}
+
+/// The definitions a request carries with the groups `on`: theirs, `extra`
+/// (the context strategy's own) and, unless the surface is `complete`,
+/// `enable_tools` for the rest.
+pub(super) fn definitions(catalog: &Catalog, on: &BTreeSet<Group>, extra: Vec<Value>, complete: bool) -> Vec<Value> {
+    let mut defs = catalog.model_definitions(on);
+    defs.extend(extra);
+    if complete {
+        // Every available group is already enabled on request one, so
+        // advertising a no-op `enable_tools` schema would only waste tokens.
+        return defs;
+    }
+    let offer: Vec<(String, String)> = catalog.offerable(on).into_iter().map(|(g, d)| (g.label(), d)).collect();
+    if !offer.is_empty() {
+        let desc = format!(
+            "Switch on more tools for this session when you need them: {}.",
+            offer.iter().map(|(k, d)| format!("{k} ({d})")).collect::<Vec<_>>().join("; ")
+        );
+        defs.push(json!({
+            "type": "function",
+            "function": {
+                "name": ENABLE_TOOLS,
+                "description": desc,
+                "parameters": {
+                    "type": "object",
+                    "properties": { "groups": { "type": "array", "items": { "type": "string", "enum": offer.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>() } } },
+                    "required": ["groups"]
+                }
+            }
+        }));
+    }
+    defs
 }
 
 impl Agent {
@@ -32,34 +66,7 @@ impl Agent {
     }
 
     fn build_tool_defs(&self, complete: bool) -> Vec<Value> {
-        let mut defs = self.catalog.model_definitions(&self.groups);
-        defs.extend(self.context.tools());
-        if complete {
-            // Every available group is already enabled on request one, so
-            // advertising a no-op `enable_tools` schema would only waste tokens.
-            return defs;
-        }
-        let offer: Vec<(String, String)> =
-            self.catalog.offerable(&self.groups).into_iter().map(|(g, d)| (g.label(), d)).collect();
-        if !offer.is_empty() {
-            let desc = format!(
-                "Switch on more tools for this session when you need them: {}.",
-                offer.iter().map(|(k, d)| format!("{k} ({d})")).collect::<Vec<_>>().join("; ")
-            );
-            defs.push(json!({
-                "type": "function",
-                "function": {
-                    "name": ENABLE_TOOLS,
-                    "description": desc,
-                    "parameters": {
-                        "type": "object",
-                        "properties": { "groups": { "type": "array", "items": { "type": "string", "enum": offer.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>() } } },
-                        "required": ["groups"]
-                    }
-                }
-            }));
-        }
-        defs
+        definitions(&self.catalog, &self.groups, self.context.tools(), complete)
     }
 
     /// Materialize and cache the default complete tool surface. Configured MCP
