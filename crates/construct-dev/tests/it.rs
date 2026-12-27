@@ -54,6 +54,8 @@ mod git_proxy;
 mod git_state;
 #[path = "github_broker.rs"]
 mod github_broker;
+#[path = "honest_results.rs"]
+mod honest_results;
 #[path = "hub.rs"]
 mod hub;
 #[path = "hub_scripts.rs"]

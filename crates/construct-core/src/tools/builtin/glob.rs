@@ -2,6 +2,7 @@
 
 use super::blocking_value;
 use super::fs::{display, walker};
+use super::unsearched::{must_exist, no_files};
 use crate::sandbox::Policy;
 use crate::tools::{Ctx, Display, Group, Output, Tool, ToolError, ToolKind, arg, def, obj};
 use serde_json::{Value, json};
@@ -62,8 +63,10 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<(String, Value), ToolErr
         if pattern.contains('/') || pattern.starts_with("**") { pattern.to_string() } else { format!("**/{pattern}") };
     let set =
         globset::GlobBuilder::new(&pat).literal_separator(true).build().map_err(|e| e.to_string())?.compile_matcher();
+    must_exist(&root)?;
+    let hidden = pattern.starts_with('.');
     let mut hits: Vec<(SystemTime, PathBuf)> = Vec::new();
-    for e in walker(&root, pattern.starts_with('.'), policy).build().flatten() {
+    for e in walker(&root, hidden, policy).build().flatten() {
         if !e.file_type().is_some_and(|t| t.is_file()) {
             continue;
         }
@@ -78,7 +81,7 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<(String, Value), ToolErr
     let paths: Vec<String> = hits.into_iter().take(GLOB_MAX).map(|(_, p)| display(ctx.cwd(), &p)).collect();
     let value = json!({ "paths": paths, "total": n });
     if n == 0 {
-        return Ok(("no files matched".into(), value));
+        return Ok((no_files(policy, hidden), value));
     }
     let mut out = paths;
     if n > GLOB_MAX {

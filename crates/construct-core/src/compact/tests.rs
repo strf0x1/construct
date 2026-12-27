@@ -53,7 +53,9 @@ fn a_single_long_turn_is_cut_by_eliding() {
     assert!(p.reached);
     let after = apply(msgs, &p.cut(None));
     assert!(paired(&after));
-    assert!(after[3].content.as_deref().unwrap().starts_with(ELIDED));
+    let stub = after[3].content.as_deref().unwrap();
+    assert!(stub.starts_with(ELIDED) && stub.contains("Recall it by id \"c0\", or rerun it if read-only"), "{stub}");
+    assert!(stub.len() < MIN_ELIDE, "a stub is smaller than anything it replaces");
     assert!(!after.last().unwrap().content.as_deref().unwrap().starts_with(ELIDED));
 }
 

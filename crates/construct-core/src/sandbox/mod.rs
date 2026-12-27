@@ -48,7 +48,7 @@ mod supervise;
 #[path = "supervise_macos.rs"]
 mod supervise;
 mod tmp;
-pub use env::{is_secret_name, scrub_env};
+pub use env::{is_secret_name, scrub_env, withheld};
 pub use helper::{binary_gone, self_exe, spawn_error};
 pub use stop::{GRACE, StopOnDrop};
 
