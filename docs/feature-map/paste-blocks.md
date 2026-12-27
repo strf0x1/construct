@@ -3,8 +3,8 @@ id: paste-blocks
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/pastes.rs, crates/construct-tui/src/composer/blocks.rs, crates/construct-tui/src/composer/line.rs, crates/construct-tui/src/composer/mod.rs, crates/construct-tui/src/transcript/block.rs, crates/construct-tui/src/app/paste.rs, crates/construct-tui/src/app/input.rs, crates/construct-tui/src/theme.rs, crates/construct-core/src/agent/user_turn.rs]
-verified_at: c1c43585
-verified_deps: 69cbd6e3dccb7bf3
+verified_at: 73675aeb94
+verified_deps: 0982da7c62fb21f0
 ---
 # Paste blocks and image attachments
 

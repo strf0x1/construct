@@ -3,8 +3,8 @@ id: edit-view
 status: verified
 surfaces: [tui]
 depends: [crates/construct-core/src/tools/builtin/edit/mod.rs, crates/construct-tui/src/transcript, crates/construct-tui/src/app/mouse.rs, crates/construct-tui/src/app/activity.rs, crates/construct-tui/src/overlays/inspector, crates/construct-tui/src/markdown.rs, crates/construct-tui/src/theme.rs]
-verified_at: 05c78c3d
-verified_deps: d6be2f305f5ce1f3
+verified_at: 73675aeb94
+verified_deps: 11d2f8b7d14c500d
 ---
 # Reviewing edits
 
