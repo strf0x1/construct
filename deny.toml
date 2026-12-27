@@ -37,6 +37,11 @@ ignore = [
     # 5.1, but pgp's ed25519-dalek 2 (via secretspec) pins 4.x. Drop this once
     # secretspec moves to ed25519-dalek 3.
     { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek AVX-512 backend: nightly-only in 4.x, x25519 unaffected; pinned by pgp" },
+    # zbus 5 comes only from secretspec's keyring, on Linux: construct is a
+    # client of the user's own session bus, so the worst case is that keyring
+    # calls fail. The fix is zbus 6.9, but keyring 4 pins zbus 5. Drop this
+    # once secretspec moves to keyring 5.
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5 via secretspec's keyring: local denial of service only; fix needs zbus 6.9" },
 ]
 
 [licenses]
