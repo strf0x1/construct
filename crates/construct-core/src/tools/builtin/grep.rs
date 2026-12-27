@@ -3,12 +3,15 @@
 //! the output is in path order whichever thread finishes first, and only the
 //! first `GREP_MAX` lines are ever held, however many files match.
 
+mod file;
+
 use super::blocking_value;
-use super::fs::{display, walker};
+use super::fs::walker;
+use super::unsearched::{Skip, Tally, must_exist, no_matches, no_matches_in};
 use crate::sandbox::{Policy, open};
 use crate::tools::{Ctx, Display, Group, Output, Tool, ToolError, ToolKind, arg, def, obj};
+use file::{Hit, Hits, search_file, search_text, searcher};
 use grep_regex::{RegexMatcher, RegexMatcherBuilder};
-use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder, sinks::UTF8};
 use ignore::WalkState;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -98,6 +101,10 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<(String, Value), ToolErr
         .case_insensitive(insensitive)
         .build(pattern)
         .map_err(|e| format!("bad regex: {e}"))?;
+    let config = ctx.config_target(&root);
+    if config.is_none() {
+        must_exist(&root)?;
+    }
     let include = match arg(a, "include") {
         Some(g) => {
             let g = if g.contains('/') { g.to_string() } else { format!("**/{g}") };
@@ -105,23 +112,26 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<(String, Value), ToolErr
         }
         None => None,
     };
-    let found = if let Some(target) = ctx.config_target(&root) {
+    let (found, nothing) = if let Some(target) = config {
         // construct's settings: the view the model reads, secrets hidden (#555).
         let mut found = Found::default();
         found.add(&root, search_text(ctx, &matcher, &root, &ctx.config_view(&target, false)?));
-        found
+        (found, no_matches_in(ctx, &root, None))
     } else if open::metadata(policy, &root).is_ok_and(|m| m.is_file()) {
         let mut found = Found::default();
-        found.add(&root, search_file(ctx, &mut searcher(), &matcher, policy, &root));
-        found
+        let hits = search_file(ctx, &mut searcher(), &matcher, policy, &root);
+        let nothing = no_matches_in(ctx, &root, hits.skip);
+        found.add(&root, hits);
+        (found, nothing)
     } else {
-        search_tree(ctx, &root, policy, &matcher, include.as_ref())
+        let (found, tally) = search_tree(ctx, &root, policy, &matcher, include.as_ref());
+        (found, no_matches(policy, tally, arg(a, "include")))
     };
     let (total, files) = (found.total, found.files);
     let hits = found.top.into_lines();
     let value = json!({ "matches": hits, "total": total, "files": files });
     if total == 0 {
-        return Ok(("no matches".into(), value));
+        return Ok((nothing, value));
     }
     let mut out: Vec<String> = hits.iter().map(Hit::line).collect();
     if total > out.len() {
@@ -132,66 +142,6 @@ fn run(ctx: &Ctx, policy: &Policy, a: &Value) -> Result<(String, Value), ToolErr
         ));
     }
     Ok((out.join("\n"), value))
-}
-
-fn searcher() -> Searcher {
-    SearcherBuilder::new().binary_detection(BinaryDetection::quit(0)).line_number(true).build()
-}
-
-/// What one file held: how many lines matched, and the first `GREP_MAX` of them.
-struct Hits {
-    count: usize,
-    lines: Vec<Hit>,
-}
-
-/// One matching line: the text and the value a program gets.
-#[derive(serde::Serialize)]
-struct Hit {
-    path: String,
-    line: u64,
-    text: String,
-    #[serde(skip)]
-    orig_len: usize,
-}
-
-impl Hit {
-    fn line(&self) -> String {
-        if self.orig_len > 300 {
-            format!("{}:{}: {} [… line truncated at 300 of {} bytes]", self.path, self.line, self.text, self.orig_len)
-        } else {
-            format!("{}:{}: {}", self.path, self.line, self.text)
-        }
-    }
-}
-
-fn search_file(ctx: &Ctx, searcher: &mut Searcher, matcher: &RegexMatcher, policy: &Policy, path: &Path) -> Hits {
-    // Opened through the policy, so a file swapped for a link to outside is not read.
-    let Ok(file) = open::open_read(policy, path) else { return Hits { count: 0, lines: Vec::new() } };
-    collect(ctx, path, |sink| drop(searcher.search_file(matcher, &file, sink)))
-}
-
-/// `search_file` over text already in hand (construct's config, #555).
-fn search_text(ctx: &Ctx, matcher: &RegexMatcher, path: &Path, text: &str) -> Hits {
-    collect(ctx, path, |sink| drop(searcher().search_slice(matcher, text.as_bytes(), sink)))
-}
-
-type Sink<'a> = UTF8<&'a mut dyn FnMut(u64, &str) -> Result<bool, std::io::Error>>;
-
-/// The hits `search` reports to the sink it is given, as `path`'s.
-fn collect(ctx: &Ctx, path: &Path, search: impl FnOnce(Sink<'_>)) -> Hits {
-    let mut hits = Hits { count: 0, lines: Vec::new() };
-    let shown = display(ctx.cwd(), path);
-    let mut on = |ln: u64, line: &str| {
-        hits.count += 1;
-        if hits.lines.len() < GREP_MAX {
-            let raw = line.trim_end();
-            let text = crate::text::truncate(raw, 300);
-            hits.lines.push(Hit { path: shown.clone(), line: ln, text, orig_len: raw.len() });
-        }
-        Ok(true)
-    };
-    search(UTF8(&mut on));
-    hits
 }
 
 /// The lines that can still reach the output: the files that sort first, until
@@ -257,14 +207,19 @@ fn search_tree(
     policy: &Policy,
     matcher: &RegexMatcher,
     include: Option<&globset::GlobMatcher>,
-) -> Found {
+) -> (Found, Tally) {
     let top = Mutex::new(Top::default());
     let (total, files) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let (searched, binary, unreadable) = (AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0));
     walker(root, false, policy).build_parallel().run(|| {
         let mut searcher = searcher();
         let (top, total, files) = (&top, &total, &files);
+        let (searched, binary, unreadable) = (&searched, &binary, &unreadable);
         Box::new(move |e| {
-            let Ok(e) = e else { return WalkState::Continue };
+            let Ok(e) = e else {
+                unreadable.fetch_add(1, Ordering::Relaxed);
+                return WalkState::Continue;
+            };
             if !e.file_type().is_some_and(|t| t.is_file()) {
                 return WalkState::Continue;
             }
@@ -275,6 +230,12 @@ fn search_tree(
                 }
             }
             let hits = search_file(ctx, &mut searcher, matcher, policy, e.path());
+            let spent = match hits.skip {
+                None => searched,
+                Some(Skip::Binary) => binary,
+                Some(Skip::Unreadable) => unreadable,
+            };
+            spent.fetch_add(1, Ordering::Relaxed);
             if hits.count > 0 {
                 total.fetch_add(hits.count, Ordering::Relaxed);
                 files.fetch_add(1, Ordering::Relaxed);
@@ -287,7 +248,9 @@ fn search_tree(
     // The workers are done, so the lock is free; poisoned only if one panicked.
     #[expect(clippy::unwrap_used, reason = "poisoned lock: a worker panicked")]
     let top = top.into_inner().unwrap();
-    Found { top, total: total.into_inner(), files: files.into_inner() }
+    let tally =
+        Tally { searched: searched.into_inner(), binary: binary.into_inner(), unreadable: unreadable.into_inner() };
+    (Found { top, total: total.into_inner(), files: files.into_inner() }, tally)
 }
 
 #[cfg(test)]

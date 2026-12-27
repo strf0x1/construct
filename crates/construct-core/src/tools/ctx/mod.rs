@@ -14,7 +14,7 @@ mod config;
 mod display;
 mod knowledge;
 
-pub(in crate::tools) use access::SHELL_STOP_AFTER;
+pub(in crate::tools) use access::{Hint, SHELL_STOP_AFTER};
 
 use super::{Call, Catalog, Output, ToolError, ToolSources};
 use crate::config::{Config, Paths};
@@ -223,6 +223,12 @@ impl Ctx {
     /// and tail; the whole thing is spilled to a file the model can read or grep.
     /// Secrets are redacted before writing any spill file or slicing (#450).
     pub fn cap_output(&self, kind: &str, text: &str) -> String {
+        self.cap_output_cut(kind, text, 0)
+    }
+
+    /// `cap_output` for output whose middle `dropped` bytes the caller could
+    /// not hold: the spill file isn't the whole thing, so it isn't called that.
+    pub(in crate::tools) fn cap_output_cut(&self, kind: &str, text: &str, dropped: usize) -> String {
         let max = self.output_max();
         if text.len() <= max {
             return text.to_string();
@@ -241,12 +247,17 @@ impl Ctx {
         let saved = std::fs::write(&path, text).is_ok();
         let head = crate::text::truncate(text, max / 2);
         let lines = text.lines().count();
-        format!(
-            "{head}\n\n[… {} bytes, {lines} lines total{} …]\n\n{}",
-            text.len(),
-            if saved { format!("; full output in {}", path.display()) } else { String::new() },
-            crate::text::tail(text, max / 3)
-        )
+        let path = path.display();
+        let note = match (dropped, saved) {
+            (0, true) => format!("{} bytes, {lines} lines total; full output in {path}", text.len()),
+            (0, false) => format!("{} bytes, {lines} lines total", text.len()),
+            (_, true) => format!(
+                "the middle {dropped} bytes were dropped and can't be recovered; the rest of it, {} bytes, is in {path}. To keep everything, send the output to a file",
+                text.len()
+            ),
+            (_, false) => format!("the middle {dropped} bytes were dropped and can't be recovered"),
+        };
+        format!("{head}\n\n[… {note} …]\n\n{}", crate::text::tail(text, max / 3))
     }
 
     /// A new user turn: per-turn counts start over.

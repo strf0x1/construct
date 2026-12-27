@@ -8,15 +8,29 @@
 //! catalog. Custom `initial` lists retain grow-only behavior for experiments.
 
 use super::{Agent, Event, Events};
+use crate::tools::repair::parse_args;
 use crate::tools::{ENABLE_TOOLS, Group};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 #[derive(Default)]
 pub(super) struct ToolSurface {
     ready: bool,
     cached: Option<Arc<Vec<Value>>>,
+    /// Why a configured MCP server is missing from the surface, by name.
+    failed: BTreeMap<String, String>,
 }
+
+/// What came of switching groups on: the labels now on, and what is not,
+/// each with why.
+#[derive(Default)]
+pub(super) struct Enabled {
+    pub on: Vec<String>,
+    pub failed: Vec<(String, String)>,
+}
+
+const NO_TOOLS: &str = "it has no tools in this session";
 
 impl Agent {
     pub(super) fn tool_defs(&self) -> Arc<Vec<Value>> {
@@ -75,6 +89,7 @@ impl Agent {
             for name in self.mcp.servers().into_keys() {
                 if let Err(e) = self.catalog.start_mcp(&name).await {
                     self.journal.emit(Event::Error { message: format!("MCP {name}: {e:#}") }, tx);
+                    self.tool_surface.failed.insert(name, format!("{e:#}"));
                 }
             }
             self.tool_surface.ready = true;
@@ -86,27 +101,70 @@ impl Agent {
         }
     }
 
-    pub(super) fn enable_result(&self, labels: Vec<String>) -> (String, Vec<String>) {
-        if self.cfg.tools.fixed_surface() {
-            ("tool list unchanged; all available tools are already enabled".into(), Vec::new())
-        } else {
-            (format!("enabled: {}. The new tools are available from your next step.", labels.join(", ")), labels)
+    /// Answer an `enable_tools` call: whether it gave the model anything, the
+    /// text, and the groups newly on. A group that is not on is named with its
+    /// reason, so the model doesn't wait for tools that never arrive.
+    pub(super) async fn enable_call(&mut self, args: &str, tx: &Events) -> (bool, String, Vec<String>) {
+        let args: Value = parse_args(args).map(|(v, _)| v).unwrap_or_default();
+        let named: Vec<&str> =
+            args["groups"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+        let (mut want, mut unknown) = (vec![], vec![]);
+        for label in named {
+            match Group::parse(label) {
+                Some(g) => want.push(g),
+                None => unknown.push((label.to_string(), "no such group".to_string())),
+            }
         }
+        let Enabled { on, mut failed } = self.enable(want, tx).await;
+        failed.extend(unknown);
+        let fixed = self.cfg.tools.fixed_surface();
+        let ok = !on.is_empty() || (fixed && failed.is_empty());
+        let mut out = vec![];
+        if fixed {
+            out.push("tool list unchanged; all available tools are already enabled".to_string());
+        } else if ok {
+            out.push(format!("enabled: {}. The new tools are available from your next step.", on.join(", ")));
+        } else if failed.is_empty() {
+            out.push("nothing enabled: name at least one group in `groups`.".into());
+        }
+        if !failed.is_empty() {
+            let failed: Vec<String> = failed.iter().map(|(g, why)| format!("{g} ({why})")).collect();
+            out.push(format!("not enabled: {}.", failed.join("; ")));
+        }
+        let text = format!("{}{}", if ok { "" } else { "Error: " }, out.join("\n"));
+        // A server's own error may quote its environment or command line.
+        (ok, self.ctx.redact(&text).text, if fixed { vec![] } else { on })
     }
 
-    pub(super) async fn enable(&mut self, groups: impl IntoIterator<Item = Group>, tx: &Events) -> Vec<String> {
+    pub(super) async fn enable(&mut self, groups: impl IntoIterator<Item = Group>, tx: &Events) -> Enabled {
+        let mut enabled = Enabled::default();
         if self.cfg.tools.fixed_surface() && self.tool_surface.ready {
-            return groups.into_iter().filter(|g| self.groups.contains(g)).map(|g| g.label()).collect();
+            for g in groups {
+                if self.groups.contains(&g) {
+                    enabled.on.push(g.label());
+                    continue;
+                }
+                let why = match &g {
+                    Group::Mcp(name) => self.tool_surface.failed.get(name).cloned(),
+                    _ => None,
+                };
+                enabled.failed.push((g.label(), why.unwrap_or_else(|| NO_TOOLS.into())));
+            }
+            return enabled;
         }
-        let mut enabled = Vec::new();
         for g in groups {
             if let Group::Mcp(name) = &g
                 && let Err(e) = self.catalog.start_mcp(name).await
             {
                 self.journal.emit(Event::Error { message: format!("MCP {name}: {e:#}") }, tx);
+                enabled.failed.push((g.label(), format!("{e:#}")));
                 continue;
             }
-            enabled.push(g.label());
+            if self.catalog.definitions([&g]).is_empty() {
+                enabled.failed.push((g.label(), NO_TOOLS.into()));
+            } else {
+                enabled.on.push(g.label());
+            }
             self.groups.insert(g);
         }
         enabled

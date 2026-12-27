@@ -89,7 +89,7 @@ fn workspace_env_secrets_cannot_leak_to_model_spill_files_or_journal() {
     assert!(results[1].contains("APP_SECRET=<replace-me>"), "{}", results[1]);
 
     // 3. Tree `grep` skipped `.env`.
-    assert_eq!(results[2], "no matches");
+    assert!(results[2].starts_with("no matches in ") && results[2].contains("credential files"), "{}", results[2]);
 
     // 4. Direct `grep` on `.env` was refused by sandbox.
     assert!(results[3].contains("blocked by the sandbox"), "{}", results[3]);

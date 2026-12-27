@@ -214,7 +214,8 @@ fn skill_index(skills: &crate::skills::Stack, view: &str) -> String {
 }
 
 /// What the tools can and cannot reach, as the model needs to know it. It
-/// mirrors `sandbox::Policy::new`, which never blocks the network itself.
+/// mirrors `sandbox::Policy::new`: the network is blocked only where the
+/// sandbox is enforced and `[sandbox] network` is "off".
 /// The sandbox as the model will meet it: `fallback` is what this machine
 /// falls back to when it can't enforce `cfg.mode` (ADR 0087).
 fn sandbox_block(cfg: &SandboxConfig, fallback: Option<SandboxFallback>) -> String {
@@ -252,7 +253,12 @@ fn sandbox_block(cfg: &SandboxConfig, fallback: Option<SandboxFallback>) -> Stri
         _ => "",
     });
     s.push_str(secrets);
-    s.push_str(network);
+    // Asked to run without a sandbox, bash runs without its network block too.
+    s.push_str(if cfg.no_network() && fallback.is_none() {
+        "- The network is blocked for bash ([sandbox] network = \"off\"), so fetches, installs and pushes there fail, often as a DNS error. Don't retry them; work from what is on disk, or ask the user to run the command.\n"
+    } else {
+        network
+    });
     s
 }
 
@@ -312,6 +318,23 @@ mod tests {
         assert!(off.contains("None: tools run with the user's own permissions") && !off.contains("hidden"), "{off}");
         let extra = SandboxConfig { allow_read: vec!["~/notes".into()], ..sandbox("workspace") };
         assert!(sandbox_block(&extra, None).contains("Also readable: ~/notes"));
+    }
+
+    #[test]
+    fn the_network_line_follows_the_setting_wherever_the_sandbox_is_enforced() {
+        let off = |mode: &str| SandboxConfig { network: "off".into(), ..sandbox(mode) };
+        for mode in ["workspace", "read-only"] {
+            let s = sandbox_block(&off(mode), None);
+            assert!(s.contains("The network is blocked for bash") && !s.contains("not blocked"), "{s}");
+        }
+        // No sandbox, no block: the setting has nothing to enforce it.
+        for s in [
+            sandbox_block(&off("off"), None),
+            sandbox_block(&off("workspace"), Some(SandboxFallback::Off)),
+            sandbox_block(&off("workspace"), Some(SandboxFallback::Ask)),
+        ] {
+            assert!(s.contains("The network is not blocked"), "{s}");
+        }
     }
 
     #[test]

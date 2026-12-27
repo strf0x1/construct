@@ -9,6 +9,7 @@
 
 use crate::permission::NOT_WRITABLE;
 use crate::sandbox::Policy;
+use crate::tools::ctx::Hint;
 use crate::tools::{Deck, ToolSources};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -33,6 +34,28 @@ const SIGNAL_DENIED: &str = "\n[sandbox: the sandbox blocks signaling processes 
 /// `/bin/ps` is setuid root on macOS, so Seatbelt refuses `execve("/bin/ps")`
 /// even with a permissive profile; `pgrep -lf` is non-setuid and works.
 const PS_DENIED: &str = "\n[sandbox: /bin/ps is setuid on macOS and cannot run inside Seatbelt. Use pgrep -lf to inspect running processes instead.]";
+
+/// `[sandbox] network = "off"` shows only as a DNS or connect error, which
+/// reads like a flaky network worth trying again.
+const NETWORK_DENIED: &str = "\n[sandbox: the network is blocked for shell commands ([sandbox] network = \"off\"). Do not retry; work from what is on disk, or ask the user to run the command in their own shell.]";
+
+/// Names the variables `command` expanded that construct kept from it: an
+/// empty one looks unset. `given` is what this call was handed all the same.
+/// Not a `[sandbox: …]` note, because nothing was blocked.
+pub(super) fn withheld_note(command: &str, given: &[(String, String)]) -> String {
+    let mut names = crate::sandbox::withheld(command);
+    names.retain(|n| !given.iter().any(|(k, _)| k == n));
+    if names.is_empty() {
+        return String::new();
+    }
+    format!(
+        "\n[environment: {} set for the user but withheld from tools, because the name looks like a credential's; here it was empty, not unset by the user.]",
+        match names.as_slice() {
+            [one] => format!("${one} is"),
+            many => format!("{} are", many.iter().map(|n| format!("${n}")).collect::<Vec<_>>().join(", ")),
+        }
+    )
+}
 
 /// The note for a command run in `cwd` that exited non-zero with `out`, or
 /// an empty string when the sandbox has nothing to do with it.
@@ -66,6 +89,9 @@ pub(super) fn non_fs_hint(policy: &Policy, out: &str) -> Option<&'static str> {
     if policy.off {
         return None;
     }
+    if policy.no_network && network_failed(out) {
+        return Some(NETWORK_DENIED);
+    }
     if service_denied(out) {
         return Some(SERVICE_DENIED);
     }
@@ -78,11 +104,33 @@ pub(super) fn non_fs_hint(policy: &Policy, out: &str) -> Option<&'static str> {
     None
 }
 
-/// True when `out` only carries the `/bin/ps` Seatbelt hint, which has an
-/// in-sandbox replacement (`pgrep -lf`) and should not trip the file-search
-/// circuit breaker (`SHELL_STOP_AFTER`).
-pub(super) fn is_ps_only_hint(out: &str) -> bool {
-    out.contains(PS_DENIED.trim_start())
+/// What the hint in a failed command's `out` was about. `/bin/ps` has an
+/// in-sandbox replacement (`pgrep -lf`) and a blocked network is a setting,
+/// so neither trips the file-search circuit breaker (`SHELL_STOP_AFTER`).
+pub(super) fn kind(out: &str) -> Hint {
+    let has = |note: &str| out.contains(note.trim_start());
+    if !out.contains("[sandbox:") || has(PS_DENIED) || has(NETWORK_DENIED) {
+        Hint::None
+    } else if has(SERVICE_DENIED) || has(SIGNAL_DENIED) {
+        Hint::Other
+    } else {
+        Hint::Path
+    }
+}
+
+/// A fetch that failed for want of a network, by the shape of the lines curl,
+/// git, ssh, pip, npm and cargo print.
+fn network_failed(out: &str) -> bool {
+    const STARTS: &[&str] = &["curl: (6)", "curl: (7)", "ssh: Could not resolve hostname", "ssh: connect to host"];
+    const SAYS: &[&str] = &[
+        "Could not resolve host: ",
+        "Temporary failure in name resolution",
+        "nodename nor servname provided",
+        "failed to lookup address information",
+        "getaddrinfo ENOTFOUND",
+        "Network is unreachable",
+    ];
+    out.lines().map(str::trim).any(|l| STARTS.iter().any(|s| l.starts_with(s)) || SAYS.iter().any(|s| l.contains(s)))
 }
 
 fn service_denied(out: &str) -> bool {
@@ -234,7 +282,7 @@ mod tests {
             let note = hint(&policy, cwd, &sources, &deck, out);
             assert_eq!(note, SERVICE_DENIED, "{out}");
             assert_eq!(non_fs_hint(&policy, out), Some(SERVICE_DENIED), "{out}");
-            assert!(!is_ps_only_hint(&note));
+            assert_eq!(kind(&note), Hint::Other);
         }
 
         let kill_out = "/bin/bash: line 1: kill: (31861) - Operation not permitted";
@@ -244,8 +292,16 @@ mod tests {
         let ps_out = "/bin/bash: line 1: /bin/ps: Operation not permitted";
         let ps_note = hint(&policy, cwd, &sources, &deck, ps_out);
         assert_eq!(ps_note, PS_DENIED);
-        assert!(is_ps_only_hint(&ps_note));
+        assert_eq!(kind(&ps_note), Hint::None);
         assert_eq!(non_fs_hint(&policy, ps_out), Some(PS_DENIED));
+
+        // A DNS failure is the sandbox's doing only when it blocks the network.
+        let dns = "curl: (6) Could not resolve host: example.com";
+        assert_eq!(non_fs_hint(&policy, dns), None);
+        let offline = Policy { no_network: true, ..policy.clone() };
+        assert_eq!(non_fs_hint(&offline, dns), Some(NETWORK_DENIED));
+        assert_eq!(kind(NETWORK_DENIED), Hint::None);
+        assert_eq!(kind(DENIED), Hint::Path);
 
         // Reading or grepping source code that mentions these strings must not false-match.
         assert_eq!(non_fs_hint(&policy, "exit.rs:78: l.starts_with(\"Bootstrap failed: 5:\")"), None);

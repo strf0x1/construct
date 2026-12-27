@@ -11,7 +11,7 @@ use super::deck;
 use super::dedup;
 use crate::event::{Event, Events};
 use crate::llm::{self, Message};
-use crate::tools::{Call, ENABLE_TOOLS, Group, OutputKind};
+use crate::tools::{Call, ENABLE_TOOLS, OutputKind};
 use futures::future::join_all;
 use serde_json::Value;
 use std::time::Instant;
@@ -148,16 +148,9 @@ impl Agent {
             .collect();
         for (i, c) in calls.iter().enumerate() {
             if c.function.name == ENABLE_TOOLS {
-                let v: Value =
-                    crate::tools::repair::parse_args(&c.function.arguments).map(|(v, _)| v).unwrap_or_default();
-                let want: Vec<Group> = v["groups"]
-                    .as_array()
-                    .map(|a| a.iter().filter_map(Value::as_str).filter_map(Group::parse).collect())
-                    .unwrap_or_default();
-                let labels = self.enable(want, tx).await;
-                let (out, groups) = self.enable_result(labels);
-                self.emit_synthetic_tool(c, true, &out, Some(serde_json::json!({ "groups": groups })), tx);
-                results[i] = Some((true, out, false, false));
+                let (ok, out, groups) = self.enable_call(&c.function.arguments, tx).await;
+                self.emit_synthetic_tool(c, ok, &out, Some(serde_json::json!({ "groups": groups })), tx);
+                results[i] = Some((ok, out, false, false));
             } else if own.contains(&c.function.name) {
                 let Some(outcome) = self.context.call(&c.function.name, &c.function.arguments) else { continue };
                 let (ok, out) = match outcome {
@@ -169,7 +162,16 @@ impl Agent {
             } else if let Some(g) = self.catalog.group_of(&c.function.name)
                 && !self.groups.contains(&g)
             {
-                self.enable([g], tx).await;
+                let done = self.enable([g], tx).await;
+                // Its server isn't up, so the tool isn't unknown, it is out of reach.
+                if let Some((label, why)) = done.failed.first()
+                    && self.catalog.get(&c.function.name).is_none()
+                {
+                    let out = format!("Error: not run: {label} is not available ({why})");
+                    let out = self.ctx.redact(&out).text;
+                    self.emit_synthetic_tool(c, false, &out, None, tx);
+                    results[i] = Some((false, out, false, false));
+                }
             }
         }
         let kept = super::pictures::Pictures::default();
