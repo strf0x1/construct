@@ -3,8 +3,8 @@ id: system-prompt
 status: verified
 surfaces: [tui, cli]
 depends: [crates/construct-core/src/prompt.rs, crates/construct-core/src/prompt, crates/construct-core/src/agent/system.rs, crates/construct-tui/src/prompt_view.rs, crates/construct-tui/src/overlays/prompt.rs, crates/construct-tui/src/app/prompt_cmd.rs, crates/construct/src/cli/prompt.rs]
-verified_at: 7968365521
-verified_deps: 7bc98472995f0b02
+verified_at: b592d2ef21
+verified_deps: 5ece88b5a7d1cbca
 ---
 # System prompt view
 
