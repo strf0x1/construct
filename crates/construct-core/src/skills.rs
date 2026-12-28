@@ -19,7 +19,7 @@ mod write;
 pub use creator::{CREATOR, DEFAULT_PROMPT as CREATOR_DEFAULT_PROMPT, body as creator_body};
 pub use format::{frontmatter, valid_name};
 pub use stack::{Kit, Stack};
-pub use write::Writer;
+pub use write::{LEARNER_PATCH_CAP, PatchCap, PatchDiff, Writer};
 
 /// The wire names of the two skill tools (`construct-tools-skills`). They
 /// live beside the library because core speaks about them without having
