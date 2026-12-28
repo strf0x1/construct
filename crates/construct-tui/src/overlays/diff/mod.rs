@@ -126,9 +126,9 @@ impl DiffPopout {
         let word = if self.unique_files == 1 { "file" } else { "files" };
         let title = Line::from(vec![
             Span::styled(" diff ", Style::new().fg(theme::ACCENT).add_modifier(Modifier::BOLD)),
-            Span::styled(format!("· {} {word} ·", self.unique_files), theme::dim()),
+            Span::styled(format!("· {} {word} · ", self.unique_files), theme::dim()),
             Span::styled(format!("+{}", self.total_added), Style::new().fg(theme::GREEN)),
-            Span::styled(format!(" −{}", self.total_removed), Style::new().fg(theme::RED)),
+            Span::styled(format!(" −{} ", self.total_removed), Style::new().fg(theme::RED)),
         ]);
         let hint = if self.max_scroll > 0 {
             let end = (self.scroll + rows).min(self.lines.len());

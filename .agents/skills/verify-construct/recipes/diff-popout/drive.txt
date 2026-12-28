@@ -19,6 +19,7 @@ gone "diff · 2 files" 2000
 key alt-d
 wait "diff · 2 files" 3000
 resize 84 30
+settle 150 2000
 image {evidence}/diff-narrow.png
 key q
 gone "diff · 2 files" 2000
