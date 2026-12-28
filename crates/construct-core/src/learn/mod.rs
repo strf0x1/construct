@@ -175,6 +175,12 @@ async fn run_loop(
             if out.as_ref().is_ok_and(|o| o.changed()) && !catalog.readonly(&call.function.name) {
                 actions.push(format!("{}: {}", call.function.name, crate::text::truncate(&text, 120)));
             }
+            if call.function.name == crate::skills::MANAGE_TOOL
+                && let Err(e) = &out
+                && e.message.contains("per-patch growth cap")
+            {
+                actions.push(format!("{}: {}", call.function.name, crate::text::truncate(&e.message, 160)));
+            }
             msgs.push(Message::tool(&call.id, text));
         }
     }
