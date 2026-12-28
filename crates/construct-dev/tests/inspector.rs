@@ -248,3 +248,34 @@ expect-style true fg=default bg=default
     assert!(!d.raw.windows(8).any(|w| w == b"\x1b[?1000h"));
     d.kill();
 }
+
+#[test]
+fn diff_popout_shows_colorized_session_edits_and_jumps_files() {
+    let env = Env::new(
+        "diff-popout-e2e",
+        json!({ "steps": [
+            { "call": "edit", "args": { "path": "alpha.rs", "old_string": "let value = 1;", "new_string": "let value = 2;" } },
+            { "call": "edit", "args": { "path": "beta.toml", "old_string": "mode = \"old\"", "new_string": "mode = \"new\"" } },
+            { "text": "both updated" }
+        ] }),
+    );
+    env.config("[learn]\nenabled = false\n");
+    std::fs::write(env.work.join("alpha.rs"), "fn main() {\n    let value = 1;\n}\n").unwrap();
+    std::fs::write(env.work.join("beta.toml"), "mode = \"old\"\n").unwrap();
+    let mut d = tui(&env, 120, 36);
+    // Before any edits: no model request, just the notice.
+    play(
+        &mut d,
+        "wait \"ask construct\" 5000\ntype /diff\nkey enter\nwait \"no file edits in this session yet\" 2000\n",
+    );
+    assert_eq!(env.requests().len(), 0, "empty /diff must not call the model");
+    play(&mut d, "type update both files\nkey enter\nwait \"both updated\" 8000\ngone \"esc to interrupt\" 3000\n");
+    play(
+        &mut d,
+        "type /diff\nkey enter\nwait \"diff · 2 files\" 3000\nexpect \"alpha.rs\"\nexpect \"beta.toml\"\nexpect \"let value = 2\"\n",
+    );
+    play(&mut d, "key tab\nsettle 100 2000\nkey esc\ngone \"diff · 2 files\" 2000\n");
+    // Reopen via Alt+D, then toggle it closed with Alt+D again.
+    play(&mut d, "key alt-d\nwait \"diff · 2 files\" 3000\nkey alt-d\ngone \"diff · 2 files\" 2000\n");
+    d.kill();
+}

@@ -37,6 +37,7 @@ impl App {
             && self.picker.is_none()
             && self.files.is_none()
             && self.prompt_view.is_none()
+            && self.diff_view.is_none()
             && self.inspector.is_none()
             && self.prompts.is_empty()
             && !self.peers.covers_transcript()
@@ -66,6 +67,14 @@ impl App {
     }
 
     pub(crate) fn handle_mouse(&mut self, event: MouseEvent) -> bool {
+        if let Some(view) = self.diff_view.as_mut() {
+            match event.kind {
+                MouseEventKind::ScrollUp => view.scroll_by(-3),
+                MouseEventKind::ScrollDown => view.scroll_by(3),
+                _ => return false,
+            }
+            return true;
+        }
         if self.mouse.targets.is_empty() && self.mouse.composer.is_none() {
             return false;
         }

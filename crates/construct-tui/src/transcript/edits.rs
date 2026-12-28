@@ -1,13 +1,36 @@
 //! Edit disclosure in the transcript. A click overrides the current global
 //! display until the next Alt+O. Inspector pins survive opening all edits.
 
-use super::Transcript;
+use super::{Status, Transcript};
+
+/// One recorded file edit hunk block for the `/diff` popout (#74).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SessionDiff {
+    pub(crate) path: String,
+    pub(crate) added: usize,
+    pub(crate) removed: usize,
+    pub(crate) text: String,
+}
 use crate::motion::Motion;
 use crate::theme;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 
 impl Transcript {
+    pub(crate) fn session_diffs(&self) -> Vec<SessionDiff> {
+        self.blocks
+            .iter()
+            .filter(|b| b.status == Status::Ok && !b.text.is_empty())
+            .filter_map(|b| {
+                b.changes.map(|(added, removed)| SessionDiff {
+                    path: b.detail.clone(),
+                    added,
+                    removed,
+                    text: b.text.clone(),
+                })
+            })
+            .collect()
+    }
     fn edits(&self) -> impl Iterator<Item = (usize, (usize, usize))> + '_ {
         self.blocks.iter().enumerate().filter_map(|(i, b)| b.changes.map(|counts| (i, counts)))
     }

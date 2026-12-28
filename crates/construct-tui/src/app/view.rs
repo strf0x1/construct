@@ -165,6 +165,9 @@ impl App {
             if let Some(p) = self.prompt_view.as_mut() {
                 p.render(f, modal_area);
             }
+            if let Some(d) = self.diff_view.as_mut() {
+                d.render(f, modal_area);
+            }
             if let Some(s) = self.setup.as_mut() {
                 s.render(f, modal_area);
             }

@@ -9,6 +9,7 @@ use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthStr;
 
 pub(crate) mod ask;
+pub(crate) mod diff;
 pub(crate) mod files;
 pub(crate) mod inspector;
 pub(crate) mod peers;
