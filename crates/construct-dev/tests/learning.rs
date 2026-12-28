@@ -167,6 +167,7 @@ fn learn_records_usage_event_and_reports_cost() {
     assert!(s.contains("1 sessions reviewed"), "{s}");
     assert!(s.contains("prompt"), "{s}");
     assert_eq!(env.requests().len(), before, "report makes no model requests");
+}
 
 fn skill_json(name: &str, description: &str, body: &str) -> String {
     json!({ "skills": [{ "name": name, "description": description, "body": body }] }).to_string()
@@ -266,7 +267,8 @@ fn skills_strategy_review_enforces_patch_cap_and_logs_diff() {
     assert!(body.contains("Verify the health check") && body.contains("Confirm the logs"), "{body}\n{log}");
     assert!(!body.contains("Bloat note"), "{body}");
     assert!(log.contains("refused patch to deploy-check") && log.contains("per-patch growth cap"), "{log}");
-    assert!(log.contains("+2/-0 lines,"), "{log}");}
+    assert!(log.contains("+2/-0 lines,"), "{log}");
+}
 
 #[test]
 fn an_empty_answer_is_still_nothing_to_save() {
