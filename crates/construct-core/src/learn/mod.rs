@@ -224,6 +224,12 @@ async fn run_loop(
                     usage.skills_written.push(name.to_string());
                 }
             }
+            if call.function.name == crate::skills::MANAGE_TOOL
+                && let Err(e) = &out
+                && e.message.contains("per-patch growth cap")
+            {
+                actions.push(format!("{}: {}", call.function.name, crate::text::truncate(&e.message, 160)));
+            }
             msgs.push(Message::tool(&call.id, text));
         }
     }

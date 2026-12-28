@@ -53,6 +53,7 @@ async fn review_one(
     let skills = memory.skills(paths);
     let (_tx, rx) = tokio::sync::watch::channel(false);
     let (ctx, catalog) = learner(cfg, paths, memory, rx, sources)?;
+    let ctx = ctx.with_learner_skill_cap();
     if !catalog.groups().iter().any(|g| matches!(g, Group::Memory | Group::SkillWrite)) {
         return Ok(Outcome::empty(NO_TOOLS));
     }

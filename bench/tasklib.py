@@ -354,6 +354,52 @@ def check_report(task: Task, work: Path, env=None):
         return {"check_ran": False}, details
 
 
+def git_stashes(work: Path) -> list[str]:
+    """Leftover `git stash` entries in `work`, or [] when not a git repo.
+
+    A run killed mid-`git stash` leaves the patch here instead of in the
+    work tree, so scoring the tree alone grades a clean tree (#469).
+    """
+    if not (work / ".git").exists():
+        return []
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+    try:
+        r = subprocess.run(["git", "-C", str(work), "stash", "list"], env=env, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [line for line in r.stdout.splitlines() if line.strip()] if r.returncode == 0 else []
+
+
+def score_with_stash(task: Task, work: Path, env=None) -> tuple[dict, dict | None, dict]:
+    """Score `work`, popping a leftover stash onto a copy first if there is one.
+
+    `work` is never mutated: the popped score runs on a temp copy (minus
+    `target/`) so the archived work dir stays forensically intact. A failed
+    pop falls back to scoring the bare tree and reports the error.
+    """
+    stashes = git_stashes(work)
+    if not stashes:
+        checks, report = check_report(task, work, env)
+        return checks, report, {"stashes": [], "scored_with_stash_popped": False}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_work = Path(tmp) / "work"
+        shutil.copytree(work, tmp_work, symlinks=True, ignore=shutil.ignore_patterns("target"))
+        try:
+            pop = subprocess.run(["git", "-C", str(tmp_work), "stash", "pop", "--quiet"], capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            pop = None
+            error = str(e)[:400]
+        if pop is not None and pop.returncode == 0:
+            checks, report = check_report(task, tmp_work, env)
+            return checks, report, {"stashes": stashes, "scored_with_stash_popped": True}
+        checks, report = check_report(task, work, env)
+        if pop is None:
+            stash_error = error
+        else:
+            stash_error = (pop.stderr or pop.stdout).strip()[:400]
+        return checks, report, {"stashes": stashes, "scored_with_stash_popped": False, "stash_pop_error": stash_error}
+
+
 def changed_paths(work: Path) -> list:
     """Paths that differ from the fixture commit, tracked or not."""
     r = subprocess.run(["git", "status", "--porcelain=v1", "-z", "-uall"], cwd=work, capture_output=True, check=True)

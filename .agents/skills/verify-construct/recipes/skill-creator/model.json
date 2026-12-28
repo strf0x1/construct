@@ -1,0 +1,1 @@
+{"steps":[{"call":"skill_manage","args":{"action":"create","name":"demo-checklist","content":"---\nname: demo-checklist\ndescription: Demo checklist: verify the build before finishing\n---\n\n1. Build the project.\n2. Run the tests.\n3. Confirm the result.\n"}},{"text":"Saved demo-checklist skill."}]}
