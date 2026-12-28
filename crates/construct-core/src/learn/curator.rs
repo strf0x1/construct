@@ -10,6 +10,32 @@ use crate::tools::{Group, ToolSources};
 use anyhow::Result;
 use std::fmt::Write as _;
 
+const BLOAT_LINES: usize = 80;
+const BLOAT_BYTES: usize = 3500;
+const HEAVY_PATCHES: u32 = 3;
+
+fn format_entry(name: &str, description: &str, u: &crate::skills::Usage, body: &str, now: u64) -> String {
+    let lines = body.lines().count();
+    let bytes = body.len();
+    let mut flags = Vec::new();
+    if lines > BLOAT_LINES || bytes > BLOAT_BYTES {
+        flags.push("large");
+    }
+    if u.patches >= HEAVY_PATCHES {
+        flags.push("heavily patched");
+    }
+    let idle = if u.last_used == 0 {
+        "never".to_string()
+    } else {
+        format!("{}d ago", (now.saturating_sub(u.last_used)) / 86_400)
+    };
+    let flag_tag = if flags.is_empty() { String::new() } else { format!(" [{}]", flags.join(", ")) };
+    format!(
+        "- {name} (views {}, patches {}, {lines} lines, {bytes}B, last used {idle}){flag_tag}: {description}",
+        u.views, u.patches
+    )
+}
+
 /// `None` when there is too little to tend, or no skill tools in this build
 /// (`sources`, as for `review`) to tend it with.
 pub async fn curate(cfg: &Config, paths: &Paths, sources: &ToolSources) -> Result<Option<Outcome>> {
@@ -35,16 +61,8 @@ pub async fn curate(cfg: &Config, paths: &Paths, sources: &ToolSources) -> Resul
             continue;
         }
         n += 1;
-        let idle = if u.last_used == 0 {
-            "never".to_string()
-        } else {
-            format!("{}d ago", (now.saturating_sub(u.last_used)) / 86_400)
-        };
-        let _ = writeln!(
-            listing,
-            "- {} (views {}, patches {}, last used {idle}): {}",
-            s.name, u.views, u.patches, s.description
-        );
+        let body = std::fs::read_to_string(s.dir.join("SKILL.md")).unwrap_or_default();
+        let _ = writeln!(listing, "{}", format_entry(&s.name, &s.description, &u, &body, now));
     }
     if n < 3 {
         return Ok(None);
@@ -61,4 +79,31 @@ pub async fn curate(cfg: &Config, paths: &Paths, sources: &ToolSources) -> Resul
     )
     .await?;
     Ok(Some(out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn usage(patches: u32) -> crate::skills::Usage {
+        crate::skills::Usage { patches, ..Default::default() }
+    }
+
+    #[test]
+    fn format_entry_reports_size_and_flags_large_or_heavily_patched_skills() {
+        let small_body = format!("{}\n", (0..10).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n"));
+        let small = format_entry("tally", "desc", &usage(1), &small_body, 0);
+        // Normalize byte count expectation by recomputing from the body used.
+        assert!(small.contains("10 lines,"), "{small}");
+        assert!(!small.contains('['), "{small}");
+        let body = (0..10).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+        assert!(small.contains(&format!("{}B", small_body.len())), "{small}");
+        let heavy = format_entry("tally", "desc", &usage(3), &body, 0);
+        assert!(heavy.contains("[heavily patched]"), "{heavy}");
+        let large_body = (0..85).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+        let large = format_entry("tally", "desc", &usage(1), &large_body, 0);
+        assert!(large.contains("[large]"), "{large}");
+        let both = format_entry("tally", "desc", &usage(4), &large_body, 0);
+        assert!(both.contains("[large, heavily patched]"), "{both}");
+    }
 }

@@ -10,7 +10,7 @@
 use construct_core::config::ToolsConfig;
 use construct_core::docs;
 use construct_core::permission::PolicyTools;
-use construct_core::skills::{BUILTIN, MANAGE_TOOL, VIEW_TOOL};
+use construct_core::skills::{BUILTIN, LEARNER_PATCH_CAP, MANAGE_TOOL, VIEW_TOOL};
 use construct_core::tools::{
     Catalog, Ctx, Deck, Display, Group, Output, Tool, ToolError, ToolKind, ToolSource, def, obj,
 };
@@ -177,13 +177,27 @@ fn manage(ctx: &Ctx, a: &Value) -> Result<String, String> {
     let lib = ctx.skills().writable(s("name"), s("scope"))?;
     match s("action").unwrap_or("") {
         "create" => lib.create(name()?, s("content").ok_or("content is required")?, construct_core::skills::AGENT),
-        "edit" => lib.edit(name()?, s("content").ok_or("content is required")?),
+        "edit" => {
+            if ctx.learner_skill_cap() {
+                lib.edit_capped(name()?, s("content").ok_or("content is required")?, LEARNER_PATCH_CAP)
+                    .map(|(msg, _)| msg)
+            } else {
+                lib.edit(name()?, s("content").ok_or("content is required")?)
+            }
+        }
         "patch" => {
             let old = s("old_string").ok_or("old_string is required")?;
             let new = s("new_string").ok_or("new_string is required")?;
-            lib.patch(name()?, s("file"), new, |text| {
-                construct_core::tools::edit::replace::replace_once(text, old, new, false).map_err(|e| e.message)
-            })
+            if ctx.learner_skill_cap() {
+                lib.patch_capped(name()?, s("file"), new, LEARNER_PATCH_CAP, |text| {
+                    construct_core::tools::edit::replace::replace_once(text, old, new, false).map_err(|e| e.message)
+                })
+                .map(|(msg, _)| msg)
+            } else {
+                lib.patch(name()?, s("file"), new, |text| {
+                    construct_core::tools::edit::replace::replace_once(text, old, new, false).map_err(|e| e.message)
+                })
+            }
         }
         "write_file" => lib.write_file(name()?, s("file").ok_or("file is required")?, s("content").unwrap_or("")),
         "remove_file" => lib.remove_file(name()?, s("file").ok_or("file is required")?),
