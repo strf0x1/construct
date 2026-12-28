@@ -99,7 +99,8 @@ impl Feed {
             | Event::JobStart(_)
             | Event::JobEnd(_)
             | Event::WakeReceived(_)
-            | Event::WakesDelivered(_) => {
+            | Event::WakesDelivered(_)
+            | Event::LearnUsage(_) => {
                 self.shown_prompt = None;
                 self.push(ev);
             }

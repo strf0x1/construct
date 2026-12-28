@@ -7,7 +7,7 @@
 //! to it. Bullets reuse `playbook` (deltas, counters, the guard); skills go
 //! to the project kit's library, which checks them with the same guard.
 use super::playbook::{self, Add, Books, Delta};
-use super::{Outcome, Stretch, ask_json};
+use super::{Outcome, Stretch, ask_json_usage};
 use crate::config::{Config, Paths};
 use crate::skills::Kit;
 use anyhow::Result;
@@ -107,14 +107,20 @@ pub async fn reflect(cfg: &Config, paths: &Paths, stretch: &Stretch) -> Result<O
             let _ = writeln!(task, "\nNot in a repo: write no skills.");
         }
     }
-    let Reflection { delta: mut d, skills } = ask_json(cfg, &system(), &task).await?;
+    let (Reflection { delta: mut d, skills }, mut usage) = ask_json_usage(cfg, "hybrid", &system(), &task).await?;
     let mut actions = super::transient::refuse(&mut d, &stretch.messages);
     if let (Some(kit), false) = (&kit, skills.is_empty()) {
-        actions.extend(write_skills(kit, &skills, &books, &mut d));
+        let written = write_skills(kit, &skills, &books, &mut d);
+        for s in &skills {
+            if written.iter().any(|a| a.contains(&s.name)) && !written.iter().any(|a| a.contains("refused")) {
+                usage.skills_written.push(s.name.clone());
+            }
+        }
+        actions.extend(written);
     }
     actions.extend(books.apply(&d));
     let summary = if actions.is_empty() { "Nothing to save.".into() } else { "Playbook and skills updated.".into() };
-    Ok(Outcome { summary, actions })
+    Ok(Outcome { summary, actions, usage })
 }
 
 #[cfg(test)]

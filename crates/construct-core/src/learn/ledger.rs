@@ -1,10 +1,10 @@
 //! The observation ledger: what a session taught, appended as JSONL and kept
 //! until the same problem *class* recurs in another session.
 use super::prompts::OBSERVE;
-use super::{Stretch, ask_json};
+use super::{Stretch, ask_json_usage};
 use crate::config::{Config, Paths};
 use anyhow::Result;
-use serde_json::{Value, json};
+use serde_json::json;
 
 /// One thing a session taught, kept until it recurs. `problem_class` is what
 /// recurrence is matched on: the kind of problem, not the task.
@@ -48,28 +48,41 @@ pub(super) fn append_ledger(paths: &Paths, obs: &[Observation]) {
     }
 }
 
-pub(super) async fn observe(cfg: &Config, stretch: &Stretch, session: &str) -> Result<Vec<Observation>> {
-    let v: Value = ask_json(cfg, OBSERVE, &format!("<session>\n{}\n</session>", stretch.digest(40_000))).await?;
+pub(super) async fn observe(
+    cfg: &Config,
+    stretch: &Stretch,
+    session: &str,
+) -> Result<(Vec<Observation>, crate::event::payload::LearnUsage)> {
+    let (v, usage) = ask_json_usage::<serde_json::Value>(
+        cfg,
+        "observe",
+        OBSERVE,
+        &format!("<session>\n{}\n</session>", stretch.digest(40_000)),
+    )
+    .await?;
     let cwd = std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_default();
     let ts = crate::clock::now();
-    Ok(v["observations"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|o| {
-            let class = o["problem_class"].as_str()?.trim();
-            (!class.is_empty()).then(|| Observation {
-                ts,
-                session: session.to_string(),
-                cwd: cwd.clone(),
-                problem_class: crate::text::truncate(class, 80),
-                summary: crate::text::truncate(o["summary"].as_str().unwrap_or(""), 300),
-                fix: crate::text::truncate(o["fix"].as_str().unwrap_or(""), 600),
-                evidence: crate::text::truncate(o["evidence"].as_str().unwrap_or(""), 400),
+    Ok((
+        v["observations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|o| {
+                let class = o["problem_class"].as_str()?.trim();
+                (!class.is_empty()).then(|| Observation {
+                    ts,
+                    session: session.to_string(),
+                    cwd: cwd.clone(),
+                    problem_class: crate::text::truncate(class, 80),
+                    summary: crate::text::truncate(o["summary"].as_str().unwrap_or(""), 300),
+                    fix: crate::text::truncate(o["fix"].as_str().unwrap_or(""), 600),
+                    evidence: crate::text::truncate(o["evidence"].as_str().unwrap_or(""), 400),
+                })
             })
-        })
-        .take(5)
-        .collect())
+            .take(5)
+            .collect(),
+        usage,
+    ))
 }
 
 /// For each new observation, the earlier ones (from other sessions) that are

@@ -23,6 +23,16 @@ pub async fn curate(cfg: &Config, paths: &Paths, sources: &ToolSources) -> Resul
     }
     let skills = crate::skills::Library::new(paths);
     let usage = skills.usage();
+    let outcomes: std::collections::HashMap<String, super::report::SkillOutcome> = {
+        let cwd = std::env::current_dir().unwrap_or_default();
+        let file = crate::journal::path(paths, &cwd);
+        let db = file.exists().then(|| crate::journal::Journal::read_only(&file).ok()).flatten();
+        let stack = crate::skills::Stack::new(paths, crate::project::detect(paths, &cwd).as_ref());
+        super::report::skill_outcomes(db.as_ref(), &stack, &super::ledger(paths))
+            .into_iter()
+            .map(|o| (o.name.clone(), o))
+            .collect()
+    };
     let now = crate::clock::now();
     let mut listing = String::new();
     let mut n = 0;
@@ -40,10 +50,18 @@ pub async fn curate(cfg: &Config, paths: &Paths, sources: &ToolSources) -> Resul
         } else {
             format!("{}d ago", (now.saturating_sub(u.last_used)) / 86_400)
         };
+        let outcome = outcomes.get(&s.name).map_or(String::new(), |o| {
+            format!(
+                " outcome: {} (loaded {}, recurrences {})",
+                o.verdict.label(),
+                o.loaded_sessions,
+                o.recurrences_after
+            )
+        });
         let _ = writeln!(
             listing,
-            "- {} (views {}, patches {}, last used {idle}): {}",
-            s.name, u.views, u.patches, s.description
+            "- {} (views {}, patches {}, last used {idle}){}: {}",
+            s.name, u.views, u.patches, outcome, s.description
         );
     }
     if n < 3 {
@@ -53,6 +71,7 @@ pub async fn curate(cfg: &Config, paths: &Paths, sources: &ToolSources) -> Resul
     let out = run_loop(
         &client,
         &cfg.wire_id(cfg.learn_model()),
+        "curator",
         &ctx,
         &catalog,
         vec![Message::system(CURATOR), Message::user(listing)],

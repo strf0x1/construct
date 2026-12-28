@@ -17,6 +17,7 @@ mod ledger;
 mod overlap;
 pub mod playbook;
 mod prompts;
+pub mod report;
 mod review;
 mod scope;
 mod scripts;
@@ -35,7 +36,7 @@ use crate::llm::{self, Message};
 use crate::memory::Store;
 use crate::tools::{Catalog, Ctx, ToolError, ToolSources};
 use anyhow::Result;
-use ask::ask_json;
+use ask::ask_json_usage;
 use serde_json::{Value, json};
 
 pub use crate::config::learn::{CORRECTIONS, HYBRID, PLAYBOOK, SCRIPTS, SKILLS, WORKFLOW};
@@ -61,13 +62,18 @@ pub async fn distill(
         HYBRID => {
             let g = gate::evidence(cfg, &stretch.messages).await;
             log_line(paths, &format!("session {session}: gate {} {} -> {:?}", g.source, g.note, g.kind));
-            Some(if g.kind.is_none() {
-                Ok(Outcome { summary: "Nothing to learn.".into(), actions: vec![] })
+            if g.kind.is_none() {
+                Some(Ok(Outcome::empty("Nothing to learn.")))
             } else {
-                hybrid::reflect(cfg, paths, stretch).await
-            })
+                Some(hybrid::reflect(cfg, paths, stretch).await.map(|mut o| {
+                    if g.source == "jev" {
+                        o.usage.jev_calls += 1;
+                    }
+                    o
+                }))
+            }
         }
-        SCRIPTS => Some(Ok(Outcome { summary: "Nothing to learn.".into(), actions: vec![] })),
+        SCRIPTS => Some(Ok(Outcome::empty("Nothing to learn."))),
         _ => None,
     }?;
     Some(scripts::add(cfg, paths, stretch, sources, outcome).await)
@@ -77,8 +83,7 @@ pub async fn distill(
 /// callers whose cheap gate found no ordinary review evidence. It still costs
 /// no model call when nothing recurs or every sequence is covered.
 pub async fn scripts_only(cfg: &Config, paths: &Paths, stretch: &Stretch, sources: &ToolSources) -> Result<Outcome> {
-    scripts::add(cfg, paths, stretch, sources, Ok(Outcome { summary: "Nothing to learn.".into(), actions: vec![] }))
-        .await
+    scripts::add(cfg, paths, stretch, sources, Ok(Outcome::empty("Nothing to learn."))).await
 }
 
 /// What the configured strategy adds to the system prompt. Only `playbook`,
@@ -104,6 +109,26 @@ pub enum Kind {
 pub struct Outcome {
     pub summary: String,
     pub actions: Vec<String>,
+    pub usage: crate::event::payload::LearnUsage,
+}
+
+impl Outcome {
+    pub fn empty(summary: impl Into<String>) -> Self {
+        Self { summary: summary.into(), actions: vec![], usage: Default::default() }
+    }
+}
+
+pub fn record_usage(paths: &Paths, cwd: &std::path::Path, session: &str, usage: &crate::event::payload::LearnUsage) {
+    if usage.calls == 0 && usage.jev_calls == 0 && usage.skills_written.is_empty() {
+        return;
+    }
+    let file = crate::journal::path(paths, cwd);
+    if !file.exists() {
+        return;
+    }
+    if let Ok(db) = crate::journal::Journal::open(&file) {
+        let _ = db.append(session, &crate::event::Event::LearnUsage(usage.clone()));
+    }
 }
 
 /// The learner only gets memory and skill tools, but its context still
@@ -132,15 +157,23 @@ fn learner(
     Ok((ctx, Catalog::build_extended(&cfg.tools, None, &crate::tools::Deck::default(), sources)?))
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "stage and model identify the usage row; bundling them hides the call sites"
+)]
 async fn run_loop(
     client: &llm::Client,
     model: &str,
+    stage: &str,
     ctx: &Ctx,
     catalog: &Catalog,
     mut msgs: Vec<Message>,
     defs: &[Value],
     max: u32,
 ) -> Result<Outcome> {
+    let started = std::time::Instant::now();
+    let mut usage =
+        crate::event::payload::LearnUsage { stage: stage.to_string(), model: model.to_string(), ..Default::default() };
     let allowed: Vec<String> =
         defs.iter().filter_map(|d| d.pointer("/function/name").and_then(Value::as_str).map(String::from)).collect();
     let mut actions = Vec::new();
@@ -156,12 +189,28 @@ async fn run_loop(
                 images: false,
             })
             .await?;
+        usage.calls += 1;
+        usage.prompt += c.usage.prompt_tokens;
+        usage.completion += c.usage.completion_tokens;
+        usage.cached += c.usage.cached_tokens;
+        if let Some(cost) = c.usage.cost {
+            usage.cost = Some(usage.cost.unwrap_or(0.0) + cost);
+        }
         let m = c.message;
         msgs.push(m.clone());
         if m.tool_calls.is_empty() {
-            return Ok(Outcome { summary: m.content.unwrap_or_default().trim().to_string(), actions });
+            usage.ms = started.elapsed().as_millis() as u64;
+            return Ok(Outcome { summary: m.content.unwrap_or_default().trim().to_string(), actions, usage });
         }
         for call in &m.tool_calls {
+            if call.function.name == crate::skills::MANAGE_TOOL
+                && let Ok(v) = serde_json::from_str::<Value>(&call.function.arguments)
+                && matches!(v.get("action").and_then(Value::as_str), Some("create" | "edit" | "patch"))
+                && let Some(name) = v.get("name").and_then(Value::as_str)
+                && !usage.skills_written.contains(&name.to_string())
+            {
+                usage.skills_written.push(name.to_string());
+            }
             let out = if allowed.contains(&call.function.name) {
                 catalog.call(ctx, &call.function.name, &call.function.arguments).await
             } else {
@@ -178,7 +227,8 @@ async fn run_loop(
             msgs.push(Message::tool(&call.id, text));
         }
     }
-    Ok(Outcome { summary: "stopped at the step limit".into(), actions })
+    usage.ms = started.elapsed().as_millis() as u64;
+    Ok(Outcome { summary: "stopped at the step limit".into(), actions, usage })
 }
 
 /// Small persisted state: when the curator last ran, which sessions were reviewed.

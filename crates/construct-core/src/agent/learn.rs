@@ -243,6 +243,7 @@ async fn review_live(pass: &LivePass) -> Result<String> {
     };
     if let Some(r) = learn::distill(cfg, paths, id, stretch, sources).await {
         let o = r?;
+        learn::record_usage(paths, &std::env::current_dir().unwrap_or_default(), id, &o.usage);
         log(&o);
         return Ok(if o.actions.is_empty() { "learned nothing new".into() } else { o.summary });
     }
@@ -258,6 +259,7 @@ async fn review_live(pass: &LivePass) -> Result<String> {
             (learn::review(cfg, paths, id, stretch, gated.unwrap_or(*kind), sources).await?, "learned nothing new")
         }
     };
+    learn::record_usage(paths, &std::env::current_dir().unwrap_or_default(), id, &o.usage);
     log(&o);
     if o.actions.is_empty() {
         return Ok(nothing.into());

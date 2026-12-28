@@ -50,6 +50,21 @@ impl Journal {
         Ok(rows.flatten().collect())
     }
 
+    /// All `learn_usage` rows as `(session, payload)`, oldest first (#96).
+    pub fn learn_usage_rows(&self) -> Result<Vec<(String, crate::event::payload::LearnUsage)>> {
+        let mut st = self
+            .conn
+            .prepare_cached("SELECT session_id, payload FROM events WHERE type = 'learn_usage' ORDER BY seq")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        let mut out = Vec::new();
+        for row in rows.flatten() {
+            if let Ok(u) = serde_json::from_str(&row.1) {
+                out.push((row.0, u));
+            }
+        }
+        Ok(out)
+    }
+
     /// The highest seq `session` has written.
     pub fn last_seq(&self, session: &str) -> Result<i64> {
         Ok(self
