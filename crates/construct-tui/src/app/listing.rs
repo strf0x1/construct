@@ -10,6 +10,11 @@ use construct_core::llm::catalog::{self, ModelInfo, cached};
 use construct_core::memory::{self, Target};
 use construct_core::skills::Skill;
 
+/// Whether `/<name>` can be invoked directly as a skill or built-in skill workflow.
+pub(super) fn can_invoke(name: &str, skills: &[Skill]) -> bool {
+    name == construct_core::skills::CREATOR || name.starts_with("mcp:") || skills.iter().any(|s| s.name == name)
+}
+
 /// Build the `/models` transcript item from the cached endpoint list.
 pub(super) fn models_for(cfg: &Config, arg: &str) -> Item {
     if let Err(e) = construct_core::llm::overlay::check_default_list(cfg, &cfg.endpoint().name) {

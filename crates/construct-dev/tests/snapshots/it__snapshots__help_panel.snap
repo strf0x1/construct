@@ -2,27 +2,27 @@
 source: crates/construct-dev/tests/snapshots.rs
 expression: "screen(&env, &d)"
 ---
-  │ /rename <title>        name the current session                            │
-  │ /new                   fresh session (also /clear)                         │
-  │ /model [id]            pick from the catalog, or switch to any id          │
-  │ /models [query]        search the endpoint's model list: window and price  │
-  │ /files                 browse files created or edited this session         │
-  │ /setup                 find local servers and add a provider               │
-  │ /effort [level]        reasoning effort: none/low/medium/high/default      │
-  │ /thinking [mode]       hide or show reasoning:                             │
-  │                        hidden/summary/preview/expanded                     │
-  │ /mode [mode]           permission mode: default/auto/strict                │
-  │ /skills [name]         list the skill library, or run one (also /<name>    │
-  │                        <request>)                                          │
-  │ /memory                show what construct remembers                       │
-  │ /prompt                read this session's system prompt                   │
-  │ /learn                 run the learning pass now                           │
-  │ /status                session id, journal and totals                      │
-  │ /rail [on|off]         toggle the right-side rail (wide terminals)         │
-  │ /peer [name] [prompt]  list peers, watch one or its lanes, or prompt it    │
-  │ /copy [error|status]   last reply, tool error, or status to clipboard      │
-  │ /help                  this list (also /?)                                 │
-  │ /quit                  exit (also /exit, /q)                               │
+  │ /new                    fresh session (also /clear)                        │
+  │ /model [id]             pick from the catalog, or switch to any id         │
+  │ /models [query]         search the endpoint's model list: window and price │
+  │ /files                  browse files created or edited this session        │
+  │ /setup                  find local servers and add a provider              │
+  │ /effort [level]         reasoning effort: none/low/medium/high/default     │
+  │ /thinking [mode]        hide or show reasoning:                            │
+  │                         hidden/summary/preview/expanded                    │
+  │ /mode [mode]            permission mode: default/auto/strict               │
+  │ /skills [name]          list the skill library, or run one (also /<name>   │
+  │                         <request>)                                         │
+  │ /skill-creator [topic]  draft and save a reusable skill with construct     │
+  │ /memory                 show what construct remembers                      │
+  │ /prompt                 read this session's system prompt                  │
+  │ /learn                  run the learning pass now                          │
+  │ /status                 session id, journal and totals                     │
+  │ /rail [on|off]          toggle the right-side rail (wide terminals)        │
+  │ /peer [name] [prompt]   list peers, watch one or its lanes, or prompt it   │
+  │ /copy [error|status]    last reply, tool error, or status to clipboard     │
+  │ /help                   this list (also /?)                                │
+  │ /quit                   exit (also /exit, /q)                              │
   ╰────────────────────────────────────────────────────────────────────────────╯
   ╭─ skills ───────────────────────────────────────────────────────────────────╮
   │ /release-crate  Publish a release of a Rust crate                          │
