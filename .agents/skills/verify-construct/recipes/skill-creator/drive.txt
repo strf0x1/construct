@@ -1,0 +1,16 @@
+resize 100 44
+wait "ask construct" 5000
+type /skill-c
+wait "▸ /skill-creator" 3000
+expect "draft and save a reusable skill"
+image {evidence}/palette.png
+key enter
+wait "Saved demo-checklist skill." 8000
+snap --style after-creator
+image {evidence}/after-creator.png
+type /skills
+key enter
+wait "demo-checklist" 3000
+type /quit
+key enter
+gone "ask construct" 3000

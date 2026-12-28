@@ -73,6 +73,8 @@ pub struct Ctx {
     shows_images: std::sync::atomic::AtomicBool,
     /// Whether the model is sent images a result attaches (`display.rs`).
     sees_images: std::sync::atomic::AtomicBool,
+    /// Enforce `skills::LEARNER_PATCH_CAP` on `skill_manage` edits/patches (#6).
+    learner_skill_cap: bool,
 }
 
 impl Ctx {

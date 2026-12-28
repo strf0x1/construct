@@ -205,6 +205,56 @@ pub struct Permission {
     pub scope: String,
 }
 
+/// Token, latency, and cost accounting for one learning pass stage (#96).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LearnUsage {
+    /// Stage name: "hybrid", "playbook", "workflow", "observe", "review", "curator", "scripts".
+    pub stage: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub model: String,
+    #[serde(default)]
+    pub calls: u32,
+    #[serde(default)]
+    pub prompt: u64,
+    #[serde(default)]
+    pub completion: u64,
+    #[serde(default)]
+    pub cached: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<f64>,
+    #[serde(default)]
+    pub ms: u64,
+    #[serde(default)]
+    pub jev_calls: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skills_written: Vec<String>,
+}
+
+impl LearnUsage {
+    pub fn merge(&mut self, other: &LearnUsage) {
+        if self.stage.is_empty() {
+            self.stage.clone_from(&other.stage);
+        }
+        if self.model.is_empty() {
+            self.model.clone_from(&other.model);
+        }
+        self.calls += other.calls;
+        self.prompt += other.prompt;
+        self.completion += other.completion;
+        self.cached += other.cached;
+        self.ms += other.ms;
+        self.jev_calls += other.jev_calls;
+        self.cost = match (self.cost, other.cost) {
+            (None, None) => None,
+            (a, b) => Some(a.unwrap_or(0.0) + b.unwrap_or(0.0)),
+        };
+        for s in &other.skills_written {
+            if !self.skills_written.contains(s) {
+                self.skills_written.push(s.clone());
+            }
+        }
+    }
+}
 /// A tool another tool runs has started (#267, ADR 0080): live only, so the
 /// UI can show it running under `parent`. Not journaled (`Event::durable`):
 /// the `ChildTool` row it ends with is the record.

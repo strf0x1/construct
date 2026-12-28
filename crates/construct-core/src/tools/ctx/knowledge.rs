@@ -16,4 +16,9 @@ impl Ctx {
     pub fn skills(&self) -> &Stack {
         &self.skills
     }
+
+    /// Whether `skill_manage` edits/patches must stay within `LEARNER_PATCH_CAP`.
+    pub fn learner_skill_cap(&self) -> bool {
+        self.learner_skill_cap
+    }
 }

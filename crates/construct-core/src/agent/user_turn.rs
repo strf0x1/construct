@@ -62,6 +62,16 @@ impl Agent {
         if let Some((server, prompt)) = skill.strip_prefix("mcp:").and_then(|s| s.split_once(':')) {
             return self.invoke_mcp_prompt(server, prompt, text, original, tx).await;
         }
+        if skill == crate::skills::CREATOR {
+            let body = format!("[built-in]\n{}", crate::skills::creator_body());
+            let prompt = if text.trim().is_empty() { crate::skills::CREATOR_DEFAULT_PROMPT } else { text };
+            let invoked = Some((crate::skills::CREATOR, body, original.to_string()));
+            self.rearm();
+            return self
+                .run_turn(Some(UserTurn { text: prompt, invoked, key: None, images: vec![], submitted: None }), tx)
+                .await
+                .map(|()| true);
+        }
         match self.ctx.skills().load(skill, None) {
             Ok(body) => {
                 let invoked = Some((skill, body, original.to_string()));
@@ -133,11 +143,19 @@ impl Agent {
         if invoked.is_some() {
             // Its linked files are read with the skill tool.
             self.enable([Group::Skills], tx).await;
+            if matches!(&invoked, Some((name, _, _)) if *name == crate::skills::CREATOR) {
+                self.enable([Group::SkillWrite], tx).await;
+            }
         }
         let mut content = text.to_string();
         if let Some((name, body, _)) = invoked {
-            let in_kit = self.ctx.skills().kit().is_some_and(|k| k.get(name).is_some());
-            let scope = if in_kit { "project" } else { "global" };
+            let scope = if name == crate::skills::CREATOR {
+                "built-in"
+            } else if self.ctx.skills().kit().is_some_and(|k| k.get(name).is_some()) {
+                "project"
+            } else {
+                "global"
+            };
             self.journal.emit(Event::Invoke { skill: name.to_string(), scope: scope.to_string() }, tx);
             content = crate::prompt::invoked_skill(name, &body, text);
         }

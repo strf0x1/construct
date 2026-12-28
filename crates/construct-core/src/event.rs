@@ -2,12 +2,10 @@
 //! crosses the wire, and what a journal row's payload holds are this type
 //! (docs/adr/0008).
 //!
-//! The rule a reader must know: it is additive-only. New variants and new
-//! fields (with `#[serde(default)]`) are fine; renaming a variant or field, or
-//! changing what one means, is not. Readers skip variants they don't know and
-//! ignore fields they don't know, so an old binary can read a new journal.
-//! Message-bearing variants carry the model-facing `llm::Message` verbatim so
-//! resume replays exactly what the model saw.
+//! The rule a reader must know: it is additive-only. New variants and
+//! fields (with `#[serde(default)]`) are fine; renaming or changing
+//! meaning is not. Readers skip unknown variants and fields.
+//! Message-bearing variants carry `llm::Message` verbatim for exact resume.
 
 use crate::llm::{ImageRef, Message};
 use crate::manifest::Manifest;
@@ -237,6 +235,8 @@ pub enum Event {
     Learn {
         status: String,
     },
+    /// Token, latency, and cost accounting for one learning pass stage (#96).
+    LearnUsage(payload::LearnUsage),
     /// A delegated ACP agent's permission question, answered by policy; only
     /// in journals from before delegation was removed (#294).
     Permission(payload::Permission),

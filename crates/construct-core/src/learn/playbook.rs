@@ -9,7 +9,7 @@
 //! Bullets scoped `project` live in the project kit and only show up there;
 //! `global` ones show up everywhere. Both are in the system prompt: a lesson
 //! is triggered by where you are, not by what you ask.
-use super::{Outcome, Stretch, ask_json, evidence, scope::harness_lore};
+use super::{Outcome, Stretch, ask_json_usage, evidence, scope::harness_lore};
 use crate::config::{Config, Paths};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -257,11 +257,11 @@ pub(super) fn session_text(stretch: &Stretch) -> String {
 pub async fn reflect(cfg: &Config, paths: &Paths, stretch: &Stretch) -> Result<Outcome> {
     let mut books = Books::load(paths);
     let task = format!("{}{}", session_text(stretch), books.listing());
-    let mut d: Delta = ask_json(cfg, SYSTEM, &task).await?;
+    let (mut d, usage) = ask_json_usage(cfg, "playbook", SYSTEM, &task).await?;
     let mut actions = super::transient::refuse(&mut d, &stretch.messages);
     actions.extend(books.apply(&d));
     let summary = if actions.is_empty() { "Nothing to save.".into() } else { "Playbook updated.".into() };
-    Ok(Outcome { summary, actions })
+    Ok(Outcome { summary, actions, usage })
 }
 
 #[cfg(test)]

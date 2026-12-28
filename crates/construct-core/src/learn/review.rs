@@ -53,8 +53,9 @@ async fn review_one(
     let skills = memory.skills(paths);
     let (_tx, rx) = tokio::sync::watch::channel(false);
     let (ctx, catalog) = learner(cfg, paths, memory, rx, sources)?;
+    let ctx = ctx.with_learner_skill_cap();
     if !catalog.groups().iter().any(|g| matches!(g, Group::Memory | Group::SkillWrite)) {
-        return Ok(Outcome { summary: NO_TOOLS.into(), actions: vec![] });
+        return Ok(Outcome::empty(NO_TOOLS));
     }
     let ctx = Arc::new(ctx);
     let wants_memory = matches!(kind, Kind::Memory | Kind::Both);
@@ -63,12 +64,14 @@ async fn review_one(
     let loaded = skills_loaded(&stretch.messages);
     // Observe whenever the gate fired: a procedure the user had to supply
     // reads as a preference to the gate, but it is exactly what recurs.
+    let observe_usage;
     let recurring = {
         let prior = ledger(paths);
-        let new = observe(cfg, stretch, session).await.unwrap_or_else(|e| {
+        let (new, u) = observe(cfg, stretch, session).await.unwrap_or_else(|e| {
             super::log_line(paths, &format!("session {session}: no observations: {e:#}"));
-            Vec::new()
+            (Vec::new(), crate::event::payload::LearnUsage::default())
         });
+        observe_usage = u;
         append_ledger(paths, &new);
         for o in &new {
             ledger_note.push(format!("ledger: {}", o.problem_class));
@@ -82,7 +85,7 @@ async fn review_one(
         } else {
             format!("Recorded {} observation(s); a skill is written if they recur.", ledger_note.len())
         };
-        return Ok(Outcome { summary, actions: ledger_note });
+        return Ok(Outcome { summary, actions: ledger_note, usage: observe_usage });
     }
 
     let lib: Vec<_> =
@@ -168,6 +171,7 @@ async fn review_one(
     let mut out = run_loop(
         &client,
         &cfg.wire_id(cfg.learn_model()),
+        "review",
         &ctx,
         &catalog,
         vec![Message::system(SYSTEM), Message::user(task)],
@@ -177,5 +181,6 @@ async fn review_one(
     .await?;
     ledger_note.append(&mut out.actions);
     out.actions = ledger_note;
+    out.usage.merge(&observe_usage);
     Ok(out)
 }

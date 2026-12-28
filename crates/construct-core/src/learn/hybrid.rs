@@ -7,7 +7,7 @@
 //! to it. Bullets reuse `playbook` (deltas, counters, the guard); skills go
 //! to the project kit's library, which checks them with the same guard.
 use super::playbook::{self, Add, Books, Delta};
-use super::{Outcome, Stretch, ask_json};
+use super::{Outcome, Stretch, ask_json_usage};
 use crate::config::{Config, Paths};
 use crate::skills::Kit;
 use anyhow::Result;
@@ -70,13 +70,19 @@ pub fn write_skills(kit: &Kit, skills: &[NewSkill], books: &Books, d: &mut Delta
     for s in skills.iter().take(MAX_SKILLS) {
         let content =
             format!("---\nname: {}\ndescription: {}\n---\n\n{}\n", s.name, s.description.trim(), s.body.trim());
-        let r = match kit.get(&s.name) {
-            Some(_) => lib.edit(&s.name, &content),
+        let r: Result<String, String> = match kit.get(&s.name) {
+            Some(_) => lib.edit_capped(&s.name, &content, crate::skills::LEARNER_PATCH_CAP).map(|(m, _)| m),
             None => lib.create(&s.name, &content, crate::skills::AGENT),
         };
         match r {
             Ok(m) => {
-                log.push(format!("skill: {m}"));
+                if kit.get(&s.name).is_some() && m.starts_with("rewrote") {
+                    log.push(format!("skill: {m}"));
+                } else if m.starts_with("created") {
+                    log.push(format!("skill: {m} ({} lines, {} bytes)", content.lines().count(), content.len()));
+                } else {
+                    log.push(format!("skill: {m}"));
+                }
                 if !books.mentions(&format!("`{}`", s.name)) {
                     d.add.push(Add { text: pointer(s), scope: "project".into() });
                 }
@@ -107,14 +113,24 @@ pub async fn reflect(cfg: &Config, paths: &Paths, stretch: &Stretch) -> Result<O
             let _ = writeln!(task, "\nNot in a repo: write no skills.");
         }
     }
-    let Reflection { delta: mut d, skills } = ask_json(cfg, &system(), &task).await?;
+    let (Reflection { delta: mut d, skills }, mut usage) = ask_json_usage(cfg, "hybrid", &system(), &task).await?;
     let mut actions = super::transient::refuse(&mut d, &stretch.messages);
     if let (Some(kit), false) = (&kit, skills.is_empty()) {
-        actions.extend(write_skills(kit, &skills, &books, &mut d));
+        let written = write_skills(kit, &skills, &books, &mut d);
+        for s in &skills {
+            let created = format!("skill: created skill {}", s.name);
+            let rewrote = format!("skill: rewrote {}/", s.name);
+            if written.iter().any(|a| a == &created || a.starts_with(&rewrote))
+                && !usage.skills_written.contains(&s.name)
+            {
+                usage.skills_written.push(s.name.clone());
+            }
+        }
+        actions.extend(written);
     }
     actions.extend(books.apply(&d));
     let summary = if actions.is_empty() { "Nothing to save.".into() } else { "Playbook and skills updated.".into() };
-    Ok(Outcome { summary, actions })
+    Ok(Outcome { summary, actions, usage })
 }
 
 #[cfg(test)]
@@ -159,7 +175,36 @@ mod tests {
         let mut d2 = Delta::default();
         let log = write_skills(&lib, &[release()], &books, &mut d2);
         assert!(log[0].contains("rewrote"), "{log:?}");
+        assert!(log[0].contains("lines,") && log[0].contains("bytes"), "{log:?}");
         assert!(d2.add.is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_oversized_hybrid_skill_patch_is_refused_and_preserves_disk() {
+        let (dir, lib) = kit("oversized");
+        let mut d = Delta::default();
+        write_skills(&lib, &[release()], &Books::empty(), &mut d);
+        let before = lib
+            .list()
+            .into_iter()
+            .find(|s| s.name == "tally-release")
+            .and_then(|s| std::fs::read_to_string(s.dir.join("SKILL.md")).ok())
+            .unwrap();
+        let mut big = release();
+        big.body = (1..=30)
+            .map(|i| format!("{i}. Task-specific note {i} for this one session."))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let log = write_skills(&lib, &[big], &Books::empty(), &mut Delta::default());
+        assert!(log[0].contains("refused patch") && log[0].contains("per-patch growth cap"), "{log:?}");
+        let after = lib
+            .list()
+            .into_iter()
+            .find(|s| s.name == "tally-release")
+            .and_then(|s| std::fs::read_to_string(s.dir.join("SKILL.md")).ok())
+            .unwrap();
+        assert_eq!(after, before);
         let _ = std::fs::remove_dir_all(dir);
     }
 

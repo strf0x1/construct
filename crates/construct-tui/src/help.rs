@@ -31,6 +31,7 @@ pub(super) const COMMANDS: &[Entry] = &[
     entry("/thinking", "[mode]", "hide or show reasoning: hidden/summary/preview/expanded"),
     entry("/mode", "[mode]", "permission mode: default/auto/strict"),
     entry("/skills", "[name]", "list the skill library, or run one (also /<name> <request>)"),
+    entry("/skill-creator", "[topic]", "draft and save a reusable skill with construct"),
     entry("/memory", "", "show what construct remembers"),
     entry("/prompt", "", "read this session's system prompt"),
     entry("/learn", "", "run the learning pass now"),

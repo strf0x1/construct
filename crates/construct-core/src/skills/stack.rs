@@ -72,8 +72,8 @@ impl Stack {
     /// first); everything else goes to the global library. The built-in skill
     /// is read-only.
     pub fn writable(&self, name: Option<&str>, scope: Option<&str>) -> Result<Writer<'_>, String> {
-        if name == Some(super::BUILTIN) {
-            return Err(format!("{} is built in and cannot be changed", super::BUILTIN));
+        if name == Some(super::BUILTIN) || name == Some(super::CREATOR) {
+            return Err(format!("{} is built in and cannot be changed", name.unwrap_or_default()));
         }
         let kit = self.kit.as_ref();
         match (scope, name.and_then(|n| kit.filter(|k| k.get(n).is_some()))) {

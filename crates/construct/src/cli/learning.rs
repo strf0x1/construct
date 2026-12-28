@@ -3,9 +3,40 @@
 
 use anyhow::{Result, bail};
 use construct_core::config::{Config, Paths};
-use construct_core::{journal, learn};
+use construct_core::{journal, learn, skills};
 
-pub(super) async fn run(cfg: Config, paths: Paths, session: Option<String>, curate: bool) -> Result<()> {
+fn open_journal(paths: &Paths) -> Option<journal::Journal> {
+    let cwd = std::env::current_dir().ok()?;
+    let file = journal::path(paths, &cwd);
+    file.exists().then(|| journal::Journal::read_only(&file).ok()).flatten()
+}
+
+fn stack_for(paths: &Paths) -> skills::Stack {
+    let cwd = std::env::current_dir().unwrap_or_default();
+    skills::Stack::new(paths, construct_core::project::detect(paths, &cwd).as_ref())
+}
+
+pub(super) fn skills_report(paths: &Paths) -> Result<()> {
+    let db = open_journal(paths);
+    let outcomes = learn::report::skill_outcomes(db.as_ref(), &stack_for(paths), &learn::ledger(paths));
+    print!("{}", learn::report::render_skills_report(&outcomes));
+    Ok(())
+}
+
+fn print_learn_report(paths: &Paths) -> Result<()> {
+    let db = open_journal(paths);
+    let outcomes = learn::report::skill_outcomes(db.as_ref(), &stack_for(paths), &learn::ledger(paths));
+    print!("{}", learn::report::render_skills_report(&outcomes));
+    print!("{}", learn::report::render_cost_report(&learn::report::learn_cost(db.as_ref(), &outcomes)));
+    Ok(())
+}
+
+pub(super) async fn run(cfg: Config, paths: Paths, session: Option<String>, curate: bool, report: bool) -> Result<()> {
+    if report {
+        print_learn_report(&paths)?;
+        return Ok(());
+    }
+    let cwd = std::env::current_dir().unwrap_or_default();
     if let Some(id) = session {
         // Debounce: a session continued with `-c` spawns a learner per turn.
         // Wait until the session has gone quiet (its last seq unchanged) so
@@ -39,6 +70,9 @@ pub(super) async fn run(cfg: Config, paths: Paths, session: Option<String>, cura
             // The curator below still runs either way: it tends agent-written
             // global skills, whatever strategy wrote them.
             let distilled = learn::distill(&cfg, &paths, &id, &fresh, &sources).await;
+            if let Some(Ok(o)) = &distilled {
+                learn::record_usage(&paths, &cwd, &id, &o.usage);
+            }
             let distilled_some = distilled.is_some();
             // A pass that failed learned nothing: the session stays unreviewed,
             // so `construct learn --session <id>` can take it again (ADR 0106).
@@ -63,6 +97,7 @@ pub(super) async fn run(cfg: Config, paths: Paths, session: Option<String>, cura
             if let Some(kind) = gate.kind {
                 match learn::review(&cfg, &paths, &id, &fresh, kind, &sources).await {
                     Ok(o) => {
+                        learn::record_usage(&paths, &cwd, &id, &o.usage);
                         learn::log_line(&paths, &format!("session {id}: {} | {}", o.summary, o.actions.join("; ")));
                         println!("{}", o.summary);
                         for a in o.actions {
@@ -77,6 +112,7 @@ pub(super) async fn run(cfg: Config, paths: Paths, session: Option<String>, cura
             } else if !distilled_some && cfg.learn.script_tools {
                 match learn::scripts_only(&cfg, &paths, &fresh, &sources).await {
                     Ok(o) if !o.actions.is_empty() => {
+                        learn::record_usage(&paths, &cwd, &id, &o.usage);
                         learn::log_line(&paths, &format!("session {id}: {} | {}", o.summary, o.actions.join("; ")));
                         println!("{}", o.summary);
                         for a in o.actions {
@@ -98,6 +134,7 @@ pub(super) async fn run(cfg: Config, paths: Paths, session: Option<String>, cura
     let due = construct_core::clock::now().saturating_sub(last) > cfg.learn.curator_every_days as u64 * 86_400;
     if curate || due {
         if let Some(o) = learn::curate(&cfg, &paths, &super::tool_sources(&cfg, None)).await? {
+            learn::record_usage(&paths, &cwd, "curator", &o.usage);
             learn::log_line(&paths, &format!("curator: {} | {}", o.summary, o.actions.join("; ")));
             println!("curator: {}", o.summary);
         }

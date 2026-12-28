@@ -57,7 +57,14 @@ impl Ctx {
             spill_redacted: AtomicUsize::new(0),
             shows_images: Default::default(),
             sees_images: Default::default(),
+            learner_skill_cap: false,
         }
+    }
+
+    /// Enforce the learner's per-patch skill growth cap on `skill_manage` writes (#6).
+    pub(crate) fn with_learner_skill_cap(mut self) -> Self {
+        self.learner_skill_cap = true;
+        self
     }
 
     /// Share one session `Redactor` with the background jobs registry (#450).
