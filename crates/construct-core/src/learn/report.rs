@@ -179,6 +179,7 @@ pub fn skill_outcomes(journal: Option<&Journal>, stack: &Stack, ledger: &[super:
                 patches = u.patches;
                 pinned = u.pinned;
                 created_at = u.created_at;
+                break;
             }
         }
         let body = std::fs::read_to_string(skill.dir.join("SKILL.md")).unwrap_or_default();

@@ -203,14 +203,6 @@ async fn run_loop(
             return Ok(Outcome { summary: m.content.unwrap_or_default().trim().to_string(), actions, usage });
         }
         for call in &m.tool_calls {
-            if call.function.name == crate::skills::MANAGE_TOOL
-                && let Ok(v) = serde_json::from_str::<Value>(&call.function.arguments)
-                && matches!(v.get("action").and_then(Value::as_str), Some("create" | "edit" | "patch"))
-                && let Some(name) = v.get("name").and_then(Value::as_str)
-                && !usage.skills_written.contains(&name.to_string())
-            {
-                usage.skills_written.push(name.to_string());
-            }
             let out = if allowed.contains(&call.function.name) {
                 catalog.call(ctx, &call.function.name, &call.function.arguments).await
             } else {
@@ -223,6 +215,14 @@ async fn run_loop(
             // Loading a skill or listing the library changes nothing; it isn't an action.
             if out.as_ref().is_ok_and(|o| o.changed()) && !catalog.readonly(&call.function.name) {
                 actions.push(format!("{}: {}", call.function.name, crate::text::truncate(&text, 120)));
+                if call.function.name == crate::skills::MANAGE_TOOL
+                    && let Ok(v) = serde_json::from_str::<Value>(&call.function.arguments)
+                    && matches!(v.get("action").and_then(Value::as_str), Some("create" | "edit" | "patch"))
+                    && let Some(name) = v.get("name").and_then(Value::as_str)
+                    && !usage.skills_written.iter().any(|n| n == name)
+                {
+                    usage.skills_written.push(name.to_string());
+                }
             }
             msgs.push(Message::tool(&call.id, text));
         }

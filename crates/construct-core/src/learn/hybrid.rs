@@ -112,7 +112,11 @@ pub async fn reflect(cfg: &Config, paths: &Paths, stretch: &Stretch) -> Result<O
     if let (Some(kit), false) = (&kit, skills.is_empty()) {
         let written = write_skills(kit, &skills, &books, &mut d);
         for s in &skills {
-            if written.iter().any(|a| a.contains(&s.name)) && !written.iter().any(|a| a.contains("refused")) {
+            let created = format!("skill: created skill {}", s.name);
+            let rewrote = format!("skill: rewrote {}/", s.name);
+            if written.iter().any(|a| a == &created || a.starts_with(&rewrote))
+                && !usage.skills_written.contains(&s.name)
+            {
                 usage.skills_written.push(s.name.clone());
             }
         }
