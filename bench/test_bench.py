@@ -909,12 +909,14 @@ class ScoreWithStash(unittest.TestCase):
         (check / "check.sh").write_text('#!/bin/bash\ngrep -q "fixed" a.txt && echo \'{"ok": true}\' || echo \'{"ok": false}\'\n')
         return tasklib.Task("stash", check, {})
 
-    def git_repo(self, work, content="old\n"):
-        sh("git init -q . && git add -A && git commit -qm init", work)
-        (work / "a.txt").write_text(content)
-
     def run_git(self, *args, cwd):
         subprocess.run(["git", *args], cwd=cwd, env=self.GIT_ENV, check=True, capture_output=True)
+
+    def git_repo(self, work, content="old\n"):
+        (work / "a.txt").write_text(content)
+        self.run_git("init", "-q", ".", cwd=work)
+        self.run_git("add", "-A", cwd=work)
+        self.run_git("commit", "-qm", "init", cwd=work)
 
     def test_score_with_stash_pops_on_copy_without_mutating_work(self):
         root = tmpdir(self)
