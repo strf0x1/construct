@@ -32,8 +32,9 @@ EOF
 cat >"$CHOME/scripts/wakes/broken.js" <<'EOF'
 export function onEvent(event, ctx) {}
 EOF
+# `exec` so $! is the watch process itself, not a subshell waiting on it.
 (cd "$WORK" && CONSTRUCT_HOME="$CHOME" CONSTRUCT_BASE_URL="http://127.0.0.1:9/v1" OPENAI_API_KEY=x \
-  "$bin" watch >"$scratch/watch.log" 2>&1 &
+  exec "$bin" watch >"$scratch/watch.log" 2>&1 &
   echo $! >"$scratch/watch.pid")
 for _ in $(seq 200); do
   CONSTRUCT_HOME="$CHOME" "$bin" wake list --json 2>/dev/null | grep -q '"listening": true' && break
