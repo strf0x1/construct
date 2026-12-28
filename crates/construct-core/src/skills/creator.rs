@@ -13,8 +13,8 @@ pub fn body() -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::frontmatter;
+    use super::*;
 
     #[test]
     fn creator_skill_has_valid_frontmatter_and_passes_guard() {
