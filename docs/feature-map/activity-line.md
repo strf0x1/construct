@@ -3,8 +3,8 @@ id: activity-line
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/app/activity.rs, crates/construct-tui/src/turn.rs, crates/construct-tui/src/theme.rs, crates/construct-tui/src/app/view.rs]
-verified_at: 73675aeb94
-verified_deps: 2c41f8717887f928
+verified_at: 0a07bb7083
+verified_deps: a70b5e9714dfa974
 ---
 # Activity line
 
