@@ -1303,7 +1303,10 @@ def suite_task(args):
         ended = run_ended(stopped, turns, how)
         # The run's vars, for a scorer that must not keep an answer key in the
         # work dir (the curriculum suite already reads BENCH_VAR_* the same way).
-        checks, report = tasklib.check_report(task, work, {f"BENCH_VAR_{k}": v for k, v in vars.items()})
+        checks, report, stash_info = tasklib.score_with_stash(task, work, {f"BENCH_VAR_{k}": v for k, v in vars.items()})
+        if stash_info["stashes"]:
+            how_stash = "scored copy with stash popped" if stash_info["scored_with_stash_popped"] else "stash pop failed, scored bare tree"
+            print(f"  {name}: {task.name} left {len(stash_info['stashes'])} git stash(es) ({how_stash})")
         unintended = tasklib.unintended(task, work)
         # Drop compiled Cargo artifacts once scored so multi-round replay runs
         # do not exhaust disk, while leaving source diffs in `work` intact (#452).
@@ -1340,6 +1343,9 @@ def suite_task(args):
             "over_budget": bool(stopped),
             "unintended": unintended,
             "unintended_changes": len(unintended),
+            "stashes": stash_info["stashes"],
+            "scored_with_stash_popped": stash_info["scored_with_stash_popped"],
+            **({"stash_pop_error": stash_info["stash_pop_error"]} if "stash_pop_error" in stash_info else {}),
             "wall_s": sum(t["wall_s"] for t in turns),
             "requests": requests,
             "agent_requests": agent_requests,
