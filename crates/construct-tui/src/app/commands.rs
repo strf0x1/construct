@@ -2,8 +2,8 @@
 //! that name; built-ins win a clash. Session changes are acknowledged by the
 //! worker before the UI replaces any active state.
 
+use super::App;
 use super::listing::{self, effort_label};
-use super::{App, clip};
 use crate::help;
 use crate::overlays::picker::Picker;
 use crate::overlays::sessions::Browser;
@@ -142,6 +142,7 @@ impl App {
                 }
             },
             "files" => self.open_files(),
+            "diff" => self.open_diff(),
             "models" => {
                 if self.peers.focused().is_some() {
                     self.open_peer_picker(arg, true);
@@ -297,32 +298,9 @@ impl App {
         let _ = cmd.send(Cmd::Skill { name: name.to_string(), text: text.to_string(), original: format!("/{typed}") });
     }
 
-    /// `/copy` puts the last assistant message on the clipboard; `/copy error` the
-    /// last failed tool's output.
-    fn copy(&mut self, arg: &str) {
-        let (what, text) = match arg {
-            "" => ("last reply", self.transcript.copy_text(false).map(str::to_string)),
-            "error" => ("last tool error", self.transcript.copy_text(true).map(str::to_string)),
-            "status" => ("status", self.status_rows().map(|rows| construct_core::journal::rows_text(&rows)).ok()),
-            _ => {
-                self.transcript.push(Item::Notice(theme::YELLOW, "usage: /copy · /copy error · /copy status".into()));
-                return;
-            }
-        };
-        match text.filter(|t| !t.trim().is_empty()) {
-            None => self.transcript.push(Item::Notice(theme::YELLOW, format!("no {what} to copy"))),
-            Some(t) => {
-                let cut = clip::copy(&t);
-                let note = if cut { ", cut to fit" } else { "" };
-                self.transcript
-                    .push(Item::Notice(theme::DIM, format!("copied {what} ({} chars{note})", t.chars().count())));
-            }
-        }
-    }
-
     /// The `/status` rows, summed from this session's journal rows; `Err` is the
     /// sentence to show instead.
-    fn status_rows(&self) -> Result<Vec<(&'static str, String)>, String> {
+    pub(super) fn status_rows(&self) -> Result<Vec<(&'static str, String)>, String> {
         let read = || -> anyhow::Result<Vec<(&'static str, String)>> {
             let paths = Paths::resolve()?;
             let file = construct_core::journal::path(&paths, &std::env::current_dir()?);

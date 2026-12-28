@@ -50,6 +50,7 @@ This directory is the maintained source for the user-facing behavior of construc
 - [Motion: comet and unfurl](./tool-motion.md) — a comet laps the rule while a turn runs; a finished tool's output unfurls; `CONSTRUCT_MOTION=off` stills it
 - [Motion: permission panel and outcomes](./panel-motion.md) — the panel draws its border as it arrives and dissolves once answered; a failed tool shakes
 - [Reviewing edits](./edit-view.md) — click an edit or the totals to see numbered hunks with syntax colors and context
+- [Session diff popout](./diff-popout.md) — `/diff` or `Alt+D` pops out a scrollable colorized diff of every file edited this session
 - [Motion: diff highlighter and compaction](./diff-compact-motion.md) — a finished edit's diff gets a highlighter pass; a compaction folds the transcript into its notice and drains the gauge
 - [Motion: splash intro](./splash-motion.md) — the classic logo: a luminous beam traces it in, a sheen follows, and the rest of the splash cascades in after it
 - [Splash logos](./splash-logos.md) — the splash rotates its logo per launch (`CONSTRUCT_SPLASH` pins one): keystone drops in and is sliced away by the first message, assembly's dots converge, the cube turns in as a wireframe; under each, the tagline turns from its claim into what this home has learned

@@ -41,6 +41,9 @@ impl App {
         if self.prompt_key(k) {
             return false;
         }
+        if self.diff_key(k) {
+            return false;
+        }
         if let Some(mut f) = self.files.take() {
             match f.key(k) {
                 FilesOutcome::Stay => self.files = Some(f),
@@ -177,6 +180,7 @@ impl App {
                 }
             }
             KeyCode::Char('o') if ctrl => self.open_inspector(),
+            KeyCode::Char('d') if alt => self.open_diff(),
             KeyCode::Char('o') if alt => {
                 let heights = self.transcript.toggle_expand();
                 self.motion.toggle_expand(heights);

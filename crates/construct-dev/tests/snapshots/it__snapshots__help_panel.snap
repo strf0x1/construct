@@ -2,11 +2,10 @@
 source: crates/construct-dev/tests/snapshots.rs
 expression: "screen(&env, &d)"
 ---
-  │ /rename <title>        name the current session                            │
-  │ /new                   fresh session (also /clear)                         │
-  │ /model [id]            pick from the catalog, or switch to any id          │
   │ /models [query]        search the endpoint's model list: window and price  │
   │ /files                 browse files created or edited this session         │
+  │ /diff                  pop out a colorized diff of files edited this       │
+  │                        session                                             │
   │ /setup                 find local servers and add a provider               │
   │ /effort [level]        reasoning effort: none/low/medium/high/default      │
   │ /thinking [mode]       hide or show reasoning:                             │
@@ -34,6 +33,7 @@ expression: "screen(&env, &d)"
   │ ctrl+v              attach the clipboard image to the prompt               │
   │ esc                 interrupt                                              │
   │ ctrl+o alt+o        inspect tool calls (alt+o expands all inline)          │
+  │ alt+d               toggle the session diff popout                         │
   │ alt+t               hide or show reasoning text                            │
   │ ctrl+g              switch between local and peers                         │
   │ wheel ↑↓ pgup pgdn  scroll                                                 │

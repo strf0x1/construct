@@ -6,7 +6,7 @@
 mod block;
 mod child;
 pub(crate) mod diff;
-mod edits;
+pub(crate) mod edits;
 mod events;
 mod group;
 mod inspect;

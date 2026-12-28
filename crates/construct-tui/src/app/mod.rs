@@ -6,6 +6,7 @@ mod activity;
 mod branch;
 mod clip;
 mod commands;
+mod diff_cmd;
 mod events;
 mod input;
 mod inspector;
@@ -24,6 +25,7 @@ mod view;
 use crate::composer::Composer;
 use crate::motion::Motion;
 use crate::overlays::ask::{Prompt, PromptQueue};
+use crate::overlays::diff::DiffPopout;
 use crate::overlays::files::{self, Files, editor::Job, list::FileList};
 use crate::overlays::inspector::Inspector;
 use crate::overlays::peers::{Msg as PeerMsg, PeerHub, Peers};
@@ -86,6 +88,7 @@ pub(crate) struct App {
     /// The system prompt the running session sends, once the agent is built.
     system_prompt: Option<Arc<construct_core::prompt::Prompt>>,
     prompt_view: Option<PromptView>,
+    diff_view: Option<DiffPopout>,
     picker: Option<Picker>,
     browser: Option<Browser>,
     files: Option<Files>,
@@ -143,6 +146,7 @@ impl App {
             prompts: PromptQueue::default(),
             system_prompt: None,
             prompt_view: None,
+            diff_view: None,
             picker: None,
             browser: None,
             files: None,

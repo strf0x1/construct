@@ -1,0 +1,5 @@
+{"steps":[
+  {"call":"edit","args":{"path":"src/calc.rs","old_string":"    a + b","new_string":"    a + b + 1"}},
+  {"call":"edit","args":{"path":"config.toml","old_string":"mode = \"old\"","new_string":"mode = \"new\""}},
+  {"text":"updated both files"}
+]}

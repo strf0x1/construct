@@ -1,6 +1,9 @@
 //! Clipboard through the terminal: OSC 52, which works over SSH and needs no
 //! mouse capture. The terminal decides whether to honour it; there is no reply.
 
+use super::App;
+use crate::theme;
+use crate::transcript::Item;
 use std::io::Write;
 
 /// Terminals commonly cap an OSC 52 payload near 100 kB of base64.
@@ -36,6 +39,31 @@ pub(super) fn copy(text: &str) -> bool {
     let _ = out.write_all(seq.as_bytes());
     let _ = out.flush();
     cut
+}
+
+impl App {
+    /// `/copy` puts the last assistant message on the clipboard; `/copy error` the
+    /// last failed tool's output.
+    pub(super) fn copy(&mut self, arg: &str) {
+        let (what, text) = match arg {
+            "" => ("last reply", self.transcript.copy_text(false).map(str::to_string)),
+            "error" => ("last tool error", self.transcript.copy_text(true).map(str::to_string)),
+            "status" => ("status", self.status_rows().map(|rows| construct_core::journal::rows_text(&rows)).ok()),
+            _ => {
+                self.transcript.push(Item::Notice(theme::YELLOW, "usage: /copy · /copy error · /copy status".into()));
+                return;
+            }
+        };
+        match text.filter(|t| !t.trim().is_empty()) {
+            None => self.transcript.push(Item::Notice(theme::YELLOW, format!("no {what} to copy"))),
+            Some(t) => {
+                let cut = copy(&t);
+                let note = if cut { ", cut to fit" } else { "" };
+                self.transcript
+                    .push(Item::Notice(theme::DIM, format!("copied {what} ({} chars{note})", t.chars().count())));
+            }
+        }
+    }
 }
 
 #[cfg(test)]

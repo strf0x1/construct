@@ -1,0 +1,27 @@
+resize 130 38
+wait "ask construct" 5000
+type /diff
+key enter
+wait "no file edits in this session yet" 2000
+type update both files
+key enter
+wait "updated both files" 8000
+type /diff
+key enter
+wait "diff · 2 files" 3000
+expect "src/calc.rs"
+expect "config.toml"
+snap --style diff-wide
+image {evidence}/diff-wide.png
+key tab
+key esc
+gone "diff · 2 files" 2000
+key alt-d
+wait "diff · 2 files" 3000
+resize 84 30
+image {evidence}/diff-narrow.png
+key q
+gone "diff · 2 files" 2000
+type /quit
+key enter
+gone "ask construct" 3000
