@@ -12,9 +12,11 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 mod builtin;
+mod creator;
 mod format;
 mod stack;
 mod write;
+pub use creator::{CREATOR, DEFAULT_PROMPT as CREATOR_DEFAULT_PROMPT, body as creator_body};
 pub use format::{frontmatter, valid_name};
 pub use stack::{Kit, Stack};
 pub use write::Writer;
