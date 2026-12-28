@@ -194,6 +194,16 @@ pub fn transcript(entries: &[Entry]) -> String {
                 let trust = if w.untrusted { " untrusted" } else { "" };
                 let _ = writeln!(out, "   wake {}/{}{trust}: {}", w.kind, w.source, w.summary);
             }
+            Event::LearnUsage(u) => {
+                let _ = writeln!(
+                    out,
+                    "# learn usage ({stage}): {calls} calls, {prompt} prompt / {completion} completion tokens",
+                    stage = u.stage,
+                    calls = u.calls,
+                    prompt = u.prompt,
+                    completion = u.completion
+                );
+            }
             Event::WakesDelivered(d) => {
                 let _ = writeln!(out, "## wake ({}/{}: {})\n", d.kind, d.source, d.ids.join(", "));
             }

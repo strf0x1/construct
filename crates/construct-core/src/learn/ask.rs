@@ -21,10 +21,18 @@ fn reply_tokens(window: u32) -> u32 {
     (window / 4).clamp(MIN_REPLY_TOKENS, REPLY_TOKENS)
 }
 
-pub(super) async fn ask_json<T: DeserializeOwned>(cfg: &Config, system: &str, user: &str) -> Result<T> {
+pub(super) async fn ask_json_usage<T: DeserializeOwned>(
+    cfg: &Config,
+    stage: &str,
+    system: &str,
+    user: &str,
+) -> Result<(T, crate::event::payload::LearnUsage)> {
+    let started = std::time::Instant::now();
     let ep = cfg.endpoint_for(cfg.learn_model());
     let client = llm::Client::new(&ep, ep.key())?;
     let model = cfg.wire_id(cfg.learn_model());
+    let mut usage =
+        crate::event::payload::LearnUsage { stage: stage.to_string(), model: model.clone(), ..Default::default() };
     let mut msgs = vec![Message::system(system), Message::user(user)];
     let mut cap = reply_tokens(cfg.context_window);
     let mut why = String::new();
@@ -40,9 +48,19 @@ pub(super) async fn ask_json<T: DeserializeOwned>(cfg: &Config, system: &str, us
                 images: false,
             })
             .await?;
+        usage.calls += 1;
+        usage.prompt += c.usage.prompt_tokens;
+        usage.completion += c.usage.completion_tokens;
+        usage.cached += c.usage.cached_tokens;
+        if let Some(cost) = c.usage.cost {
+            usage.cost = Some(usage.cost.unwrap_or(0.0) + cost);
+        }
         let text = c.message.content.unwrap_or_default();
         match parse(&text) {
-            Ok(v) => return Ok(v),
+            Ok(v) => {
+                usage.ms = started.elapsed().as_millis() as u64;
+                return Ok((v, usage));
+            }
             // Asked again as it was, with room to finish.
             Err(_) if c.finish_reason == "length" => {
                 why = format!("was cut off at {cap} tokens");
@@ -58,6 +76,8 @@ pub(super) async fn ask_json<T: DeserializeOwned>(cfg: &Config, system: &str, us
             }
         }
     }
+    usage.ms = started.elapsed().as_millis() as u64;
+    let _ = usage;
     bail!("the learning model's reply {why}, twice")
 }
 

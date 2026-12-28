@@ -61,6 +61,114 @@ fn a_pass_that_cannot_be_read_leaves_the_session_to_be_reviewed_again() {
     assert!(reviewed(&env, &id));
 }
 
+fn seed_skill(home: &std::path::Path, name: &str, description: &str, body: &str, created: u64) {
+    let dir = home.join("skills").join(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("SKILL.md"), format!("---\nname: {name}\ndescription: {description}\n---\n\n{body}\n"))
+        .unwrap();
+    let mut map: serde_json::Map<String, Value> = std::fs::read_to_string(home.join("skills").join(".usage.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    map.insert(name.to_string(), json!({ "created_at": created }));
+    std::fs::write(home.join("skills").join(".usage.json"), serde_json::to_string(&map).unwrap()).unwrap();
+}
+
+fn head_ev(id: &str) -> construct_core::event::Event {
+    construct_core::event::Event::Head {
+        id: id.into(),
+        harness: "construct".into(),
+        version: "test".into(),
+        cwd: "/tmp".into(),
+        model: "m".into(),
+        manifest: construct_core::manifest::Manifest::new(&construct_core::config::Config::default(), vec![]),
+        parent_session: None,
+        parent_call_id: None,
+        origin: None,
+        fork_of: None,
+        fork_seq: None,
+    }
+}
+
+fn fail_ev(id: &str, output: &str) -> construct_core::event::Event {
+    construct_core::event::Event::ToolEnd {
+        id: id.into(),
+        name: "shell".into(),
+        ok: false,
+        output: output.into(),
+        ms: 1,
+        kind: construct_core::event::OutputKind::Plain,
+        data: None,
+        code: Some("x".into()),
+        images: vec![],
+    }
+}
+
+#[test]
+fn skills_report_detects_recurrence_working_and_unproven_from_journal() {
+    let env = Env::new("learn-report-seeded", json!({ "steps": [{ "text": "hi" }] }));
+    env.config("");
+    seed_skill(&env.home, "bad-fix", "Fix checksum mismatch errors", "Run the checksum fix.", 2);
+    seed_skill(&env.home, "good-fix", "Fix missing flag errors", "Add the missing flag.", 2);
+    seed_skill(&env.home, "brand-new", "Brand new skill", "Not yet used.", 99);
+    std::fs::create_dir_all(env.home.join("learn")).unwrap();
+    std::fs::write(
+        env.home.join("learn").join("ledger.jsonl"),
+        json!({ "ts": 1, "session": "s1", "cwd": "/tmp", "problem_class": "checksum mismatch", "summary": "checksum broke", "fix": "rerun checksum", "evidence": "ERR_CHECKSUM_MISMATCH" }).to_string() + "\n",
+    )
+    .unwrap();
+    let path = env.journal_path(&env.work);
+    {
+        let db = construct_core::journal::Journal::open(&path).unwrap();
+        drop(db);
+    }
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    let rows: Vec<(&str, i64, construct_core::event::Event)> = vec![
+        ("s1", 1_000, head_ev("s1")),
+        ("s1", 1_001, fail_ev("c1", "ERR_CHECKSUM_MISMATCH")),
+        ("s2", 3_000, head_ev("s2")),
+        ("s2", 3_001, fail_ev("c2", "ERR_CHECKSUM_MISMATCH")),
+        ("s2", 3_002, construct_core::event::Event::Invoke { skill: "good-fix".into(), scope: "global".into() }),
+        ("s3", 4_000, head_ev("s3")),
+        ("s3", 4_001, construct_core::event::Event::Invoke { skill: "good-fix".into(), scope: "global".into() }),
+    ];
+    for (sid, at, ev) in rows {
+        let v = serde_json::to_value(ev).unwrap();
+        conn.execute(
+            "INSERT INTO events (session_id, type, v, at_ms, payload) VALUES (?1, ?2, 1, ?3, ?4)",
+            rusqlite::params![sid, v["event"].as_str().unwrap(), at, v.to_string()],
+        )
+        .unwrap();
+    }
+    let out = env.run(&["skills", "report"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let s = text(&out);
+    assert!(s.contains("bad-fix") && s.contains("failure keeps recurring"), "{s}");
+    assert!(s.contains("good-fix") && s.contains("working"), "{s}");
+    assert!(s.contains("brand-new") && s.contains("unproven"), "{s}");
+}
+
+#[test]
+fn learn_records_usage_event_and_reports_cost() {
+    let (env, id) = session("learn-usage-report", json!([good()]));
+    let _ = learn(&env, &id);
+    let rows = env.journal();
+    assert!(
+        rows.iter().any(|r| r.ty == "learn_usage"
+            && r.payload["stage"] == "hybrid"
+            && r.payload["calls"].as_u64().unwrap_or(0) >= 1),
+        "{rows:?}"
+    );
+    let before = env.requests().len();
+    let out = env.run(&["learn", "--report"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let s = text(&out);
+    assert!(s.contains("hybrid"), "{s}");
+    assert!(s.contains("1 sessions reviewed"), "{s}");
+    assert!(s.contains("prompt"), "{s}");
+    assert_eq!(env.requests().len(), before, "report makes no model requests");
+}
+
 fn skill_json(name: &str, description: &str, body: &str) -> String {
     json!({ "skills": [{ "name": name, "description": description, "body": body }] }).to_string()
 }

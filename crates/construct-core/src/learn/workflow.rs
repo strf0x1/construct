@@ -5,7 +5,7 @@
 //! by placeholders, and merges them into this repo's few workflows. No lesson
 //! is distilled into advice; the agent's own successful trajectory is the
 //! lesson. Workflows are per project: they describe one repo's mechanics.
-use super::{Outcome, Stretch, ask_json, evidence};
+use super::{Outcome, Stretch, ask_json_usage, evidence};
 use crate::config::{Config, Paths};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -78,24 +78,28 @@ pub fn parse(v: &serde_json::Value) -> Option<Vec<Workflow>> {
 pub async fn induce(cfg: &Config, paths: &Paths, stretch: &Stretch) -> Result<Outcome> {
     let cwd = std::env::current_dir().unwrap_or_default();
     let Some(kit) = crate::project::detect(paths, &cwd) else {
-        return Ok(Outcome { summary: "Not in a repo; workflows are per repo.".into(), actions: vec![] });
+        return Ok(Outcome::empty("Not in a repo; workflows are per repo."));
     };
     let current = load(&kit.dir);
     let mut task = format!("<session>\n{}\n</session>\n\n", stretch.digest(40_000));
     task.push_str(&evidence::section(&stretch.messages));
     let _ = writeln!(task, "\nCURRENT WORKFLOWS:\n{}", serde_json::to_string_pretty(&current).unwrap_or_default());
-    let v: serde_json::Value = ask_json(cfg, SYSTEM, &task).await?;
+    let (v, usage) = ask_json_usage(cfg, "workflow", SYSTEM, &task).await?;
     let Some(wfs) = parse(&v) else {
-        return Ok(Outcome { summary: "Nothing to save (not a verified success).".into(), actions: vec![] });
+        return Ok(Outcome { summary: "Nothing to save (not a verified success).".into(), actions: vec![], usage });
     };
     if wfs == current {
-        return Ok(Outcome { summary: "Nothing to save.".into(), actions: vec![] });
+        return Ok(Outcome { summary: "Nothing to save.".into(), actions: vec![], usage });
     }
     kit.touch();
     let _ =
         crate::config::write_atomic(&path(&kit.dir), serde_json::to_string_pretty(&wfs).unwrap_or_default().as_bytes());
     let titles: Vec<String> = wfs.iter().map(|w| format!("{} ({} steps)", w.title, w.steps.len())).collect();
-    Ok(Outcome { summary: "Workflows updated.".into(), actions: vec![format!("workflows: {}", titles.join("; "))] })
+    Ok(Outcome {
+        summary: "Workflows updated.".into(),
+        actions: vec![format!("workflows: {}", titles.join("; "))],
+        usage,
+    })
 }
 
 #[cfg(test)]

@@ -70,6 +70,9 @@ enum Cmd {
         /// Also run the skill curator now.
         #[arg(long)]
         curate: bool,
+        /// Print learning cost and skill outcome summary without running a new pass.
+        #[arg(long)]
+        report: bool,
     },
     /// Store or inspect secrets (secretspec: env, then OS keyring; a Deck guest stores none).
     Secrets {
@@ -80,7 +83,7 @@ enum Cmd {
     Mcp(mcp_cmd::McpArgs),
     /// List, pin or unpin skills.
     Skills {
-        #[arg(value_parser = ["list", "pin", "unpin", "show"], default_value = "list")]
+        #[arg(value_parser = ["list", "pin", "unpin", "show", "report"], default_value = "list")]
         action: String,
         name: Option<String>,
     },
@@ -203,10 +206,13 @@ pub fn run() -> Result<()> {
             rt.block_on(watch::run_watch(cfg, paths, sources, wake_sources(&scripts), scripts, args))
         }
         Some(Cmd::Wake(args)) => rt.block_on(watch::run_wake(&cfg, &paths, args)),
-        Some(Cmd::Learn { session, curate }) => rt.block_on(learning::run(cfg, paths, session, curate)),
+        Some(Cmd::Learn { session, curate, report }) => rt.block_on(learning::run(cfg, paths, session, curate, report)),
         Some(Cmd::Secrets { cmd }) => secrets_cmd::run(cmd),
         Some(Cmd::Mcp(args)) => rt.block_on(mcp_cmd::run(&cfg, args)),
         Some(Cmd::Skills { action, name }) => {
+            if action == "report" {
+                return learning::skills_report(&paths);
+            }
             let lib = skills::Library::new(&paths);
             match (action.as_str(), name) {
                 ("list", _) => {

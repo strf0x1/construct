@@ -49,6 +49,16 @@ pub async fn curate(cfg: &Config, paths: &Paths, sources: &ToolSources) -> Resul
     }
     let skills = crate::skills::Library::new(paths);
     let usage = skills.usage();
+    let outcomes: std::collections::HashMap<String, super::report::SkillOutcome> = {
+        let cwd = std::env::current_dir().unwrap_or_default();
+        let file = crate::journal::path(paths, &cwd);
+        let db = file.exists().then(|| crate::journal::Journal::read_only(&file).ok()).flatten();
+        let stack = crate::skills::Stack::new(paths, crate::project::detect(paths, &cwd).as_ref());
+        super::report::skill_outcomes(db.as_ref(), &stack, &super::ledger(paths))
+            .into_iter()
+            .map(|o| (o.name.clone(), o))
+            .collect()
+    };
     let now = crate::clock::now();
     let mut listing = String::new();
     let mut n = 0;
@@ -62,7 +72,16 @@ pub async fn curate(cfg: &Config, paths: &Paths, sources: &ToolSources) -> Resul
         }
         n += 1;
         let body = std::fs::read_to_string(s.dir.join("SKILL.md")).unwrap_or_default();
-        let _ = writeln!(listing, "{}", format_entry(&s.name, &s.description, &u, &body, now));
+        let mut entry = format_entry(&s.name, &s.description, &u, &body, now);
+        if let Some(o) = outcomes.get(&s.name) {
+            entry.push_str(&format!(
+                " outcome: {} (loaded {}, recurrences {})",
+                o.verdict.label(),
+                o.loaded_sessions,
+                o.recurrences_after
+            ));
+        }
+        let _ = writeln!(listing, "{entry}");
     }
     if n < 3 {
         return Ok(None);
@@ -71,6 +90,7 @@ pub async fn curate(cfg: &Config, paths: &Paths, sources: &ToolSources) -> Resul
     let out = run_loop(
         &client,
         &cfg.wire_id(cfg.learn_model()),
+        "curator",
         &ctx,
         &catalog,
         vec![Message::system(CURATOR), Message::user(listing)],

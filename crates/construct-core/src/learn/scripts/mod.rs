@@ -12,7 +12,7 @@ mod detect;
 mod prompt;
 mod select;
 
-use super::{Outcome, Stretch, ask_json};
+use super::{Outcome, Stretch, ask_json_usage};
 use crate::config::{Config, Paths};
 use crate::project;
 use crate::tools::{LearnedDecision, ToolSources};
@@ -53,10 +53,11 @@ pub(crate) async fn add(
     let mut out = outcome?;
     // What the strategy already saved stands. The detector reads the whole
     // journal, so the same sequences come up again next time.
-    let actions = propose(cfg, paths, stretch, sources).await.unwrap_or_else(|e| {
+    let (actions, scripts_usage) = propose(cfg, paths, stretch, sources).await.unwrap_or_else(|e| {
         super::log_line(paths, &format!("scripts: proposal failed: {e:#}"));
-        Vec::new()
+        (Vec::new(), crate::event::payload::LearnUsage::default())
     });
+    out.usage.merge(&scripts_usage);
     if !actions.is_empty() {
         out.actions.extend(actions);
         if out.summary == "Nothing to save." || out.summary == "Nothing to learn." {
@@ -69,13 +70,18 @@ pub(crate) async fn add(
 /// Ask the learner model whether one of the detected sequences deserves a
 /// tool script, validate and install it through `sources`, and return the
 /// action lines. Empty when disabled, outside a repo, or nothing new recurs.
-async fn propose(cfg: &Config, paths: &Paths, stretch: &Stretch, sources: &ToolSources) -> Result<Vec<String>> {
+async fn propose(
+    cfg: &Config,
+    paths: &Paths,
+    stretch: &Stretch,
+    sources: &ToolSources,
+) -> Result<(Vec<String>, crate::event::payload::LearnUsage)> {
     if !cfg.learn.script_tools {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Default::default()));
     }
     let cwd = std::env::current_dir().unwrap_or_default();
     let Some(project) = project::detect(paths, &cwd) else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Default::default()));
     };
     let kit = project.dir;
     let pruned = sources.prune_learned_tools(&kit);
@@ -116,7 +122,7 @@ async fn propose(cfg: &Config, paths: &Paths, stretch: &Stretch, sources: &ToolS
         &format!("scripts: candidates={total} covered={covered_n} cooldown={cooldown_n} new={}", uncovered.len()),
     );
     if uncovered.is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Default::default()));
     }
     super::log_line(paths, &format!("scripts: proposing {} new family(ies)", uncovered.len()));
     let existing_json: Vec<Value> = existing
@@ -149,7 +155,9 @@ async fn propose(cfg: &Config, paths: &Paths, stretch: &Stretch, sources: &ToolS
         "session_excerpt": session_excerpt(stretch),
     });
     let task = task_json.to_string();
-    let mut reply: Reply = ask_json(cfg, SYSTEM, &task).await?;
+    let mut usage = crate::event::payload::LearnUsage::default();
+    let (mut reply, u) = ask_json_usage::<Reply>(cfg, "scripts", SYSTEM, &task).await?;
+    usage.merge(&u);
     for _ in 0..2 {
         if !reply.scripts.is_empty() {
             break;
@@ -160,7 +168,9 @@ async fn propose(cfg: &Config, paths: &Paths, stretch: &Stretch, sources: &ToolS
             "The previous reply proposed no scripts. The strongest candidate (`{}`) shows concrete calls repeated across sessions; together with the USER REQUEST in `session_excerpt`, they show the recurring task. Propose one reusable tool that performs that task for a different target (parameterize the varying incident id, service, path or query from args), not a generic run-many-commands or read-many-files helper. Do not repeat a retired_unused wrapper. Reply JSON only with at least one script.\n\n{task}",
             strongest.signature
         );
-        reply = ask_json(cfg, SYSTEM, &nudge).await?;
+        let (r, u) = ask_json_usage::<Reply>(cfg, "scripts", SYSTEM, &nudge).await?;
+        usage.merge(&u);
+        reply = r;
     }
     super::log_line(paths, &format!("scripts: proposal returned {}", reply.scripts.len()));
     let known: BTreeSet<&str> = uncovered.iter().map(|c| c.signature.as_str()).collect();
@@ -235,5 +245,5 @@ async fn propose(cfg: &Config, paths: &Paths, stretch: &Stretch, sources: &ToolS
     if postponed > 0 {
         super::log_line(paths, &format!("scripts: postponed {postponed} new family(ies)"));
     }
-    Ok(actions)
+    Ok((actions, usage))
 }

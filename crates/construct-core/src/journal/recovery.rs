@@ -135,5 +135,6 @@ pub(super) fn activity(e: &Event) -> bool {
             | Event::JobEnd(_)
             | Event::WakeReceived(_)
             | Event::WakesDelivered(_)
+            | Event::LearnUsage(_)
     )
 }

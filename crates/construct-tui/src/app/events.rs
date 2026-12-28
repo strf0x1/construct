@@ -52,7 +52,8 @@ impl App {
             // The turn it starts or joins says it.
             | Event::JobsDelivered(_)
             | Event::WakeReceived(_)
-            | Event::WakesDelivered(_) => {}
+            | Event::WakesDelivered(_)
+            | Event::LearnUsage(_) => {}
             Event::Submitted(_) => self.turn.submitted(),
             Event::TurnStart => {
                 // The agent clears its cancel flag as a turn starts.
