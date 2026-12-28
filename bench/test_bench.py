@@ -894,6 +894,75 @@ class Compaction(unittest.TestCase):
         self.assertIn("d0/", compaction.line(legacy))
 
 
+class ScoreWithStash(unittest.TestCase):
+    """A wall-cap kill mid-`git stash` must not score the clean tree (#469)."""
+
+    GIT_ENV = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "Bench", "GIT_AUTHOR_EMAIL": "bench@test",
+        "GIT_COMMITTER_NAME": "Bench", "GIT_COMMITTER_EMAIL": "bench@test",
+    }
+
+    def make_task(self, root):
+        check = root / "task"
+        check.mkdir()
+        (check / "check.sh").write_text('#!/bin/bash\ngrep -q "fixed" a.txt && echo \'{"ok": true}\' || echo \'{"ok": false}\'\n')
+        return tasklib.Task("stash", check, {})
+
+    def git_repo(self, work, content="old\n"):
+        sh("git init -q . && git add -A && git commit -qm init", work)
+        (work / "a.txt").write_text(content)
+
+    def run_git(self, *args, cwd):
+        subprocess.run(["git", *args], cwd=cwd, env=self.GIT_ENV, check=True, capture_output=True)
+
+    def test_score_with_stash_pops_on_copy_without_mutating_work(self):
+        root = tmpdir(self)
+        task = self.make_task(root)
+        work = root / "work"; work.mkdir()
+        (work / "a.txt").write_text("old\n")
+        self.git_repo(work)
+        (work / "a.txt").write_text("fixed\n")
+        self.run_git("stash", "push", "-u", "-m", "wip", cwd=work)
+        self.assertEqual((work / "a.txt").read_text(), "old\n")
+        checks, report, info = tasklib.score_with_stash(task, work)
+        self.assertEqual(checks, {"ok": True})
+        self.assertIs(info["scored_with_stash_popped"], True)
+        self.assertEqual(len(info["stashes"]), 1)
+        self.assertEqual((work / "a.txt").read_text(), "old\n")
+        self.assertEqual(len(tasklib.git_stashes(work)), 1)
+
+    def test_score_with_stash_clean_repo_and_non_git_dir(self):
+        root = tmpdir(self)
+        task = self.make_task(root)
+        work = root / "work"; work.mkdir()
+        (work / "a.txt").write_text("old\n")
+        self.git_repo(work)
+        _, _, info = tasklib.score_with_stash(task, work)
+        self.assertEqual(info, {"stashes": [], "scored_with_stash_popped": False})
+        non_git = root / "plain"; non_git.mkdir()
+        (non_git / "a.txt").write_text("old\n")
+        self.assertEqual(tasklib.git_stashes(non_git), [])
+        checks, _, info = tasklib.score_with_stash(task, non_git)
+        self.assertEqual(checks, {"ok": False})
+        self.assertEqual(info, {"stashes": [], "scored_with_stash_popped": False})
+
+    def test_score_with_stash_conflict_falls_back_with_error(self):
+        root = tmpdir(self)
+        task = self.make_task(root)
+        work = root / "work"; work.mkdir()
+        (work / "a.txt").write_text("old\n")
+        self.git_repo(work)
+        (work / "a.txt").write_text("fixed\n")
+        self.run_git("stash", "push", "-u", "-m", "wip", cwd=work)
+        (work / "a.txt").write_text("other\n")
+        _, _, info = tasklib.score_with_stash(task, work)
+        self.assertIs(info["scored_with_stash_popped"], False)
+        self.assertEqual(len(info["stashes"]), 1)
+        self.assertTrue(info["stash_pop_error"])
+        self.assertEqual((work / "a.txt").read_text(), "other\n")
+
+
 class RunEnd(unittest.TestCase):
     """A pass from a killed run does not read like a finished one (#484)."""
 
