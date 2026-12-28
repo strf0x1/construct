@@ -253,3 +253,69 @@ fn listing_commands_draw_boxes() {
     assert!(env.requests().is_empty(), "no slash command reached the model");
     d.kill();
 }
+
+/// `/skill-creator` injects the built-in guide, dynamically enables the
+/// skill-write group even under `[tools] initial = []`, journals a
+/// built-in invoke, and bare `/skill-creator` uses the default prompt.
+#[test]
+fn skill_creator_command_guides_and_creates_skill() {
+    const RELEASE_MD: &str = "---\nname: crate-release\ndescription: Release a crate: build, tag, publish\n---\n\n1. cargo build --release\n2. cargo publish\n";
+    let env = Env::new(
+        "slash-skill-creator",
+        json!({ "steps": [
+            { "call": "skill_manage", "args": { "action": "create", "scope": "project", "name": "crate-release", "content": RELEASE_MD } },
+            { "text": "created crate-release" },
+            { "text": "tell me about the workflow" }
+        ] }),
+    );
+    env.config("[tools]\ninitial = []\n[learn]\nenabled = false\n");
+    std::fs::create_dir_all(env.work.join(".git")).unwrap();
+    std::fs::write(env.work.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    let mut d = drive::Driver::spawn(
+        &[construct().display().to_string()],
+        &env.env(),
+        Some(env.work.to_str().unwrap()),
+        100,
+        30,
+    )
+    .unwrap();
+    let mut log = Vec::new();
+    let (short, long) = (budget(3000), budget(5000));
+    run(
+        &mut d,
+        &mut log,
+        &format!(
+            "wait \"ask construct\" {short}\ntype /skill-creator release checklist for crates\nkey enter\nwait \"created crate-release\" {long}\n"
+        ),
+    );
+    let reqs = env.requests();
+    let first = reqs.first().expect("first request");
+    let sent = last_user(first);
+    assert!(sent.contains("<skill name=\"skill-creator\""), "{sent}");
+    assert!(sent.contains("skill_manage"), "construct-native guidance: {sent}");
+    assert!(sent.contains("release checklist for crates"), "{sent}");
+    let tools: Vec<String> = first["tools"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t["function"]["name"].as_str().map(String::from))
+        .collect();
+    assert!(tools.contains(&"skill_manage".to_string()), "skill-write enabled: {tools:?}");
+    assert!(tools.contains(&"skill".to_string()), "skill tool enabled: {tools:?}");
+    let invoked: Vec<_> = env.journal().into_iter().filter(|r| r.ty == "invoke").collect();
+    assert_eq!(invoked.len(), 1);
+    assert_eq!(invoked[0].payload["skill"], "skill-creator");
+    assert_eq!(invoked[0].payload["scope"], "built-in");
+    let written = std::fs::read_dir(env.home.join("projects"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path().join("skills/crate-release/SKILL.md"))
+        .find(|p| p.exists())
+        .expect("project skill written on disk");
+    assert!(std::fs::read_to_string(written).unwrap().contains("cargo publish"));
+    run(&mut d, &mut log, &format!("type /skill-creator\nkey enter\nwait \"tell me about the workflow\" {long}\n"));
+    let sent = last_user(env.requests().last().unwrap());
+    assert!(sent.contains("<skill name=\"skill-creator\""), "{sent}");
+    assert!(sent.contains("Help me create a construct skill."), "default prompt: {sent}");
+    d.kill();
+}

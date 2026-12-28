@@ -82,8 +82,11 @@ impl<'a> Writer<'a> {
     /// The built-in skill is compiled into the binary; neither `skill_manage`
     /// nor the learning pass may write it.
     fn fixed(name: &str) -> Result<(), String> {
-        if name == super::BUILTIN {
-            return Err(format!("{} is built in and cannot be changed", super::BUILTIN));
+        if name == super::BUILTIN || name == super::CREATOR {
+            return Err(format!(
+                "{} is built in and cannot be changed",
+                if name == super::CREATOR { super::CREATOR } else { super::BUILTIN }
+            ));
         }
         Ok(())
     }
