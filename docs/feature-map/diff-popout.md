@@ -1,8 +1,8 @@
 ---
 id: diff-popout
 status: verified
-verified_at: 0a07bb7083
-verified_deps: e269455750170699
+verified_at: d604290b
+verified_deps: e69e1da0a238bf72
 surfaces: [tui]
 depends: [crates/construct-tui/src/overlays/diff, crates/construct-tui/src/app/diff_cmd.rs, crates/construct-tui/src/transcript/edits.rs, crates/construct-tui/src/transcript/diff.rs, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/app/input.rs, crates/construct-tui/src/app/commands.rs, crates/construct-tui/src/help.rs]
 ---
