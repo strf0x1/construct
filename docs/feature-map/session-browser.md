@@ -4,7 +4,8 @@ status: verified
 surfaces: [tui, cli]
 depends: [crates/construct-core/src/journal, crates/construct-core/src/agent/restore.rs, crates/construct-core/src/agent/user_turn.rs, crates/construct-tui/src/overlays/sessions, crates/construct-tui/src/app/restore.rs, crates/construct-tui/src/worker/mod.rs, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs, crates/construct/src/cli/resume.rs]
 verified_at: 16d1dc79
-verified_deps: 896694ee0372fff1---
+verified_deps: 896694ee0372fff1
+---
 # Resume saved sessions
 
 Find conversations from the exact current directory by their first prompt or a name you choose. Opening a saved conversation restores its full transcript and compacted model context, model choice and accounting. Interrupted tools have recorded results recovered or unknown outcomes explained; selecting history starts no model generation and retries no tool.
