@@ -278,7 +278,7 @@ impl Catalog {
     /// `call` for a call the agent is running: `call` carries its id and the
     /// session's event stream.
     pub async fn call_with(&self, ctx: &Ctx, call: &Call, name: &str, args: &str) -> Result<Output, ToolError> {
-        let (a, repaired) = super::repair::parse_args(args)
+        let (a, repaired) = crate::repair::parse_args(args)
             .map_err(|e| ToolError::new("bad_json", format!("arguments are not valid JSON ({e}); resend the call")))?;
         if let Some(kind) = repaired {
             call.emit(crate::event::Event::Note {

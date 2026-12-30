@@ -160,7 +160,12 @@ impl Provider {
             return;
         }
         if self.template_thinking {
-            body["chat_template_kwargs"] = json!({ "enable_thinking": effort != Effort::None });
+            // Beside the template arguments `extra_body` set, never over them.
+            let on = json!(effort != Effort::None);
+            match body.get_mut("chat_template_kwargs").and_then(Value::as_object_mut) {
+                Some(kwargs) => _ = kwargs.insert("enable_thinking".into(), on),
+                None => body["chat_template_kwargs"] = json!({ "enable_thinking": on }),
+            }
             if effort == Effort::None {
                 return;
             }
@@ -460,6 +465,20 @@ mod tests {
         assert_eq!(
             effort(&template, Effort::Medium),
             json!({ "chat_template_kwargs": { "enable_thinking": true }, "reasoning_effort": "medium" })
+        );
+    }
+
+    #[test]
+    fn an_effort_keeps_the_template_arguments_extra_body_set() {
+        let kwargs = json!({ "preserve_thinking": true, "enable_thinking": true });
+        let p = Provider {
+            template_thinking: true,
+            extra_body: BTreeMap::from([("chat_template_kwargs".into(), kwargs)]),
+            ..provider(Dialect::OpenAi, CacheMode::Auto, "http://localhost/v1")
+        };
+        assert_eq!(
+            effort(&p, Effort::None),
+            json!({ "chat_template_kwargs": { "preserve_thinking": true, "enable_thinking": false } })
         );
     }
 

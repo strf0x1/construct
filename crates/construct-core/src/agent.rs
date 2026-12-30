@@ -4,6 +4,7 @@
 //! runner and the tests observe the same thing, journaled on the way out.
 
 mod compaction;
+mod cutoff;
 mod deck;
 mod dedup;
 mod groups;
@@ -218,7 +219,8 @@ impl Agent {
             self.push(completion.message.clone(), tx);
             let calls = &completion.message.tool_calls;
             if !calls.is_empty() {
-                nudges.observe_tools(&self.run_tools(calls, tx).await);
+                let cut = cutoff::refusal(&completion, max_tokens);
+                nudges.observe_tools(&self.run_tools(calls, cut, tx).await);
             }
             // A text round resets the loop guard; one that is not an answer is nudged.
             if !self.guard_loop(&mut guard, calls, tx)

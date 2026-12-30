@@ -38,6 +38,7 @@ pub mod permission;
 pub mod project;
 pub mod prompt;
 pub mod providers;
+pub mod repair;
 pub mod sandbox;
 pub mod secrets;
 pub mod sessions;

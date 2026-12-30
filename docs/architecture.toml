@@ -40,7 +40,7 @@ may_use_crates = []
 may_use = ["agent", "base64", "blobs", "config", "event", "jobs", "journal", "llm", "permission", "text", "tools", "wake"]
 
 [crates.construct-core.modules.agent]
-may_use = ["blobs", "compact", "config", "context", "event", "github", "gitstate", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "project", "prompt", "sandbox", "skills", "text", "tools", "wake"]
+may_use = ["blobs", "compact", "config", "context", "event", "github", "gitstate", "jobs", "journal", "learn", "llm", "manifest", "mcp", "memory", "permission", "project", "prompt", "repair", "sandbox", "skills", "text", "tools", "wake"]
 
 # Encoding only; the TUI's graphics protocol and the blob store's data URLs share it.
 [crates.construct-core.modules.base64]
@@ -122,7 +122,7 @@ may_use = ["clock", "config", "event", "guard", "http", "jev", "journal", "llm",
 may_use = []
 
 [crates.construct-core.modules.llm]
-may_use = ["budget", "config", "endpoint", "http", "models", "providers", "text"]
+may_use = ["budget", "config", "endpoint", "http", "models", "providers", "repair", "text"]
 
 [crates.construct-core.modules.manifest]
 may_use = ["config", "llm"]
@@ -152,6 +152,10 @@ may_use = ["text"]
 [crates.construct-core.modules.providers]
 may_use = ["config", "endpoint", "models"]
 
+# Tolerant tool-argument parsing: run by tools, sent back by llm (ADR 0107).
+[crates.construct-core.modules.repair]
+may_use = []
+
 [crates.construct-core.modules.sandbox]
 may_use = ["config", "guard", "secrets"]
 
@@ -176,7 +180,7 @@ may_use = ["base64", "clock", "guard", "permission", "sandbox"]
 may_use = []
 
 [crates.construct-core.modules.tools]
-may_use = ["clock", "config", "config_edit", "event", "github", "guard", "jobs", "journal", "mcp", "memory", "permission", "sandbox", "skills", "sudo", "text", "wake"]
+may_use = ["clock", "config", "config_edit", "event", "github", "guard", "jobs", "journal", "mcp", "memory", "permission", "repair", "sandbox", "skills", "sudo", "text", "wake"]
 
 [crates.construct-core.modules.trace]
 may_use = ["config"]

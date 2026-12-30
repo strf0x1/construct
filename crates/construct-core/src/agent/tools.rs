@@ -137,8 +137,14 @@ impl Agent {
 
     /// Run `calls` and push one tool message per call. Returns one
     /// [`nudge::ToolOutcome`] per call so the turn loop can track unverified
-    /// edits without naming tools.
-    pub(super) async fn run_tools(&mut self, calls: &[llm::ToolCall], tx: &Events) -> Vec<super::nudge::ToolOutcome> {
+    /// edits without naming tools. `cut` is the refusal the last call gets
+    /// when the reply was cut off while writing it.
+    pub(super) async fn run_tools(
+        &mut self,
+        calls: &[llm::ToolCall],
+        cut: Option<&str>,
+        tx: &Events,
+    ) -> Vec<super::nudge::ToolOutcome> {
         let mut results: Vec<Option<(bool, String, bool, bool)>> = vec![None; calls.len()];
         let own: Vec<String> = self
             .context
@@ -147,9 +153,12 @@ impl Agent {
             .filter_map(|d| d.pointer("/function/name").and_then(Value::as_str).map(str::to_string))
             .collect();
         for (i, c) in calls.iter().enumerate() {
-            if c.function.name == ENABLE_TOOLS {
+            if let Some(why) = cut.filter(|_| i + 1 == calls.len()) {
+                self.emit_synthetic_tool(c, false, why, None, Some(super::cutoff::CODE), tx);
+                results[i] = Some((false, why.into(), false, false));
+            } else if c.function.name == ENABLE_TOOLS {
                 let (ok, out, groups) = self.enable_call(&c.function.arguments, tx).await;
-                self.emit_synthetic_tool(c, ok, &out, Some(serde_json::json!({ "groups": groups })), tx);
+                self.emit_synthetic_tool(c, ok, &out, Some(serde_json::json!({ "groups": groups })), None, tx);
                 results[i] = Some((ok, out, false, false));
             } else if own.contains(&c.function.name) {
                 let Some(outcome) = self.context.call(&c.function.name, &c.function.arguments) else { continue };
@@ -157,7 +166,7 @@ impl Agent {
                     Ok(text) => (true, text),
                     Err(refusal) => (false, refusal),
                 };
-                self.emit_synthetic_tool(c, ok, &out, None, tx);
+                self.emit_synthetic_tool(c, ok, &out, None, None, tx);
                 results[i] = Some((ok, out, false, false));
             } else if let Some(g) = self.catalog.group_of(&c.function.name)
                 && !self.groups.contains(&g)
@@ -169,7 +178,7 @@ impl Agent {
                 {
                     let out = format!("Error: not run: {label} is not available ({why})");
                     let out = self.ctx.redact(&out).text;
-                    self.emit_synthetic_tool(c, false, &out, None, tx);
+                    self.emit_synthetic_tool(c, false, &out, None, None, tx);
                     results[i] = Some((false, out, false, false));
                 }
             }
@@ -241,7 +250,15 @@ impl Agent {
         outcomes
     }
 
-    fn emit_synthetic_tool(&self, c: &llm::ToolCall, ok: bool, out: &str, data: Option<Value>, tx: &Events) {
+    fn emit_synthetic_tool(
+        &self,
+        c: &llm::ToolCall,
+        ok: bool,
+        out: &str,
+        data: Option<Value>,
+        code: Option<&str>,
+        tx: &Events,
+    ) {
         self.journal.emit(
             Event::ToolStart { id: c.id.clone(), name: c.function.name.clone(), args: c.function.arguments.clone() },
             tx,
@@ -255,7 +272,7 @@ impl Agent {
                 ms: 0,
                 kind: OutputKind::Plain,
                 data,
-                code: None,
+                code: code.map(str::to_string),
                 images: vec![],
             },
             tx,

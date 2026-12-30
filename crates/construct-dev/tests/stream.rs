@@ -650,3 +650,131 @@ fn silence_guard_nudges_after_eight_textless_non_reasoning_tool_rounds() {
     let whys: Vec<&str> = rows.iter().filter(|r| r.ty == "nudge").filter_map(|r| r.payload["why"].as_str()).collect();
     assert_eq!(whys, ["silent_hops"], "{rows:?}");
 }
+
+/// An endpoint that answers each request with the next raw SSE body (the last
+/// one again once they run out), for streams the scripted model cannot write.
+/// Returns its port and the request bodies it got.
+fn raw_endpoint(
+    rt: &tokio::runtime::Runtime,
+    replies: Vec<String>,
+) -> (u16, std::sync::Arc<std::sync::Mutex<Vec<Value>>>) {
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = seen.clone();
+    let port = rt.block_on(async {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let app = axum::Router::new().route(
+            "/v1/chat/completions",
+            axum::routing::post(move |axum::Json(body): axum::Json<Value>| {
+                let mut log = log.lock().unwrap();
+                let reply = replies[log.len().min(replies.len() - 1)].clone();
+                log.push(body);
+                async move { ([("content-type", "text/event-stream")], reply) }
+            }),
+        );
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        port
+    });
+    (port, seen)
+}
+
+/// A raw reply making `calls` (`(name, arguments)`), ended with `finish`; None
+/// ends the stream with no finish reason and no `[DONE]`.
+fn raw_calls(turn: usize, calls: &[(&str, &str)], finish: Option<&str>) -> String {
+    let calls: Vec<Value> = calls
+        .iter()
+        .enumerate()
+        .map(|(i, (name, args))| {
+            json!({ "index": i, "id": format!("t{turn}c{i}"), "type": "function",
+                "function": { "name": name, "arguments": args } })
+        })
+        .collect();
+    let mut out = format!("data: {}\n\n", json!({ "choices": [{ "index": 0, "delta": { "tool_calls": calls } }] }));
+    if let Some(f) = finish {
+        let end = json!({ "choices": [{ "index": 0, "delta": {}, "finish_reason": f }] });
+        out.push_str(&format!("data: {end}\n\ndata: [DONE]\n\n"));
+    }
+    out
+}
+
+fn raw_answer(words: &str) -> String {
+    let v = json!({ "choices": [{ "index": 0, "delta": { "content": words }, "finish_reason": "stop" }] });
+    format!("data: {v}\n\ndata: [DONE]\n\n")
+}
+
+#[test]
+fn a_call_cut_off_mid_argument_never_runs() {
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let whole = r#"{"path":"whole.txt","content":"all of it\n"}"#;
+    let half = r#"{"path":"half.py","content":"def a():\n    retu"#;
+    // The output limit, then a stream that just ends; and arguments a server
+    // closed itself, which parse but are no more complete.
+    let closed = r#"{"path":"closed.py","content":"def a():\n    retu"}"#;
+    for (name, last, finish, says) in [
+        ("cut-length", half, Some("length"), "output limit"),
+        ("cut-closed", closed, Some("length"), "output limit"),
+        ("cut-stream", half, None, "stream ended"),
+    ] {
+        let env = Env::new(name, json!({ "steps": [] }));
+        let first = raw_calls(1, &[("write", whole), ("write", last)], finish);
+        let (port, seen) = raw_endpoint(&rt, vec![first, raw_answer("done")]);
+        let url = format!("http://127.0.0.1:{port}/v1");
+        let out = env.run_with(&[("CONSTRUCT_BASE_URL", &url)], &["run", "--no-learn", "write both"]);
+        assert!(out.status.success(), "{name}: {}", text(&out));
+
+        assert_eq!(std::fs::read_to_string(env.work.join("whole.txt")).unwrap(), "all of it\n", "{name}");
+        assert!(!env.work.join("half.py").exists() && !env.work.join("closed.py").exists(), "{name}: half a file");
+        let ends: Vec<Value> = env.journal().into_iter().filter(|r| r.ty == "tool_end").map(|r| r.payload).collect();
+        let refused: Vec<&Value> = ends.iter().filter(|e| e["ok"] == false).collect();
+        assert_eq!((ends.len(), refused.len()), (2, 1), "{name}: {ends:?}");
+        assert_eq!(refused[0]["code"], "cut_off", "{name}");
+
+        // The model is told, call by call, and in order.
+        let seen = seen.lock().unwrap();
+        let results: Vec<&Value> =
+            seen[1]["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").collect();
+        assert_eq!(results.len(), 2, "{name}: {results:?}");
+        assert!(results[0]["content"].as_str().unwrap().contains("whole.txt"), "{name}: {results:?}");
+        let told = results[1]["content"].as_str().unwrap();
+        assert!(told.contains("not run") && told.contains(says), "{name}: {told}");
+    }
+}
+
+#[test]
+fn malformed_arguments_never_go_back_on_the_wire() {
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let env = Env::new("stream-wire-args", json!({ "steps": [] }));
+    std::fs::write(env.work.join("one.txt"), "alpha\n").unwrap();
+    let replies = vec![
+        raw_calls(1, &[("read", r#"{"path":"one.txt",}"#)], Some("tool_calls")),
+        raw_calls(2, &[("read", "{broken")], Some("tool_calls")),
+        raw_answer("done"),
+    ];
+    let (port, seen) = raw_endpoint(&rt, replies);
+    let url = format!("http://127.0.0.1:{port}/v1");
+    let out = env.run_with(&[("CONSTRUCT_BASE_URL", &url)], &["run", "--no-learn", "read it"]);
+    assert!(out.status.success(), "{}", text(&out));
+
+    let seen = seen.lock().unwrap();
+    let sent: Vec<String> = assistants(&seen[2])
+        .iter()
+        .map(|m| m["tool_calls"][0]["function"]["arguments"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(sent, [r#"{"path":"one.txt"}"#, "{}"]);
+    // The journal keeps what the model wrote.
+    let rows = env.journal();
+    let wrote = rows.iter().rfind(|r| r.ty == "tool_start").unwrap();
+    assert_eq!(wrote.payload["args"], "{broken");
+}
+
+#[test]
+fn an_effort_keeps_the_template_arguments_from_extra_body() {
+    let env = Env::new("stream-template-kwargs", json!({ "steps": [{ "text": "ok" }] }));
+    env.config(
+        "[provider]\ntemplate_thinking = true\nreasoning_effort = \"high\"\n\n[provider.extra_body.chat_template_kwargs]\npreserve_thinking = true\n",
+    );
+    let out = env.run(&["run", "--no-learn", "hi"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let sent = &env.requests()[0]["chat_template_kwargs"];
+    assert_eq!(*sent, json!({ "preserve_thinking": true, "enable_thinking": true }));
+}
