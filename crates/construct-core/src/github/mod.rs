@@ -18,6 +18,7 @@ pub use broker::{CallBroker, DirectEnv, prepare_direct};
 pub use git::{GitProxy, direct_git_env};
 
 use crate::config::{GithubConfig, GithubMode, GithubToken};
+use crate::lock::MutexRecover;
 use crate::sandbox::Policy;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -86,7 +87,7 @@ impl Session {
 
     /// Resolve the host GitHub token lazily and cache it for this session.
     pub fn resolve_token(&self, policy: &Policy) -> Result<String, String> {
-        if let Some(tok) = self.cached_token.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+        if let Some(tok) = self.cached_token.lock_recover().clone() {
             return Ok(tok);
         }
         let tok = match &self.token {
@@ -97,7 +98,7 @@ impl Session {
             })?,
             GithubToken::Source(_) => resolve_host_gh_token(policy)?,
         };
-        *self.cached_token.lock().unwrap_or_else(|e| e.into_inner()) = Some(tok.clone());
+        *self.cached_token.lock_recover() = Some(tok.clone());
         Ok(tok)
     }
 }

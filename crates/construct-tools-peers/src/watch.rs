@@ -12,6 +12,7 @@
 use crate::hub::{Answered, Hub};
 use construct_core::event::Events;
 use construct_core::jobs::{self, Finish, Jobs, Kind, Run, Sink, Status};
+use construct_core::lock::MutexRecover;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -114,7 +115,7 @@ impl Watch {
             sink: self.sink.clone(),
             body: Box::new(move |run: Run| Box::pin(self.run(run))),
         })?;
-        watching.lock().unwrap_or_else(|e| e.into_inner()).insert(peer, id.clone());
+        watching.lock_recover().insert(peer, id.clone());
         Ok(id)
     }
 

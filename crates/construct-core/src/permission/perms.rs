@@ -16,6 +16,7 @@ use crate::config::{ClassifierMode, DEFAULT_CLASSIFIER_MAX_DENIALS, JevConfig, P
 use crate::event::{Event, Events};
 use crate::home::Paths;
 use crate::journal::Writer;
+use crate::lock::MutexRecover;
 use crate::sandbox::Policy;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -136,7 +137,7 @@ impl Perms {
 
     /// Pre-load persistent scoped grants (such as `[github] allow`, #496).
     pub fn with_operation_grants(self, grants: &[String]) -> Self {
-        let mut list = self.operation_grants.lock().unwrap_or_else(|e| e.into_inner());
+        let mut list = self.operation_grants.lock_recover();
         for g in grants {
             let trimmed = g.trim();
             if !trimmed.is_empty() && !list.iter().any(|x| x.eq_ignore_ascii_case(trimmed)) {
@@ -155,18 +156,18 @@ impl Perms {
 
     /// Reset per-turn classifier denial count and record the sanitized turn request (#451).
     pub fn begin_turn(&self, user_request: Option<&str>, cwd: &Path) {
-        let mut turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
+        let mut turn = self.turn.lock_recover();
         turn.user_request = user_request.unwrap_or("").to_string();
         turn.cwd = cwd.display().to_string();
         turn.classifier_denials = 0;
     }
 
     pub fn mode(&self) -> PermissionMode {
-        *self.mode.lock().unwrap_or_else(|e| e.into_inner())
+        *self.mode.lock_recover()
     }
 
     pub fn set_mode(&self, mode: PermissionMode) {
-        *self.mode.lock().unwrap_or_else(|e| e.into_inner()) = mode;
+        *self.mode.lock_recover() = mode;
     }
 
     /// Name the tools that reach construct's home, for the denials that point at them.
@@ -181,25 +182,25 @@ impl Perms {
 
     /// Who answers from now on (the TUI's prompt, or an ACP client).
     pub fn set_ask(&self, ask: Arc<dyn Ask>) {
-        *self.ask.lock().unwrap_or_else(|e| e.into_inner()) = ask;
+        *self.ask.lock_recover() = ask;
     }
 
     /// Where decisions are recorded; set at the start of each turn.
     pub fn set_sink(&self, journal: Arc<Writer>, tx: Events) {
-        *self.sink.lock().unwrap_or_else(|e| e.into_inner()) = Some((journal, tx.downgrade()));
+        *self.sink.lock_recover() = Some((journal, tx.downgrade()));
     }
 
     pub(super) fn asker(&self) -> Arc<dyn Ask> {
         // A poisoned lock means a panic mid-assignment; the value is still usable.
-        self.ask.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.ask.lock_recover().clone()
     }
 
     pub(super) fn grants(&self) -> std::sync::MutexGuard<'_, Roots> {
-        self.grants.lock().unwrap_or_else(|e| e.into_inner())
+        self.grants.lock_recover()
     }
 
     pub(super) fn record(&self, ev: Event) {
-        if let Some((journal, tx)) = &*self.sink.lock().unwrap_or_else(|e| e.into_inner())
+        if let Some((journal, tx)) = &*self.sink.lock_recover()
             && let Some(tx) = tx.upgrade()
         {
             journal.emit(ev, &tx);
@@ -215,7 +216,7 @@ impl Perms {
     /// Whether the user has said yes, at least once this session, to a place
     /// holding each of `paths`.
     pub fn approved_all(&self, paths: &[PathBuf]) -> bool {
-        let approved = self.approved.lock().unwrap_or_else(|e| e.into_inner());
+        let approved = self.approved.lock_recover();
         paths.iter().all(|p| approved.iter().any(|a| p.starts_with(a)))
     }
 
@@ -278,7 +279,7 @@ impl Perms {
         };
         let roots = Self::granted(&req, d);
         if d.verdict.allows() {
-            self.approved.lock().unwrap_or_else(|e| e.into_inner()).extend(roots.iter().cloned());
+            self.approved.lock_recover().extend(roots.iter().cloned());
         }
         if let Some(error) = self.apply(&req, d, &roots) {
             self.record(Event::Error { message: error });

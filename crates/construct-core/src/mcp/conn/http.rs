@@ -11,6 +11,7 @@
 
 use super::{Root, START_TIMEOUT, ServerCaps, check_initialize, initialize_params};
 use crate::config::McpServer;
+use crate::lock::MutexRecover;
 use anyhow::{Context, Result, anyhow, bail};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -88,7 +89,7 @@ pub(super) struct Streamable {
 
 impl Drop for Streamable {
     fn drop(&mut self) {
-        if let Some(h) = self.session.lock().unwrap_or_else(|e| e.into_inner()).listener.take() {
+        if let Some(h) = self.session.lock_recover().listener.take() {
             h.abort();
         }
     }
@@ -148,16 +149,16 @@ pub(super) enum PostOutcome {
 
 impl Streamable {
     pub(super) fn session_snapshot(&self) -> (Option<String>, Option<String>) {
-        let s = self.session.lock().unwrap_or_else(|e| e.into_inner());
+        let s = self.session.lock_recover();
         (s.id.clone(), s.protocol.clone())
     }
 
     pub(super) fn set_session_id(&self, sid: String) {
-        self.session.lock().unwrap_or_else(|e| e.into_inner()).id = Some(sid);
+        self.session.lock_recover().id = Some(sid);
     }
 
     pub(super) fn set_listener(&self, handle: JoinHandle<()>) {
-        let mut s = self.session.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = self.session.lock_recover();
         if let Some(old) = s.listener.replace(handle) {
             old.abort();
         }
@@ -186,7 +187,7 @@ impl Streamable {
         };
         let result = extract_result("initialize", resp).map_err(InitError::Other)?;
         let (version, caps) = check_initialize(&result).map_err(InitError::Other)?;
-        self.session.lock().unwrap_or_else(|e| e.into_inner()).protocol = Some(version);
+        self.session.lock_recover().protocol = Some(version);
         self.notify("notifications/initialized").await.map_err(InitError::Other)?;
         Ok(caps)
     }
@@ -194,7 +195,7 @@ impl Streamable {
     async fn reinitialize(self: &Arc<Self>, expired_sid: Option<String>) -> Result<()> {
         let _guard = self.reinit.lock().await;
         {
-            let mut s = self.session.lock().unwrap_or_else(|e| e.into_inner());
+            let mut s = self.session.lock_recover();
             if s.id != expired_sid {
                 return Ok(());
             }
@@ -265,7 +266,7 @@ impl Streamable {
 
     async fn shutdown(self: Arc<Self>) {
         let (sid, proto) = {
-            let mut s = self.session.lock().unwrap_or_else(|e| e.into_inner());
+            let mut s = self.session.lock_recover();
             if let Some(h) = s.listener.take() {
                 h.abort();
             }

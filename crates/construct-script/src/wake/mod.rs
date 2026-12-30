@@ -26,9 +26,6 @@ pub(crate) mod event;
 mod project;
 mod run;
 
-pub(crate) use project::{Origin, approved_dir, check, operator_dir, operator_has};
-pub(crate) use run::load;
-
 use crate::bridge;
 use crate::reload::{Change, Library};
 use crate::sandbox::Limits;
@@ -36,9 +33,12 @@ use crate::state::Store;
 use crate::tool::{Host, WakeTools};
 use async_trait::async_trait;
 use construct_core::config::{Paths, ScriptConfig};
+use construct_core::lock::MutexRecover;
 use construct_core::wake::{FilterDecision, WakeEvent, WakeFilter, WakeNote, WakeSnapshot, WakeStatus};
 use event::{event_json, woken};
+pub(crate) use project::{Origin, approved_dir, check, operator_dir, operator_has};
 use run::WakeScript;
+pub(crate) use run::load;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -144,14 +144,14 @@ impl WakeScripts {
     }
 
     fn locked(&self) -> MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+        self.inner.lock_recover()
     }
 
     async fn run(&self, event: WakeEvent) -> FilterDecision {
         // Between firings is the boundary: reload before this event, never during.
         let (inner, trigger) = (self.inner.clone(), event.trigger.clone());
         let scripts = tokio::task::spawn_blocking(move || {
-            let mut g = inner.lock().unwrap_or_else(|e| e.into_inner());
+            let mut g = inner.lock_recover();
             g.reload();
             let mut picked: Vec<Arc<WakeScript>> = Vec::new();
             for (_, s) in g.library.iter() {

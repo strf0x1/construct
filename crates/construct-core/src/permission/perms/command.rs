@@ -10,6 +10,7 @@ use super::tier2::Tier2;
 use super::{Perms, raced};
 use crate::config::PermissionMode;
 use crate::event::Event;
+use crate::lock::MutexRecover;
 use std::path::Path;
 use tokio::sync::watch;
 
@@ -20,7 +21,7 @@ impl Perms {
         let trimmed = command.trim();
         let cwd_str = cwd.display().to_string();
         let mut is_gray = false;
-        let shell_rule = self.rules.lock().unwrap_or_else(|e| e.into_inner()).check_shell(trimmed);
+        let shell_rule = self.rules.lock_recover().check_shell(trimmed);
         let (bucket, mut source, mut reason) = if let Some((outcome, rule)) = shell_rule {
             match outcome {
                 RuleOutcome::Deny => {
@@ -62,7 +63,7 @@ impl Perms {
         };
 
         // Reuse an exact session-level command approval.
-        if self.commands.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|c| c == trimmed) {
+        if self.commands.lock_recover().iter().any(|c| c == trimmed) {
             return Ok(());
         }
 
@@ -112,7 +113,7 @@ impl Perms {
         let decision = raced(ask.ask(Request::Command(req)), cancel).await;
         let verdict = if decision.verdict == Verdict::Always { Verdict::Deny } else { decision.verdict };
         if verdict == Verdict::Session {
-            self.commands.lock().unwrap_or_else(|e| e.into_inner()).push(trimmed.to_string());
+            self.commands.lock_recover().push(trimmed.to_string());
         }
         self.record_cmd(trimmed, verdict.word(), Some(&source), Some(reason.clone()));
         if let Some(ctx) = shadow_ctx {

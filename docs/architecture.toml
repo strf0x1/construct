@@ -51,7 +51,7 @@ may_use = []
 may_use = ["base64", "config", "llm", "project"]
 
 [crates.construct-core.modules.budget]
-may_use = ["clock", "config"]
+may_use = ["clock", "config", "lock"]
 
 [crates.construct-core.modules.clock]
 may_use = []
@@ -87,14 +87,14 @@ may_use = ["llm", "manifest"]
 
 # Host-side GitHub CLI credential broker, loopback Git proxy and sandbox shim (#496, ADR 0086).
 [crates.construct-core.modules.github]
-may_use = ["base64", "clock", "config", "guard", "http", "permission", "sandbox", "secrets"]
+may_use = ["base64", "clock", "config", "guard", "http", "lock", "permission", "sandbox", "secrets"]
 
 # One hardened `git status` line for the system prompt (#497).
 [crates.construct-core.modules.gitstate]
 may_use = ["text"]
 
 [crates.construct-core.modules.guard]
-may_use = ["secrets"]
+may_use = ["lock", "secrets"]
 
 [crates.construct-core.modules.home]
 may_use = []
@@ -110,10 +110,10 @@ may_use = []
 may_use = ["config", "journal", "secrets", "text"]
 
 [crates.construct-core.modules.jobs]
-may_use = ["config", "event", "guard", "sandbox", "text"]
+may_use = ["config", "event", "guard", "lock", "sandbox", "text"]
 
 [crates.construct-core.modules.journal]
-may_use = ["clock", "config", "context", "event", "jobs", "llm", "manifest", "project", "text"]
+may_use = ["clock", "config", "context", "event", "jobs", "llm", "lock", "manifest", "project", "text"]
 
 # Parent-death pipe for spawned hub/peer instances (#449): opt-in, Unix only.
 [crates.construct-core.modules.lifeline]
@@ -121,6 +121,10 @@ may_use = []
 
 [crates.construct-core.modules.learn]
 may_use = ["clock", "config", "event", "guard", "http", "jev", "journal", "llm", "memory", "permission", "project", "sandbox", "skills", "text", "tools"]
+
+# The one sanctioned recovery from a poisoned Mutex/RwLock.
+[crates.construct-core.modules.lock]
+may_use = []
 
 [crates.construct-core.modules.lib]
 may_use = []
@@ -132,7 +136,7 @@ may_use = ["budget", "config", "endpoint", "http", "models", "providers", "repai
 may_use = ["config", "llm"]
 
 [crates.construct-core.modules.mcp]
-may_use = ["base64", "config", "http", "sandbox", "secrets", "text"]
+may_use = ["base64", "config", "http", "lock", "sandbox", "secrets", "text"]
 
 [crates.construct-core.modules.memory]
 may_use = ["config", "guard", "project", "skills"]
@@ -141,7 +145,7 @@ may_use = ["config", "guard", "project", "skills"]
 may_use = ["config", "endpoint"]
 
 [crates.construct-core.modules.permission]
-may_use = ["config", "event", "home", "http", "jev", "journal", "sandbox", "text"]
+may_use = ["config", "event", "home", "http", "jev", "journal", "lock", "sandbox", "text"]
 
 [crates.construct-core.modules.project]
 may_use = ["home"]
@@ -184,13 +188,13 @@ may_use = ["base64", "clock", "guard", "permission", "sandbox"]
 may_use = []
 
 [crates.construct-core.modules.tools]
-may_use = ["clock", "config", "config_edit", "event", "github", "guard", "jobs", "journal", "mcp", "memory", "permission", "repair", "sandbox", "skills", "sudo", "text", "wake"]
+may_use = ["clock", "config", "config_edit", "event", "github", "guard", "jobs", "journal", "lock", "mcp", "memory", "permission", "repair", "sandbox", "skills", "sudo", "text", "wake"]
 
 [crates.construct-core.modules.trace]
 may_use = ["config"]
 
 [crates.construct-core.modules.wake]
-may_use = ["config", "event", "llm", "sandbox", "text"]
+may_use = ["config", "event", "llm", "lock", "sandbox", "text"]
 
 [crates.construct-deck]
 may_use_crates = ["construct-core"]

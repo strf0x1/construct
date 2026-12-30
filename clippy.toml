@@ -8,4 +8,5 @@ allow-expect-in-tests = true
 disallowed-methods = [
   { path = "reqwest::Client::new", reason = "construct_core::http::builder() is the one reqwest constructor (#290); raw clients bypass its crypto/trust/proxy policy" },
   { path = "reqwest::Client::builder", reason = "construct_core::http::builder() is the one reqwest constructor (#290); raw clients bypass its crypto/trust/proxy policy" },
+  { path = "std::sync::PoisonError::into_inner", reason = "construct_core::lock::{MutexRecover,RwLockRecover} is the one way to continue after a poisoned lock; an intentional panic uses #[expect(clippy::unwrap_used, reason = \"poisoned lock: ...\")]" },
 ]

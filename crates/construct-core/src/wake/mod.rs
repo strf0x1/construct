@@ -17,6 +17,7 @@ pub mod source;
 pub mod status;
 
 use crate::event::payload::{ChildTool, WakeReceived};
+use crate::lock::MutexRecover;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -163,7 +164,7 @@ struct Queued {
 
 impl Inbox {
     pub fn push(&self, events: impl IntoIterator<Item = WakeEvent>) {
-        let mut g = self.items.lock().unwrap_or_else(|e| e.into_inner());
+        let mut g = self.items.lock_recover();
         for event in events {
             g.push(Queued { event, deferred: false });
         }
@@ -176,26 +177,26 @@ impl Inbox {
         if recovered.is_empty() {
             return;
         }
-        let mut g = self.items.lock().unwrap_or_else(|e| e.into_inner());
+        let mut g = self.items.lock_recover();
         for event in recovered {
             g.push(Queued { event, deferred: true });
         }
     }
 
     pub fn activate_recovered(&self) {
-        let mut g = self.items.lock().unwrap_or_else(|e| e.into_inner());
+        let mut g = self.items.lock_recover();
         for q in g.iter_mut() {
             q.deferred = false;
         }
     }
 
     pub fn has_pending(&self) -> bool {
-        let g = self.items.lock().unwrap_or_else(|e| e.into_inner());
+        let g = self.items.lock_recover();
         g.iter().any(|q| !q.deferred)
     }
 
     pub fn drain_pending(&self) -> Vec<WakeEvent> {
-        let mut g = self.items.lock().unwrap_or_else(|e| e.into_inner());
+        let mut g = self.items.lock_recover();
         let mut ready = Vec::new();
         let mut kept = Vec::new();
         for q in g.drain(..) {

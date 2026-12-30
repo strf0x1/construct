@@ -8,6 +8,7 @@
 
 use super::WakeFilter;
 use crate::config::{WakeTriggerConfig, parse_duration};
+use crate::lock::MutexRecover;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -72,7 +73,7 @@ impl WakeBoard {
         let every = t.every_duration().ok().flatten();
         let interval = matches!(t.kind.as_str(), "timer" | "command");
         let next = if interval { every.map(|d| now.saturating_add(d.as_millis() as u64)) } else { None };
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self.inner.lock_recover();
         let run_count = inner.wakes.get(&t.name).map_or(0, |e| e.run_count);
         inner.wakes.insert(t.name.clone(), Entry { kind: t.kind.clone(), every, run_count, next_fire_at: next });
     }
@@ -81,7 +82,7 @@ impl WakeBoard {
     /// produced a wake event.
     pub fn source_tick(&self, trigger: &str) {
         let now = now_ms();
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self.inner.lock_recover();
         if let Some(e) = inner.wakes.get_mut(trigger) {
             e.run_count = e.run_count.saturating_add(1);
             if matches!(e.kind.as_str(), "timer" | "command") {
@@ -93,7 +94,7 @@ impl WakeBoard {
     /// One delivered wake batch for a non-interval trigger (`cli`, `file`,
     /// `log`, `webhook`); interval sources count their ticks instead.
     pub fn record_run(&self, trigger: &str) {
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut inner = self.inner.lock_recover();
         if let Some(e) = inner.wakes.get_mut(trigger)
             && !matches!(e.kind.as_str(), "timer" | "command")
         {
@@ -102,7 +103,7 @@ impl WakeBoard {
     }
 
     pub fn snapshots(&self) -> Vec<WakeSnapshot> {
-        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let inner = self.inner.lock_recover();
         inner
             .wakes
             .iter()

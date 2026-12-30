@@ -14,6 +14,7 @@ pub mod pkt;
 
 use super::Session;
 use crate::config::GithubMode;
+use crate::lock::MutexRecover;
 use crate::permission::{OperationAsk, Perms};
 use crate::sandbox::Policy;
 use forward::{Endpoint, forward, parse_route, upstream_base};
@@ -239,8 +240,7 @@ async fn handle_conn(mut stream: TcpStream, ctx: Arc<ProxyCtx>) {
                     return;
                 }
             };
-            let advertised =
-                ctx.advertised.lock().unwrap_or_else(|e| e.into_inner()).get(&repo.to_ascii_lowercase()).cloned();
+            let advertised = ctx.advertised.lock_recover().get(&repo.to_ascii_lowercase()).cloned();
             let class = pkt::classify_push(&repo, &updates, advertised.as_ref(), &ctx.workspace, &ctx.scratch_root);
             if !approve_push(&ctx, &repo, &class).await {
                 http1::write_text_error(

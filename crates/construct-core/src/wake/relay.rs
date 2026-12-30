@@ -10,6 +10,7 @@
 
 use super::{SessionPolicy, SourceCtx, WakeEvent, WakeSource, WakeTrust, now_ms};
 use crate::config::WakeTriggerConfig;
+use crate::lock::MutexRecover;
 use anyhow::Result;
 use serde_json::Value;
 use std::sync::Mutex;
@@ -57,7 +58,7 @@ impl WakeSource for RelaySource {
         tx: mpsc::UnboundedSender<WakeEvent>,
         mut cancel: watch::Receiver<bool>,
     ) -> Result<Vec<JoinHandle<()>>> {
-        let taken = self.rx.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+        let taken = self.rx.lock_recover().take();
         let Some(mut rx) = taken else {
             anyhow::bail!("the webhook relay can be started once");
         };

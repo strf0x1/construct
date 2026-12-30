@@ -8,6 +8,7 @@ use super::http1::{self, HttpRequest};
 use super::pkt;
 use super::{ProxyCtx, UPSTREAM_ENV};
 use crate::github::{classify, redact};
+use crate::lock::MutexRecover;
 use tokio::net::TcpStream;
 
 pub(super) enum Endpoint {
@@ -115,7 +116,7 @@ pub(super) async fn forward(
     };
     if record_advertised && status == 200 {
         let parsed = pkt::parse_info_refs(&bytes);
-        ctx.advertised.lock().unwrap_or_else(|e| e.into_inner()).insert(repo.to_ascii_lowercase(), parsed);
+        ctx.advertised.lock_recover().insert(repo.to_ascii_lowercase(), parsed);
     }
     let body = if status != 200 && token.is_none() && matches!(status, 401 | 403) {
         b"construct git proxy: authentication required; run `gh auth login` or set [github] token in config.toml\n"

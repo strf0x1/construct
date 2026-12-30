@@ -13,6 +13,7 @@ pub mod dotenv;
 mod patterns;
 mod vault;
 
+use crate::lock::MutexRecover;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -77,7 +78,7 @@ impl Redactor {
             return Redacted { text: String::new(), count: 0 };
         }
         let (after_vault, n1) = {
-            let mut g = self.vault.lock().unwrap_or_else(|e| e.into_inner());
+            let mut g = self.vault.lock_recover();
             g.redact(input)
         };
         let (after_pat, n2) = patterns::redact(&after_vault);

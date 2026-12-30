@@ -54,6 +54,7 @@ use crate::reload::Library;
 use crate::sandbox::Limits;
 use crate::state::Store;
 use construct_core::config::{Paths, ScriptConfig, ToolsConfig};
+use construct_core::lock::MutexRecover;
 use construct_core::tools::Tool;
 pub(crate) use script::plain;
 use script::{ScriptTool, load};
@@ -107,7 +108,7 @@ pub(crate) struct StoreCell {
 
 impl StoreCell {
     pub(crate) fn get(&self) -> Result<Arc<Store>, String> {
-        let mut g = self.open.lock().unwrap_or_else(|e| e.into_inner());
+        let mut g = self.open.lock_recover();
         if let Some(s) = &*g {
             return Ok(s.clone());
         }
@@ -195,7 +196,7 @@ impl Origin {
 
 impl ToolScripts {
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+        self.inner.lock_recover()
     }
 
     /// Dry-run `source` as the project script `name` of `kit`, the check a

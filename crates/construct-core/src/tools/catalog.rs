@@ -7,6 +7,7 @@ mod mcp;
 use super::live::{LiveTools, Note};
 use super::{Call, Ctx, Deck, Display, ENABLE_TOOLS, Group, Output, Tool, ToolError, ToolKind, ToolSources, builtin};
 use crate::config::ToolsConfig;
+use crate::lock::MutexRecover;
 use anyhow::{Result, bail};
 use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
@@ -88,7 +89,7 @@ impl Catalog {
         let live = sources.live(cfg, kit).into_iter().map(|l| (l, Mutex::new(Vec::new()))).collect();
         let c = Catalog { tools: RwLock::new(tools), mcp, disabled, live, pending: Mutex::new(Vec::new()) };
         let (notes, _) = c.reload_live();
-        c.pending.lock().unwrap_or_else(|e| e.into_inner()).extend(notes);
+        c.pending.lock_recover().extend(notes);
         Ok(c)
     }
 
@@ -103,7 +104,7 @@ impl Catalog {
     /// `refresh_live`, also reporting whether any live source returned a new
     /// tool set so a cached tool surface knows to rebuild at the turn boundary.
     pub(crate) fn refresh_live_report(&self) -> (Vec<Note>, bool) {
-        let mut notes = std::mem::take(&mut *self.pending.lock().unwrap_or_else(|e| e.into_inner()));
+        let mut notes = std::mem::take(&mut *self.pending.lock_recover());
         let (more, changed) = self.reload_live();
         notes.extend(more);
         (notes, changed)
@@ -117,7 +118,7 @@ impl Catalog {
             notes.extend(found.notes);
             let Some(set) = found.tools else { continue };
             changed = true;
-            let mut names = names.lock().unwrap_or_else(|e| e.into_inner());
+            let mut names = names.lock_recover();
             #[expect(clippy::unwrap_used, reason = "poisoned lock: a panic elsewhere")]
             let mut tools = self.tools.write().unwrap();
             tools.retain(|t| !names.iter().any(|n| n == t.name()));

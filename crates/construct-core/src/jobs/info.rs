@@ -11,6 +11,7 @@ use super::Sink;
 use crate::event::payload::{Info, Kind, Status};
 use crate::event::{Event, Events};
 use crate::guard::Redactor;
+use crate::lock::MutexRecover;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
@@ -79,7 +80,7 @@ pub struct Tail(Arc<Mutex<(Vec<u8>, bool)>>);
 
 impl Tail {
     pub fn push(&self, chunk: &[u8]) {
-        let mut g = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut g = self.0.lock_recover();
         g.0.extend_from_slice(chunk);
         let over = g.0.len().saturating_sub(TAIL_MAX * 2);
         if over > 0 {
@@ -90,7 +91,7 @@ impl Tail {
 
     /// At most `TAIL_MAX` bytes, with a note when earlier output is gone.
     pub fn text(&self) -> String {
-        let g = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let g = self.0.lock_recover();
         let all = String::from_utf8_lossy(&g.0);
         let shown = crate::text::tail(&all, TAIL_MAX);
         if g.1 || shown.len() < all.len() {

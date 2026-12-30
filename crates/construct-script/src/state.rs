@@ -7,6 +7,7 @@
 //! the call succeeds, in one SQLite transaction, so a script that throws or
 //! runs out of time halfway leaves its state as it found it.
 
+use construct_core::lock::MutexRecover;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -43,7 +44,7 @@ impl Store {
     }
 
     fn get(&self, script: &str, key: &str) -> Result<Option<String>, String> {
-        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
+        let conn = self.conn.lock_recover();
         conn.query_row("SELECT value FROM kv WHERE script = ?1 AND key = ?2", params![script, key], |r| r.get(0))
             .optional()
             .map_err(|e| e.to_string())
@@ -53,7 +54,7 @@ impl Store {
         if writes.is_empty() {
             return Ok(());
         }
-        let mut conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
+        let mut conn = self.conn.lock_recover();
         let tx = conn.transaction().map_err(|e| e.to_string())?;
         for (key, value) in writes {
             match value {

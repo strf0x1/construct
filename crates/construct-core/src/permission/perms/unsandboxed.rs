@@ -7,6 +7,7 @@
 //! operation grant: the request never changes, so it matches every later call.
 
 use super::Perms;
+use crate::lock::MutexRecover;
 use crate::permission::OperationAsk;
 use tokio::sync::watch;
 
@@ -22,7 +23,7 @@ impl Perms {
     /// Whether this shell command may run without a sandbox. An interrupted
     /// question is not an answer, so it is asked again next time.
     pub async fn unsandboxed(&self, cancel: watch::Receiver<bool>) -> bool {
-        if *self.declined_unsandboxed.lock().unwrap_or_else(|e| e.into_inner()) {
+        if *self.declined_unsandboxed.lock_recover() {
             return false;
         }
         let why = crate::config::sandbox_missing().unwrap_or("This computer has no sandbox");
@@ -37,7 +38,7 @@ impl Perms {
         };
         let allowed = self.operation(req, cancel.clone()).await;
         if !allowed && !*cancel.borrow() {
-            *self.declined_unsandboxed.lock().unwrap_or_else(|e| e.into_inner()) = true;
+            *self.declined_unsandboxed.lock_recover() = true;
         }
         allowed
     }

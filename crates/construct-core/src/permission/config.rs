@@ -12,6 +12,7 @@ use super::perms::raced;
 use super::{Access, OperationAsk, Perms, Request, Verdict};
 use crate::config::McpServer;
 use crate::event::Event;
+use crate::lock::MutexRecover;
 use std::path::PathBuf;
 use tokio::sync::watch;
 
@@ -46,13 +47,13 @@ impl Perms {
 
     /// The user approved `[mcp.<name>]` as `server` in an edit.
     pub fn approve_mcp(&self, name: &str, server: McpServer) {
-        self.approved_mcp.lock().unwrap_or_else(|e| e.into_inner()).insert(name.into(), server);
+        self.approved_mcp.lock_recover().insert(name.into(), server);
     }
 
     /// Whether the user approved exactly `server` as `[mcp.<name>]` in an
     /// edit; the approval is spent by the reload that asks.
     pub fn take_approved_mcp(&self, name: &str, server: &McpServer) -> bool {
-        let mut approved = self.approved_mcp.lock().unwrap_or_else(|e| e.into_inner());
+        let mut approved = self.approved_mcp.lock_recover();
         if approved.get(name) != Some(server) {
             return false;
         }
@@ -72,7 +73,7 @@ impl Perms {
     /// Add `[permissions] allow` rules approved for this session, reachable
     /// now and in the file when the edit was written.
     pub fn allow_config_rules(&self, rules: &[String]) {
-        let mut current = self.rules.lock().unwrap_or_else(|e| e.into_inner());
+        let mut current = self.rules.lock_recover();
         for raw in rules {
             current.add_allow(raw);
         }
@@ -80,21 +81,21 @@ impl Perms {
 
     /// An `[mcp.<name>]` entry the user allowed for this session only.
     pub fn remember_session_mcp(&self, name: &str, server: McpServer) {
-        self.session_mcp.lock().unwrap_or_else(|e| e.into_inner()).insert(name.into(), server);
+        self.session_mcp.lock_recover().insert(name.into(), server);
     }
 
     /// Drop a session-only MCP entry, when a written edit supersedes it.
     pub fn forget_session_mcp(&self, name: &str) {
-        self.session_mcp.lock().unwrap_or_else(|e| e.into_inner()).remove(name);
+        self.session_mcp.lock_recover().remove(name);
     }
 
     /// The MCP entries allowed for this session only, for the turn's reload.
     pub fn session_mcp(&self) -> std::collections::BTreeMap<String, McpServer> {
-        self.session_mcp.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.session_mcp.lock_recover().clone()
     }
 
     /// Whether `server` is the MCP entry the user allowed for this session.
     pub fn session_mcp_matches(&self, name: &str, server: &McpServer) -> bool {
-        self.session_mcp.lock().unwrap_or_else(|e| e.into_inner()).get(name) == Some(server)
+        self.session_mcp.lock_recover().get(name) == Some(server)
     }
 }

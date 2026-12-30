@@ -8,6 +8,7 @@
 //! turn boundaries (ADR 0063, never mid-step).
 
 use crate::config::McpServer;
+use crate::lock::MutexRecover;
 use crate::sandbox::Policy;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
@@ -51,7 +52,7 @@ pub(super) struct State(std::sync::Mutex<Inner>);
 impl State {
     pub(super) fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         // A poisoned lock means a panic mid-insert; the map is still usable.
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.0.lock_recover()
     }
 
     /// False once the server is gone: the caller must not wait.
@@ -114,11 +115,11 @@ impl Conn {
     }
 
     pub fn tools(&self) -> Vec<Value> {
-        self.tools.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.tools.lock_recover().clone()
     }
 
     pub fn set_tools(&self, tools: Vec<Value>) {
-        *self.tools.lock().unwrap_or_else(|e| e.into_inner()) = tools;
+        *self.tools.lock_recover() = tools;
     }
 
     /// Whether the server emitted `notifications/tools/list_changed` (or

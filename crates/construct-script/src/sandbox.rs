@@ -11,6 +11,7 @@
 //! the caller puts on the object it hands in (`bridge.rs`).
 
 use construct_core::config::parse_duration;
+use construct_core::lock::MutexRecover;
 use rquickjs::context::intrinsic;
 use rquickjs::module::WriteOptions;
 use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Module, Object, Runtime, Value};
@@ -136,12 +137,12 @@ impl Clock {
     pub fn hold<T>(&self, f: impl FnOnce() -> T) -> T {
         let t = Instant::now();
         let out = f();
-        *self.held.lock().unwrap_or_else(|e| e.into_inner()) += t.elapsed();
+        *self.held.lock_recover() += t.elapsed();
         out
     }
 
     fn held(&self) -> Duration {
-        *self.held.lock().unwrap_or_else(|e| e.into_inner())
+        *self.held.lock_recover()
     }
 }
 

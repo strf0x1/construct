@@ -12,6 +12,7 @@
 
 use crate::reload::{FILE_MAX, Status};
 use crate::wake::{Inner, Origin, WakeScripts, load};
+use construct_core::lock::MutexRecover;
 use std::io::Write;
 use std::sync::MutexGuard;
 
@@ -67,7 +68,7 @@ impl WakeScripts {
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+        self.inner.lock_recover()
     }
 }
 

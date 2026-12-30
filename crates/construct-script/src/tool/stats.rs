@@ -3,6 +3,7 @@
 
 use crate::tool::learned_dir;
 use construct_core::home::write_atomic;
+use construct_core::lock::MutexRecover;
 use construct_core::tools::LearnedDecision;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -112,7 +113,7 @@ impl Learned {
     /// Record one finished call (success resets the consecutive-failure
     /// counter); returns the note detail when this call retired the tool.
     pub fn record(&self, ok: bool, error: Option<&str>) -> Option<String> {
-        let mut s = self.stats.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = self.stats.lock_recover();
         s.calls += 1;
         s.unused_passes = 0;
         if ok {

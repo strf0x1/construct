@@ -8,6 +8,7 @@
 
 use super::{NOTE_CLASS, Origin, RELOAD_FAILED, ToolScripts, approved_dir, learned_dir, load};
 use crate::reload::{Change, Library};
+use construct_core::lock::MutexRecover;
 use construct_core::tools::Tool;
 use construct_core::tools::live::{LiveTools, Note, Refreshed};
 use std::path::{Path, PathBuf};
@@ -45,7 +46,7 @@ impl LiveTools for View {
             let label = |name: &str| format!("learned-tools/{name}.js");
             notes.extend(report(&mut g.generation, changes.into_iter(), label));
         }
-        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        let mut seen = self.seen.lock_recover();
         if *seen == Some(g.generation) {
             return Refreshed { tools: None, notes };
         }

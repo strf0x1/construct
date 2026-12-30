@@ -8,6 +8,7 @@ use crate::route::Route;
 use crate::verify::{self, Refusal};
 use construct_core::budget::Meter;
 use construct_core::config::Budget;
+use construct_core::lock::MutexRecover;
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::{Bytes, Incoming};
 use hyper::{Request, Response, StatusCode};
@@ -145,7 +146,7 @@ async fn accept(
     verify::authorize(&live.route, &header, &bytes).map_err(|r| (r, None))?;
     let value = verify::body(header("content-type").as_deref(), &bytes).map_err(|r| (r, None))?;
     let now = construct_core::wake::now_ms() / 1000;
-    let admitted = live.meter.lock().unwrap_or_else(std::sync::PoisonError::into_inner).admit(&live.rate, now);
+    let admitted = live.meter.lock_recover().admit(&live.rate, now);
     if let Err(spent) = admitted {
         return Err((Refusal { status: 429, why: "too many requests for this webhook".into() }, Some(spent.reset_in)));
     }

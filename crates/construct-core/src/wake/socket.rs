@@ -4,6 +4,7 @@
 
 use super::{SessionPolicy, WakeEvent, WakeSnapshot, WakeTrust, WatcherStatus, next_id, now_ms};
 use crate::config::{Paths, WakeTriggerConfig};
+use crate::lock::RwLockRecover;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -25,11 +26,11 @@ impl Triggers {
     }
 
     pub fn snapshot(&self) -> Vec<WakeTriggerConfig> {
-        self.0.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.0.read_recover().clone()
     }
 
     pub fn add(&self, trigger: WakeTriggerConfig) {
-        let mut list = self.0.write().unwrap_or_else(|e| e.into_inner());
+        let mut list = self.0.write_recover();
         if !list.iter().any(|t| t.name == trigger.name) {
             list.push(trigger);
         }

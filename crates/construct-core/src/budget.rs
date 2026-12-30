@@ -9,6 +9,7 @@
 //! which errs towards letting calls through, never towards refusing them.
 
 use crate::config::Budget;
+use crate::lock::MutexRecover;
 use std::collections::VecDeque;
 use std::fmt;
 use std::sync::Mutex;
@@ -150,7 +151,7 @@ static LOCAL: Mutex<Option<(Budget, Meter)>> = Mutex::new(None);
 /// Count every model call this process makes against `b` from now on
 /// (`construct` sets it once from `[budget]`); an unset `b` counts nothing.
 pub fn limit_this_process(b: &Budget) {
-    let mut local = LOCAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut local = LOCAL.lock_recover();
     *local = (!b.is_unset()).then(|| (b.clone(), Meter::default()));
 }
 
@@ -160,7 +161,7 @@ pub struct Ticket(Option<u64>);
 
 /// Let one of this process's model calls through its `[budget]`.
 pub fn admit_local() -> Result<Ticket, Spent> {
-    let mut local = LOCAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut local = LOCAL.lock_recover();
     match local.as_mut() {
         Some((b, m)) => m.admit(b, crate::clock::now()).map(|seq| Ticket(Some(seq))),
         None => Ok(Ticket(None)),
@@ -171,7 +172,7 @@ impl Ticket {
     /// What the call used, once it ended.
     pub fn settle(self, tokens: u64, usd: Option<f64>) {
         let Some(seq) = self.0 else { return };
-        if let Some((_, m)) = LOCAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_mut() {
+        if let Some((_, m)) = LOCAL.lock_recover().as_mut() {
             m.settle(seq, tokens, usd);
         }
     }

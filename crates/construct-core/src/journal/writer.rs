@@ -3,6 +3,7 @@
 
 use super::{Journal, new_id};
 use crate::event::{Event, Events};
+use crate::lock::MutexRecover;
 use anyhow::{Context, Result};
 use sha2::{Digest, Sha256};
 use std::fs::{File, OpenOptions};
@@ -50,7 +51,7 @@ impl Writer {
     /// that can't be written never stops the turn.
     pub fn emit(&self, ev: Event, tx: &Events) {
         // A poisoned lock means a panic mid-append; the connection is still usable.
-        let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        let db = self.db.lock_recover();
         self.report(db.append(&self.session, &ev), Some(tx));
         let _ = tx.send(ev);
     }
@@ -59,7 +60,7 @@ impl Writer {
     /// transaction makes the whole group durable before the first event goes
     /// out (ADR 0034, #248); the lock still spans both halves.
     pub fn emit_batch(&self, events: Vec<Event>, tx: &Events) {
-        let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        let db = self.db.lock_recover();
         self.report(db.append_batch(&self.session, &events), Some(tx));
         for ev in events {
             let _ = tx.send(ev);
@@ -68,7 +69,7 @@ impl Writer {
 
     /// Journal without sending: events from before there was a UI to send to.
     pub fn record(&self, ev: &Event) {
-        let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        let db = self.db.lock_recover();
         self.report(db.append(&self.session, ev), None);
     }
 
@@ -76,13 +77,13 @@ impl Writer {
     pub fn rename(&self, title: &str) -> Result<()> {
         let title = title.trim();
         anyhow::ensure!(!title.is_empty(), "usage: /rename <non-empty title>");
-        let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        let db = self.db.lock_recover();
         db.append(&self.session, &Event::SessionName { title: title.to_string() })
     }
 
     /// The full journal, independent of model compaction.
     pub fn entries(&self) -> Result<Vec<super::Entry>> {
-        self.db.lock().unwrap_or_else(|e| e.into_inner()).chain_strict(&self.session)
+        self.db.lock_recover().chain_strict(&self.session)
     }
 
     pub(super) fn from_parts(session: String, db: Journal, _ownership: File) -> Self {
@@ -91,7 +92,7 @@ impl Writer {
 
     /// Surface failures even when they happened before a UI channel existed.
     pub fn take_failure(&self) -> Option<String> {
-        self.failure.lock().unwrap_or_else(|e| e.into_inner()).take()
+        self.failure.lock_recover().take()
     }
 
     fn report(&self, result: Result<()>, tx: Option<&Events>) {
@@ -100,14 +101,14 @@ impl Writer {
             if let Some(tx) = tx {
                 let _ = tx.send(Event::Error { message });
             } else {
-                *self.failure.lock().unwrap_or_else(|e| e.into_inner()) = Some(message);
+                *self.failure.lock_recover() = Some(message);
             }
         }
     }
 
     /// The last seq this session wrote, for "learned up to here".
     pub fn last_seq(&self) -> i64 {
-        let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        let db = self.db.lock_recover();
         db.last_seq(&self.session).unwrap_or(0)
     }
 }
