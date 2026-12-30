@@ -60,6 +60,7 @@ impl std::fmt::Display for WindowSource {
 pub struct Defaults {
     context_window: u32,
     max_tokens: Option<u32>,
+    temperature: Option<f32>,
 }
 
 impl Config {
@@ -72,15 +73,20 @@ impl Config {
         let defaults = match &self.defaults {
             Some(d) => d.clone(),
             None => {
-                let d = Box::new(Defaults { context_window: self.context_window, max_tokens: self.max_tokens });
+                let d = Box::new(Defaults {
+                    context_window: self.context_window,
+                    max_tokens: self.max_tokens,
+                    temperature: self.temperature,
+                });
                 self.defaults = Some(d.clone());
                 d
             }
         };
         self.context_window = defaults.context_window;
         self.max_tokens = defaults.max_tokens;
+        self.temperature = defaults.temperature;
         if let Some(d) = self.discovered_entry(selector).cloned() {
-            d.apply_limits(&mut self.context_window, &mut self.max_tokens);
+            d.apply_limits(&mut self.context_window, &mut self.max_tokens, &mut self.temperature);
         }
         if let Some(p) = to.provider.as_ref().and_then(|p| self.providers.get(p)) {
             self.context_window = p.context_window.unwrap_or(self.context_window);
@@ -88,7 +94,7 @@ impl Config {
         }
         self.model = selector.to_string();
         if let Some(e) = self.catalogued(selector).cloned() {
-            e.apply_limits(&mut self.context_window, &mut self.max_tokens);
+            e.apply_limits(&mut self.context_window, &mut self.max_tokens, &mut self.temperature);
         }
         Ok(())
     }

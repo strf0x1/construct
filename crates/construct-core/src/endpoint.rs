@@ -145,14 +145,13 @@ impl Endpoint {
 
     /// Apply a catalog entry's overrides on top of this endpoint: moving hosts
     /// drops headers and dialect (so credentials never leak across hosts),
-    /// otherwise a non-empty secret replaces only the secret; explicit dialect
-    /// or cache settings override the resulting endpoint's wire profile.
+    /// otherwise a non-empty secret replaces only the secret. `tune` then lays
+    /// the entry's wire settings over the resulting endpoint's (ADR 0108).
     pub fn with_model_overrides(
         &self,
         base_url: &str,
         api_key_secret: &str,
-        dialect: Option<Dialect>,
-        cache: Option<CacheMode>,
+        tune: impl FnOnce(&mut ProviderConfig),
     ) -> Self {
         let mut ep = if !base_url.is_empty() {
             // A key found for one host is never sent to another.
@@ -164,12 +163,7 @@ impl Endpoint {
         } else {
             self.clone()
         };
-        if let Some(d) = dialect {
-            ep.provider.dialect = d;
-        }
-        if let Some(c) = cache {
-            ep.provider.cache = c;
-        }
+        tune(&mut ep.provider);
         ep
     }
 
@@ -431,7 +425,9 @@ mod tests {
         assert_eq!(ep.first_byte_timeout(), Duration::from_secs(FIRST_BYTE_SECS));
         assert_eq!(ep.idle_timeout(), Duration::from_secs(IDLE_SECS));
 
-        let custom = ep.with_model_overrides("", "CUSTOM_KEY", Some(Dialect::OpenAi), Some(CacheMode::Off));
+        let custom = ep.with_model_overrides("", "CUSTOM_KEY", |wire| {
+            (wire.dialect, wire.cache) = (Dialect::OpenAi, CacheMode::Off);
+        });
         assert_eq!(custom.key_secret(), Some("CUSTOM_KEY"));
         assert_eq!(custom.wire_dialect(), (Dialect::OpenAi, CacheMode::Off, Reasoning::Echo));
     }

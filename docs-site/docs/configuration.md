@@ -834,6 +834,14 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - doc: Request dialect override for this model's endpoint.
 - current: — (per entry)
 
+## `models.*.extra_body`
+
+- type: `BTreeMap<String, serde_json::Value>`
+- default: `{}`
+- class: add applies; remove applies
+- doc: Extra request body fields for this model, merged into the provider's: a table adds to the table of the same name, any other value replaces it.
+- current: — (per entry)
+
 ## `models.*.label`
 
 - type: `String`
@@ -848,6 +856,30 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - default: —
 - class: add applies; remove applies
 - doc: Output cap per request. Absent means the top-level `max_tokens`.
+- current: — (per entry)
+
+## `models.*.min_p`
+
+- type: `Option<f32>`
+- default: —
+- class: add applies; remove applies
+- doc: Minimum-p sampling override for this model.
+- current: — (per entry)
+
+## `models.*.prefilled_think`
+
+- type: `Option<bool>`
+- default: —
+- class: add applies; remove applies
+- doc: Whether this model's template pre-fills an inline thinking marker.
+- current: — (per entry)
+
+## `models.*.presence_penalty`
+
+- type: `Option<f32>`
+- default: —
+- class: add applies; remove applies
+- doc: Presence-penalty override for this model.
 - current: — (per entry)
 
 ## `models.*.pricing`
@@ -874,12 +906,60 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - doc: US dollars per million prompt tokens.
 - current: — (per entry)
 
+## `models.*.reasoning`
+
+- type: `Option<Reasoning>`
+- default: —
+- class: add applies; remove applies
+- doc: Overrides how this model's reasoning is sent back.
+- current: — (per entry)
+
+## `models.*.reasoning_effort`
+
+- type: `Option<Effort>`
+- default: —
+- class: add applies; remove applies
+- doc: Overrides how hard this model thinks on the main loop (ADR 0082).
+- current: — (per entry)
+
+## `models.*.salvage_tool_calls`
+
+- type: `Option<bool>`
+- default: —
+- class: add applies; remove applies
+- doc: Whether to salvage tool calls the server fails to parse for this model.
+- current: — (per entry)
+
 ## `models.*.tags`
 
 - type: `Vec<String>`
 - default: `[]`
 - class: add applies; remove applies
 - doc: Short facts (`"reasoning"`, `"vision"`), shown as chips and searched.
+- current: — (per entry)
+
+## `models.*.temperature`
+
+- type: `Option<f32>`
+- default: —
+- class: add applies; remove applies
+- doc: Sampling temperature. Absent means the top-level `temperature`.
+- current: — (per entry)
+
+## `models.*.template_thinking`
+
+- type: `Option<bool>`
+- default: —
+- class: add applies; remove applies
+- doc: Whether an effort also sets this model's chat-template thinking switch.
+- current: — (per entry)
+
+## `models.*.top_p`
+
+- type: `Option<f32>`
+- default: —
+- class: add applies; remove applies
+- doc: Top-p sampling override for this model.
 - current: — (per entry)
 
 ## `permissions`
@@ -1242,6 +1322,14 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - doc: Request dialect override for this model's endpoint.
 - current: — (per entry)
 
+## `providers.*.models.*.extra_body`
+
+- type: `BTreeMap<String, serde_json::Value>`
+- default: `{}`
+- class: add applies; remove applies
+- doc: Extra request body fields for this model, merged into the provider's: a table adds to the table of the same name, any other value replaces it.
+- current: — (per entry)
+
 ## `providers.*.models.*.label`
 
 - type: `String`
@@ -1256,6 +1344,30 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - default: —
 - class: add applies; remove applies
 - doc: Output cap per request. Absent means the top-level `max_tokens`.
+- current: — (per entry)
+
+## `providers.*.models.*.min_p`
+
+- type: `Option<f32>`
+- default: —
+- class: add applies; remove applies
+- doc: Minimum-p sampling override for this model.
+- current: — (per entry)
+
+## `providers.*.models.*.prefilled_think`
+
+- type: `Option<bool>`
+- default: —
+- class: add applies; remove applies
+- doc: Whether this model's template pre-fills an inline thinking marker.
+- current: — (per entry)
+
+## `providers.*.models.*.presence_penalty`
+
+- type: `Option<f32>`
+- default: —
+- class: add applies; remove applies
+- doc: Presence-penalty override for this model.
 - current: — (per entry)
 
 ## `providers.*.models.*.pricing`
@@ -1282,12 +1394,60 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - doc: US dollars per million prompt tokens.
 - current: — (per entry)
 
+## `providers.*.models.*.reasoning`
+
+- type: `Option<Reasoning>`
+- default: —
+- class: add applies; remove applies
+- doc: Overrides how this model's reasoning is sent back.
+- current: — (per entry)
+
+## `providers.*.models.*.reasoning_effort`
+
+- type: `Option<Effort>`
+- default: —
+- class: add applies; remove applies
+- doc: Overrides how hard this model thinks on the main loop (ADR 0082).
+- current: — (per entry)
+
+## `providers.*.models.*.salvage_tool_calls`
+
+- type: `Option<bool>`
+- default: —
+- class: add applies; remove applies
+- doc: Whether to salvage tool calls the server fails to parse for this model.
+- current: — (per entry)
+
 ## `providers.*.models.*.tags`
 
 - type: `Vec<String>`
 - default: `[]`
 - class: add applies; remove applies
 - doc: Short facts (`"reasoning"`, `"vision"`), shown as chips and searched.
+- current: — (per entry)
+
+## `providers.*.models.*.temperature`
+
+- type: `Option<f32>`
+- default: —
+- class: add applies; remove applies
+- doc: Sampling temperature. Absent means the top-level `temperature`.
+- current: — (per entry)
+
+## `providers.*.models.*.template_thinking`
+
+- type: `Option<bool>`
+- default: —
+- class: add applies; remove applies
+- doc: Whether an effort also sets this model's chat-template thinking switch.
+- current: — (per entry)
+
+## `providers.*.models.*.top_p`
+
+- type: `Option<f32>`
+- default: —
+- class: add applies; remove applies
+- doc: Top-p sampling override for this model.
 - current: — (per entry)
 
 ## `providers.*.prefilled_think`

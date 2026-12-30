@@ -110,6 +110,26 @@ construct providers add bare --url http://10.0.0.9:8000/v1 --discover off
 
 `construct providers` with no subcommand, or `providers list`, is offline: it reads config, secret names, and cached model lists. It shows each provider's URL, dialect, key status, cached model count, and the time and reason of the last failed fetch, without contacting the server.
 
+## Settings for one model
+
+A server often runs several model families that need different settings. A model entry can set its own, laid over its provider's:
+
+```toml
+[providers.local]
+base_url = "http://127.0.0.1:8000/v1"
+top_p = 0.95
+
+[providers.local.models."qwen3-coder"]
+temperature = 0.7
+salvage_tool_calls = true
+
+[providers.local.models."qwen3-coder".extra_body]
+top_k = 20
+chat_template_kwargs = { preserve_thinking = true }
+```
+
+An entry takes `temperature`, `top_p`, `min_p`, `presence_penalty`, `reasoning`, `reasoning_effort`, `template_thinking`, `prefilled_think`, `salvage_tool_calls`, and `extra_body`, besides its limits. What it leaves out comes from the provider, or from the top level for `temperature`. In `extra_body`, a table adds to the provider's table of the same name, and any other value replaces the provider's.
+
 ## Context windows
 
 A model's context window is chosen in this order:
