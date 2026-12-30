@@ -3,8 +3,8 @@ id: sandbox-fallback
 status: verified
 surfaces: [tui, cli]
 depends: [crates/construct-core/src/config/sandbox/probe.rs, crates/construct-core/src/permission/perms/unsandboxed.rs, crates/construct-core/src/tools/builtin/shell/gate.rs, crates/construct-tui/src/app/splash, crates/construct-tui/src/app/status.rs]
-verified_at: fd731eeeebdef57cf3b7d1cc1d6f7fe4abb3c47f
-verified_deps: ea96361e5f985c6e
+verified_at: 7040b7be12c0f00deacbbe91b164ded3c46db8c6
+verified_deps: 3fffe0910a0e6e29
 ---
 # Sandbox fallback
 
