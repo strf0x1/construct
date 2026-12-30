@@ -5,6 +5,7 @@
 
 use super::{WakeEvent, WakeSnapshot};
 use crate::config::{Paths, SandboxConfig, WakeTriggerConfig};
+use crate::lock::RwLockRecover;
 use anyhow::Result;
 use async_trait::async_trait;
 use std::collections::HashMap;
@@ -58,7 +59,7 @@ impl MatchFilter {
 
     /// Add or update a trigger's summary pattern, for a live config reload.
     pub fn add(&self, trigger: &WakeTriggerConfig) {
-        let mut patterns = self.patterns.write().unwrap_or_else(|e| e.into_inner());
+        let mut patterns = self.patterns.write_recover();
         match trigger.match_summary.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             Some(pat) => {
                 patterns.insert(trigger.name.clone(), pat.to_ascii_lowercase());
@@ -73,7 +74,7 @@ impl MatchFilter {
 #[async_trait]
 impl WakeFilter for MatchFilter {
     async fn filter(&self, event: WakeEvent) -> FilterDecision {
-        let pat = self.patterns.read().unwrap_or_else(|e| e.into_inner()).get(&event.trigger).cloned();
+        let pat = self.patterns.read_recover().get(&event.trigger).cloned();
         let Some(pat) = pat else {
             return FilterDecision::pass(event);
         };

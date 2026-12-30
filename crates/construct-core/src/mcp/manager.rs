@@ -6,6 +6,7 @@
 use super::conn::{self, Conn};
 use super::{Called, McpSnapshot, McpStatus, RemoteTool};
 use crate::config::{McpServer, Paths, SandboxConfig};
+use crate::lock::MutexRecover;
 use crate::sandbox::Policy;
 use anyhow::{Context, Result, anyhow};
 use serde_json::{Value, json};
@@ -50,7 +51,7 @@ impl Manager {
     }
 
     fn inner(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+        self.inner.lock_recover()
     }
 
     fn bump(&self) {

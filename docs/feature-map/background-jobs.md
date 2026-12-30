@@ -3,8 +3,8 @@ id: background-jobs
 status: verified
 surfaces: [tui, cli]
 depends: [crates/construct-core/src/jobs, crates/construct/src/cli/headless.rs, crates/construct-core/src/agent/wake.rs, crates/construct-core/src/tools/builtin/shell/job.rs, crates/construct-tools-jobs/src/lib.rs, crates/construct-tui/src/app/events.rs, crates/construct-tui/src/app/status.rs, crates/construct-tui/src/transcript/events.rs, crates/construct-tui/src/turn.rs, crates/construct-tui/src/app/activity.rs, crates/construct-dev/tests/jobs.rs]
-verified_at: 4af9435005c8f414cd3e1a71e33917e9d34eaecd
-verified_deps: 5c6ac29066b7a2aa
+verified_at: 0be65ff10a27a654c51d294bee024809e91e9736
+verified_deps: db0e208abac31547
 ---
 # Background jobs
 

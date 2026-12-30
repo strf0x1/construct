@@ -11,11 +11,11 @@
 //! missed between fires.
 
 mod fire;
-
 use crate::spec::Plan;
 use construct_core::config::Paths;
 use construct_core::event::Events;
 use construct_core::jobs::{self, Jobs, Kind, Run, Sink};
+use construct_core::lock::MutexRecover;
 use construct_core::wake::{self, SourceCtx, WakeEvent, WakeSnapshot, WakeSources, WakeStatus};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -68,7 +68,7 @@ pub struct Host {
 
 impl Live {
     fn reg(&self) -> MutexGuard<'_, Registry> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+        self.0.lock_recover()
     }
 
     pub fn len(&self) -> usize {

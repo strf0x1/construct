@@ -16,6 +16,7 @@ mod spec;
 
 use crate::config::JobsConfig;
 pub use crate::event::payload::{Delivered, Info, Kind, Started, Status};
+use crate::lock::MutexRecover;
 pub use command::{body as command_body, body_with_env as command_body_with_env};
 pub use info::{TAIL_MAX, Tail, highest_id, render, unconsumed};
 pub use spec::{Body, Cancel, Finish, Run, Sink, Spec};
@@ -79,7 +80,7 @@ impl Jobs {
 
     fn state(&self) -> MutexGuard<'_, State> {
         // A poisoned lock means a panic mid-update; the registry is still usable.
-        self.0.state.lock().unwrap_or_else(|e| e.into_inner())
+        self.0.state.lock_recover()
     }
 
     /// Take up a resumed session's journal: ids carry on from where they

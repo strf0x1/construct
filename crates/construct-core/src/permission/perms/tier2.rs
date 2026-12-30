@@ -5,6 +5,7 @@
 use super::super::classify::{self, ActionContext, Outcome};
 use super::Perms;
 use crate::config::{ClassifierMode, PermissionMode};
+use crate::lock::MutexRecover;
 
 /// Decision returned by Tier 2 classification on a Bucket 3 call.
 pub(in crate::permission) enum Tier2 {
@@ -27,7 +28,7 @@ impl Perms {
         cwd_override: Option<&str>,
         trigger: &str,
     ) -> ActionContext {
-        let turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
+        let turn = self.turn.lock_recover();
         let cwd = cwd_override.unwrap_or(&turn.cwd);
         ActionContext::new(&turn.user_request, tool, action_summary, paths, cwd, trigger)
     }
@@ -39,7 +40,7 @@ impl Perms {
             return Tier2::Skip;
         }
         {
-            let turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
+            let turn = self.turn.lock_recover();
             if turn.classifier_denials >= self.classifier_max_denials {
                 return Tier2::FailClosed {
                     source: "jev:escalated".into(),
@@ -87,7 +88,7 @@ impl Perms {
     }
 
     fn note_classifier_denial(&self) {
-        let mut turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
+        let mut turn = self.turn.lock_recover();
         turn.classifier_denials = turn.classifier_denials.saturating_add(1);
     }
 

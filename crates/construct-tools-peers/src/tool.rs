@@ -11,6 +11,7 @@
 use crate::fence::fence;
 use crate::hub::{Hub, Lane};
 use crate::watch::{self, Outcome, Watch, Watching};
+use construct_core::lock::MutexRecover;
 use construct_core::tools::{Call, Ctx, Display, Group, Output, Tool, ToolError, arg, def, obj};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -188,7 +189,7 @@ impl PeerTool {
     async fn cancel(&self, args: &Value) -> Result<Output, ToolError> {
         let peer = required(args, "peer")?;
         // The watch first, so a cancel the model asked for never wakes it.
-        let job = self.watching.lock().unwrap_or_else(|e| e.into_inner()).remove(peer);
+        let job = self.watching.lock_recover().remove(peer);
         if let Some(job) = job {
             self.jobs.cancel(&job);
         }

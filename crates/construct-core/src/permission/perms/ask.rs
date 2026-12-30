@@ -11,6 +11,7 @@ use super::Perms;
 use super::tier2::Tier2;
 use crate::config::PermissionMode;
 use crate::event::Event;
+use crate::lock::MutexRecover;
 use crate::sandbox::Policy;
 use crate::sandbox::secret_files::{in_ssh_dir, ssh_approval};
 use std::path::{Path, PathBuf};
@@ -91,7 +92,7 @@ impl Perms {
         let (mut source, mut reason) = (None, None);
         // `~/.ssh` is offered only through the explicit prompt below: no rule,
         // `auto` mode, or classifier may open it without the user's answer.
-        let rule = self.rules.lock().unwrap_or_else(|e| e.into_inner()).check_path(access, &real);
+        let rule = self.rules.lock_recover().check_path(access, &real);
         if !ssh && let Some((outcome, rule)) = rule {
             match outcome {
                 RuleOutcome::Deny => {
@@ -224,7 +225,7 @@ impl Perms {
                 }
                 continue;
             }
-            let rule = self.rules.lock().unwrap_or_else(|e| e.into_inner()).check_path(Access::Read, &real);
+            let rule = self.rules.lock_recover().check_path(Access::Read, &real);
             if let Some((outcome, rule)) = rule {
                 match outcome {
                     RuleOutcome::Deny => {

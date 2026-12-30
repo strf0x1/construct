@@ -8,6 +8,7 @@ mod flow;
 mod pkce;
 
 use crate::config::McpServer;
+use crate::lock::MutexRecover;
 use anyhow::{Context, Result, bail};
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
 use serde::{Deserialize, Serialize};
@@ -196,7 +197,7 @@ impl HttpAuth {
     pub(crate) fn headers(&self) -> HeaderMap {
         let mut map = self.base.clone();
         if let Some(state) = &self.oauth {
-            let token = state.current.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let token = state.current.lock_recover().clone();
             if let Ok(mut value) = HeaderValue::from_str(&format!("Bearer {token}")) {
                 value.set_sensitive(true);
                 map.insert(AUTHORIZATION, value);
@@ -214,13 +215,13 @@ impl HttpAuth {
     ) -> Result<bool> {
         let Some(state) = &self.oauth else { return Ok(false) };
         let _guard = state.refresh_lock.lock().await;
-        let current = state.current.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let current = state.current.lock_recover().clone();
         let sent = sent_auth.and_then(|v| v.to_str().ok()).unwrap_or("");
         if sent != format!("Bearer {current}") {
             return Ok(true);
         }
         let token = bearer_token(client, &state.server, &state.cfg, true).await?;
-        *state.current.lock().unwrap_or_else(|e| e.into_inner()) = token;
+        *state.current.lock_recover() = token;
         Ok(true)
     }
 }

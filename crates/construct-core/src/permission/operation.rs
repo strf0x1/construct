@@ -7,6 +7,7 @@ use super::persist;
 use super::rules::RuleOutcome;
 use super::{OperationAsk, Perms, Request, Verdict};
 use crate::event::Event;
+use crate::lock::MutexRecover;
 use tokio::sync::watch;
 
 impl Perms {
@@ -16,7 +17,7 @@ impl Perms {
     /// asks never reuse or store a grant.
     pub async fn operation(&self, req: OperationAsk, cancel: watch::Receiver<bool>) -> bool {
         let (mut source, mut reason) = (None, None);
-        let rule = self.rules.lock().unwrap_or_else(|e| e.into_inner()).check_operation(&req.operation, &req.scope);
+        let rule = self.rules.lock_recover().check_operation(&req.operation, &req.scope);
         if let Some((outcome, rule)) = rule {
             match outcome {
                 RuleOutcome::Deny => {
@@ -52,7 +53,7 @@ impl Perms {
         } else if let Some(key) = &req.grant_key {
             self.has_operation_grant(key, &req.operation, &req.scope)
         } else {
-            self.operations.lock().unwrap_or_else(|e| e.into_inner()).contains(&req)
+            self.operations.lock_recover().contains(&req)
         };
         // Never let Tier 2 auto-approve persistent wake writes, executable script
         // approvals (ADR 0079), dangerous `once_only` operations (#496), or
@@ -118,7 +119,7 @@ impl Perms {
                     self.record(Event::Error { message: format!("couldn't save {key} to config.toml: {e:#}") });
                 }
             } else {
-                self.operations.lock().unwrap_or_else(|e| e.into_inner()).push(req.clone());
+                self.operations.lock_recover().push(req.clone());
             }
         }
         let decision = if !self.asker().interactive() && escalated { "escalated" } else { verdict.word() };
@@ -144,12 +145,12 @@ impl Perms {
     }
 
     fn has_operation_grant(&self, grant_key: &str, operation: &str, scope: &str) -> bool {
-        let grants = self.operation_grants.lock().unwrap_or_else(|e| e.into_inner());
+        let grants = self.operation_grants.lock_recover();
         grants.iter().any(|g| matches_operation_grant(g, grant_key, operation, scope))
     }
 
     fn remember_operation_grant(&self, grant_key: &str) {
-        let mut grants = self.operation_grants.lock().unwrap_or_else(|e| e.into_inner());
+        let mut grants = self.operation_grants.lock_recover();
         if !grants.iter().any(|g| g.eq_ignore_ascii_case(grant_key)) {
             grants.push(grant_key.to_string());
         }

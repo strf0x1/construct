@@ -3,8 +3,8 @@ id: ambient-rail
 status: verified
 surfaces: [tui]
 depends: [crates/construct-tui/src/overlays/rail, crates/construct-tui/src/overlays/peers/tile.rs, crates/construct-tui/src/app/view.rs, crates/construct-tui/src/app/events.rs, crates/construct-core/src/mcp/mod.rs, crates/construct-core/src/wake/status.rs, crates/construct-tools-wake/src/live/mod.rs, crates/construct-script/src/wake/mod.rs]
-verified_at: 972fe8b2
-verified_deps: 6b43fcba3c8f0791
+verified_at: 7040b7be12c0f00deacbbe91b164ded3c46db8c6
+verified_deps: cfdc53677c0dc8b5
 ---
 # Ambient right-side rail
 

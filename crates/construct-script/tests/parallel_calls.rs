@@ -6,6 +6,7 @@
 
 use construct_core::config::{ScriptConfig, ToolsConfig};
 use construct_core::jobs::Jobs;
+use construct_core::lock::MutexRecover;
 use construct_core::tools::{
     Catalog, Ctx, Deck, Group, Output, Tool, ToolError, ToolSource, ToolSources, contract::Scratch, def,
 };
@@ -26,7 +27,7 @@ struct Seen {
 
 impl Seen {
     fn log(&self) -> Vec<String> {
-        self.log.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.log.lock_recover().clone()
     }
 }
 
@@ -56,9 +57,9 @@ impl Tool for Slow {
         let ms = args.get("ms").and_then(Value::as_u64).unwrap_or(200);
         let n = self.seen.now.fetch_add(1, Ordering::SeqCst) + 1;
         self.seen.most.fetch_max(n, Ordering::SeqCst);
-        self.seen.log.lock().unwrap_or_else(|e| e.into_inner()).push(format!("start {}", self.name));
+        self.seen.log.lock_recover().push(format!("start {}", self.name));
         tokio::time::sleep(Duration::from_millis(ms)).await;
-        self.seen.log.lock().unwrap_or_else(|e| e.into_inner()).push(format!("end {}", self.name));
+        self.seen.log.lock_recover().push(format!("end {}", self.name));
         self.seen.now.fetch_sub(1, Ordering::SeqCst);
         Ok(Output::plain(format!("{} {ms}", self.name)))
     }

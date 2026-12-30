@@ -10,6 +10,7 @@ use crate::sandbox::{self, Compiled, Limits};
 use crate::state::{Store, Txn};
 use crate::tool::{self, Host, Inflight};
 use construct_core::config::{WakeRuntimeConfig, WakeTriggerConfig, parse_duration, validate_wakes};
+use construct_core::lock::MutexRecover;
 use rquickjs::Function;
 use serde_json::Value;
 use std::rc::Rc;
@@ -77,7 +78,7 @@ pub(super) fn run(
         }
         if let Some(cooldown) = script.cooldown.filter(|d| !d.is_zero()) {
             let now = Instant::now();
-            let mut last = script.last_wake.lock().unwrap_or_else(|e| e.into_inner());
+            let mut last = script.last_wake.lock_recover();
             if last.is_some_and(|t| now.duration_since(t) < cooldown) {
                 return Ok(None);
             }

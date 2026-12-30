@@ -31,6 +31,7 @@ pub mod learn;
 #[cfg(unix)]
 pub mod lifeline;
 pub mod llm;
+pub mod lock;
 pub mod manifest;
 pub mod mcp;
 pub mod memory;
