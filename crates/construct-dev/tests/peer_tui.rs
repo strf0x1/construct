@@ -356,10 +356,17 @@ fn a_peer_sudo_prompt_gets_a_masked_password_and_retries_without_leaking_it() {
     let status = ok(&env, &["hub", "status", "--json"]);
     let session = ok(&env, &["hub", "session", "old-pc", "--json"]);
     assert!(!status.contains(pw) && !session.contains(pw), "the password reached hub status/session");
-    let requests = env.requests();
-    let last = requests.last().cloned().unwrap_or_default();
-    let last = serde_json::to_string(&last).unwrap_or_default();
-    assert!(last.contains("sudo-verified") || last.contains("REDACTED"), "model did not see the tool result: {last}");
+    // The request carrying the result follows the operation row, so poll for
+    // it too: one read races the peer's next model call.
+    let deadline = Instant::now() + Duration::from_millis(budget(15_000));
+    loop {
+        let last = env.requests().last().map(Value::to_string).unwrap_or_default();
+        if last.contains("sudo-verified") || last.contains("REDACTED") {
+            break;
+        }
+        assert!(Instant::now() < deadline, "model did not see the tool result: {last}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
 
     d.send(b"/quit\r").unwrap();
     let _ = peer.kill();
