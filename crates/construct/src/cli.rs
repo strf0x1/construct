@@ -5,6 +5,7 @@
 mod build;
 mod config_view;
 mod docs;
+mod doctor;
 mod evals;
 mod features;
 mod headless;
@@ -107,6 +108,12 @@ enum Cmd {
     Providers {
         #[command(subcommand)]
         cmd: Option<providers::ProvidersCmd>,
+    },
+    /// Probe a model for faults in its template, tool calls and cache (`--model <provider>/<id>`).
+    Doctor {
+        /// Print the findings as JSON.
+        #[arg(long)]
+        json: bool,
     },
     /// Show memory.
     Memory,
@@ -248,6 +255,7 @@ pub fn run() -> Result<()> {
             Ok(())
         }),
         Some(Cmd::Providers { cmd }) => rt.block_on(providers::run(&cfg, &paths, cmd)),
+        Some(Cmd::Doctor { json }) => rt.block_on(doctor::run(&cfg, json)),
         Some(Cmd::Memory) => {
             let store = memory::Store::new(&paths, &cfg.memory).with_project(&paths, &std::env::current_dir()?);
             let block = store.prompt_block();

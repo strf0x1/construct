@@ -28,4 +28,8 @@ memory.
    one run, or `/model <name>/<model-id>` in the TUI.
 5. To check a provider, `construct providers test <name>` probes its model
    list, a short reply and a tool call. Use `construct providers` to list
-   configured providers offline.
+   configured providers offline. When a model answers but forgets, repeats
+   itself or writes half a file, `construct doctor --model <name>/<model-id>`
+   probes its chat template, tool calls and cache, and prints settings to
+   suggest. It can unload another model from a server that loads on demand,
+   so ask the user first.

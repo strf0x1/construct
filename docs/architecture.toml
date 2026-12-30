@@ -75,6 +75,10 @@ may_use = ["compact", "config", "event", "llm", "text"]
 [crates.construct-core.modules.docs]
 may_use = ["config", "tools"]
 
+# `construct doctor`: probes over llm, verdicts as pure functions (ADR 0109).
+[crates.construct-core.modules.doctor]
+may_use = ["config", "llm"]
+
 [crates.construct-core.modules.endpoint]
 may_use = ["secrets"]
 

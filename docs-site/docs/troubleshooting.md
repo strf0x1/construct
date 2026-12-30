@@ -9,6 +9,7 @@ Start in the directory where the problem happened. Run `construct --version` and
 | Symptom | First check |
 | --- | --- |
 | Shell can’t find construct | [Check your install directory](install.md#check-the-installation). |
+| A local model forgets, repeats itself or writes half a file | Run `construct doctor --model NAME/ID` ([what it checks](providers.md#check-how-a-model-works-with-tools)). |
 | Chat works but tools fail | Run `construct providers test NAME` with your [provider name](providers.md). |
 | A command works interactively but fails in a script | Check for [headless permission denials](#headless-permission-denials). |
 | A remote task stops making progress | Run `construct hub status` and look for an offline peer or an open [permission question](peers/index.md). |

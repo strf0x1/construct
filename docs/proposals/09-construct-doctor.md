@@ -1,6 +1,8 @@
 # Proposal 9 — `construct doctor`: test the model, template and server together
 
-Status: step 1 done (ADR 0108); steps 2 to 5 not started. Written 2026-12-29.
+Status: step 1 done (ADR 0108); step 2 done, with the cut-off probe from step 3
+(ADR 0109). The rest of step 3, saved results and steps 4 and 5 are not started.
+Written 2026-12-29.
 
 Builds on ADR 0012 (dialects), 0027 (named providers), 0044 (reasoning round
 trip), 0082 (effort) and 0107 (cut-off calls).
@@ -20,7 +22,7 @@ Construct already has settings for most of these faults
 ## Command
 
 ```text
-construct doctor <provider>[/<model>] [--only <probe>] [--json]
+construct doctor [--model <provider>/<id>] [--json]
 ```
 
 `providers test` stays the fast "is it up" check. The doctor is the slow "does
