@@ -114,12 +114,7 @@ fn a_tool_script_reloads_at_a_turn_start_and_keeps_the_last_good_version() {
         30,
     )
     .unwrap();
-    let play = |d: &mut drive::Driver, s: &str| {
-        let mut log = Vec::new();
-        if let Err(e) = drive::run_script(d, s, &mut log) {
-            panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-        }
-    };
+
     play(
         &mut d,
         &format!(
@@ -219,12 +214,7 @@ fn an_approved_script_runs_from_the_next_turn_and_a_later_edit_needs_approving_a
         34,
     )
     .unwrap();
-    let play = |d: &mut drive::Driver, s: &str| {
-        let mut log = Vec::new();
-        if let Err(e) = drive::run_script(d, s, &mut log) {
-            panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-        }
-    };
+
     play(
         &mut d,
         &format!(

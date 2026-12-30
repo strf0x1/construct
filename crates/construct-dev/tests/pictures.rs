@@ -27,9 +27,7 @@ fn read_png(name: &str, images: &str) -> (Env, drive::Driver) {
             .unwrap();
     let mut log = Vec::new();
     let script = "wait \"ask construct\" 5000\ntype show me the screenshot\nkey enter\nwait \"looked\" 10000\n";
-    if let Err(e) = drive::run_script(&mut d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
+    play_to(&mut d, &mut log, script);
     (env, d)
 }
 

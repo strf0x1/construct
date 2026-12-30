@@ -24,13 +24,7 @@ fn run_bounded(env: &Env) {
         .current_dir(&env.work)
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    for (key, value) in env.env() {
-        if value.is_empty() {
-            command.env_remove(key);
-        } else {
-            command.env(key, value);
-        }
-    }
+    env.apply(&mut command);
     let mut child = Running(command.spawn().unwrap());
     let deadline = Instant::now() + Duration::from_millis(budget(8000));
     loop {

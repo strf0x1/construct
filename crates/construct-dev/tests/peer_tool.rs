@@ -32,13 +32,7 @@ fn join_with(hub: &Env, peer: &Env, cfg: &str) -> Child {
     c.args(["peer", "--url", inv["url"].as_str().unwrap(), "--hub-key", inv["key"].as_str().unwrap()])
         .args(["--id", "old-pc"])
         .current_dir(&peer.work);
-    for (k, v) in peer.env() {
-        if v.is_empty() {
-            c.env_remove(k);
-        } else {
-            c.env(k, v);
-        }
-    }
+    peer.apply(&mut c);
     let log = peer.dir.join("peer.stderr");
     let child = c
         .env("CONSTRUCT_JOIN", inv["token"].as_str().unwrap())
@@ -210,13 +204,7 @@ fn a_peer_paused_on_a_question_wakes_the_coordinator_once_and_its_answer_wakes_i
 
     let mut c = Command::new(construct());
     c.args(["run", "--json", "have old-pc read its secret"]).current_dir(&coord.work);
-    for (k, v) in coord.env() {
-        if v.is_empty() {
-            c.env_remove(k);
-        } else {
-            c.env(k, v);
-        }
-    }
+    coord.apply(&mut c);
     let mut run = c.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
 
     // The question wakes the coordinator, which ends its turn and keeps

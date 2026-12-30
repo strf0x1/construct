@@ -29,13 +29,7 @@ fn stamp(env: &Env, name: &str, extra: &[&str]) -> (PathBuf, String) {
 fn stamped(env: &Env, bin: &Path, home: &str, args: &[&str]) -> Command {
     let mut fresh = Command::new(bin);
     fresh.args(args).current_dir(&env.work);
-    for (k, v) in env.env() {
-        if v.is_empty() {
-            fresh.env_remove(k);
-        } else {
-            fresh.env(k, v);
-        }
-    }
+    env.apply(&mut fresh);
     fresh.env("CONSTRUCT_HOME", env.dir.join(home));
     fresh
 }

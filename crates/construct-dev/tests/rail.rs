@@ -3,19 +3,12 @@
 //! background fill; enabling an MCP updates the rail and status line at once;
 //! narrow terminals collapse it; `wake.sock` answers its status query.
 
+use crate::common::play_log as play;
 use crate::common::*;
 use crate::wakes::{emit, file, stop, watch};
 use construct_dev::drive;
 use serde_json::json;
 use std::time::{Duration, Instant};
-
-fn play(d: &mut drive::Driver, script: &str) -> String {
-    let mut log = Vec::new();
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
-    String::from_utf8_lossy(&log).to_string()
-}
 
 fn wait_file(env: &Env, name: &str, needle: &str) {
     let deadline = Instant::now() + Duration::from_millis(budget(10_000));

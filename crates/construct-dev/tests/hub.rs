@@ -13,13 +13,7 @@ use std::time::{Duration, Instant};
 pub(crate) fn command(env: &Env, args: &[&str]) -> Command {
     let mut c = Command::new(construct());
     c.args(args).current_dir(&env.work);
-    for (k, v) in env.env() {
-        if v.is_empty() {
-            c.env_remove(k);
-        } else {
-            c.env(k, v);
-        }
-    }
+    env.apply(&mut c);
     c
 }
 

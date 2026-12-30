@@ -2,6 +2,7 @@
 //! a scripted model endpoint. Each test checks what a user (or the model)
 //! would observe: files on disk, what the harness sent, what the screen shows.
 
+use crate::common::play_to as run;
 use crate::common::*;
 use construct_dev::drive;
 use serde_json::{Value, json};
@@ -476,11 +477,7 @@ key enter
 wait "back again" {long}
 "#
     );
-    let r = drive::run_script(&mut d, &script, &mut log);
-    if let Err(e) = &r {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
-    let m = r.unwrap();
+    let m = play_to(&mut d, &mut log, &script);
     let first = m["first_frame_ms"].as_f64().unwrap();
     let limit = budget(500) as f64;
     assert!(first < limit, "first frame took {first}ms (limit {limit}ms)");
@@ -520,28 +517,24 @@ fn tui_wheel_scrolls_without_mouse_capture_and_copy_writes_osc52() {
     .unwrap();
     let mut log = Vec::new();
     let (short, long_t) = (budget(3000), budget(5000));
-    let run = |d: &mut drive::Driver, log: &mut Vec<u8>, script: String| {
-        if let Err(e) = drive::run_script(d, &script, log) {
-            panic!("{e:#}\n{}", String::from_utf8_lossy(log));
-        }
-    };
+
     run(
         &mut d,
         &mut log,
-        format!("wait \"ask construct\" {short}\ntype go\nkey enter\nwait \"line-80\" {long_t}\nexpect \"line-80\"\n"),
+        &format!("wait \"ask construct\" {short}\ntype go\nkey enter\nwait \"line-80\" {long_t}\nexpect \"line-80\"\n"),
     );
     assert!(has(&d.raw, b"\x1b[?1007h"), "alternate scroll is on");
     assert!(!has(&d.raw, b"\x1b[?1000h"), "mouse capture stays off");
     // The wheel in alternate-scroll mode is just up/down keys.
     d.send(&b"\x1b[A".repeat(10)).unwrap();
-    run(&mut d, &mut log, format!("wait \"line-5\" {short}\ngone \"line-80\" {short}\n"));
+    run(&mut d, &mut log, &format!("wait \"line-5\" {short}\ngone \"line-80\" {short}\n"));
     d.send(&b"\x1b[B".repeat(40)).unwrap();
-    run(&mut d, &mut log, format!("wait \"line-80\" {short}\n"));
+    run(&mut d, &mut log, &format!("wait \"line-80\" {short}\n"));
     // /copy: the last assistant message, then the last tool error, as OSC 52.
     run(
         &mut d,
         &mut log,
-        format!(
+        &format!(
             "type another\nkey enter\nwait \"final-reply\" {long_t}\ntype /copy\nkey enter\nwait \"copied last reply\" {short}\n"
         ),
     );
@@ -557,7 +550,7 @@ fn tui_wheel_scrolls_without_mouse_capture_and_copy_writes_osc52() {
         String::from_utf8(out.wait_with_output().unwrap().stdout).unwrap().trim_end().to_string()
     };
     assert!(has(&d.raw, format!("\x1b]52;c;{}\x07", b64("final-reply")).as_bytes()), "/copy wrote the reply");
-    run(&mut d, &mut log, format!("type /copy error\nkey enter\nwait \"copied last tool error\" {short}\n"));
+    run(&mut d, &mut log, &format!("type /copy error\nkey enter\nwait \"copied last tool error\" {short}\n"));
     assert!(has(&d.raw, b"\x1b]52;c;"), "/copy error wrote a sequence");
     d.send(b"/quit\r").unwrap();
     std::thread::sleep(Duration::from_millis(500));
@@ -590,12 +583,8 @@ fn hybrid_keeps_a_fact_as_a_bullet_and_a_procedure_as_a_skill_it_points_to() {
     std::fs::write(repo.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
     let in_repo = |args: &[&str]| {
         let mut c = Command::new(construct());
-        c.args(args).current_dir(&repo).env_remove("TYPESAFE_API_KEY");
-        for (k, v) in env.env() {
-            if !v.is_empty() {
-                c.env(k, v);
-            }
-        }
+        c.args(args).current_dir(&repo);
+        env.apply(&mut c);
         c.output().unwrap()
     };
     assert!(in_repo(&["run", "--no-learn", "add a feature"]).status.success());
@@ -648,12 +637,8 @@ fn a_tool_that_worked_is_never_recorded_as_broken() {
     std::fs::write(repo.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
     let in_repo = |args: &[&str]| {
         let mut c = Command::new(construct());
-        c.args(args).current_dir(&repo).env_remove("TYPESAFE_API_KEY");
-        for (k, v) in env.env() {
-            if !v.is_empty() {
-                c.env(k, v);
-            }
-        }
+        c.args(args).current_dir(&repo);
+        env.apply(&mut c);
         c.output().unwrap()
     };
     assert!(in_repo(&["run", "--no-learn", "look around the repo"]).status.success());
@@ -1029,13 +1014,7 @@ fn killing_construct_mid_call_stops_the_command_tree() {
     );
     let mut c = Command::new(construct());
     c.args(["run", "--no-learn", "start things"]).current_dir(&env.work);
-    for (k, v) in env.env() {
-        if v.is_empty() {
-            c.env_remove(k);
-        } else {
-            c.env(k, v);
-        }
-    }
+    env.apply(&mut c);
     let mut child = c.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
     let pidfile = env.work.join("a.pid");
     let t = std::time::Instant::now();
@@ -1080,12 +1059,8 @@ fn project_kit_follows_the_repo_not_the_session() {
     std::fs::write(repo_a.join(".git/config"), "[remote \"origin\"]\n\turl = git@example.com:me/a.git\n").unwrap();
     let in_dir = |dir: &PathBuf, args: &[&str]| {
         let mut c = Command::new(construct());
-        c.args(args).current_dir(dir).env_remove("TYPESAFE_API_KEY");
-        for (k, v) in env.env() {
-            if !v.is_empty() {
-                c.env(k, v);
-            }
-        }
+        c.args(args).current_dir(dir);
+        env.apply(&mut c);
         c.output().unwrap()
     };
     // Remember a fact and a procedure for repo a.
@@ -1662,13 +1637,7 @@ fn concurrent_sessions_share_a_project_journal_and_another_project_has_its_own()
     let spawn = |dir: &PathBuf| {
         let mut c = Command::new(construct());
         c.args(["run", "--no-learn", "read a.txt"]).current_dir(dir);
-        for (k, v) in env.env() {
-            if v.is_empty() {
-                c.env_remove(k);
-            } else {
-                c.env(k, v);
-            }
-        }
+        env.apply(&mut c);
         c.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap()
     };
     let children: Vec<_> = [&a, &b, &a, &b].into_iter().map(spawn).collect();
@@ -2299,9 +2268,7 @@ fn tui_status_shows_the_session_and_totals_that_the_journal_holds() {
         "wait \"ask construct\" {short}\ntype one\nkey enter\nwait \"first-reply\" {long}\n\
          type two\nkey enter\nwait \"second-reply\" {long}\n"
     );
-    if let Err(e) = drive::run_script(&mut d, &script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
+    play_to(&mut d, &mut log, &script);
     // A reply's text is drawn before its usage event reaches the TUI, and the
     // status line's counters come from those events while `/status` reads the
     // journal. Wait for the journal to hold both turns' usage, then for the
@@ -2320,9 +2287,7 @@ fn tui_status_shows_the_session_and_totals_that_the_journal_holds() {
     let human = construct_core::journal::human;
     let billed = format!("billed ↑{} ↓{}", human(sum("prompt")), human(sum("completion")));
     let script = format!("type /status\nkey enter\nwait \"requests\" {short}\nwait \"{billed}\" {short}\n");
-    if let Err(e) = drive::run_script(&mut d, &script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
+    play_to(&mut d, &mut log, &script);
     let screen = d.text();
     let rows = env.journal();
     let head = rows.iter().find(|r| r.ty == "head").expect("head row");
@@ -2346,11 +2311,7 @@ fn tui_status_shows_the_session_and_totals_that_the_journal_holds() {
     let tail = head.session.split_once('-').unwrap().1;
     assert!(last.contains(tail), "{last}");
     // /copy status writes the block as OSC 52.
-    if let Err(e) =
-        drive::run_script(&mut d, &format!("type /copy status\nkey enter\nwait \"copied status\" {short}\n"), &mut log)
-    {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
+    play_to(&mut d, &mut log, &format!("type /copy status\nkey enter\nwait \"copied status\" {short}\n"));
     assert!(has(&d.raw, b"\x1b]52;c;"), "/copy status wrote a sequence");
     d.kill();
 }

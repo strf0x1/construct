@@ -8,13 +8,6 @@ use crate::common::*;
 use construct_dev::drive;
 use serde_json::{Value, json};
 
-fn play(d: &mut drive::Driver, script: &str) {
-    let mut log = vec![];
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
-}
-
 /// Requests from the agent loop; a summary call carries no tools.
 fn agent_requests(env: &Env) -> Vec<Value> {
     env.requests().into_iter().filter(|r| r["tools"].as_array().is_some_and(|t| !t.is_empty())).collect()

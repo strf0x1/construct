@@ -6,6 +6,7 @@
 
 use super::Entry;
 use crate::event::Event;
+use crate::text::canonical_json_args;
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap};
@@ -80,27 +81,6 @@ pub struct ContextComposition {
     pub tools_estimated_bytes: Option<u64>,
 }
 
-fn canonical(args: &str) -> String {
-    match serde_json::from_str::<serde_json::Value>(args) {
-        Ok(v) => serde_json::to_string(&sort_value(v)).unwrap_or_else(|_| args.trim().to_string()),
-        Err(_) => args.trim().to_string(),
-    }
-}
-
-fn sort_value(v: serde_json::Value) -> serde_json::Value {
-    match v {
-        serde_json::Value::Object(map) => {
-            let mut sorted: BTreeMap<String, serde_json::Value> = BTreeMap::new();
-            for (k, val) in map {
-                sorted.insert(k, sort_value(val));
-            }
-            serde_json::Value::Object(serde_json::Map::from_iter(sorted))
-        }
-        serde_json::Value::Array(items) => serde_json::Value::Array(items.into_iter().map(sort_value).collect()),
-        other => other,
-    }
-}
-
 pub fn usage_report(session_id: Option<String>, entries: &[Entry]) -> UsageReport {
     let mut active = String::new();
     let mut by_map: BTreeMap<String, ModelSpend> = BTreeMap::new();
@@ -173,7 +153,7 @@ pub fn usage_report(session_id: Option<String>, entries: &[Entry]) -> UsageRepor
                 }
             }
             Event::ToolStart { name, args, .. } => {
-                calls.push((name.clone(), canonical(args)));
+                calls.push((name.clone(), canonical_json_args(args)));
                 tool_names.push(name.clone());
             }
             _ => {}

@@ -5,6 +5,7 @@
 //! `operation` rows and the tool result the model got, never the screen alone.
 
 use crate::common::*;
+
 use construct_dev::drive;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -30,13 +31,6 @@ fn result_after_edit(env: &Env) -> String {
 fn headless(env: &Env) {
     let out = env.run(&["run", "--no-learn", "change the settings"]);
     assert!(out.status.success(), "{}", text(&out));
-}
-
-fn play(d: &mut drive::Driver, script: &str) {
-    let mut log = Vec::new();
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
 }
 
 fn tui(env: &Env) -> drive::Driver {

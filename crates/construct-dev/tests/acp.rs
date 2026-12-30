@@ -35,13 +35,7 @@ impl Client {
         let mut c = Command::new(construct());
         c.arg("acp").current_dir(&env.work).stdin(Stdio::piped()).stdout(Stdio::piped());
         c.stderr(Stdio::from(std::fs::File::create(&stderr).unwrap()));
-        for (k, v) in env.env() {
-            if v.is_empty() {
-                c.env_remove(k);
-            } else {
-                c.env(k, v);
-            }
-        }
+        env.apply(&mut c);
         c.envs(extra.iter().copied());
         let mut child = c.spawn().unwrap();
         let (stdin, out) = (child.stdin.take(), BufReader::new(child.stdout.take().unwrap()));

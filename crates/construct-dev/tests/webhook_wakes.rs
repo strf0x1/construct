@@ -265,13 +265,7 @@ fn peer_via_hub(env: &Env, config: &str) -> Child {
     c.args(["peer", "--url", inv["url"].as_str().unwrap(), "--hub-key", inv["key"].as_str().unwrap()])
         .args(["--id", "old-pc"])
         .current_dir(&env.work);
-    for (k, v) in env.env() {
-        if v.is_empty() {
-            c.env_remove(k)
-        } else {
-            c.env(k, v)
-        };
-    }
+    env.apply(&mut c);
     c.env("CONSTRUCT_HOME", &home).env("CONSTRUCT_BASE_URL", "http://127.0.0.1:9/v1").env_remove("OPENAI_API_KEY");
     let log = std::fs::File::create(env.dir.join("peer.stderr")).unwrap();
     let child =

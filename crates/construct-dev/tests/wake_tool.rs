@@ -113,13 +113,7 @@ fn an_ephemeral_wake_does_not_survive_the_process() {
     std::fs::write(env.work.join("watched.txt"), "before\n").unwrap();
     let mut c = std::process::Command::new(construct());
     c.args(["run", "--no-learn", "watch it"]).current_dir(&env.work);
-    for (k, v) in env.env() {
-        if v.is_empty() {
-            c.env_remove(k);
-        } else {
-            c.env(k, v);
-        }
-    }
+    env.apply(&mut c);
     let mut run = c.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
     // The first turn ended and the run is waiting on the wake's job.
     let end = Instant::now() + Duration::from_millis(budget(15_000));
@@ -244,9 +238,7 @@ fn approving_a_persistent_wake_adds_that_entry_to_config() {
         budget(8000)
     );
     let mut log = Vec::new();
-    if let Err(e) = drive::run_script(&mut driver, &script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
+    play_to(&mut driver, &mut log, &script);
     driver.send(b"/quit\r").unwrap();
 
     let ops = rows(&env, "operation");

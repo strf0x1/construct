@@ -1,6 +1,6 @@
 //! `construct prompt` and `/prompt`: what they show is what the model gets.
 
-use crate::common::{Env, budget, construct, text, tool_names};
+use crate::common::{Env, budget, construct, play_to, text, tool_names};
 use construct_dev::drive;
 use serde_json::{Value, json};
 
@@ -73,8 +73,6 @@ fn slash_prompt_opens_jumps_and_closes_without_a_request() {
          key esc\n\
          gone \"Not in this prompt\" {long}\n"
     );
-    if let Err(e) = drive::run_script(&mut d, &script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
+    play_to(&mut d, &mut log, &script);
     assert!(env.requests().is_empty());
 }

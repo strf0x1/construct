@@ -11,6 +11,7 @@
 //! `cargo xtask snapshots`) and say
 //! so in the PR.
 
+use crate::common::play_to as run;
 use crate::common::*;
 use construct_dev::drive;
 use serde_json::{Value, json};
@@ -266,11 +267,7 @@ fn screens() {
     .unwrap();
     let mut log = Vec::new();
     let (short, long) = (budget(3000), budget(5000));
-    let run = |d: &mut drive::Driver, log: &mut Vec<u8>, script: &str| {
-        if let Err(e) = drive::run_script(d, script, log) {
-            panic!("{e:#}\n{}", String::from_utf8_lossy(log));
-        }
-    };
+
     run(&mut d, &mut log, &format!("wait \"ask construct\" {short}\nsettle 300 {long}\n"));
     insta::assert_snapshot!("first_frame", screen(&env, &d));
     run(
@@ -306,9 +303,7 @@ fn help_panel() {
     let (short, long) = (budget(3000), budget(5000));
     let script =
         format!("wait \"ask construct\" {short}\ntype /help\nkey enter\nwait \"╭─ keys\" {short}\nsettle 300 {long}\n");
-    if let Err(e) = drive::run_script(&mut d, &script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
+    play_to(&mut d, &mut log, &script);
     insta::assert_snapshot!("help_panel", screen(&env, &d));
     d.kill();
 }
@@ -334,9 +329,7 @@ fn status_line_keeps_counters_beside_a_toast() {
     let script = format!(
         "wait \"ask construct\" {short}\ntype hi\nkey enter\nwait \"done\" {long}\ngone \"esc to interrupt\" {short}\nkey ctrl-c\nwait \"press ctrl+c\" {short}\n"
     );
-    if let Err(e) = drive::run_script(&mut d, &script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
+    play_to(&mut d, &mut log, &script);
     let last = screen(&env, &d).lines().rfind(|l| !l.is_empty()).unwrap().to_string();
     // The prompt's size shifts a token or two with the path lengths of the machine.
     let masked = last

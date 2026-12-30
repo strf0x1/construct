@@ -21,13 +21,7 @@ impl Drop for Running {
 fn start(env: &Env, args: &[&str], extra: &[(&str, &str)]) -> Running {
     let mut command = Command::new(construct());
     command.args(args).current_dir(&env.work).stdout(Stdio::null()).stderr(Stdio::null());
-    for (k, v) in env.env() {
-        if v.is_empty() {
-            command.env_remove(k);
-        } else {
-            command.env(k, v);
-        }
-    }
+    env.apply(&mut command);
     command.envs(extra.iter().copied());
     Running(command.spawn().unwrap())
 }
@@ -37,13 +31,6 @@ fn until(mut f: impl FnMut() -> bool) {
     while !f() {
         assert!(Instant::now() < deadline, "timed out waiting for durable boundary");
         std::thread::sleep(Duration::from_millis(15));
-    }
-}
-
-fn play(d: &mut drive::Driver, script: &str) {
-    let mut log = vec![];
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
     }
 }
 

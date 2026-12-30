@@ -8,6 +8,7 @@
 //! session never calls the model, so every journal row about a tool is the
 //! peer's.
 
+use crate::common::play_log as play;
 use crate::common::*;
 use crate::hub::command;
 use crate::peer_acp::{free_port, hub_on, ok, peer_log, wait_log};
@@ -16,14 +17,6 @@ use serde_json::{Value, json};
 use std::os::unix::fs::PermissionsExt;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
-
-fn play(d: &mut drive::Driver, script: &str) -> String {
-    let mut log = Vec::new();
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
-    String::from_utf8_lossy(&log).to_string()
-}
 
 #[test]
 fn a_join_is_approved_by_its_code_and_a_peer_question_is_answered_from_its_own_popup() {
@@ -393,13 +386,7 @@ fn join_isolated_peer(env: &Env, peer_config: &str, use_hub_llm: bool) -> std::p
         "old-pc",
     ])
     .current_dir(&env.work);
-    for (k, v) in env.env() {
-        if v.is_empty() {
-            c.env_remove(k);
-        } else {
-            c.env(k, v);
-        }
-    }
+    env.apply(&mut c);
     c.env("CONSTRUCT_HOME", &home).env("CONSTRUCT_JOIN", inv["token"].as_str().unwrap());
     if use_hub_llm {
         c.env("CONSTRUCT_BASE_URL", "http://127.0.0.1:9/v1").env_remove("OPENAI_API_KEY");

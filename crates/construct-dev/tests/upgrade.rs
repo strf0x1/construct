@@ -34,13 +34,7 @@ fn a_session_keeps_running_shell_calls_after_its_binary_is_replaced() {
 
     let mut cmd = Command::new(&installed);
     cmd.args(["run", "--no-learn", "run it"]).current_dir(&env.work).stdout(Stdio::piped()).stderr(Stdio::piped());
-    for (k, v) in env.env() {
-        if v.is_empty() {
-            cmd.env_remove(k);
-        } else {
-            cmd.env(k, v);
-        }
-    }
+    env.apply(&mut cmd);
     let child = cmd.spawn().unwrap();
 
     // The session is running from the old file; an install writes a new file

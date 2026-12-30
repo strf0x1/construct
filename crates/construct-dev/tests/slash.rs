@@ -2,6 +2,7 @@
 //! lists as they type, what Enter leaves in the input, and what the model is
 //! sent when a skill is run by name.
 
+use crate::common::play_to as run;
 use crate::common::*;
 use construct_dev::drive;
 use serde_json::{Value, json};
@@ -16,12 +17,6 @@ fn last_user(req: &Value) -> String {
         .and_then(|m| m["content"].as_str())
         .unwrap_or_default()
         .to_string()
-}
-
-fn run(d: &mut drive::Driver, log: &mut Vec<u8>, script: &str) {
-    if let Err(e) = drive::run_script(d, script, log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(log));
-    }
 }
 
 /// A skill the agent writes in turn 1 is in the palette and runnable in

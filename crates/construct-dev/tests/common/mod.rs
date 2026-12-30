@@ -194,9 +194,9 @@ impl Env {
         self.run_in(&self.work, extra, args)
     }
 
-    pub fn run_in(&self, dir: &Path, extra: &[(&str, &str)], args: &[&str]) -> Output {
-        let mut c = Command::new(construct());
-        c.args(args).current_dir(dir);
+    /// Apply this test home's environment to `c`: empty values are removed so
+    /// the developer's keys or settings never reach the child.
+    pub fn apply(&self, c: &mut Command) {
         for (k, v) in self.env() {
             if v.is_empty() {
                 c.env_remove(k);
@@ -204,6 +204,12 @@ impl Env {
                 c.env(k, v);
             }
         }
+    }
+
+    pub fn run_in(&self, dir: &Path, extra: &[(&str, &str)], args: &[&str]) -> Output {
+        let mut c = Command::new(construct());
+        c.args(args).current_dir(dir);
+        self.apply(&mut c);
         c.envs(extra.iter().copied());
         c.output().unwrap()
     }
@@ -334,6 +340,35 @@ pub fn last_tool_result(req: &Value) -> String {
 
 pub fn text(o: &Output) -> String {
     format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
+}
+
+/// Run a TUI drive script; on failure, panic with the driver's log (screens).
+/// The one wrapper around `drive::run_script` for e2e tests.
+pub fn play(d: &mut construct_dev::drive::Driver, script: &str) -> Value {
+    play_to(d, &mut Vec::new(), script)
+}
+
+/// Like [`play`], but also appends the driver's log to `log` for later assertions.
+pub fn play_to(d: &mut construct_dev::drive::Driver, log: &mut Vec<u8>, script: &str) -> Value {
+    match construct_dev::drive::run_script(d, script, log) {
+        Ok(v) => v,
+        Err(e) => panic!("{e:#}\n{}", String::from_utf8_lossy(log)),
+    }
+}
+
+/// Like [`play`], returning the driver's log text.
+pub fn play_log(d: &mut construct_dev::drive::Driver, script: &str) -> String {
+    let mut log = Vec::new();
+    play_to(d, &mut log, script);
+    String::from_utf8_lossy(&log).into_owned()
+}
+
+/// Like [`play`], returning the error instead of panicking.
+pub fn play_result(d: &mut construct_dev::drive::Driver, script: &str) -> Result<(), String> {
+    let mut log = Vec::new();
+    construct_dev::drive::run_script(d, script, &mut log)
+        .map(|_| ())
+        .map_err(|e| format!("{e:#}\n{}", String::from_utf8_lossy(&log)))
 }
 
 #[cfg(test)]

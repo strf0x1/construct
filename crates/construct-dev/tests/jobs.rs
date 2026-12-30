@@ -157,13 +157,7 @@ fn ctrl_c_during_a_run_turn_interrupts_it_and_journals_the_job_as_cancelled() {
     );
     let mut c = std::process::Command::new(construct());
     c.args(["run", "--no-learn", "start and wait"]).current_dir(&env.work);
-    for (k, v) in env.env() {
-        if v.is_empty() {
-            c.env_remove(k);
-        } else {
-            c.env(k, v);
-        }
-    }
+    env.apply(&mut c);
     let mut run = c.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
     let marker = env.work.join("started");
     let end = std::time::Instant::now() + std::time::Duration::from_millis(budget(15_000));
@@ -210,9 +204,7 @@ fn a_job_ending_mid_reply_leaves_the_reply_whole_and_its_notice_after_it() {
         "wait \"ask construct\" 5000\ntype watch it\nkey enter\nwait \"{reply}\" 10000\nwait \"it said early\" 8000\n"
     );
     let mut log = vec![];
-    if let Err(e) = construct_dev::drive::run_script(&mut d, &script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
+    crate::common::play_to(&mut d, &mut log, &script);
     // It really ended mid-reply: before the turn that streamed the reply.
     let types: Vec<String> = env.journal().into_iter().map(|r| r.ty).collect();
     let at = |t: &str| types.iter().position(|x| x == t).unwrap();
