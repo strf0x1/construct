@@ -2,15 +2,9 @@
 //! calls around edits and failures) and the Tool Inspector overlay (`Ctrl+O`).
 
 use crate::common::*;
+
 use construct_dev::drive;
 use serde_json::json;
-
-fn play(d: &mut drive::Driver, script: &str) {
-    let mut log = Vec::new();
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
-}
 
 fn tui(env: &Env, cols: u16, rows: u16) -> drive::Driver {
     drive::Driver::spawn(&[construct().display().to_string()], &env.env(), Some(env.work.to_str().unwrap()), cols, rows)

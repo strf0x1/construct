@@ -570,12 +570,7 @@ fn tools_list_changed_refreshes_at_turn_boundary_not_mid_turn() {
         34,
     )
     .unwrap();
-    let play = |d: &mut drive::Driver, s: &str| {
-        let mut log = Vec::new();
-        if let Err(e) = drive::run_script(d, s, &mut log) {
-            panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-        }
-    };
+
     play(
         &mut d,
         &format!(
@@ -635,12 +630,7 @@ fn http_mcp_roots_resources_and_slash_prompt() {
         34,
     )
     .unwrap();
-    let play = |d: &mut drive::Driver, s: &str| {
-        let mut log = Vec::new();
-        if let Err(e) = drive::run_script(d, s, &mut log) {
-            panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-        }
-    };
+
     play(
         &mut d,
         &format!(

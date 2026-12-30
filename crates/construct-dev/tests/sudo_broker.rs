@@ -94,13 +94,6 @@ fn tui(env: &Env, extra: &[(&str, &str)]) -> drive::Driver {
         .unwrap()
 }
 
-fn play(d: &mut drive::Driver, script: &str) {
-    let mut log = Vec::new();
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
-}
-
 fn quit(d: &mut drive::Driver) {
     d.send(b"/quit\r").unwrap();
     std::thread::sleep(std::time::Duration::from_millis(300));

@@ -5,19 +5,13 @@
 //! journal whatever the screen shows.
 
 use crate::common::*;
+
 use construct_dev::drive;
 use serde_json::json;
 
 /// A thought distinctive enough that its presence or absence on screen is
 /// unambiguous, and never typed by the prompt.
 const THOUGHT: &str = "pondering the answer quietly";
-
-fn play(d: &mut drive::Driver, script: &str) {
-    let mut log = Vec::new();
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
-}
 
 fn tui(env: &Env, cols: u16, rows: u16) -> drive::Driver {
     drive::Driver::spawn(&[construct().display().to_string()], &env.env(), Some(env.work.to_str().unwrap()), cols, rows)

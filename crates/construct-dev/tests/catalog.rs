@@ -2,6 +2,7 @@
 //! entries and switching changes the next request and the status line, and a
 //! catalog entry's window is the one compaction plans against.
 
+use crate::common::play_to as run;
 use crate::common::*;
 use construct_dev::drive;
 use serde_json::{Value, json};
@@ -26,12 +27,6 @@ max_tokens = 1024
 fn write_models(env: &Env, toml: &str) {
     std::fs::create_dir_all(&env.home).unwrap();
     std::fs::write(env.home.join("models.toml"), toml).unwrap();
-}
-
-fn run(d: &mut drive::Driver, log: &mut Vec<u8>, script: &str) {
-    if let Err(e) = drive::run_script(d, script, log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(log));
-    }
 }
 
 fn spawn(env: &Env) -> drive::Driver {

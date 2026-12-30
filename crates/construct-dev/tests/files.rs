@@ -2,17 +2,11 @@
 //! editor handoff, bounds/binary handling, and rebuild from the journal.
 
 use crate::common::*;
+
 use construct_dev::drive;
 use serde_json::{Value, json};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-
-fn play(d: &mut drive::Driver, script: &str) {
-    let mut log = Vec::new();
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
-}
 
 fn editor(env: &Env) -> (PathBuf, PathBuf) {
     let script = env.dir.join("fake-editor.sh");

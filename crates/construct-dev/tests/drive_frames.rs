@@ -3,17 +3,13 @@
 //! an `expect` on its last can't see half a frame. Before this, that race
 //! failed `inspector::edits_fold_and_reopen_…` on slow macOS runners.
 
+use crate::common::play_result as play;
 use construct_dev::drive;
 
 /// `sh -c script` on a pty, 60x10.
 fn sh(script: &str) -> drive::Driver {
     let cmd = ["/bin/sh".to_string(), "-c".into(), script.into()];
     drive::Driver::spawn(&cmd, &[], None, 60, 10).unwrap()
-}
-
-fn play(d: &mut drive::Driver, script: &str) -> Result<(), String> {
-    let mut log = Vec::new();
-    drive::run_script(d, script, &mut log).map(|_| ()).map_err(|e| format!("{e:#}\n{}", String::from_utf8_lossy(&log)))
 }
 
 #[test]

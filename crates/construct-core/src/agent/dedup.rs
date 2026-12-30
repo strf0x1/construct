@@ -8,7 +8,7 @@
 //! result is folded into a short pointer to the earlier `tool_call_id`.
 
 use crate::llm::{Message, ToolCall};
-use serde_json::Value;
+use crate::text::canonical_json_args;
 use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -60,7 +60,7 @@ pub(super) fn dedup_tail(
                 if is_readonly(&c.function.name) {
                     pending.insert(
                         c.id.as_str(),
-                        (c.function.name.clone(), canonical_args(&c.function.arguments), effect_epoch),
+                        (c.function.name.clone(), canonical_json_args(&c.function.arguments), effect_epoch),
                     );
                 } else {
                     effect_epoch = effect_epoch.saturating_add(1);
@@ -96,7 +96,7 @@ pub(super) fn dedup_tail(
         let key = DedupKey {
             epoch: effect_epoch,
             name: call.function.name.clone(),
-            args: canonical_args(&call.function.arguments),
+            args: canonical_json_args(&call.function.arguments),
             hash: hash_str(output),
             len: output.len(),
         };
@@ -129,21 +129,6 @@ fn hash_str(s: &str) -> u64 {
     let mut h = DefaultHasher::new();
     s.hash(&mut h);
     h.finish()
-}
-
-fn canonical_args(args: &str) -> String {
-    fn sort(v: Value) -> Value {
-        match v {
-            Value::Object(m) => {
-                let mut kv: Vec<(String, Value)> = m.into_iter().map(|(k, v)| (k, sort(v))).collect();
-                kv.sort_by(|a, b| a.0.cmp(&b.0));
-                Value::Object(kv.into_iter().collect())
-            }
-            Value::Array(a) => Value::Array(a.into_iter().map(sort).collect()),
-            v => v,
-        }
-    }
-    serde_json::from_str::<Value>(args).map_or_else(|_| args.trim().to_string(), |v| sort(v).to_string())
 }
 
 #[cfg(test)]

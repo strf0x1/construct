@@ -6,13 +6,6 @@ use construct_dev::drive;
 use serde_json::json;
 use std::process::Command;
 
-fn play(d: &mut drive::Driver, script: &str) {
-    let mut log = vec![];
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
-}
-
 fn git(dir: &std::path::Path, args: &[&str]) {
     let out = Command::new("git")
         .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"])

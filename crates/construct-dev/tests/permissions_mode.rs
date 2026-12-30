@@ -2,6 +2,7 @@
 //! gating, TUI `/mode` + status badge, and `[sandbox] network = "off"` (#451).
 
 use crate::common::*;
+
 use construct_dev::drive;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -9,13 +10,6 @@ use std::path::{Path, PathBuf};
 fn tui(env: &Env) -> drive::Driver {
     drive::Driver::spawn(&[construct().display().to_string()], &env.env(), Some(env.work.to_str().unwrap()), 110, 34)
         .unwrap()
-}
-
-fn play(d: &mut drive::Driver, script: &str) {
-    let mut log = Vec::new();
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
 }
 
 fn quit(d: &mut drive::Driver) {

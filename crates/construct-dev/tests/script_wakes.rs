@@ -257,12 +257,6 @@ fn an_approved_wake_filter_runs_unattended_in_the_projects_watch() {
         34,
     )
     .unwrap();
-    let play = |d: &mut drive::Driver, s: &str| {
-        let mut log = Vec::new();
-        if let Err(e) = drive::run_script(d, s, &mut log) {
-            panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-        }
-    };
     play(
         &mut d,
         &format!(

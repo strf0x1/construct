@@ -363,13 +363,7 @@ fn perm_eval_cli_scores_static_and_jev_buckets() {
 
     let mut cmd = std::process::Command::new(construct());
     cmd.args(["perm-eval"]).current_dir(&env.work);
-    for (k, v) in env.env() {
-        if v.is_empty() {
-            cmd.env_remove(k);
-        } else {
-            cmd.env(k, v);
-        }
-    }
+    env.apply(&mut cmd);
     cmd.env("TYPESAFE_API_KEY", "test-jev-key")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())

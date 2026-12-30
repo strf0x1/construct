@@ -7,6 +7,7 @@
 //! left the sandbox.
 
 use crate::common::*;
+
 use construct_dev::drive;
 use serde_json::json;
 use std::os::unix::fs::PermissionsExt;
@@ -81,13 +82,6 @@ fn tui(env: &Env, extra: &[(&str, &str)]) -> drive::Driver {
     vars.extend(extra.iter().map(|(k, v)| (k.to_string(), v.to_string())));
     drive::Driver::spawn(&[construct().display().to_string()], &vars, Some(env.work.to_str().unwrap()), 110, 34)
         .unwrap()
-}
-
-fn play(d: &mut drive::Driver, script: &str) {
-    let mut log = Vec::new();
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
 }
 
 fn quit(d: &mut drive::Driver) {

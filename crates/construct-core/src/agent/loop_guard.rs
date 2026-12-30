@@ -13,8 +13,7 @@
 
 use super::{Agent, Event, Events};
 use crate::llm::{Message, ToolCall};
-use crate::text;
-use serde_json::Value;
+use crate::text::{self, canonical_json_args};
 
 /// Bytes of the last result quoted back in the reminder.
 const QUOTE: usize = 600;
@@ -70,27 +69,12 @@ impl Guard {
 /// A round's calls as one comparable string: each call's name and
 /// canonical arguments, sorted.
 fn round_key(calls: &[ToolCall]) -> String {
-    let mut parts: Vec<String> =
-        calls.iter().map(|c| format!("{}\u{0}{}", c.function.name, canonical(&c.function.arguments))).collect();
+    let mut parts: Vec<String> = calls
+        .iter()
+        .map(|c| format!("{}\u{0}{}", c.function.name, canonical_json_args(&c.function.arguments)))
+        .collect();
     parts.sort();
     parts.join("\u{1}")
-}
-
-/// Arguments with object keys sorted at every depth; text that is not JSON
-/// compares as written.
-fn canonical(args: &str) -> String {
-    fn sort(v: Value) -> Value {
-        match v {
-            Value::Object(m) => {
-                let mut kv: Vec<(String, Value)> = m.into_iter().map(|(k, v)| (k, sort(v))).collect();
-                kv.sort_by(|a, b| a.0.cmp(&b.0));
-                Value::Object(kv.into_iter().collect())
-            }
-            Value::Array(a) => Value::Array(a.into_iter().map(sort).collect()),
-            v => v,
-        }
-    }
-    serde_json::from_str::<Value>(args).map_or_else(|_| args.trim().to_string(), |v| sort(v).to_string())
 }
 
 impl Agent {

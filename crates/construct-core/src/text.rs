@@ -20,6 +20,24 @@ pub fn truncate(s: &str, max: usize) -> String {
     format!("{}…", head(s, max))
 }
 
+/// Tool arguments with object keys sorted at every depth, so JSON that differs
+/// only in key order or whitespace compares equal; non-JSON text compares as
+/// written, trimmed.
+pub fn canonical_json_args(args: &str) -> String {
+    fn sort(v: serde_json::Value) -> serde_json::Value {
+        match v {
+            serde_json::Value::Object(m) => {
+                let mut kv: Vec<(String, serde_json::Value)> = m.into_iter().map(|(k, v)| (k, sort(v))).collect();
+                kv.sort_by(|a, b| a.0.cmp(&b.0));
+                serde_json::Value::Object(kv.into_iter().collect())
+            }
+            serde_json::Value::Array(a) => serde_json::Value::Array(a.into_iter().map(sort).collect()),
+            v => v,
+        }
+    }
+    serde_json::from_str::<serde_json::Value>(args).map_or_else(|_| args.trim().to_string(), |v| sort(v).to_string())
+}
+
 /// Shared property-test setup: text that breaks byte arithmetic, and one
 /// deterministic config so CI replays the same cases every run.
 #[cfg(any(test, feature = "test-support"))]
@@ -115,5 +133,13 @@ mod tests {
         let s = "😀€éa";
         let cuts: Vec<&str> = (0..=11).map(|n| tail(s, n)).collect();
         assert_eq!(cuts, ["", "a", "a", "éa", "éa", "éa", "€éa", "€éa", "€éa", "€éa", "😀€éa", "😀€éa"]);
+    }
+
+    #[test]
+    fn canonical_json_args_sorts_nested_keys_and_trims_plain_text() {
+        let a = r#"{"b": [{"y": 2, "x": 1}], "a": 3}"#;
+        let b = r#" { "a" :3, "b":[{"x":1,"y":2}] } "#;
+        assert_eq!(canonical_json_args(a), canonical_json_args(b));
+        assert_eq!(canonical_json_args("  plain text  "), "plain text");
     }
 }

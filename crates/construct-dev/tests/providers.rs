@@ -2,6 +2,7 @@
 //! its own key and the same model id, switched with `/model`; a bare id two
 //! providers list is refused; a loopback provider is sent no key.
 
+use crate::common::play_to as run;
 use crate::common::*;
 use construct_dev::drive;
 use serde_json::{Value, json};
@@ -41,12 +42,6 @@ fn dead_port() -> u16 {
 }
 
 const KEYS: [(&str, &str); 2] = [("A_KEY", "aaaa-1"), ("B_KEY", "bbbb-2")];
-
-fn run(d: &mut drive::Driver, log: &mut Vec<u8>, script: &str) {
-    if let Err(e) = drive::run_script(d, script, log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(log));
-    }
-}
 
 #[test]
 fn switching_providers_sends_each_request_to_its_own_endpoint_with_its_own_key() {

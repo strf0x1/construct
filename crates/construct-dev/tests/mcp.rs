@@ -3,6 +3,7 @@
 //! a second call proves that a damaged connection is replaced.
 
 use crate::common::*;
+
 use construct_dev::drive;
 use serde_json::json;
 use std::process::{Child, Command, Stdio};
@@ -40,13 +41,7 @@ fn a_blocked_request_write_times_out_and_the_next_call_restarts_the_server() {
         .current_dir(&env.work)
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    for (key, value) in env.env() {
-        if value.is_empty() {
-            command.env_remove(key);
-        } else {
-            command.env(key, value);
-        }
-    }
+    env.apply(&mut command);
     let mut child = Running(command.spawn().unwrap());
     let deadline = Instant::now() + Duration::from_millis(budget(10_000));
     loop {
@@ -75,13 +70,6 @@ fn a_blocked_request_write_times_out_and_the_next_call_restarts_the_server() {
 }
 
 // ------------------------------------------------------- mcp hot reload (#143)
-
-fn play(d: &mut drive::Driver, script: &str) {
-    let mut log = Vec::new();
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
-}
 
 fn rows(env: &Env, ty: &str) -> Vec<Row> {
     env.journal().into_iter().filter(|r| r.ty == ty).collect()

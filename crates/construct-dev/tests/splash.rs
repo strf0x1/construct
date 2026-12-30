@@ -22,9 +22,7 @@ fn splash_in(env: &Env, pick: &str, shows: &str) -> String {
             .unwrap();
     let mut log = Vec::new();
     let script = format!("wait \"{shows}\" {}\n", budget(3000));
-    if let Err(e) = drive::run_script(&mut d, &script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
+    play_to(&mut d, &mut log, &script);
     let text = d.text();
     d.kill();
     text

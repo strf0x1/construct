@@ -6,13 +6,6 @@ use crate::common::*;
 use construct_dev::drive;
 use serde_json::json;
 
-fn play(d: &mut drive::Driver, script: &str) {
-    let mut log = vec![];
-    if let Err(e) = drive::run_script(d, script, &mut log) {
-        panic!("{e:#}\n{}", String::from_utf8_lossy(&log));
-    }
-}
-
 #[test]
 fn a_long_typed_prompt_stays_in_a_bounded_composer_and_scrolls() {
     let env = Env::new("composer-large-paste", json!({"steps":[{"text":"unused"}]}));
