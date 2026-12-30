@@ -42,6 +42,8 @@ mod deck_control;
 mod deck_github;
 #[path = "docs.rs"]
 mod docs;
+#[path = "doctor.rs"]
+mod doctor;
 #[path = "drive_frames.rs"]
 mod drive_frames;
 #[path = "e2e.rs"]

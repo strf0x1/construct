@@ -110,6 +110,27 @@ construct providers add bare --url http://10.0.0.9:8000/v1 --discover off
 
 `construct providers` with no subcommand, or `providers list`, is offline: it reads config, secret names, and cached model lists. It shows each provider's URL, dialect, key status, cached model count, and the time and reason of the last failed fetch, without contacting the server.
 
+## Check how a model works with tools
+
+A server can answer every request and still drop the model's reasoning, lose part of a tool call, or read the whole prompt again on each step. `construct doctor` looks for these faults in one model:
+
+```sh
+construct doctor --model local/qwen3-coder
+```
+
+| Check | What it finds |
+| --- | --- |
+| `reply` | Whether the model answers, and whether its thinking arrives in its own field. |
+| `thinking` | Whether thinking can be turned off, and which setting does it. |
+| `history` | Whether the chat template shows the model its past tool calls. |
+| `reasoning` | Whether the template shows the model its past reasoning, also after a reminder from construct. |
+| `cut-off` | Whether a tool call that hits the output limit is reported as cut off. |
+| `cache` | How much of the prompt the server reuses on the next turn. |
+
+Each check is `ok`, `WARN`, `FAIL`, or `unknown` when the server does not report enough to tell. The command exits nonzero on a `FAIL`. It prints the settings it suggests and never writes them. `--json` prints the findings for a script.
+
+It sends about 14 requests, under 15,000 prompt tokens in total. On a server that loads models on demand, it can unload the model in use.
+
 ## Settings for one model
 
 A server often runs several model families that need different settings. A model entry can set its own, laid over its provider's:

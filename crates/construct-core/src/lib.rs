@@ -15,6 +15,7 @@ pub mod config;
 pub mod config_edit;
 pub mod context;
 pub mod docs;
+pub mod doctor;
 pub mod endpoint;
 pub mod event;
 pub mod github;
