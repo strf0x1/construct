@@ -27,6 +27,9 @@ pub(crate) fn own(c: Color) -> Color {
 pub(super) fn comet(color: Color, period_ms: u32) -> Effect {
     fx::repeating(fx::effect_fn_buf((), (period_ms, Interpolation::Linear), move |_, ctx, buf| {
         let a = ctx.area;
+        if a.width == 0 || a.height == 0 {
+            return;
+        }
         let tail = (a.width as f32 * 0.22).max(10.0);
         let head = ctx.timer.alpha() * (a.width as f32 + tail);
         for x in 0..a.width {
@@ -104,6 +107,9 @@ pub(crate) fn sheen(ms: u32) -> Effect {
 pub(crate) fn rule_draw(ms: u32) -> Effect {
     fx::effect_fn_buf((), (ms, Interpolation::CubicOut), |_, ctx, buf| {
         let a = ctx.area;
+        if a.width == 0 || a.height == 0 {
+            return;
+        }
         let alpha = ctx.timer.alpha();
         let trail = 5.0f32;
         let head = alpha * (a.width as f32 + trail);

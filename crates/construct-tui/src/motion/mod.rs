@@ -334,6 +334,22 @@ mod tests {
         assert!((0..80).any(|x| b[(x, 0)].fg != theme::FAINT && b[(x, 0)].symbol() == "─"), "a tail");
     }
 
+    /// A 1-row terminal clips the composer rule (row 1) to an empty rect whose
+    /// `y` still sits outside the buffer; the width-only rule shaders must not
+    /// index into it.
+    #[test]
+    fn a_one_row_terminal_does_not_panic_on_the_rule() {
+        let mut m = Motion::new(true);
+        m.turn(Some(Some(&Phase::Tool("bash".into()))));
+        m.frame = Duration::from_millis(800);
+        let mut b = Buffer::empty(Rect::new(0, 0, 98, 1));
+        let row: Vec<Cell> = b.content().to_vec();
+        m.rule(&mut b, Rect::new(0, 1, 98, 1));
+        assert_eq!(b.content(), row.as_slice(), "the buffer is untouched");
+        b.render_effect(&mut rule_draw(520), Rect::new(0, 1, 98, 0), Duration::from_millis(200));
+        assert_eq!(b.content(), row.as_slice(), "an empty area draws nothing");
+    }
+
     /// A drawn panel: rounded border, text, and the selection bar saying `label`
     /// on row `sel` (the bar is pinned to one row, #515, so the label is what a
     /// move changes).
