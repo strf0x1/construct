@@ -145,7 +145,7 @@ fn routes(cfg: &Config) -> Vec<Route> {
         endpoint(&p.endpoint(name), vec![keys(&["providers", name])]);
     }
     for (id, e) in &cfg.models {
-        let ep = declared.with_model_overrides(&e.base_url, &e.api_key_secret, None, None);
+        let ep = declared.with_model_overrides(&e.base_url, &e.api_key_secret, |_| ());
         endpoint(&ep, vec![keys(&["models", id])]);
     }
     out.push(Route { pair: (crate::jev::SECRET.into(), cfg.jev.url.clone()), from: vec![keys(&["jev", "url"])] });

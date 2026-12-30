@@ -551,3 +551,45 @@ fn a_bare_address_pasted_into_the_box_is_added_and_the_box_stays_shut_after() {
     assert!(!text.contains("add a provider"), "the box stays shut once a provider serves:\n{text}");
     assert_eq!(a.auth_seen(), vec![Value::Null, Value::Null], "a local server gets no key");
 }
+
+/// Two models behind one url (ADR 0108): each request carries its own model's
+/// settings over the provider's, and what an entry leaves out is shared.
+#[test]
+fn two_models_of_one_provider_send_their_own_settings() {
+    let env = Env::new("providers-model-settings", json!({ "steps": [{ "text": "one" }, { "text": "two" }] }));
+    env.config(&format!(
+        r#"
+        model = "local/plain"
+        temperature = 0.25
+        [providers.local]
+        base_url = "http://127.0.0.1:{}/v1"
+        top_p = 0.5
+        [providers.local.extra_body]
+        top_k = 40
+        chat_template_kwargs = {{ preserve_thinking = true }}
+        [providers.local.models."tuned"]
+        temperature = 0.75
+        template_thinking = true
+        reasoning_effort = "none"
+        [providers.local.models."tuned".extra_body]
+        top_k = 20
+        "#,
+        env.port
+    ));
+    for args in [&["run", "--no-learn", "go"][..], &["--model", "local/tuned", "run", "--no-learn", "go"]] {
+        let out = env.run(args);
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    }
+    let sent: Vec<Value> = env
+        .requests()
+        .iter()
+        .map(|r| json!([r["model"], r["temperature"], r["top_p"], r["top_k"], r["chat_template_kwargs"]]))
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            json!(["plain", 0.25, 0.5, 40, { "preserve_thinking": true }]),
+            json!(["tuned", 0.75, 0.5, 20, { "preserve_thinking": true, "enable_thinking": false }]),
+        ]
+    );
+}

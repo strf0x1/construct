@@ -3,7 +3,8 @@
 //!
 //! The design choice: the session's client is reused whenever the other
 //! model's endpoint is the same one, so a summarizer on the same provider
-//! costs no new connection, and only a different endpoint asks for its key.
+//! costs no new connection. A model entry's own wire settings make its
+//! endpoint a different one (ADR 0108); only then is a key asked for again.
 
 use super::Client;
 use crate::config::Config;

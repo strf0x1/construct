@@ -1,6 +1,6 @@
 # Proposal 9 — `construct doctor`: test the model, template and server together
 
-Status: plan, not started. Written 2026-12-29.
+Status: step 1 done (ADR 0108); steps 2 to 5 not started. Written 2026-12-29.
 
 Builds on ADR 0012 (dialects), 0027 (named providers), 0044 (reasoning round
 trip), 0082 (effort) and 0107 (cut-off calls).

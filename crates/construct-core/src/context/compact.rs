@@ -67,7 +67,7 @@ impl Compact {
             // When the session itself runs without thinking, cap fork output
             // tightly near `allowance`; otherwise keep reasoning headroom and
             // let `fit_fork_cut` trim redundant tail rounds if verbose.
-            let fork_cap = if env.cfg.provider.reasoning_effort == crate::config::Effort::None {
+            let fork_cap = if env.cfg.endpoint().thinking().0 == crate::config::Effort::None {
                 compact::summary_allowance(budget).max(512).min(u64::from(max_tokens)) as u32
             } else {
                 max_tokens
@@ -696,7 +696,10 @@ mod tests {
     async fn full_prefix_fork_sends_all_live_messages_and_trims_verbose_tail() {
         let mut cfg = cfg();
         cfg.compaction.fork = true;
-        cfg.provider.reasoning_effort = crate::config::Effort::None;
+        // Set where only the resolved endpoint has it, not `cfg.provider` (ADR 0108).
+        let quiet =
+            crate::models::ModelEntry { reasoning_effort: Some(crate::config::Effort::None), ..Default::default() };
+        cfg.models.insert(cfg.model.clone(), quiet);
         // Verbose 3,500-char summary on a 10k budget (target = 5,000): keeping 4
         // rounds verbatim would blow past target, so fit_fork_cut trims tail.
         let fake = ForkFake::new(&"s".repeat(3500), 900);

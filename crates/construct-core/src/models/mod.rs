@@ -3,16 +3,17 @@
 //! `$CONSTRUCT_HOME/models.toml` and `[models.*]` in `config.toml`.
 //!
 //! The one design choice: the top-level `Config` fields stay the defaults,
-//! and `Config::select_model` lays an entry's limits over them, remembering
+//! and `Config::select_model` lays an entry's limits and temperature over them, remembering
 //! what it covered. So a switch always lands on "defaults plus that entry",
 //! whatever was selected before, and an id the catalog doesn't know gets the
 //! defaults again. An entry's endpoint is never laid over anything:
-//! `Config::endpoint` resolves it on each call (ADR 0027). Field names follow OpenRouter's `/models` (`context_length`,
+//! `Config::endpoint` resolves it, with the entry's wire settings (ADR 0108),
+//! on each call (ADR 0027). Field names follow OpenRouter's `/models` (`context_length`,
 //! `top_provider.max_completion_tokens`, `pricing`) so a later auto-fill is a
 //! straight mapping.
 
 use crate::config::{CacheMode, Config, Dialect};
-use crate::endpoint::Endpoint;
+use crate::endpoint::{Effort, Endpoint, ProviderConfig, Reasoning};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -63,6 +64,27 @@ pub struct ModelEntry {
     pub dialect: Option<Dialect>,
     /// Prompt-cache breakpoint mode override for this model's endpoint.
     pub cache: Option<CacheMode>,
+    /// Sampling temperature. Absent means the top-level `temperature`.
+    pub temperature: Option<f32>,
+    /// Top-p sampling override for this model.
+    pub top_p: Option<f32>,
+    /// Minimum-p sampling override for this model.
+    pub min_p: Option<f32>,
+    /// Presence-penalty override for this model.
+    pub presence_penalty: Option<f32>,
+    /// Overrides how this model's reasoning is sent back.
+    pub reasoning: Option<Reasoning>,
+    /// Overrides how hard this model thinks on the main loop (ADR 0082).
+    pub reasoning_effort: Option<Effort>,
+    /// Whether an effort also sets this model's chat-template thinking switch.
+    pub template_thinking: Option<bool>,
+    /// Whether this model's template pre-fills an inline thinking marker.
+    pub prefilled_think: Option<bool>,
+    /// Whether to salvage tool calls the server fails to parse for this model.
+    pub salvage_tool_calls: Option<bool>,
+    /// Extra request body fields for this model, merged into the provider's:
+    /// a table adds to the table of the same name, any other value replaces it.
+    pub extra_body: BTreeMap<String, serde_json::Value>,
     /// Used for the cost figure when the provider reports none.
     pub pricing: Option<Pricing>,
 }
@@ -97,19 +119,57 @@ impl ModelEntry {
         Ok(())
     }
 
-    /// Apply this entry's limits onto `(context_window, max_tokens)`.
-    pub(super) fn apply_limits(&self, context_window: &mut u32, max_tokens: &mut Option<u32>) {
+    /// Apply what this entry sets of the top-level request settings.
+    pub(super) fn apply_limits(
+        &self,
+        context_window: &mut u32,
+        max_tokens: &mut Option<u32>,
+        temperature: &mut Option<f32>,
+    ) {
         if let Some(w) = self.context_window {
             *context_window = w;
         }
         if self.max_tokens.is_some() {
             *max_tokens = self.max_tokens;
         }
+        *temperature = self.temperature.or(*temperature);
     }
 
     /// The endpoint this entry's model is served from, given the declared one.
     fn endpoint(&self, declared: Endpoint) -> Endpoint {
-        declared.with_model_overrides(&self.base_url, &self.api_key_secret, self.dialect, self.cache)
+        declared.with_model_overrides(&self.base_url, &self.api_key_secret, |wire| self.tune(wire))
+    }
+
+    /// Lay the wire settings this entry names over its provider's (ADR 0108).
+    fn tune(&self, wire: &mut ProviderConfig) {
+        fn set<T: Copy>(to: &mut T, from: Option<T>) {
+            *to = from.unwrap_or(*to);
+        }
+        set(&mut wire.dialect, self.dialect);
+        set(&mut wire.cache, self.cache);
+        set(&mut wire.reasoning, self.reasoning);
+        set(&mut wire.reasoning_effort, self.reasoning_effort);
+        set(&mut wire.template_thinking, self.template_thinking);
+        set(&mut wire.prefilled_think, self.prefilled_think);
+        set(&mut wire.salvage_tool_calls, self.salvage_tool_calls);
+        wire.top_p = self.top_p.or(wire.top_p);
+        wire.min_p = self.min_p.or(wire.min_p);
+        wire.presence_penalty = self.presence_penalty.or(wire.presence_penalty);
+        for (key, value) in &self.extra_body {
+            merge(wire.extra_body.entry(key.clone()).or_default(), value);
+        }
+    }
+}
+
+/// Lay `over` on `base`: tables merge key by key, anything else is replaced.
+fn merge(base: &mut serde_json::Value, over: &serde_json::Value) {
+    match (base.as_object_mut(), over.as_object()) {
+        (Some(base), Some(over)) => {
+            for (key, value) in over {
+                merge(base.entry(key.clone()).or_insert(serde_json::Value::Null), value);
+            }
+        }
+        _ => *base = over.clone(),
     }
 }
 
@@ -207,6 +267,45 @@ mod tests {
         assert_eq!((c.context_window, c.max_tokens), (131_072, Some(4000)));
         assert_eq!(c.endpoint(), Config::default().declared_endpoint(), "the endpoint is back too");
         assert!(c.entry().is_none());
+    }
+
+    #[test]
+    fn an_entrys_wire_settings_cover_its_providers_and_leave_with_the_model() {
+        let mut c = cfg_with(
+            r#"
+            model = "lp/plain"
+            temperature = 0.2
+            [providers.lp]
+            base_url = "http://127.0.0.1:1/v1"
+            top_p = 0.9
+            salvage_tool_calls = true
+            reasoning = "drop"
+            [providers.lp.extra_body]
+            top_k = 40
+            chat_template_kwargs = { preserve_thinking = true, style = "a" }
+            [providers.lp.models."tuned"]
+            temperature = 0.6
+            min_p = 0.05
+            salvage_tool_calls = false
+            reasoning_effort = "high"
+            [providers.lp.models."tuned".extra_body]
+            top_k = 20
+            chat_template_kwargs = { style = "b" }
+        "#,
+        );
+        let plain = c.endpoint();
+        c.select_model("lp/tuned").unwrap();
+        let (ep, wire) = (c.endpoint(), c.endpoint().provider_config().clone());
+        assert_ne!(ep, plain, "a switch between them needs a new client");
+        assert_eq!((c.temperature, wire.top_p, wire.min_p), (Some(0.6), Some(0.9), Some(0.05)));
+        assert!(!wire.salvage_tool_calls, "off here, on for the provider");
+        assert_eq!((wire.reasoning, wire.reasoning_effort), (Reasoning::Drop, Effort::High));
+        assert_eq!(
+            serde_json::to_value(&wire.extra_body).unwrap(),
+            serde_json::json!({ "top_k": 20, "chat_template_kwargs": { "preserve_thinking": true, "style": "b" } })
+        );
+        c.select_model("lp/plain").unwrap();
+        assert_eq!((c.temperature, c.endpoint()), (Some(0.2), plain));
     }
 
     #[test]
