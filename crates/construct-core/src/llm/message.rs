@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::borrow::Cow;
 
 /// The delta key of OpenRouter's structured reasoning, and the message key it
 /// goes back under.
@@ -142,10 +143,14 @@ impl Message {
             let mut calls = json!(self.tool_calls);
             if let Some(calls) = calls.as_array_mut() {
                 for call in calls {
-                    if let Some(Value::String(args)) = call.pointer_mut("/function/arguments")
-                        && let std::borrow::Cow::Owned(defused) = super::markup::defuse(args)
-                    {
-                        *args = defused;
+                    if let Some(Value::String(args)) = call.pointer_mut("/function/arguments") {
+                        let valid = crate::repair::wire_args(args);
+                        if valid != *args {
+                            *args = valid.into_owned();
+                        }
+                        if let Cow::Owned(defused) = super::markup::defuse(args) {
+                            *args = defused;
+                        }
                     }
                 }
             }
@@ -234,6 +239,22 @@ mod tests {
         };
         let v = Message { tool_calls: vec![call], ..Message::text("assistant", "") }.wire();
         assert_eq!(v["tool_calls"][0]["extra_content"], sig);
+    }
+
+    #[test]
+    fn malformed_arguments_go_back_as_a_json_object() {
+        for (raw, sent) in
+            [(r#"{"path":"a.rs"#, r#"{"path":"a.rs"}"#), ("{broken", "{}"), (r#"{ "a": 1 }"#, r#"{ "a": 1 }"#)]
+        {
+            let call = ToolCall {
+                id: "c1".into(),
+                kind: "function".into(),
+                function: FunctionCall { name: "read".into(), arguments: raw.into() },
+                extra_content: None,
+            };
+            let v = Message { tool_calls: vec![call], ..Message::text("assistant", "") }.wire();
+            assert_eq!(v["tool_calls"][0]["function"]["arguments"], sent, "{raw}");
+        }
     }
 
     #[test]

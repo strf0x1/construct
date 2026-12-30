@@ -10,7 +10,8 @@
 
 use super::{Agent, Event, Events};
 use crate::llm::{FunctionCall, Message, ToolCall};
-use crate::tools::{ENABLE_TOOLS, repair};
+use crate::repair;
+use crate::tools::ENABLE_TOOLS;
 use serde_json::{Map, Value};
 
 impl Agent {

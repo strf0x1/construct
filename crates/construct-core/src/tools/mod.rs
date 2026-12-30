@@ -21,7 +21,6 @@ pub mod contract;
 mod ctx;
 mod group;
 pub mod live;
-pub mod repair;
 mod source;
 
 pub use crate::mcp::{McpSnapshot, McpStatus};

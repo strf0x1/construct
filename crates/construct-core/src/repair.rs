@@ -4,9 +4,12 @@
 //! The one design choice a reader must know: exact valid JSON passes straight
 //! through untouched; repairs only fire on parse failure (or a double-encoded
 //! JSON object string) and only succeed when the repaired result is a JSON
-//! object, failing closed to the original parse error otherwise.
+//! object, failing closed to the original parse error otherwise. A repair can
+//! close a call the model never finished, so whoever runs one must first know
+//! the reply was not cut off (`agent::cutoff`, ADR 0107).
 
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use std::fmt::Write as _;
 
 /// Which repair rescued a malformed tool-argument payload.
@@ -70,6 +73,20 @@ pub fn parse_args(raw: &str) -> Result<(Value, Option<RepairKind>), serde_json::
         }
     }
     Err(first_err)
+}
+
+/// `raw` as a JSON object, for the request that sends the call back: some
+/// servers parse every earlier call to render the chat template, and one bad
+/// string then fails each request of the session (ADR 0107). Valid arguments
+/// are returned as they came; ones past repair become `{}`.
+pub fn wire_args(raw: &str) -> Cow<'_, str> {
+    if raw.trim_start().starts_with('{') && serde_json::from_str::<serde::de::IgnoredAny>(raw).is_ok() {
+        return Cow::Borrowed(raw);
+    }
+    match parse_args(raw) {
+        Ok((v, _)) if v.is_object() => Cow::Owned(v.to_string()),
+        _ => Cow::Borrowed("{}"),
+    }
 }
 
 fn strip_markdown_fence(s: &str) -> &str {
@@ -237,6 +254,16 @@ mod tests {
         // Truncated mid-escape inside a string value.
         let cut = "{\"path\":\"a.rs\",\"content\":\"hi\\";
         assert_eq!(parse_args(cut).unwrap(), (json!({"path": "a.rs", "content": "hi"}), Some(RepairKind::Balanced)));
+    }
+
+    #[test]
+    fn wire_args_are_always_an_object_and_valid_ones_are_untouched() {
+        let spaced = r#"{ "b": 1, "a" : "x" }"#;
+        assert!(matches!(wire_args(spaced), Cow::Borrowed(s) if s == spaced));
+        assert_eq!(wire_args(r#"{"path":"a.rs","content":"hal"#), r#"{"path":"a.rs","content":"hal"}"#);
+        for bad in ["", "not json", "[1]", "null", "3"] {
+            assert_eq!(wire_args(bad), "{}", "{bad:?}");
+        }
     }
 
     #[test]

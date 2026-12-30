@@ -8,7 +8,7 @@
 //! catalog. Custom `initial` lists retain grow-only behavior for experiments.
 
 use super::{Agent, Event, Events};
-use crate::tools::repair::parse_args;
+use crate::repair::parse_args;
 use crate::tools::{Catalog, ENABLE_TOOLS, Group};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
