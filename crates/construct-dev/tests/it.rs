@@ -122,6 +122,8 @@ mod recovery;
 mod sandbox_fallback;
 #[path = "sandbox_memory.rs"]
 mod sandbox_memory;
+#[path = "sandbox_signals.rs"]
+mod sandbox_signals;
 #[path = "script_tools.rs"]
 mod script_tools;
 #[path = "script_wakes.rs"]

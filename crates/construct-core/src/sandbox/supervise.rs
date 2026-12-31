@@ -21,6 +21,7 @@
 use super::memory;
 use std::collections::HashSet;
 use std::os::fd::AsFd;
+use std::os::unix::process::CommandExt;
 use std::time::{Duration, Instant};
 
 /// Prefix of a status line naming a process the sweep stopped.
@@ -39,11 +40,12 @@ const PDEATH: i32 = libc::SIGUSR1;
 /// `memory_max`: bytes the tree may hold before it is killed.
 pub fn run(parent: u32, prog: &[String], merge_stderr: bool, memory_max: Option<u64>) -> ! {
     let watched = sigset(&[libc::SIGCHLD, libc::SIGTERM, libc::SIGINT, libc::SIGHUP, PDEATH]);
+    let mut inherited = sigset(&[]);
     // SAFETY: plain syscalls; this process is single-threaded (see main.rs).
     unsafe {
         libc::prctl(libc::PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0);
         libc::prctl(libc::PR_SET_PDEATHSIG, PDEATH, 0, 0, 0);
-        libc::sigprocmask(libc::SIG_BLOCK, &watched, std::ptr::null_mut());
+        libc::sigprocmask(libc::SIG_BLOCK, &watched, &mut inherited);
     }
     // SAFETY: getppid cannot fail.
     let orphaned = || parent != 0 && unsafe { libc::getppid() } as u32 != parent;
@@ -51,7 +53,6 @@ pub fn run(parent: u32, prog: &[String], merge_stderr: bool, memory_max: Option<
     if orphaned() {
         std::process::exit(129);
     }
-    // std resets the signal mask in the child, so the shell sees none of this.
     let stderr = std::io::stdout().as_fd().try_clone_to_owned();
     let mut cmd = std::process::Command::new(&prog[0]);
     cmd.args(&prog[1..]);
@@ -59,6 +60,15 @@ pub fn run(parent: u32, prog: &[String], merge_stderr: bool, memory_max: Option<
         && merge_stderr
     {
         cmd.stderr(fd);
+    }
+    // A blocked mask survives fork and exec, and std leaves it alone: without
+    // this the program and all it starts would ignore a plain `kill`.
+    // SAFETY: runs between fork and exec; sigprocmask is async-signal-safe.
+    unsafe {
+        cmd.pre_exec(move || match libc::sigprocmask(libc::SIG_SETMASK, &inherited, std::ptr::null_mut()) {
+            0 => Ok(()),
+            _ => Err(std::io::Error::last_os_error()),
+        });
     }
     let shell = match cmd.spawn() {
         Ok(c) => c.id() as i32,
