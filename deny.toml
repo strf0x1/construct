@@ -37,12 +37,6 @@ ignore = [
     # 5.1, but pgp's ed25519-dalek 2 (via secretspec) pins 4.x. Drop this once
     # secretspec moves to ed25519-dalek 3.
     { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek AVX-512 backend: nightly-only in 4.x, x25519 unaffected; pinned by pgp" },
-    # zbus 5 comes only from secretspec's OS keyring support (Linux). A peer on
-    # the same bus can cut the process off from D-Bus: denial of service, so at
-    # worst keyring calls fail. The fix is zbus 6.9, but secretspec (0.22 too)
-    # needs keyring 4, whose Secret Service store pins zbus 5. Drop this once
-    # secretspec moves to a keyring release on zbus 6.9 or later.
-    { id = "RUSTSEC-2026-0724", reason = "zbus 5 via secretspec's keyring: local D-Bus denial of service; fix needs zbus 6.9" },
 ]
 
 [licenses]
