@@ -591,6 +591,18 @@ class Arms(unittest.TestCase):
         h.configure("http://127.0.0.1:9/v1", "m")
         self.assertEqual(tomllib.loads((h.home / "config.toml").read_text())["tools"], {"search_name": "find", "disabled": ["web_search", "web_fetch"]})
 
+    def test_a_cfg_arm_that_opens_a_table_does_not_take_the_tools_key(self):
+        import tomllib
+
+        import bench
+
+        h = bench.Construct(tmpdir(self) / "home")
+        h.overlay, h.no_web, h.learn = "[compaction]\nthreshold = 0.85", True, False
+        h.configure("http://127.0.0.1:9/v1", "m")
+        parsed = tomllib.loads((h.home / "config.toml").read_text())
+        self.assertEqual(parsed["tools"], {"disabled": ["web_search", "web_fetch"]})
+        self.assertEqual((parsed["compaction"], parsed["learn"]), ({"threshold": 0.85}, {"enabled": False}))
+
     def test_an_arm_is_construct_with_a_tools_overlay(self):
         import bench
 
