@@ -355,11 +355,13 @@ class Construct(Harness):
             cfg += f"max_steps = {self.max_steps}\n"
         if not _has_toml_key(self.overlay, "max_tokens"):
             cfg += f"max_tokens = {COMPETITOR_MAX_TOKENS}\n"
-        if self.overlay:
-            cfg += tasklib.fill(self.overlay, self.vars) + "\n"
         tools = ", ".join(t for t in (self.tools, 'disabled = ["web_search", "web_fetch"]' if self.no_web else "") if t)
         if tools:
             cfg += f"tools = {{ {tools} }}\n"
+        # After every top-level key: an overlay that opens a `[table]` would take
+        # the keys written below it, and `disabled` web tools would stay on.
+        if self.overlay:
+            cfg += tasklib.fill(self.overlay, self.vars) + "\n"
         if not self.learn:
             cfg += "\n[learn]\nenabled = false\n"
         provider_lines = []
