@@ -8,6 +8,7 @@
 //! pass. Requests go through `llm::Client`, so what is tested is what a session
 //! sends.
 
+mod calls;
 mod probes;
 mod verdict;
 
@@ -122,6 +123,12 @@ pub async fn run(client: &Client, model: &str, max_tokens: Option<u32>, mut foun
     for f in probes::template(&mut p, &first).await {
         tell(&mut p, f);
     }
+    let f = calls::parallel(&mut p).await;
+    tell(&mut p, f);
+    let f = calls::arguments(&mut p).await;
+    tell(&mut p, f);
+    let f = calls::types(&mut p).await;
+    tell(&mut p, f);
     let f = probes::cut_off(&mut p).await;
     tell(&mut p, f);
     let f = probes::cache(&mut p).await;

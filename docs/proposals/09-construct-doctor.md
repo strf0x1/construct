@@ -1,7 +1,8 @@
 # Proposal 9 — `construct doctor`: test the model, template and server together
 
 Status: step 1 done (ADR 0108); step 2 done, with the cut-off probe from step 3
-(ADR 0109). The rest of step 3, saved results and steps 4 and 5 are not started.
+(ADR 0109); parallel calls, argument text and types from step 3 done (ADR 0110).
+The silence probe, repeated tries, saved results and steps 4 and 5 are not started.
 Written 2026-12-29.
 
 Builds on ADR 0012 (dialects), 0027 (named providers), 0044 (reasoning round

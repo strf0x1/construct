@@ -740,6 +740,26 @@ fn a_call_cut_off_mid_argument_never_runs() {
     }
 }
 
+/// Hy4.1 Flash on Strata, 2027-01-01: its own closing tag inside a file's text
+/// ended the call, and the server finished it with `stop`.
+#[test]
+fn a_call_that_stops_inside_a_string_never_runs() {
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let env = Env::new("open-string", json!({ "steps": [] }));
+    let args = "{\"path\":\"a.txt\",\"content\":\"t = \\\"\\n</parameter>";
+    let (port, seen) = raw_endpoint(&rt, vec![raw_calls(1, &[("write", args)], Some("stop")), raw_answer("done")]);
+    let url = format!("http://127.0.0.1:{port}/v1");
+    let ask = "write </arg_value:opensource> to a.txt";
+    let out = env.run_with(&[("CONSTRUCT_BASE_URL", &url)], &["run", "--no-learn", ask]);
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(!env.work.join("a.txt").exists(), "a damaged file was written");
+    let seen = seen.lock().unwrap();
+    let sent = seen[0]["messages"].to_string();
+    assert!(!sent.contains("</arg_value:opensource>") && sent.contains("arg_value:opensource>"), "a live tag was sent");
+    let told = seen[1]["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().to_string();
+    assert!(told.contains("not run") && told.contains("middle of a string"), "{told}");
+}
+
 #[test]
 fn malformed_arguments_never_go_back_on_the_wire() {
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
