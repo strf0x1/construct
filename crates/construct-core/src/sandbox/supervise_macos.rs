@@ -56,8 +56,8 @@ fn register(kq: c_int, changes: &[libc::kevent]) -> bool {
 /// Run `prog` as a supervised child and exit with its status. `parent` is
 /// construct's pid (0 to skip the check). `merge_stderr` sends the program's
 /// stderr to stdout (shell calls); otherwise it keeps the helper's.
-/// `memory_max`: bytes the group may hold before it is killed.
-pub fn run(parent: u32, prog: &[String], merge_stderr: bool, memory_max: Option<u64>) -> ! {
+/// `ceiling`: what the group may hold before it is killed.
+pub fn run(parent: u32, prog: &[String], merge_stderr: bool, ceiling: Option<memory::Ceiling>) -> ! {
     // SAFETY: plain syscalls; this process is single-threaded (see main.rs).
     let kq = unsafe {
         for s in STOP_SIGNALS {
@@ -101,14 +101,14 @@ pub fn run(parent: u32, prog: &[String], merge_stderr: bool, memory_max: Option<
         }
         let mut ev: libc::kevent = event(0, 0, 0);
         let tick = libc::timespec { tv_sec: 0, tv_nsec: memory::SAMPLE.as_nanos() as libc::c_long };
-        let timeout = if memory_max.is_some() { &tick as *const libc::timespec } else { std::ptr::null() };
+        let timeout = if ceiling.is_some() { &tick as *const libc::timespec } else { std::ptr::null() };
         // SAFETY: waits for one event into `ev`, at most one sample interval
         // when there is a ceiling to check.
         let n = unsafe { libc::kevent(kq, std::ptr::null(), 0, &mut ev, 1, timeout) };
-        if let Some(limit) = memory_max {
+        if let Some(ceiling) = ceiling {
             let used = group(shell).into_iter().map(footprint).sum::<u64>();
-            if used > limit {
-                eprintln!("{}", memory::line(used, limit));
+            if used > ceiling.bytes {
+                eprintln!("{}", memory::line(memory::Killed { used, ceiling }));
                 break;
             }
         }

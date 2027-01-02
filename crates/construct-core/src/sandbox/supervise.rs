@@ -37,8 +37,8 @@ const PDEATH: i32 = libc::SIGUSR1;
 /// Run `prog` as a supervised child and exit with its status. `parent` is
 /// construct's pid (0 to skip the check). `merge_stderr` sends the program's
 /// stderr to stdout (shell calls); otherwise it keeps the helper's.
-/// `memory_max`: bytes the tree may hold before it is killed.
-pub fn run(parent: u32, prog: &[String], merge_stderr: bool, memory_max: Option<u64>) -> ! {
+/// `ceiling`: what the tree may hold before it is killed.
+pub fn run(parent: u32, prog: &[String], merge_stderr: bool, ceiling: Option<memory::Ceiling>) -> ! {
     let watched = sigset(&[libc::SIGCHLD, libc::SIGTERM, libc::SIGINT, libc::SIGHUP, PDEATH]);
     let mut inherited = sigset(&[]);
     // SAFETY: plain syscalls; this process is single-threaded (see main.rs).
@@ -79,7 +79,7 @@ pub fn run(parent: u32, prog: &[String], merge_stderr: bool, memory_max: Option<
     };
     let mut status = None;
     while status.is_none() {
-        let sig = match memory_max {
+        let sig = match ceiling {
             // SAFETY: waits for one of the signals blocked above.
             None => unsafe { libc::sigwaitinfo(&watched, std::ptr::null_mut()) },
             Some(_) => {
@@ -94,12 +94,12 @@ pub fn run(parent: u32, prog: &[String], merge_stderr: bool, memory_max: Option<
             -1 => {}
             _ => break,
         }
-        if let Some(limit) = memory_max
+        if let Some(ceiling) = ceiling
             && status.is_none()
         {
             let used = footprint();
-            if used > limit {
-                eprintln!("{}", memory::line(used, limit));
+            if used > ceiling.bytes {
+                eprintln!("{}", memory::line(memory::Killed { used, ceiling }));
                 break;
             }
         }

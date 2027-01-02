@@ -10,8 +10,8 @@ use super::supervise::SWEPT;
 pub struct Report {
     /// Names of the processes it swept, sorted.
     pub swept: Vec<String>,
-    /// `(used, limit)` bytes when it killed the tree for memory.
-    pub memory: Option<(u64, u64)>,
+    /// What it held and its ceiling, when it killed the tree for memory.
+    pub memory: Option<memory::Killed>,
     /// Anything else, each line after a newline.
     pub other: String,
 }
@@ -19,7 +19,7 @@ pub struct Report {
 impl Report {
     /// The memory note for the model, or nothing when the ceiling held.
     pub fn memory_note(&self) -> String {
-        self.memory.map(|(used, limit)| memory::note(used, limit)).unwrap_or_default()
+        self.memory.map(memory::note).unwrap_or_default()
     }
 }
 
@@ -61,14 +61,13 @@ mod tests {
 
     #[test]
     fn report_separates_swept_names_from_helper_messages() {
-        let r = format!(
-            "{}\n{SWEPT} 12 sleep\n{SWEPT} 9 bf\nconstruct sandbox: landlock: nope\n",
-            memory::line(2 << 30, 1 << 30)
-        );
+        let killed = memory::Killed { used: 2 << 30, ceiling: memory::Ceiling { bytes: 1 << 30, lowered: false } };
+        let r =
+            format!("{}\n{SWEPT} 12 sleep\n{SWEPT} 9 bf\nconstruct sandbox: landlock: nope\n", memory::line(killed));
         let r = parse_report(&r);
         assert_eq!(r.swept, ["bf", "sleep"]);
         assert_eq!(r.other, "\nconstruct sandbox: landlock: nope");
-        assert_eq!(r.memory, Some((2 << 30, 1 << 30)));
+        assert_eq!(r.memory, Some(killed));
         assert!(r.memory_note().contains("2.0 GiB of memory, over the sandbox's 1.0 GiB limit"));
         assert_eq!(parse_report("").memory_note(), "");
     }
