@@ -124,12 +124,15 @@ construct doctor --model local/qwen3-coder
 | `thinking` | Whether thinking can be turned off, and which setting does it. |
 | `history` | Whether the chat template shows the model its past tool calls. |
 | `reasoning` | Whether the template shows the model its past reasoning, also after a reminder from construct. |
+| `parallel` | Whether several tool calls in one reply all arrive. |
+| `arguments` | Whether text in a tool call arrives exactly, including quotes, backslashes and tool-call tags. |
+| `types` | Whether arguments keep the types their tool declares. |
 | `cut-off` | Whether a tool call that hits the output limit is reported as cut off. |
 | `cache` | How much of the prompt the server reuses on the next turn. |
 
 Each check is `ok`, `WARN`, `FAIL`, or `unknown` when the server does not report enough to tell. The command exits nonzero on a `FAIL`. It prints the settings it suggests and never writes them. `--json` prints the findings for a script.
 
-It sends about 14 requests, under 15,000 prompt tokens in total. On a server that loads models on demand, it can unload the model in use.
+It sends about 18 requests, under 15,000 prompt tokens in total. On a server that loads models on demand, it can unload the model in use.
 
 ## Settings for one model
 

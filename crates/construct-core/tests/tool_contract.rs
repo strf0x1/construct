@@ -74,6 +74,10 @@ async fn missing_arguments_are_refused_in_prose() {
     let err = f.catalog.call(&f.ctx, "read", "{not json").await.err().unwrap();
     assert_eq!(err.code, "bad_json");
     assert!(err.message.contains("resend the call"));
+    let open = r#"{"path":"half.py","content":"def a():\n    retu"#;
+    let err = f.catalog.call(&f.ctx, "write", open).await.err().unwrap();
+    assert_eq!(err.code, "bad_json");
+    assert!(err.message.contains("middle of a string"), "{}", err.message);
     let err = f.catalog.call(&f.ctx, "no_such_tool", "{}").await.err().unwrap();
     assert_eq!((err.code, err.message.as_str()), ("unknown_tool", "unknown tool no_such_tool"));
 }

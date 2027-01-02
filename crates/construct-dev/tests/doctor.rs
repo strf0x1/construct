@@ -17,6 +17,11 @@ struct Faults {
     only_the_template_stops_thinking: bool,
     no_cache: bool,
     no_usage: bool,
+    /// Ends a call at the first tag inside its text, and closes the JSON.
+    ends_at_a_tag: bool,
+    leaks_parallel_calls: bool,
+    /// Reads `anyOf [string, null]` as no type at all.
+    retypes_nullable_text: bool,
 }
 
 /// The prompt as this server's template renders it, one string a message.
@@ -39,6 +44,24 @@ fn render(f: Faults, req: &Value) -> Vec<String> {
         .collect()
 }
 
+/// The calls a good model makes when asked to copy text into a tool.
+fn copy_calls(f: Faults, req: &Value) -> Option<Vec<(&'static str, Value)>> {
+    let asked = req["messages"][0]["content"].as_str()?;
+    match req["tools"][0]["function"]["name"].as_str()? {
+        "find" => Some(["cats", "dogs", "birds"].iter().map(|t| ("find", json!({ "topic": t }))).collect()),
+        "write_file" => {
+            let text = asked.split_once("BEGIN\n")?.1.strip_suffix("END")?;
+            let text = if f.ends_at_a_tag { text.split("</").next()? } else { text };
+            Some(vec![("write_file", json!({ "path": "a.txt", "content": text }))])
+        }
+        "store" => {
+            let label = if f.retypes_nullable_text { json!(42) } else { json!("42") };
+            Some(vec![("store", json!({ "code": "42", "label": label, "count": 42 }))])
+        }
+        _ => None,
+    }
+}
+
 fn answer(f: Faults, req: &Value, seen: &mut Vec<Vec<String>>) -> String {
     let tokens = |s: &[String]| s.iter().map(|s| s.len() / 4).sum::<usize>();
     let prompt = render(f, req);
@@ -52,6 +75,14 @@ fn answer(f: Faults, req: &Value, seen: &mut Vec<Vec<String>>) -> String {
             json!({ "index": 0, "id": "c", "function": { "name": "save_note", "arguments": "{\"text\":\"1\\n2\"}" } });
         deltas.push(json!({ "tool_calls": [call] }));
         (if f.cut_reported_as_finished { "tool_calls" } else { "length" }, max)
+    } else if let Some(calls) = copy_calls(f, req) {
+        let call = |(i, (name, args)): (usize, &(&str, Value))| json!({ "index": i, "id": format!("c{i}"), "function": { "name": name, "arguments": args.to_string() } });
+        if f.leaks_parallel_calls && calls.len() > 1 {
+            deltas.push(json!({ "content": "<tool_call>find" }));
+        } else {
+            deltas.push(json!({ "tool_calls": calls.iter().enumerate().map(call).collect::<Vec<_>>() }));
+        }
+        ("tool_calls", 5)
     } else {
         let effort_off = req["reasoning_effort"] == "none" && !f.only_the_template_stops_thinking;
         let off = effort_off || req["chat_template_kwargs"]["enable_thinking"] == false;
@@ -116,7 +147,10 @@ fn a_good_server_gets_no_complaint() {
     let (report, said) = examine("doctor-good", Faults::default(), "");
     assert_eq!(complaints(&report), [], "{report:#}");
     let probes: Vec<&Value> = report["findings"].as_array().unwrap().iter().map(|f| &f["probe"]).collect();
-    assert_eq!(probes, ["reply", "thinking", "history", "reasoning", "cut-off", "cache"]);
+    assert_eq!(
+        probes,
+        ["reply", "thinking", "history", "reasoning", "parallel", "arguments", "types", "cut-off", "cache"]
+    );
     assert!(!said.contains("suggested"), "{said}");
 }
 
@@ -129,6 +163,9 @@ fn each_fault_is_named_and_nothing_else_is() {
         ("doctor-nudge", Faults { drops_reasoning_before_a_user: true, ..good }, "reasoning", "warn"),
         ("doctor-thinks", Faults { always_thinks: true, ..good }, "thinking", "warn"),
         ("doctor-cache", Faults { no_cache: true, ..good }, "cache", "unknown"),
+        ("doctor-tag", Faults { ends_at_a_tag: true, ..good }, "arguments", "warn"),
+        ("doctor-leak", Faults { leaks_parallel_calls: true, ..good }, "parallel", "fail"),
+        ("doctor-types", Faults { retypes_nullable_text: true, ..good }, "types", "warn"),
     ] {
         let (report, _) = examine(name, faults, "reasoning = \"drop\"");
         assert_eq!(complaints(&report), [(probe.into(), status.into())], "{name}: {report:#}");
@@ -143,7 +180,7 @@ fn dropped_tool_calls_fail_the_run() {
     let faults = Faults { drops_calls: true, ..Faults::default() };
     let (report, said) = examine("doctor-history", faults, "");
     assert_eq!(complaints(&report), [("history".into(), "fail".into())], "{report:#}");
-    assert!(said.contains("m: 1 of 6 checks failed"), "{said}");
+    assert!(said.contains("m: 1 of 9 checks failed"), "{said}");
 }
 
 #[test]

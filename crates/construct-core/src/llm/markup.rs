@@ -19,10 +19,18 @@ const ZWSP: &str = "\u{200b}";
 const MARKERS: &[(&str, &str)] = &[
     ("<", "think>"),
     ("</", "think>"),
+    // Hy4 gives every tag a suffix: `<think:opensource>`.
+    ("<", "think:"),
+    ("</", "think:"),
     ("<", "response>"),
     ("</", "response>"),
     ("<", "tool_call"),
-    ("</", "tool_call>"),
+    ("</", "tool_call"),
+    // How GLM and Hy4 write a call's arguments.
+    ("<", "arg_key"),
+    ("</", "arg_key"),
+    ("<", "arg_value"),
+    ("</", "arg_value"),
     ("<", "function="),
     ("<", "function_call>"),
     ("[", "TOOL_CALLS]"),
@@ -196,6 +204,14 @@ mod tests {
         assert_eq!(restore(&defused), line);
         assert_eq!(restore(line), line, "restore leaves live text alone");
         assert_eq!(restore(&restore(&defused)), line, "restore is idempotent");
+    }
+
+    #[test]
+    fn suffixed_tags_and_argument_tags_are_markers_too() {
+        let line = "<think:opensource> </think:6124c78e> </tool_calls:opensource> <arg_key>k</arg_key:x><arg_value>v</arg_value:opensource>";
+        let defused = defuse(line);
+        assert_eq!(defused.matches('\u{200b}').count(), 7, "{defused}");
+        assert_eq!(restore(&defused), line);
     }
 
     #[test]

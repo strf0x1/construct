@@ -60,7 +60,7 @@ pub(super) async fn thinking_switch(p: &mut Patient<'_>, first: &Completion) -> 
     verdict::thinking(configured, template)
 }
 
-fn tool(name: &str, description: &str, args: &[&str]) -> Value {
+pub(super) fn tool(name: &str, description: &str, args: &[&str]) -> Value {
     let props: serde_json::Map<String, Value> =
         args.iter().map(|a| (a.to_string(), json!({ "type": "string" }))).collect();
     json!({ "type": "function", "function": { "name": name, "description": description,

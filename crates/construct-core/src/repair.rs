@@ -22,6 +22,9 @@ pub enum RepairKind {
     /// Arguments needed string control escaping, trailing-comma removal, or
     /// bracket/quote balancing.
     Balanced,
+    /// A string was still open at the end, so the rest of its text is missing:
+    /// fit to show or send back, never to run (ADR 0110).
+    OpenString,
 }
 
 impl RepairKind {
@@ -30,6 +33,7 @@ impl RepairKind {
             Self::UnwrappedString => "unwrapped_string",
             Self::FenceStripped => "fence_stripped",
             Self::Balanced => "balanced",
+            Self::OpenString => "open_string",
         }
     }
 }
@@ -61,18 +65,31 @@ pub fn parse_args(raw: &str) -> Result<(Value, Option<RepairKind>), serde_json::
             return Ok((v, Some(RepairKind::FenceStripped)));
         }
     }
-    let fixed = close_and_clean(s2);
+    let (fixed, open) = close_and_clean(s2);
+    let kind = if open { RepairKind::OpenString } else { RepairKind::Balanced };
     if fixed != s2
         && let Ok(v) = serde_json::from_str::<Value>(&fixed)
     {
         if let Some(obj) = unwrap_encoded_object(&v) {
-            return Ok((obj, Some(RepairKind::Balanced)));
+            return Ok((obj, Some(kind)));
         }
         if v.is_object() {
-            return Ok((v, Some(RepairKind::Balanced)));
+            return Ok((v, Some(kind)));
         }
     }
     Err(first_err)
+}
+
+/// The refusal for arguments that end inside a string (ADR 0110).
+const OPEN_STRING: &str = "not run: this call's arguments stop in the middle of a string, so part of the text is missing. Resend the call. If the text holds tags like the ones tool calls are written in, those may have ended it early: write that part another way.";
+
+/// `parse_args` for a call about to run, or what to tell the model instead.
+pub fn runnable(raw: &str) -> Result<(Value, Option<RepairKind>), String> {
+    match parse_args(raw) {
+        Ok((_, Some(RepairKind::OpenString))) => Err(OPEN_STRING.into()),
+        Ok(parsed) => Ok(parsed),
+        Err(e) => Err(format!("arguments are not valid JSON ({e}); resend the call")),
+    }
 }
 
 /// `raw` as a JSON object, for the request that sends the call back: some
@@ -123,7 +140,8 @@ fn unwrap_encoded_object(value: &Value) -> Option<Value> {
             return None;
         }
         let s2 = strip_markdown_fence(inner_trimmed);
-        let parsed = serde_json::from_str::<Value>(s2).or_else(|_| serde_json::from_str::<Value>(&close_and_clean(s2)));
+        let parsed =
+            serde_json::from_str::<Value>(s2).or_else(|_| serde_json::from_str::<Value>(&close_and_clean(s2).0));
         match parsed {
             Ok(next) => {
                 current = next;
@@ -136,8 +154,9 @@ fn unwrap_encoded_object(value: &Value) -> Option<Value> {
 }
 
 /// Repair unescaped control characters inside strings, trailing commas,
-/// stray closing delimiters, and unclosed strings/brackets.
-fn close_and_clean(s: &str) -> String {
+/// stray closing delimiters, and unclosed strings/brackets. Also whether a
+/// string was still open at the end.
+fn close_and_clean(s: &str) -> (String, bool) {
     let mut out = String::with_capacity(s.len() + 8);
     let mut stack: Vec<char> = Vec::new();
     let mut in_str = false;
@@ -207,7 +226,7 @@ fn close_and_clean(s: &str) -> String {
     while let Some(close) = stack.pop() {
         out.push(close);
     }
-    out
+    (out, in_str)
 }
 
 fn trim_trailing_comma(out: &mut String) {
@@ -253,7 +272,7 @@ mod tests {
         );
         // Truncated mid-escape inside a string value.
         let cut = "{\"path\":\"a.rs\",\"content\":\"hi\\";
-        assert_eq!(parse_args(cut).unwrap(), (json!({"path": "a.rs", "content": "hi"}), Some(RepairKind::Balanced)));
+        assert_eq!(parse_args(cut).unwrap(), (json!({"path": "a.rs", "content": "hi"}), Some(RepairKind::OpenString)));
     }
 
     #[test]
