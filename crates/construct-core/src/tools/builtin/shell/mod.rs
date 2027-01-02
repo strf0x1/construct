@@ -14,7 +14,7 @@ mod job;
 mod pipeline;
 
 use crate::config::ShellConfig;
-use crate::permission::{Access, blocked_in};
+use crate::permission::{Access, blocked_in, hides_errors};
 use crate::sandbox::report::{parse_report, swept_note};
 use crate::sandbox::{GRACE, Policy, StopOnDrop};
 use crate::tools::ctx::{Hint, SHELL_STOP_AFTER};
@@ -140,7 +140,7 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
     let gate::Checked { mut policy, named, stopped, declined } = gate::check(ctx, command, &cwd).await?;
     if a.get("background").and_then(Value::as_bool).unwrap_or(false) {
         let job = job::start(ctx, shell, call, command, &cwd, &policy, a.get("timeout"))?;
-        let (text, data) = ctx.annotate_shell_sandbox(job.text, &named, &policy, Hint::None);
+        let (text, data) = ctx.annotate_shell_sandbox(job.text, &named, &policy, Hint::None, hides_errors(command));
         let value = json!({ "output": text, "job": job.id });
         return Ok(match data {
             Some(d) => Output::plain(text).with_data(json!({ "job": job.id, "sandbox": d["sandbox"] })),
@@ -174,18 +174,19 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
     // count it as a block: `| head` turns a denial into exit 0 (#553). Exit 0
     // is never asked about and run again, since it may have changed things;
     // the next call that names the path is asked about ahead.
-    let named =
-        match blocked_in(&policy, command, r.as_ref().map_or_else(|e| e.message.as_str(), |(out, _)| out.as_str())) {
-            Some((access, paths)) => named.with_found(access, paths),
-            None => named,
-        };
+    let found = blocked_in(&policy, command, r.as_ref().map_or_else(|e| e.message.as_str(), |(out, _)| out.as_str()));
+    let denied = r.is_err() || found.is_some() || hides_errors(command);
+    let named = match found {
+        Some((access, paths)) => named.with_found(access, paths),
+        None => named,
+    };
     match r {
         Ok((mut out, failed_stage)) => {
             if let Some(hint) = exit::non_fs_hint(&policy, &out) {
                 out.push_str(hint);
             }
             let value = json!({ "output": out, "exit": 0 });
-            let (text, data) = ctx.annotate_shell_sandbox(out, &named, &policy, Hint::None);
+            let (text, data) = ctx.annotate_shell_sandbox(out, &named, &policy, Hint::None, denied);
             let verified = !failed_stage && !inspect::is_inspection_command(command);
             let o = Output::plain(text).with_value(value).with_verified(verified);
             Ok(match data {
@@ -195,7 +196,8 @@ async fn run(ctx: &Ctx, call: &Call, shell: &Shell, a: &Value) -> Result<Output,
         }
         Err(mut e) => {
             let hint = exit::kind(&e.message);
-            let (text, data) = ctx.annotate_shell_sandbox(std::mem::take(&mut e.message), &named, &policy, hint);
+            let (text, data) =
+                ctx.annotate_shell_sandbox(std::mem::take(&mut e.message), &named, &policy, hint, denied);
             e.message = text;
             e.data = data.map(Box::new).or(e.data);
             Err(e)

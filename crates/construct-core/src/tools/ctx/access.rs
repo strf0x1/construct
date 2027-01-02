@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// Blocked shell calls in one turn from which every result tells the model to
+/// Blocked shell calls in one turn (`annotate_shell_sandbox` says which count) from which every result tells the model to
 /// stop searching and ask, no more prompts are shown, and a command that
 /// names a path outside the sandbox is not run at all (#64): a weak model
 /// reads past the words, but not past a refusal.
@@ -167,13 +167,16 @@ impl Ctx {
 
     /// Annotate a shell command's output with what the sandbox kept from it:
     /// the named paths still out of reach, and, from the `SHELL_STOP_AFTER`th
-    /// blocked call in a turn, a nudge to stop and ask.
+    /// blocked call in a turn, a nudge to stop and ask. Without `denied` (the
+    /// command succeeded and would have shown a refusal) the paths are only
+    /// mentioned: nothing was blocked, so nothing is counted (ADR 0111).
     pub(in crate::tools) fn annotate_shell_sandbox(
         &self,
         mut out: String,
         named: &Outside,
         policy: &Policy,
         hint: Hint,
+        denied: bool,
     ) -> (String, Option<Value>) {
         let blocked = named.clone().still_blocked(policy);
         let note = self.sandbox_block_note(&blocked);
@@ -184,9 +187,9 @@ impl Ctx {
             out.push('\n');
             out.push_str(&note);
         }
-        let n = self.shell_blocked();
+        let n = if denied { self.shell_blocked() } else { self.shell_blocks() };
         // Advice about finding files answers only a block that was about one.
-        if n >= SHELL_STOP_AFTER && (hint != Hint::Other || !note.is_empty()) {
+        if denied && n >= SHELL_STOP_AFTER && (hint != Hint::Other || !note.is_empty()) {
             out.push_str(&format!(
                 "\n[sandbox: {n} shell calls this turn were blocked by the sandbox. Stop searching outside the workspace and ask the user where the file is, or to allow the path.]"
             ));

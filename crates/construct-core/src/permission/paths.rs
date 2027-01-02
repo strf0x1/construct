@@ -79,7 +79,10 @@ pub fn blocked_in(policy: &Policy, command: &str, output: &str) -> Option<(Acces
 /// (31861) - Operation not permitted" where no other path appears on the line).
 fn places(line: &str) -> Vec<&str> {
     let mut out: Vec<&str> = line
-        .split(|c: char| c.is_whitespace() || matches!(c, ':' | '\'' | '"' | '`' | '(' | ')' | ',' | ';' | '='))
+        .split_whitespace()
+        // `a / b` and `// note` are code or prose; a refusal writes "/:" or "'/'".
+        .filter(|w| !w.trim_matches('/').is_empty())
+        .flat_map(|w| w.split([':', '\'', '"', '`', '(', ')', ',', ';', '=']))
         .filter(|t| t.starts_with('/') || t.starts_with("~/"))
         .collect();
     if let Some((program, rest)) = line.split_once(": ")
