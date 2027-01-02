@@ -76,6 +76,10 @@ pub struct Policy {
     /// kills it (`[sandbox] memory_max`, ADR 0061); `None` for no ceiling.
     #[serde(default)]
     pub memory_max: Option<u64>,
+    /// `memory_max` is a share of RAM, so the helper lowers it when other
+    /// programs hold most of that (ADR 0112); a size is taken as written.
+    #[serde(default)]
+    pub memory_share: bool,
     /// Extra glob rules (and `!` exemptions) from `[sandbox] deny_read` (#450).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub deny_read: Vec<String>,
@@ -144,6 +148,7 @@ impl Policy {
             no_network: cfg.no_network(),
             own_stderr: false,
             memory_max: cfg.memory_max_bytes().ok().flatten(),
+            memory_share: cfg.memory_max_is_share(),
             deny_read: cfg.deny_read.clone(),
             allow_files,
             allow_env: cfg.allow_env.clone(),
@@ -278,11 +283,12 @@ pub fn exec_child(args: &[String]) -> ! {
     if prog.is_empty() {
         fail("nothing to run".into());
     }
+    let ceiling = policy.memory_max.map(|max| memory::Ceiling::at_start(max, policy.memory_share));
     if !policy.off {
         #[cfg(target_os = "linux")]
         landlock::restrict(&policy).unwrap_or_else(|e| fail(e));
         #[cfg(target_os = "macos")]
         seatbelt::restrict(&policy).unwrap_or_else(|e| fail(e));
     }
-    supervise::run(policy.parent, prog, !policy.own_stderr, policy.memory_max)
+    supervise::run(policy.parent, prog, !policy.own_stderr, ceiling)
 }

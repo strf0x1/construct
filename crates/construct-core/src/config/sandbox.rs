@@ -51,7 +51,9 @@ pub struct SandboxConfig {
     pub network: String,
     /// The most memory one shell call's process tree (or one MCP server's)
     /// may hold before it is killed: a share of RAM (`"50%"`), a size
-    /// (`"8G"`, `"512M"`, bytes), or `"off"`. Applies with any `mode`.
+    /// (`"8G"`, `"512M"`, bytes), or `"off"`. Applies with any `mode`. A share
+    /// is lowered to 75% of the memory free when the call starts, never below
+    /// 1 GiB; a size is taken as written.
     pub memory_max: String,
     /// What shell commands do when this machine can't sandbox them (ADR 0087).
     pub fallback: Fallback,
@@ -102,6 +104,11 @@ impl SandboxConfig {
     /// a share), or why the setting doesn't parse.
     pub fn memory_max_bytes(&self) -> Result<Option<u64>, String> {
         parse_memory(&self.memory_max, physical_memory())
+    }
+
+    /// Whether `memory_max` is a share of RAM rather than a size.
+    pub fn memory_max_is_share(&self) -> bool {
+        self.memory_max.trim().ends_with('%')
     }
 
     /// Check that every `[sandbox] deny_read` glob parses cleanly.
@@ -204,7 +211,7 @@ fn parse_memory(setting: &str, ram: Option<u64>) -> Result<Option<u64>, String> 
 }
 
 /// Installed RAM in bytes.
-fn physical_memory() -> Option<u64> {
+pub(crate) fn physical_memory() -> Option<u64> {
     // SAFETY: sysconf only reads system constants.
     let (pages, size) = unsafe { (libc::sysconf(libc::_SC_PHYS_PAGES), libc::sysconf(libc::_SC_PAGESIZE)) };
     (pages > 0 && size > 0).then(|| pages as u64 * size as u64)

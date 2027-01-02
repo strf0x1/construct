@@ -1583,7 +1583,7 @@ Generated from this binary's `Config` schema. `class` says what an agent edit to
 - type: `String`
 - default: `"50%"`
 - class: add applies; remove applies
-- doc: The most memory one shell call's process tree (or one MCP server's) may hold before it is killed: a share of RAM (`"50%"`), a size (`"8G"`, `"512M"`, bytes), or `"off"`. Applies with any `mode`.
+- doc: The most memory one shell call's process tree (or one MCP server's) may hold before it is killed: a share of RAM (`"50%"`), a size (`"8G"`, `"512M"`, bytes), or `"off"`. Applies with any `mode`. A share is lowered to 75% of the memory free when the call starts, never below 1 GiB; a size is taken as written.
 - current: `"50%"` (default)
 
 ## `sandbox.mode`

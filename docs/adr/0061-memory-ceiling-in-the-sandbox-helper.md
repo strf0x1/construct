@@ -1,7 +1,7 @@
 # 0061 — The sandbox helper puts a memory ceiling on each tool's process tree
 
 Status: accepted, 2026-11-21. Extends 0006 (the helper supervises each shell
-call) and 0028 (the macOS helper); applies to MCP servers through 0010.
+call) and 0028 (the macOS helper); applies to MCP servers through 0010. Extended by 0112.
 
 ## Context
 

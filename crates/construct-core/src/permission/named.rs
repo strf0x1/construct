@@ -10,7 +10,9 @@
 //! like a path ("/api/users" in a grep pattern) never prompts, and a path that
 //! really doesn't exist keeps its truthful "No such file". A path built at
 //! run time (`$DIR/x`, `cd /srv && cat x`) is missed here; the output
-//! heuristic still covers it when the command lets its errors through.
+//! heuristic still covers it when the command lets its errors through. Text a
+//! command only carries (a heredoc's body, a search pattern) names no place
+//! outside the sandbox, though a secret file in it still counts (ADR 0111).
 
 mod home;
 mod words;
@@ -22,7 +24,8 @@ use crate::sandbox::secret_files::ssh_approval;
 use home::home_tools;
 pub use home::settings;
 use std::path::{Path, PathBuf};
-use words::{secret_glob_hits, words};
+pub use words::hides_errors;
+use words::{Word, secret_glob_hits, words};
 
 /// `find` tests whose next word is a pattern, not a place the command reads.
 const PATTERN_FLAGS: &[&str] =
@@ -184,7 +187,18 @@ fn is_temp_path(p: &Path) -> bool {
 pub fn outside(policy: &Policy, command: &str, cwd: &Path) -> Outside {
     let home = std::env::var_os("HOME").map(|h| Policy::real(Path::new(&h)));
     let construct = crate::home::Paths::resolve().ok().map(|p| Policy::real(&p.home));
-    classify(policy, named(policy, command, cwd, home.as_deref()), home.as_deref(), construct.as_deref())
+    find(policy, command, cwd, home.as_deref(), construct.as_deref())
+}
+
+fn find(policy: &Policy, command: &str, cwd: &Path, home: Option<&Path>, construct: Option<&Path>) -> Outside {
+    let (data, args): (Vec<Word>, Vec<Word>) = words(command).into_iter().partition(|w| w.data);
+    let mut out = classify(policy, named(policy, args, cwd, home), home, construct);
+    for p in classify(policy, named(policy, data, cwd, home), home, construct).secret {
+        if !out.secret.contains(&p) {
+            out.secret.push(p);
+        }
+    }
+    out
 }
 
 fn classify(policy: &Policy, paths: Vec<(PathBuf, PathBuf)>, home: Option<&Path>, construct: Option<&Path>) -> Outside {
@@ -217,11 +231,11 @@ fn classify(policy: &Policy, paths: Vec<(PathBuf, PathBuf)>, home: Option<&Path>
     out
 }
 
-/// Existing places `command` names, `(unresolved, real)`, in order, once.
-fn named(policy: &Policy, command: &str, cwd: &Path, home: Option<&Path>) -> Vec<(PathBuf, PathBuf)> {
+/// Existing places `words` name, `(unresolved, real)`, in order, once.
+fn named(policy: &Policy, words: Vec<Word>, cwd: &Path, home: Option<&Path>) -> Vec<(PathBuf, PathBuf)> {
     let mut out: Vec<(PathBuf, PathBuf)> = vec![];
     let mut skip_next = false;
-    for (word, literal) in words(command) {
+    for Word { text: word, literal, .. } in words {
         if std::mem::take(&mut skip_next) {
             continue;
         }
@@ -290,9 +304,9 @@ mod tests {
     #[test]
     fn words_split_like_a_shell() {
         let w: Vec<String> =
-            words(r#"ls -la "/a b/" 2>/dev/null || echo 'x y'; cat ~/f\ g"#).into_iter().map(|(w, _)| w).collect();
+            words(r#"ls -la "/a b/" 2>/dev/null || echo 'x y'; cat ~/f\ g"#).into_iter().map(|w| w.text).collect();
         assert_eq!(w, ["ls", "-la", "/a b/", "2", "/dev/null", "echo", "x y", "cat", "~/f g"]);
-        assert_eq!(words("echo '~/x'"), [("echo".into(), false), ("~/x".into(), true)]);
+        assert_eq!(words("echo '~/x'").iter().map(|w| w.literal).collect::<Vec<_>>(), [false, true]);
     }
 
     /// The layout of the user-testing session (#64), under a temp dir: the
@@ -339,8 +353,7 @@ mod tests {
             let cmd = cmd
                 .replace("/tmp/ptest", &self.ptest.display().to_string())
                 .replace("/home/brandon", &self.home.display().to_string());
-            let found = named(&self.policy, &cmd, &self.work, Some(&self.home));
-            classify(&self.policy, found, Some(&self.home), Some(&self.construct))
+            find(&self.policy, &cmd, &self.work, Some(&self.home), Some(&self.construct))
         }
     }
 
@@ -418,6 +431,64 @@ mod tests {
         assert_eq!(w.run("ls $HOME/.config").ask, [w.home.join(".config")]);
         assert_eq!(w.run("ls ~").broad, std::slice::from_ref(&w.home));
         assert_eq!(w.run("tool --input=/tmp/ptest/notes.txt").ask, [w.ptest.join("notes.txt")]);
+    }
+
+    /// Commands construct counted as blocked, or refused to run, in the six
+    /// projects of 2027-01-02, none of which touched anything outside.
+    #[test]
+    fn code_patterns_and_sums_name_nothing() {
+        let w = world("data");
+        for cmd in [
+            "cat > server.py <<'EOF'\nif p == '/':\n    body = b'<p>Hello</p>'\nEOF\npython3 server.py",
+            "python3 - <<PY\nx = a / 2  # don't\nopen('/tmp/ptest/notes.txt')\nPY",
+            "cat <<-E >> SPEC.md\n\tthe root / or ~\n\tE\necho done",
+            "grep -abo '/tmp/ptest' blob | head; LC_ALL=C grep -A 3 -F /tmp/ptest blob",
+            "sed -n '/tmp/ptest/p' notes; rg -e /tmp/ptest src",
+            "echo $((total / 2)) # half of / here",
+        ] {
+            assert_eq!(w.run(cmd), Outside::default(), "{cmd}");
+        }
+    }
+
+    #[test]
+    fn what_a_command_really_opens_is_still_named() {
+        let w = world("opens");
+        let notes = w.ptest.join("notes.txt");
+        for cmd in [
+            "cat > x <<'EOF'\n/\nEOF\ncat /tmp/ptest/notes.txt",
+            "cat <<E | wc -l; cat /tmp/ptest/notes.txt\n/\nE",
+            "bash <<'EOF'\ncat /tmp/ptest/notes.txt\nEOF",
+            "grep hi /tmp/ptest/notes.txt",
+            "grep -f /tmp/ptest/notes.txt src",
+            "grep -rf pats /tmp/ptest/notes.txt",
+            "echo $((1 + 2)) && cat \\\n/tmp/ptest/notes.txt",
+            "wc <<< x /tmp/ptest/notes.txt",
+        ] {
+            assert_eq!(w.run(cmd).ask, std::slice::from_ref(&notes), "{cmd}");
+        }
+        assert_eq!(w.run("find / -name x").broad, [Path::new("/")]);
+    }
+
+    /// The sandbox can't refuse a secret inside the workspace, so this check
+    /// is all there is: it reads every word, data or not.
+    #[test]
+    fn secrets_are_found_in_data_too() {
+        let w = world("secret-data");
+        let env = w.work.join(".env");
+        std::fs::write(&env, "K=v\n").unwrap();
+        for cmd in ["python3 - <<'E'\nprint(open('.env').read())\nE", "grep -z 9 .env", "sed p .env", "cat .env"] {
+            assert_eq!(w.run(cmd).secret, std::slice::from_ref(&env), "{cmd}");
+        }
+    }
+
+    #[test]
+    fn hidden_errors_are_told_from_shown_ones() {
+        for cmd in ["ls /x 2>/dev/null", "ls /x &>log", "ls /x 2>&1 | head", "ls /x |& head", "a 2>&1; b 2>/dev/null"] {
+            assert!(hides_errors(cmd), "{cmd}");
+        }
+        for cmd in ["ls /x", "ls /x | head", "ls /x 2>&1", "ls /x 2>&1 || echo no"] {
+            assert!(!hides_errors(cmd), "{cmd}");
+        }
     }
 
     #[test]

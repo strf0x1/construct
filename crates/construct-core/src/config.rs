@@ -38,6 +38,8 @@ pub use jobs::{JobsConfig, ShellConfig};
 pub use llm::{Llm, LlmGateway};
 pub use memory::MemoryConfig;
 pub use permissions::{ClassifierMode, DEFAULT_CLASSIFIER_MAX_DENIALS, PermissionMode, PermissionsConfig};
+#[cfg(any(test, target_os = "macos"))]
+pub(crate) use sandbox::physical_memory;
 pub use sandbox::{
     Fallback as SandboxFallback, PROBE_ENV as SANDBOX_PROBE_ENV, SandboxConfig, missing as sandbox_missing,
     never_passed, warning as sandbox_warning,

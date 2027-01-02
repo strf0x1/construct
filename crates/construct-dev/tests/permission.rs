@@ -669,6 +669,39 @@ fn sandbox_data(env: &Env) -> Vec<Value> {
         .collect()
 }
 
+/// ADR 0111: code in a heredoc, a search pattern and a path the command was
+/// not refused are no blocks, so however many there are, the next command
+/// runs. Each of these was counted, or refused, in a real session.
+#[test]
+fn harmless_commands_never_trip_the_stop() {
+    let dir = outside_path("perm-shell-harmless", "seen");
+    let heredoc = "cat > server.py <<'EOF'\nif p == '/':\n    half = n / 2\nEOF\necho wrote";
+    let env = Env::new(
+        "perm-shell-harmless",
+        json!({ "steps": [
+            shell(heredoc.into()),
+            shell(format!("grep -c '{}' server.py || echo none", dir.display())),
+            shell("echo 'Permission denied / retry'".into()),
+            shell(format!("echo {}", dir.display())),
+            shell(format!("echo {}", dir.display())),
+            shell(format!("echo {}", dir.display())),
+            shell(format!("touch ran; echo {}", dir.display())),
+            { "text": "ok" }
+        ] }),
+    );
+    make(&dir.join("x"), "x\n");
+    let out = env.run(&["run", "--json", "--no-learn", "write a server"]);
+    assert!(out.status.success(), "{}", text(&out));
+    let got = results(&env);
+    for r in &got[..3] {
+        assert!(!r.contains("[sandbox:"), "{r}");
+    }
+    assert!(env.work.join("ran").exists(), "{}", got[6]);
+    let boxed = sandbox_data(&env);
+    assert_eq!(boxed.len(), 4, "the paths are still mentioned: {boxed:?}");
+    assert!(boxed.iter().all(|b| b["blocked_this_turn"] == 0 && b["stop"] == false), "{boxed:?}");
+}
+
 /// #553: `| head` turns the sandbox's denial into exit 0, so there is
 /// nothing to ask about and run again, but the model is still told which
 /// path was refused, and the call counts as a block.
